@@ -748,6 +748,58 @@ describe("cut layout", () => {
   });
 });
 
+describe("G-code", () => {
+  it("returns one Cut Layout sheet's file at a time", async () => {
+    const { id } = await runTool("add_atom", { type: "Gcode" }, EDIT);
+    const gcode = resolveAtom(id);
+    await expectToolError(
+      runTool("get_gcode", { atom: id }, READ),
+      ERROR_CODES.CONFLICT,
+      /has not generated G-code/,
+    );
+    gcode.findIOValue = (name) => (name === "Part Name" ? "shelf" : null);
+    gcode.gcodeFiles = [
+      { sheet: 1, sheetCount: 2, center: [0, 0], gcode: "; Sheet 1\nG1" },
+      { sheet: 2, sheetCount: 2, center: [0, 510], gcode: "; Sheet 2\nG1" },
+    ];
+    gcode.gcodeString = gcode.gcodeFiles[0].gcode;
+    gcode.gcodeGenerated = true;
+
+    expect(await runTool("get_gcode", { atom: id }, READ)).toMatchObject({
+      filename: "shelf-sheet-1.gcode",
+      text: "; Sheet 1\nG1",
+      sheet: 1,
+      sheets: [1, 2],
+    });
+    expect(
+      await runTool("get_gcode", { atom: id, sheet: 2 }, READ),
+    ).toMatchObject({ filename: "shelf-sheet-2.gcode", text: "; Sheet 2\nG1" });
+    await expectToolError(
+      runTool("get_gcode", { atom: id, sheet: 3 }, READ),
+      ERROR_CODES.INVALID_PARAMS,
+      /sheets 1, 2, not sheet 3/,
+    );
+  });
+
+  it("returns the one file when there's no Cut Layout", async () => {
+    const { id } = await runTool("add_atom", { type: "Gcode" }, EDIT);
+    const gcode = resolveAtom(id);
+    gcode.findIOValue = (name) => (name === "Part Name" ? "shelf" : null);
+    gcode.gcodeFiles = [
+      { sheet: 1, sheetCount: 1, center: [0, 0], gcode: "G21\nG1" },
+    ];
+    gcode.gcodeString = "G21\nG1";
+    gcode.gcodeGenerated = true;
+
+    expect(await runTool("get_gcode", { atom: id }, READ)).toMatchObject({
+      filename: "shelf.gcode",
+      text: "G21\nG1",
+      lines: 2,
+      sheets: [1],
+    });
+  });
+});
+
 describe("navigation", () => {
   it("opens nested molecules and asks the UI to select atoms", async () => {
     await runTool("add_atom", { type: "Molecule", name: "Sub" }, EDIT);
