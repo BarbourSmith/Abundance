@@ -6,6 +6,7 @@ import {
   getMachineAddress,
   saveMachineAddress,
   sendToMaslow,
+  sendFilesToMaslow,
 } from "../src/js/maslowSender.js";
 
 const ORIGIN = "http://maslow.local";
@@ -376,5 +377,119 @@ describe("sendToMaslow", () => {
       throw new Error("gone");
     });
     expect(() => start(ctx)).not.toThrow();
+  });
+});
+
+describe("sendFilesToMaslow", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  const files = [
+    { name: "shelf-sheet-1.gcode", gcode: "G0 X1\n" },
+    { name: "shelf-sheet-2.gcode", gcode: "G0 X2\n" },
+    { name: "shelf-sheet-3.gcode", gcode: "G0 X3\n" },
+  ];
+  const startAll = (ctx) => {
+    const stages = [];
+    const send = sendFilesToMaslow({
+      address: DEFAULT_MACHINE_ADDRESS,
+      files,
+      onStatus: (s) => stages.push(s),
+      env: ctx.env,
+    });
+    return { ...send, stages };
+  };
+  const answer = (ctx, message, fields = {}) =>
+    ctx.reply({
+      type: "maslow:result",
+      version: 1,
+      id: message.id,
+      ok: true,
+      name: message.name,
+      path: `/${message.name}`,
+      ...fields,
+    });
+
+  it("opens one tab and sends each file after the one before is taken", async () => {
+    const ctx = makeEnv();
+    const { result, stages } = startAll(ctx);
+    ctx.reply({ type: "maslow:ready", version: 1 });
+
+    for (let i = 0; i < files.length; i++) {
+      const posted = ctx.ofType("maslow:gcode");
+      // One at a time: the next file waits for this one's result
+      expect(posted).toHaveLength(i + 1);
+      expect(posted[i].message).toMatchObject(files[i]);
+      answer(ctx, posted[i].message);
+    }
+
+    await expect(result).resolves.toEqual({
+      ok: true,
+      sent: files.map((f) => ({ ok: true, name: f.name, path: `/${f.name}` })),
+    });
+    expect(ctx.env.window.open).toHaveBeenCalledTimes(1);
+    const ids = ctx.ofType("maslow:gcode").map((p) => p.message.id);
+    expect(new Set(ids).size).toBe(3);
+    expect(
+      stages.filter((s) => s.stage === "sending").map((s) => [s.index, s.name]),
+    ).toEqual(files.map((f, i) => [i, f.name]));
+    expect(stages.every((s) => s.count === 3)).toBe(true);
+    expect(ctx.listeners.size).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("stops at the first file the machine refuses", async () => {
+    const ctx = makeEnv();
+    const { result } = startAll(ctx);
+    ctx.reply({ type: "maslow:ready", version: 1 });
+    answer(ctx, ctx.ofType("maslow:gcode")[0].message);
+    answer(ctx, ctx.ofType("maslow:gcode")[1].message, {
+      ok: false,
+      reason: "busy",
+      detail: "The machine is running",
+    });
+
+    await expect(result).resolves.toEqual({
+      ok: false,
+      reason: "busy",
+      detail: "The machine is running",
+      name: "shelf-sheet-2.gcode",
+      sent: [
+        {
+          ok: true,
+          name: "shelf-sheet-1.gcode",
+          path: "/shelf-sheet-1.gcode",
+        },
+      ],
+    });
+    expect(ctx.ofType("maslow:gcode")).toHaveLength(2);
+  });
+
+  it("ignores a result for an earlier file", async () => {
+    const ctx = makeEnv();
+    const { result } = startAll(ctx);
+    ctx.reply({ type: "maslow:ready", version: 1 });
+    const first = ctx.ofType("maslow:gcode")[0].message;
+    answer(ctx, first);
+    // A repeated reply for file 1 doesn't count as file 2's
+    answer(ctx, first);
+    expect(ctx.ofType("maslow:gcode")).toHaveLength(2);
+    answer(ctx, ctx.ofType("maslow:gcode")[1].message);
+    answer(ctx, ctx.ofType("maslow:gcode")[2].message);
+    await expect(result).resolves.toMatchObject({ ok: true });
+  });
+
+  it("times out on a file the machine never confirms, naming it", async () => {
+    const ctx = makeEnv();
+    const { result } = startAll(ctx);
+    ctx.reply({ type: "maslow:ready", version: 1 });
+    answer(ctx, ctx.ofType("maslow:gcode")[0].message);
+    vi.advanceTimersByTime(5 * 60000 + 1);
+    await expect(result).resolves.toMatchObject({
+      ok: false,
+      reason: "timeout",
+      name: "shelf-sheet-2.gcode",
+      sent: [{ name: "shelf-sheet-1.gcode" }],
+    });
   });
 });

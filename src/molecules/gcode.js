@@ -12,6 +12,7 @@ import {
   getMachineAddress,
   saveMachineAddress,
   sendToMaslow,
+  sendFilesToMaslow,
 } from "../js/maslowSender.js";
 
 /**
@@ -977,6 +978,25 @@ export default class Gcode extends Atom {
         },
       };
     }
+    if (files.length > 1) {
+      // Every sheet's file at once
+      params[`${this.uniqueID}-gcode-file-all`] = {
+        type: "fileRow",
+        label: `All ${files.length} sheets`,
+        summary: true,
+        disabled: !ready,
+        downloadTitle: `Download all ${files.length} files`,
+        onDownload: () => this.downloadAllGcode(),
+        send: {
+          title: `Send all ${files.length} files to a Maslow. Nothing starts cutting until you press Play there.`,
+          what: `all ${files.length} files`,
+          count: files.length,
+          getAddress: () => getMachineAddress(),
+          saveAddress: (address) => saveMachineAddress(address),
+          onSend: () => this.sendAllToMaslow(),
+        },
+      };
+    }
     if (this.maslowStatus) {
       params[`${this.uniqueID}-maslow-status`] = {
         type: "note",
@@ -1043,6 +1063,75 @@ export default class Gcode extends Atom {
       } else {
         this.setMaslowStatus(outcome.detail, "error");
       }
+    });
+  }
+
+  /**
+   * Send every sheet's file to the Maslow, one after another through one tab (see
+   * sendFilesToMaslow). Must run directly in a click handler, like sendToMaslow.
+   */
+  sendAllToMaslow() {
+    const files = this.gcodeGenerated ? this.gcodeFiles || [] : [];
+    if (files.length === 0) {
+      this.setMaslowStatus("No G-code available to send.", "error");
+      return;
+    }
+    // A second click replaces a send that is still waiting
+    this.cancelMaslowSend?.();
+
+    const address = getMachineAddress();
+    const { result, cancel } = sendFilesToMaslow({
+      address,
+      files: files.map((file) => ({
+        name: this.gcodeFileName(file),
+        gcode: file.gcode,
+      })),
+      onStatus: ({ stage, name, index, count }) =>
+        this.setMaslowStatus(
+          {
+            opening: "Opening the Maslow page...",
+            waiting: `Waiting for the Maslow at ${address}...`,
+            sending: `Sending ${name} (${index + 1} of ${count}) to the Maslow...`,
+          }[stage],
+        ),
+    });
+    this.cancelMaslowSend = cancel;
+    result.then((outcome) => {
+      if (outcome.reason === "cancelled") {
+        return;
+      }
+      this.cancelMaslowSend = null;
+      if (outcome.ok) {
+        this.setMaslowStatus(
+          `Sent ${outcome.sent.length} files to the Maslow. Choose one there and press Play to start cutting.`,
+          "notice",
+        );
+      } else {
+        const sentText = outcome.sent.length
+          ? `Sent ${outcome.sent.map((f) => f.name).join(", ")}. `
+          : "";
+        const failedText = outcome.name ? `${outcome.name}: ` : "";
+        this.setMaslowStatus(
+          `${sentText}${failedText}${outcome.detail}`,
+          "error",
+        );
+      }
+    });
+  }
+
+  /**
+   * Download every sheet's file. The browser may ask once whether to allow
+   * this site to download several files.
+   */
+  downloadAllGcode() {
+    const files = this.gcodeGenerated ? this.gcodeFiles || [] : [];
+    // A short gap between downloads, as some browsers drop downloads that
+    // start together
+    files.forEach((file, index) => {
+      setTimeout(
+        () => this.downloadGcode(file.gcode, this.gcodeFileName(file)),
+        index * 300,
+      );
     });
   }
 

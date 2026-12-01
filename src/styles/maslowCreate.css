@@ -1768,6 +1768,16 @@ Sidebar navigation
 .file-row-selected .file-row-name {
   font-weight: 600;
 }
+.file-row-summary {
+  /* "All N sheets": set apart from the single files above it */
+  border-style: dashed;
+  border-color: var(--abundance-color-mediumGrey, #545252);
+  background: transparent;
+}
+.file-row-summary .file-row-name {
+  color: var(--control-accent, #c4a3d5);
+  font-weight: 600;
+}
 .file-row-icon {
   flex: none;
   width: 26px;

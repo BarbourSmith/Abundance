@@ -256,6 +256,7 @@ describe("G-code for a Cut Layout over several sheets", () => {
     expect(rows.map((r) => [r.label, r.disabled])).toEqual([
       ["shelf-sheet-1.gcode", false],
       ["shelf-sheet-2.gcode", false],
+      ["All 2 sheets", false],
     ]);
     rows[1].onDownload();
     expect(downloads).toEqual([
@@ -264,11 +265,46 @@ describe("G-code for a Cut Layout over several sheets", () => {
     rows[1].send.onSend();
     expect(sent).toEqual([2]);
     // The previewed file is highlighted, and clicking another previews it.
-    expect(rows.map((r) => r.selected)).toEqual([true, false]);
+    expect(rows.map((r) => r.selected)).toEqual([true, false, undefined]);
     const previewed = [];
     atom.selectPreviewSheet = (sheet) => previewed.push(sheet);
     rows[1].onSelect();
     expect(previewed).toEqual([2]);
+  });
+
+  it("downloads or sends every sheet's file from the All row", async () => {
+    GlobalVariables.cad = fakeCad();
+    const [, y1] = sheetCenter(1, 500);
+    const atom = gcodeAtom([
+      box("a", [-20, -20, 0], [20, 20, 18], 0),
+      box("b", [-20, y1 - 20, 0], [20, y1 + 20, 18], 1),
+    ]);
+    await atom._generateGcode();
+    atom.status = Status.READY;
+    atom.inputs = [];
+    const downloads = [];
+    atom.downloadGcode = (gcode, name) => downloads.push([name, gcode]);
+    atom.sendAllToMaslow = vi.fn();
+
+    const all = Object.values(atom.createInputParams(() => {})).find(
+      (p) => p.type === "fileRow" && p.summary,
+    );
+    expect(all.send).toMatchObject({ what: "all 2 files", count: 2 });
+    expect(all.onSelect).toBeUndefined();
+
+    vi.useFakeTimers();
+    try {
+      all.onDownload();
+      vi.runAllTimers();
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(downloads).toEqual([
+      ["shelf-sheet-1.gcode", atom.gcodeFiles[0].gcode],
+      ["shelf-sheet-2.gcode", atom.gcodeFiles[1].gcode],
+    ]);
+    all.send.onSend();
+    expect(atom.sendAllToMaslow).toHaveBeenCalledTimes(1);
   });
 
   it("lists the one file when there's no Cut Layout, disabled until it's made", async () => {

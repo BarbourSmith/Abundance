@@ -72,7 +72,13 @@ function FileRow({ config }) {
   const fileName = config.label;
 
   return (
-    <div className={"file-row" + (config.selected ? " file-row-selected" : "")}>
+    <div
+      className={
+        "file-row" +
+        (config.selected ? " file-row-selected" : "") +
+        (config.summary ? " file-row-summary" : "")
+      }
+    >
       {config.onSelect ? (
         <button
           type="button"
@@ -109,8 +115,8 @@ function FileRow({ config }) {
           type="button"
           className="file-row-icon"
           disabled={disabled}
-          aria-label={`Download ${fileName}`}
-          title={`Download ${fileName}`}
+          aria-label={config.downloadTitle || `Download ${fileName}`}
+          title={config.downloadTitle || `Download ${fileName}`}
           onClick={() => config.onDownload()}
         >
           <DownloadIcon />
@@ -121,7 +127,7 @@ function FileRow({ config }) {
           type="button"
           className="file-row-icon"
           disabled={disabled}
-          aria-label={`Send ${fileName} to Maslow`}
+          aria-label={`Send ${config.send.what || fileName} to Maslow`}
           aria-haspopup="dialog"
           title={config.send.title || `Send ${fileName} to Maslow`}
           onClick={() => setConfirming(true)}
@@ -131,7 +137,8 @@ function FileRow({ config }) {
       )}
       {confirming && (
         <SendToMaslowDialog
-          fileName={fileName}
+          fileName={config.send.what || fileName}
+          count={config.send.count || 1}
           send={config.send}
           onClose={() => setConfirming(false)}
         />
