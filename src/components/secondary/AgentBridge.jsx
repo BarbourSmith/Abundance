@@ -42,33 +42,15 @@ export function AgentIcon({ size = 20, color = "#c4a3d5" }) {
   );
 }
 
-// How many AgentButtons are on screen. While one is, it shows the bridge
-// status itself and the floating chip stays hidden.
-let buttonCount = 0;
-const buttonListeners = new Set();
-function subscribeButtons(listener) {
-  buttonListeners.add(listener);
-  return () => buttonListeners.delete(listener);
-}
-function changeButtonCount(delta) {
-  buttonCount += delta;
-  buttonListeners.forEach((l) => l());
-}
-
 /**
  * Square button that opens the Connect an AI agent dialog. Each mode places it
  * next to its own buttons with `style` (position, top, right, ...). While the
- * bridge is on, it also shows the connection status in place of the floating
- * chip: a colored dot on the button, with details on hover or focus.
+ * bridge is on, it also shows the connection status: a colored dot on the
+ * button, with details on hover or focus.
  */
 export function AgentButton({ size = 40, style }) {
   const state = useAgentBridgeState();
   const enabled = state.settings.enabled;
-
-  useEffect(() => {
-    changeButtonCount(1);
-    return () => changeButtonCount(-1);
-  }, []);
 
   const label = enabled ? statusText(state) : "Connect an AI agent";
   const button = (
@@ -145,17 +127,12 @@ function statusText(state) {
  * Mounted once in the app shell. Starts the bridge client, relays agent
  * selection requests into React state, opens Developer Settings with
  * Ctrl/Cmd+Shift+D on every page, shows the Connect an AI agent dialog (from
- * menus or an #agent link), and shows the status chip.
+ * menus or an #agent link). The connection status shows on the AgentButton.
  */
 export function AgentBridgeHost() {
-  const state = useAgentBridgeState();
   const { setActiveAtom } = useAppState();
   const { openDevSettings } = useDevSettings();
   const [dialogOpen, setDialogOpen] = useState(false);
-  const buttonShown = useSyncExternalStore(
-    subscribeButtons,
-    () => buttonCount > 0,
-  );
 
   useEffect(() => {
     const open = () => setDialogOpen(true);
@@ -214,14 +191,9 @@ export function AgentBridgeHost() {
     return () => window.removeEventListener("keydown", onKey);
   }, [openDevSettings]);
 
-  return (
-    <>
-      {dialogOpen && <AgentBridgeDialog onClose={() => setDialogOpen(false)} />}
-      {state.settings.enabled && !buttonShown && (
-        <AgentBridgeChip state={state} />
-      )}
-    </>
-  );
+  return dialogOpen ? (
+    <AgentBridgeDialog onClose={() => setDialogOpen(false)} />
+  ) : null;
 }
 
 /** Standalone dialog for pairing, reachable without developer shortcuts. */
@@ -327,24 +299,6 @@ function AgentChipDetails({ state, className = "" }) {
         Disconnect
       </button>
     </span>
-  );
-}
-
-/** Floating status chip, for pages without an AgentButton. */
-function AgentBridgeChip({ state }) {
-  return (
-    // Collapsed to a colored dot; hovering or focusing it shows the rest.
-    <div
-      className="agent-chip"
-      role="status"
-      aria-live="polite"
-      aria-label={statusText(state)}
-      tabIndex={0}
-      title={statusText(state)}
-    >
-      <AgentStatusDot state={state} />
-      <AgentChipDetails state={state} />
-    </div>
   );
 }
 
