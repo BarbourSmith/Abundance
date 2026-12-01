@@ -83,7 +83,8 @@ This document describes the available control types and their properties for use
 ### 8. `spacer`
 
 - `type`: "spacer"
-- `height`: number (optional, px)
+- `height`: number (optional, px of space below the line; default 12)
+- `color`: CSS color of the line (optional; default `var(--panel-separator)`)
 
 ### 9. `label`
 
@@ -92,6 +93,17 @@ This document describes the available control types and their properties for use
 - `label`: string (optional)
 
 Renders the value as plain, non-interactive text. Useful for displaying read-only information such as computed values or settings that cannot be changed in the current mode.
+
+### 10. `fileRow`
+
+- `type`: "fileRow"
+- `label`: string, the file name
+- `disabled`: boolean (optional)
+- `onDownload`: function (optional), adds a download icon
+- `send`: `{ title, getAddress, saveAddress, onSend }` (optional), adds a send icon that opens a dialog to confirm the Maslow's address, then calls `onSend` from the dialog's Send click
+- `eyeIcon`: function (optional), adds a preview icon
+
+A bordered row with the file name and icon buttons, used for the Gcode atom's files (`FileRow.jsx`).
 
 ---
 

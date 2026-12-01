@@ -948,12 +948,14 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                         <hr
                           style={{
                             border: 0,
-                            borderTop: "1px solid var(--panel-separator)",
+                            borderTop: `1px solid ${
+                              config.color || "var(--panel-separator)"
+                            }`,
                             margin: 0,
                             width: "100%",
                           }}
                         />
-                        <div style={{ height: config.height || 12 }} />
+                        <div style={{ height: config.height ?? 12 }} />
                       </div>
                     );
                   case "point":

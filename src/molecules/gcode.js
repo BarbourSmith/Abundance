@@ -890,6 +890,12 @@ export default class Gcode extends Atom {
     };
 
     const partName = this.findIOValue("Part Name") || this.partName || "output";
+    // A line between the settings and the files
+    inputParams[`${this.uniqueID}-files-separator`] = {
+      type: "spacer",
+      height: 0,
+      color: "var(--abundance-color-mediumGrey, #545252)",
+    };
     Object.assign(inputParams, this.createFileParams(partName));
 
     return inputParams;
