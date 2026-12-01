@@ -263,6 +263,12 @@ describe("G-code for a Cut Layout over several sheets", () => {
     ]);
     rows[1].send.onSend();
     expect(sent).toEqual([2]);
+    // The previewed file is highlighted, and clicking another previews it.
+    expect(rows.map((r) => r.selected)).toEqual([true, false]);
+    const previewed = [];
+    atom.selectPreviewSheet = (sheet) => previewed.push(sheet);
+    rows[1].onSelect();
+    expect(previewed).toEqual([2]);
   });
 
   it("lists the one file when there's no Cut Layout, disabled until it's made", async () => {
@@ -288,6 +294,8 @@ describe("G-code for a Cut Layout over several sheets", () => {
     expect(rows.map((r) => [r.label, r.disabled])).toEqual([
       ["shelf.gcode", false],
     ]);
+    // One file: nothing to choose between.
+    expect(rows[0].onSelect).toBeUndefined();
     rows[0].onDownload();
     expect(downloads).toEqual([["shelf.gcode", atom.gcodeString]]);
   });
@@ -309,29 +317,75 @@ describe("G-code for a Cut Layout over several sheets", () => {
 
 describe("G-code preview", () => {
   const realTop = GlobalVariables.topLevelMolecule;
+  const realDisplayed = GlobalVariables.displayedAtom;
   afterEach(() => {
     GlobalVariables.topLevelMolecule = realTop;
+    GlobalVariables.displayedAtom = realDisplayed;
   });
 
-  it("draws each sheet's toolpaths where the sheet sits in the layout", async () => {
+  const cut = "G0 X0 Y0 Z5\nG1 Z-1\nG1 X10 Y0\nG1 X10 Y10";
+  const files = [
+    { sheet: 1, sheetCount: 2, center: [0, 0], partsGcode: [cut] },
+    { sheet: 2, sheetCount: 2, center: [0, 31], partsGcode: [cut, cut] },
+  ];
+
+  function previewAtom() {
     const atom = new Gcode({ x: 0.5, y: 0.5, uniqueID: "gcode-preview" });
-    GlobalVariables.topLevelMolecule = { unitsKey: "MM", disable() {} };
-    const cut = "G0 X0 Y0 Z5\nG1 Z-1\nG1 X10 Y0\nG1 X10 Y10";
+    // Inches: the G-code is in the project's units, so nothing is scaled.
+    GlobalVariables.topLevelMolecule = { unitsKey: "IN", disable() {} };
+    return atom;
+  }
 
-    await atom.parseGcodeString([
-      { center: [0, 0], partsGcode: [cut] },
-      { center: [0, 510], partsGcode: [cut, cut] },
-    ]);
+  it("shows one sheet's toolpaths at a time, at that file's origin", async () => {
+    const atom = previewAtom();
 
-    const [preview] = atom.nonReplicadGeom.geometry;
-    expect(preview.children).toHaveLength(2);
-    const [sheet1, sheet2] = preview.children;
-    // Sheet 1 is at the origin, drawn as before: the toolpaths themselves.
-    expect(sheet1.rotation.x).toBeCloseTo(Math.PI / 2);
-    expect(sheet1.position.toArray()).toEqual([0, 0, 0]);
-    // Sheet 2 is moved up to its place in the layout.
-    expect(sheet2.position.toArray()).toEqual([0, 510, 0]);
-    expect(sheet2.children[0].rotation.x).toBeCloseTo(Math.PI / 2);
-    expect(sheet2.children[0].children).toHaveLength(2);
+    await atom.parseGcodeString(files);
+
+    expect(atom.previewSheet).toBe(1);
+    const [shown] = atom.nonReplicadGeom.geometry;
+    expect(atom.nonReplicadGeom.geometry).toHaveLength(1);
+    expect(shown.children).toHaveLength(1);
+    expect(shown.rotation.x).toBeCloseTo(Math.PI / 2);
+    expect(shown.position.toArray()).toEqual([0, 0, 0]);
+    expect(atom.nonReplicadGeom.hideMainMesh).toBe(true);
+  });
+
+  it("switches the preview to the chosen sheet and redraws it", async () => {
+    const atom = previewAtom();
+    await atom.parseGcodeString(files);
+    GlobalVariables.displayedAtom = atom;
+    atom.sendToRender = vi.fn();
+    atom.setInputChanged = vi.fn();
+
+    atom.selectPreviewSheet(2);
+
+    expect(atom.previewSheet).toBe(2);
+    const [shown] = atom.nonReplicadGeom.geometry;
+    expect(shown.children).toHaveLength(2);
+    expect(shown.position.toArray()).toEqual([0, 0, 0]);
+    expect(atom.sendToRender).toHaveBeenCalledTimes(1);
+    expect(atom.setInputChanged).toHaveBeenCalledTimes(1);
+
+    // A sheet that doesn't exist changes nothing.
+    atom.selectPreviewSheet(5);
+    expect(atom.previewSheet).toBe(2);
+
+    // Regenerating keeps the chosen sheet while it still exists.
+    await atom.parseGcodeString(files);
+    expect(atom.previewSheet).toBe(2);
+    await atom.parseGcodeString(files.slice(0, 1));
+    expect(atom.previewSheet).toBe(1);
+  });
+
+  it("doesn't redraw the view when it shows another atom", async () => {
+    const atom = previewAtom();
+    await atom.parseGcodeString(files);
+    GlobalVariables.displayedAtom = {};
+    atom.sendToRender = vi.fn();
+
+    atom.selectPreviewSheet(2);
+
+    expect(atom.previewSheet).toBe(2);
+    expect(atom.sendToRender).not.toHaveBeenCalled();
   });
 });

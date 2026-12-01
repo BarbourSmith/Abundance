@@ -62,7 +62,9 @@ const EyeIcon = () => (
  * address), and optionally to preview it.
  *
  * config: {label (the file name), disabled, onDownload, send: {title,
- * getAddress, saveAddress, onSend}, eyeIcon, eyeActive, onEye}
+ * getAddress, saveAddress, onSend}, eyeIcon, eyeActive, onEye, and for
+ * choosing which of several files to preview: onSelect, selected,
+ * selectTitle}
  */
 function FileRow({ config }) {
   const [confirming, setConfirming] = useState(false);
@@ -70,10 +72,23 @@ function FileRow({ config }) {
   const fileName = config.label;
 
   return (
-    <div className="file-row">
-      <span className="file-row-name" title={fileName}>
-        {fileName}
-      </span>
+    <div className={"file-row" + (config.selected ? " file-row-selected" : "")}>
+      {config.onSelect ? (
+        <button
+          type="button"
+          className="file-row-name file-row-select"
+          disabled={disabled}
+          aria-pressed={Boolean(config.selected)}
+          title={config.selectTitle || `Preview ${fileName}`}
+          onClick={() => config.onSelect()}
+        >
+          {fileName}
+        </button>
+      ) : (
+        <span className="file-row-name" title={fileName}>
+          {fileName}
+        </span>
+      )}
       {config.eyeIcon && (
         <button
           type="button"

@@ -102,6 +102,7 @@ Renders the value as plain, non-interactive text. Useful for displaying read-onl
 - `onDownload`: function (optional), adds a download icon
 - `send`: `{ title, getAddress, saveAddress, onSend }` (optional), adds a send icon that opens a dialog to confirm the Maslow's address, then calls `onSend` from the dialog's Send click
 - `eyeIcon`: function (optional), adds a preview icon
+- `onSelect`, `selected`, `selectTitle` (optional): makes the file name a button, for choosing which of several files to preview; `selected` highlights the row
 
 A bordered row with the file name and icon buttons, used for the Gcode atom's files (`FileRow.jsx`).
 

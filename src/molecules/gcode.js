@@ -631,40 +631,44 @@ export default class Gcode extends Atom {
    * Dispose of G-code geometries and materials to prevent GPU memory leaks
    */
   disposeGcodeGeometry() {
-    if (
-      this.nonReplicadGeom?.geometry &&
-      Array.isArray(this.nonReplicadGeom.geometry)
-    ) {
-      this.nonReplicadGeom.geometry.forEach((group) => {
-        if (group && typeof group === "object" && group.children) {
-          // Recursively dispose all children (LineSegments with geometries/materials)
-          group.traverse((child) => {
-            if (child.geometry) {
-              child.geometry.dispose();
+    const groups = new Set([
+      ...(this.gcodePreviewGroups?.values() || []),
+      ...(Array.isArray(this.nonReplicadGeom?.geometry)
+        ? this.nonReplicadGeom.geometry
+        : []),
+    ]);
+    groups.forEach((group) => {
+      if (group && typeof group === "object" && group.children) {
+        // Recursively dispose all children (LineSegments with geometries/materials)
+        group.traverse((child) => {
+          if (child.geometry) {
+            child.geometry.dispose();
+          }
+          if (child.material) {
+            if (Array.isArray(child.material)) {
+              child.material.forEach((mat) => {
+                if (mat && typeof mat.dispose === "function") {
+                  mat.dispose();
+                }
+              });
+            } else if (typeof child.material.dispose === "function") {
+              child.material.dispose();
             }
-            if (child.material) {
-              if (Array.isArray(child.material)) {
-                child.material.forEach((mat) => {
-                  if (mat && typeof mat.dispose === "function") {
-                    mat.dispose();
-                  }
-                });
-              } else if (typeof child.material.dispose === "function") {
-                child.material.dispose();
-              }
-            }
-          });
-        }
-      });
+          }
+        });
+      }
+    });
+    this.gcodePreviewGroups = null;
+    if (this.nonReplicadGeom?.geometry) {
       this.nonReplicadGeom.geometry = null;
     }
   }
 
   /**
-   * Build the toolpath preview: each file's toolpaths drawn where its sheet
-   * sits in the Cut Layout, so the preview matches the layout even though
-   * every file has its own sheet's centre as the origin.
-   * @param {Array<{center: number[], partsGcode: string[]}>} files
+   * Build the toolpath preview: one group of toolpaths per file, of which the
+   * one for previewSheet is shown. Each file is drawn about its own origin,
+   * as the machine will cut it.
+   * @param {Array<{sheet: number, partsGcode: string[]}>} files
    */
   parseGcodeString = async (files) => {
     if (!files) {
@@ -677,13 +681,12 @@ export default class Gcode extends Atom {
       this.disposeGcodeGeometry();
 
       const loader = new GCodeLoader();
-      // G-code is in mm (see _generatePartsGcode), and so is the preview.
-      const toMM =
-        GlobalVariables.topLevelMolecule?.unitsKey === "MM" ? 1 : 25.4;
-      const allGcodeObjects = new Group();
+      const groups = new Map();
       for (const file of files) {
         const toolpaths = new Group();
-        // Each file starts with the machine at its own origin.
+        // Each file starts with the machine at its own origin. The G-code is
+        // in the project's units (KirimotoUpdate sets G20 or G21), like the
+        // model.
         let lastPosition = { x: 0, y: 0, z: 0 };
         for (const part of file.partsGcode) {
           const { object: parsedObject, lastPosition: partLastPosition } =
@@ -693,26 +696,46 @@ export default class Gcode extends Atom {
         }
         // The loader turns G-code's Z-up into Y-up; turn it back.
         toolpaths.rotation.x = Math.PI / 2;
-        const [cx, cy] = file.center || [0, 0];
-        if (cx !== 0 || cy !== 0) {
-          const sheetGroup = new Group();
-          sheetGroup.position.set(cx * toMM, cy * toMM, 0);
-          sheetGroup.add(toolpaths);
-          allGcodeObjects.add(sheetGroup);
-        } else {
-          allGcodeObjects.add(toolpaths);
-        }
+        groups.set(file.sheet, toolpaths);
       }
-      this.nonReplicadGeom = {
-        geometry: [allGcodeObjects],
-        material: null,
-        hideMainMesh: true, // Hide the main mesh when rendering G-code visualization
-      };
-      //setObject(allGcodeObjects);
+      this.gcodePreviewGroups = groups;
+      if (!groups.has(this.previewSheet)) {
+        this.previewSheet = files[0]?.sheet;
+      }
+      this._showPreviewSheet();
     } catch (err) {
       console.error("Error parsing G-code:", err);
     }
   };
+
+  /** Point the preview at previewSheet's toolpaths. */
+  _showPreviewSheet() {
+    const group = this.gcodePreviewGroups?.get(this.previewSheet);
+    this.nonReplicadGeom = {
+      geometry: group ? [group] : [],
+      material: null,
+      hideMainMesh: true, // Hide the main mesh when rendering G-code visualization
+    };
+  }
+
+  /**
+   * Preview another Cut Layout sheet's G-code, redrawing the view if it shows
+   * this atom and the panel so the chosen file is highlighted.
+   * @param {number} sheet - Counting from 1
+   */
+  selectPreviewSheet(sheet) {
+    if (!this.gcodePreviewGroups?.has(sheet)) {
+      return;
+    }
+    this.previewSheet = sheet;
+    this._showPreviewSheet();
+    if (GlobalVariables.displayedAtom === this) {
+      this.sendToRender();
+    }
+    if (typeof this.setInputChanged === "function") {
+      this.setInputChanged(`preview sheet ${sheet} ${Date.now()}`);
+    }
+  }
 
   /**
    * Generate G-code for a single part
@@ -936,6 +959,14 @@ export default class Gcode extends Atom {
         label: fileName,
         disabled: !ready,
         eyeIcon,
+        // With several sheets, the preview shows one; clicking a file shows it.
+        ...(files.length > 1
+          ? {
+              selected: file.sheet === (this.previewSheet ?? files[0].sheet),
+              onSelect: () => this.selectPreviewSheet(file.sheet),
+              selectTitle: `Preview sheet ${file.sheet}`,
+            }
+          : {}),
         onDownload: () =>
           this.downloadGcode(file?.gcode || this.gcodeString, fileName),
         send: {

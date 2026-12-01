@@ -1741,6 +1741,33 @@ Sidebar navigation
   overflow-wrap: anywhere;
   color: var(--control-text, #e0e5ef);
 }
+.file-row-select {
+  /* The file name as a button that previews this file */
+  padding: 2px 0;
+  border: none;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.file-row-select:hover:not(:disabled) {
+  color: var(--abundance-color-brightPurple, #be3fe5);
+}
+.file-row-select:focus-visible {
+  outline: 2px solid var(--control-accent, #c4a3d5);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+.file-row-select:disabled {
+  cursor: not-allowed;
+}
+.file-row-selected {
+  border-color: var(--abundance-color-brightPurple, #be3fe5);
+  background: var(--control-background-hover, #292e3b);
+}
+.file-row-selected .file-row-name {
+  font-weight: 600;
+}
 .file-row-icon {
   flex: none;
   width: 26px;
