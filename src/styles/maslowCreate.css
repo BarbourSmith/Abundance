@@ -1719,6 +1719,114 @@ Sidebar navigation
   color: var(--abundance-color-fontWhite, #f2f0f0);
 }
 
+/* A generated file in the parameters panel: its name, then icon buttons */
+.file-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+.file-row-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--control-text, #e0e5ef);
+}
+.file-row-icon {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--control-accent, #c4a3d5);
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
+}
+.file-row-icon:hover:not(:disabled) {
+  background: var(--control-background-hover, #292e3b);
+  color: var(--abundance-color-brightPurple, #be3fe5);
+}
+.file-row-icon:focus-visible {
+  outline: 2px solid var(--control-accent, #c4a3d5);
+  outline-offset: 1px;
+}
+.file-row-icon:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.file-row-icon-active {
+  border-color: var(--abundance-color-brightPurple, #be3fe5);
+  color: var(--abundance-color-brightPurple, #be3fe5);
+}
+
+/* Confirms the Maslow's address before sending G-code to it */
+.send-to-maslow-dialog {
+  text-align: left;
+  width: min(400px, calc(100vw - 32px));
+  box-sizing: border-box;
+}
+.send-to-maslow-title {
+  margin: 0 0 12px;
+  font-size: 20px;
+  font-weight: 600;
+}
+.send-to-maslow-message {
+  margin: 0 0 16px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.send-to-maslow-label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+.send-to-maslow-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px;
+  font: inherit;
+  border: 1px solid var(--abundance-color-mainPurple, #c4a3d5);
+  border-radius: 4px;
+  background: var(--dialog-background, #fff);
+  color: var(--dialog-text, #232832);
+}
+.send-to-maslow-input:focus-visible {
+  outline: 2px solid var(--abundance-color-brightPurple, #be3fe5);
+  outline-offset: 1px;
+}
+.send-to-maslow-input[aria-invalid="true"] {
+  border-color: #e74c3c;
+}
+.send-to-maslow-error {
+  margin-top: 6px;
+  color: #e74c3c;
+  font-size: 14px;
+}
+.send-to-maslow-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 24px;
+}
+.send-to-maslow-buttons .gcode-high-edges-dialog-btn {
+  margin: 0;
+}
+.send-to-maslow-buttons .gcode-high-edges-dialog-btn:focus-visible {
+  outline: 2px solid var(--abundance-color-brightPurple, #be3fe5);
+  outline-offset: 2px;
+}
+
 /* Native dialog element styling */
 dialog {
   padding: 0;

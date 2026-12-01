@@ -890,45 +890,7 @@ export default class Gcode extends Atom {
     };
 
     const partName = this.findIOValue("Part Name") || this.partName || "output";
-    const files = this.gcodeGenerated ? this.gcodeFiles || [] : [];
-    if (files.length > 1) {
-      // A Cut Layout over several sheets: one file, and one button, per sheet.
-      for (const file of files) {
-        const label = `Download Gcode - ${partName} sheet ${file.sheet}`;
-        inputParams[label] = {
-          type: "button",
-          label,
-          disabled: this.status !== Status.READY,
-          onClick: () => {
-            this.downloadGcode(
-              file.gcode,
-              this.gcodeFileName(file, this.findIOValue("Part Name")),
-            );
-          },
-        };
-      }
-    } else {
-      inputParams[`Download Gcode - ${partName}`] = {
-        type: "button",
-        label: `Download Gcode - ${partName}`,
-        disabled: this.status !== Status.READY,
-        onClick: () => {
-          if (this.gcodeGenerated && this.gcodeString) {
-            // Names the sheet if only one of several sheets' parts worked.
-            this.downloadGcode(
-              this.gcodeString,
-              this.gcodeFileName(this.gcodeFiles?.[0]),
-            );
-          } else {
-            console.warn("No G-code available. Please generate G-code first.");
-            // You could also show an alert or notification to the user here
-            alert("No G-code available. Please generate G-code first.");
-          }
-        },
-      };
-    }
-
-    Object.assign(inputParams, this.createSendToMaslowParams(partName));
+    Object.assign(inputParams, this.createFileParams(partName));
 
     return inputParams;
   }
@@ -949,34 +911,33 @@ export default class Gcode extends Atom {
   }
 
   /**
-   * The controls for sending the G-code to a Maslow on the local network: the button, the
-   * machine's address and a line of status. Shared by this atom's own panel and the export menu
-   * of the molecule it is in. The address is one setting for the whole app, so its key is the
-   * same for every Gcode atom and it appears once.
+   * One row per generated file (one per Cut Layout sheet), each with its file
+   * name and buttons to download it and send it to a Maslow on the local
+   * network, plus a line of send status. Shared by this atom's own panel and
+   * the export menu of the molecule it is in.
+   * @param {string} partName - Names the files
+   * @param {{eyeIcon?: Function}} [options] - eyeIcon adds a preview button
    */
-  createSendToMaslowParams(partName) {
+  createFileParams(partName, { eyeIcon } = {}) {
     const params = {};
-    const title =
-      "Opens the Maslow's page in a new tab and puts this G-code on its SD card. Nothing starts cutting until you press Play there.";
-    const files = this.gcodeGenerated ? this.gcodeFiles || [] : [];
-    if (files.length > 1) {
-      // A Cut Layout over several sheets: one button per sheet's file.
-      for (const file of files) {
-        params[`${this.uniqueID}-send-to-maslow-sheet-${file.sheet}`] = {
-          type: "button",
-          label: `Send to Maslow - ${partName} sheet ${file.sheet}`,
-          title,
-          disabled: this.status !== Status.READY,
-          onClick: () => this.sendToMaslow(file),
-        };
-      }
-    } else {
-      params[`${this.uniqueID}-send-to-maslow`] = {
-        type: "button",
-        label: `Send to Maslow - ${partName}`,
-        title,
-        disabled: this.status !== Status.READY,
-        onClick: () => this.sendToMaslow(),
+    const ready = this.status === Status.READY && this.gcodeGenerated;
+    const files =
+      this.gcodeGenerated && this.gcodeFiles?.length ? this.gcodeFiles : [null];
+    for (const file of files) {
+      const fileName = this.gcodeFileName(file, partName);
+      params[`${this.uniqueID}-gcode-file-${file?.sheet ?? 1}`] = {
+        type: "fileRow",
+        label: fileName,
+        disabled: !ready,
+        eyeIcon,
+        onDownload: () =>
+          this.downloadGcode(file?.gcode || this.gcodeString, fileName),
+        send: {
+          title: `Send ${fileName} to a Maslow. Nothing starts cutting until you press Play there.`,
+          getAddress: () => getMachineAddress(),
+          saveAddress: (address) => saveMachineAddress(address),
+          onSend: () => this.sendToMaslow(file || undefined),
+        },
       };
     }
     if (this.maslowStatus) {
@@ -985,20 +946,6 @@ export default class Gcode extends Atom {
         value: this.maslowStatus,
       };
     }
-    params["Maslow Address"] = {
-      type: "string",
-      value: getMachineAddress(),
-      label: "Maslow Address",
-      onChange: (value) => {
-        const saved = saveMachineAddress(value);
-        if (saved.error) {
-          this.setMaslowStatus(saved.error, "error");
-        } else {
-          // Redraw so the field shows the address as it was saved
-          this.setMaslowStatus(null);
-        }
-      },
-    };
     return params;
   }
 

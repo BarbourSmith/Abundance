@@ -382,32 +382,12 @@ export default class Molecule extends Atom {
 
     gcodeAtoms.forEach((atom) => {
       atom.setInputChanged = setInputChanged;
-      const files = atom.gcodeGenerated ? atom.gcodeFiles || [] : [];
-      if (files.length > 1) {
-        // A Cut Layout over several sheets: one file per sheet.
-        for (const file of files) {
-          exportParams[`${atom.uniqueID}-gcode-sheet-${file.sheet}`] = {
-            type: "button",
-            label: `Download Gcode – ${atom.partName} sheet ${file.sheet}`,
-            disabled: atom.status !== Status.READY,
-            onClick: () => {
-              atom.downloadGcode(file.gcode, atom.gcodeFileName(file));
-            },
-            eyeIcon: () => this.previewHandler(atom),
-          };
-        }
-      } else {
-        exportParams[`${atom.uniqueID}-gcode`] = {
-          type: "button",
-          label: `Download Gcode – ${atom.partName}`,
-          disabled: atom.status !== Status.READY,
-          onClick: () => {
-            atom.downloadGcode();
-          },
+      Object.assign(
+        exportParams,
+        atom.createFileParams(atom.partName, {
           eyeIcon: () => this.previewHandler(atom),
-        };
-      }
-      Object.assign(exportParams, atom.createSendToMaslowParams(atom.partName));
+        }),
+      );
     });
 
     return exportParams;

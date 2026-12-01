@@ -234,7 +234,7 @@ describe("G-code for a Cut Layout over several sheets", () => {
     expect(atom.gcodeFileName(atom.gcodeFiles[0], "shelf")).toBe("shelf.gcode");
   });
 
-  it("offers one download button per sheet", async () => {
+  it("lists one file per sheet, each to download or send", async () => {
     GlobalVariables.cad = fakeCad();
     const [, y1] = sheetCenter(1, 500);
     const atom = gcodeAtom([
@@ -246,44 +246,64 @@ describe("G-code for a Cut Layout over several sheets", () => {
     atom.inputs = [];
     const downloads = [];
     atom.downloadGcode = (gcode, name) => downloads.push([name, gcode]);
+    const sent = [];
+    atom.sendToMaslow = (file) => sent.push(file.sheet);
 
     const params = atom.createInputParams(() => {});
 
-    const buttons = Object.values(params).filter((p) => p.type === "button");
-    expect(buttons.map((b) => b.label)).toEqual([
-      "Download Gcode - shelf sheet 1",
-      "Download Gcode - shelf sheet 2",
-      "Send to Maslow - shelf sheet 1",
-      "Send to Maslow - shelf sheet 2",
+    expect(Object.values(params).some((p) => p.type === "button")).toBe(false);
+    const rows = Object.values(params).filter((p) => p.type === "fileRow");
+    expect(rows.map((r) => [r.label, r.disabled])).toEqual([
+      ["shelf-sheet-1.gcode", false],
+      ["shelf-sheet-2.gcode", false],
     ]);
-    const sent = [];
-    atom.sendToMaslow = (file) => sent.push(file.sheet);
-    buttons[3].onClick();
-    expect(sent).toEqual([2]);
-    buttons[1].onClick();
+    rows[1].onDownload();
     expect(downloads).toEqual([
       ["shelf-sheet-2.gcode", atom.gcodeFiles[1].gcode],
     ]);
+    rows[1].send.onSend();
+    expect(sent).toEqual([2]);
   });
 
-  it("offers the single download button when there's one file", async () => {
+  it("lists the one file when there's no Cut Layout, disabled until it's made", async () => {
     GlobalVariables.cad = fakeCad();
     const atom = gcodeAtom([box("a", [-20, -20, 0], [20, 20, 18])]);
+    atom.inputs = [];
+    atom.status = Status.PROCESSING;
+    const before = Object.values(atom.createInputParams(() => {})).filter(
+      (p) => p.type === "fileRow",
+    );
+    expect(before.map((r) => [r.label, r.disabled])).toEqual([
+      ["shelf.gcode", true],
+    ]);
+
     await atom._generateGcode();
     atom.status = Status.READY;
-    atom.inputs = [];
     const downloads = [];
     atom.downloadGcode = (gcode, name) => downloads.push([name, gcode]);
 
-    const params = atom.createInputParams(() => {});
-
-    const buttons = Object.values(params).filter((p) => p.type === "button");
-    expect(buttons.map((b) => b.label)).toEqual([
-      "Download Gcode - shelf",
-      "Send to Maslow - shelf",
+    const rows = Object.values(atom.createInputParams(() => {})).filter(
+      (p) => p.type === "fileRow",
+    );
+    expect(rows.map((r) => [r.label, r.disabled])).toEqual([
+      ["shelf.gcode", false],
     ]);
-    buttons[0].onClick();
+    rows[0].onDownload();
     expect(downloads).toEqual([["shelf.gcode", atom.gcodeString]]);
+  });
+
+  it("checks the Maslow address before sending", async () => {
+    const atom = gcodeAtom();
+    atom.inputs = [];
+    const [row] = Object.values(atom.createInputParams(() => {})).filter(
+      (p) => p.type === "fileRow",
+    );
+    expect(row.send.saveAddress("https://maslow.local").error).toBeTruthy();
+    expect(row.send.saveAddress("192.168.1.50")).toMatchObject({
+      address: expect.stringContaining("192.168.1.50"),
+    });
+    expect(row.send.getAddress()).toContain("192.168.1.50");
+    localStorage.removeItem("maslow-machine-address");
   });
 });
 
