@@ -3,6 +3,7 @@ import Globalvariables from "../../js/globalvariables.js";
 import { refreshUnitScaling } from "../../js/units.js";
 import CreatableSelect from "react-select/creatable";
 import topics from "../../js/maslowTopics.js";
+import { MAX_PROJECT_DESCRIPTION_LENGTH } from "../../agent/tools.js";
 import Switch from "@mui/material/Switch";
 import { DevSettingsPanel } from "./DevSettingsModal.jsx";
 import {
@@ -305,6 +306,7 @@ const SettingsPopUp = ({
                   defaultValue={Globalvariables.currentAWSnode.description}
                   ref={projectDescriptionRef}
                   name="projectDescription"
+                  maxLength={MAX_PROJECT_DESCRIPTION_LENGTH}
                   rows={3}
                   style={{
                     width: "100%",
@@ -317,6 +319,10 @@ const SettingsPopUp = ({
                     resize: "vertical",
                   }}
                 />
+                <small style={{ opacity: 0.7 }}>
+                  A short summary, up to {MAX_PROJECT_DESCRIPTION_LENGTH}{" "}
+                  characters. Add a README atom for longer notes.
+                </small>
               </div>
               <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
                 <label

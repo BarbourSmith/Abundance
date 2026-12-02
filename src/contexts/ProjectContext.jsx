@@ -21,6 +21,7 @@ import { re } from "mathjs";
 import { useAuth } from "./AuthContext.jsx";
 import { useAppState } from "./AppStateContext.jsx";
 import { useNavigate } from "react-router-dom";
+import { toGitHubDescription } from "../agent/tools.js";
 import {
   generateMeshPNG,
   extractBase64FromDataURL,
@@ -450,7 +451,7 @@ export function ProjectProvider({ children, cad, loadProject }) {
     try {
       result = await authorizedUserOcto.request("POST /user/repos", {
         name: name,
-        description: description,
+        description: toGitHubDescription(description),
         headers: {
           "X-GitHub-Api-Version": "2022-11-28",
         },
@@ -1435,10 +1436,11 @@ export function ProjectProvider({ children, cad, loadProject }) {
         base = repoResponse.data.default_branch;
 
         // Keep the GitHub repository's description in step with the project's.
-        // GitHub rejects control characters, so collapse newlines to spaces.
-        const description = (GlobalVariables.currentAWSnode.description || "")
-          .replace(/\s+/g, " ")
-          .trim();
+        // GitHub rejects control characters and anything over its length
+        // limit, so collapse newlines and clip older, longer descriptions.
+        const description = toGitHubDescription(
+          GlobalVariables.currentAWSnode.description,
+        );
         if (
           description &&
           description !== (repoResponse.data.description || "")
