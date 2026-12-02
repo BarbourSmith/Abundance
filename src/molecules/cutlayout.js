@@ -265,6 +265,69 @@ export default class CutLayout extends Atom {
   }
 
   /**
+   * Add an empty sheet after the last one, for parts to be moved onto by hand.
+   * Does nothing until there is a layout to add to.
+   * @returns {boolean} Whether a sheet was added.
+   */
+  addSheet() {
+    const placements = this.getPlacements();
+    if (!placements || placements.length === 0) {
+      return false;
+    }
+    placements.push([]);
+    return true;
+  }
+
+  /**
+   * Remove every sheet with no parts on it, keeping at least one sheet. Later
+   * sheets move down to fill the gap, keeping their parts' positions.
+   * @returns {number} How many sheets were removed.
+   */
+  removeEmptySheets() {
+    const placements = this.getPlacements();
+    if (!placements || placements.length === 0) {
+      return 0;
+    }
+    let kept = placements.filter((sheet) => sheet.length > 0);
+    if (kept.length === 0) {
+      kept = [placements[0]];
+    }
+    const removed = placements.length - kept.length;
+    this.placements = kept;
+    return removed;
+  }
+
+  /**
+   * Move one part to another sheet, keeping its position and rotation relative
+   * to the sheet.
+   * @param {number} partId The part's id in the placements.
+   * @param {number} toSheet The sheet to move it to, counting from 0.
+   * @returns {boolean} Whether the part moved.
+   */
+  movePartToSheet(partId, toSheet) {
+    const placements = this.getPlacements();
+    if (
+      !Number.isInteger(toSheet) ||
+      toSheet < 0 ||
+      toSheet >= placements.length
+    ) {
+      return false;
+    }
+    const fromSheet = placements.findIndex((sheet) =>
+      sheet.some((placement) => placement.id === partId),
+    );
+    if (fromSheet === -1 || fromSheet === toSheet) {
+      return false;
+    }
+    const at = placements[fromSheet].findIndex(
+      (placement) => placement.id === partId,
+    );
+    const [placement] = placements[fromSheet].splice(at, 1);
+    placements[toSheet].push(placement);
+    return true;
+  }
+
+  /**
    * Get the layout configuration from the current inputs
    * @returns {object} Layout configuration object
    */
@@ -627,6 +690,46 @@ export default class CutLayout extends Atom {
       },
     };
 
+    // Show a change to the sheets and rebuild the panel to match.
+    const applySheetChange = () => {
+      this.handleNewPlacements(this.getPlacements(), this.placementsFor, true);
+      setInputChanged();
+    };
+
+    if (placements.length > 0) {
+      inputParams["Add Sheet"] = {
+        type: "button",
+        label: "Add Sheet",
+        disabled: this.computing,
+        title:
+          "Add an empty sheet to move parts onto. Compute Layout replaces it with its own sheets.",
+        onClick: () => {
+          if (this.addSheet()) {
+            applySheetChange();
+          }
+        },
+      };
+      if (
+        placements.length > 1 &&
+        placements.some((sheet) => sheet.length === 0)
+      ) {
+        inputParams["Remove Empty Sheets"] = {
+          type: "button",
+          label: "Remove Empty Sheets",
+          disabled: this.computing,
+          title:
+            "Remove the sheets with no parts on them. Later sheets move down to fill the gap.",
+          onClick: () => {
+            if (this.removeEmptySheets() > 0) {
+              applySheetChange();
+            }
+          },
+        };
+      }
+    }
+
+    const sheetOptions = placements.map((_, i) => String(i + 1));
+
     let prepareLabel = (sheet, index, totalsheets) => {
       if (totalsheets > 1) {
         // Counting from 1, like the Gcode atom's per-sheet files.
@@ -679,6 +782,23 @@ export default class CutLayout extends Atom {
           },
           disabled: this.computing,
         };
+        // Move this part to another sheet; its position on the sheet is kept.
+        if (totalSheets > 1) {
+          inputParams[this.uniqueID + "sheet" + part_counter] = {
+            type: "select",
+            value: sheetOptions[index],
+            options: sheetOptions,
+            label: "on sheet",
+            title: "The sheet this part is cut from",
+            onChange: (value) => {
+              const toSheet = sheetOptions.indexOf(value);
+              if (this.movePartToSheet(placement.id, toSheet)) {
+                applySheetChange();
+              }
+            },
+            disabled: this.computing,
+          };
+        }
         part_counter++;
       });
     });
