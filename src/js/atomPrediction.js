@@ -35,7 +35,8 @@ const ATOM_PREDICTIONS = {
   Rotate: ["Move", "Assembly", "Fusion"],
   Extrude: ["Move", "Fusion", "Color"],
   Move: ["Assembly", "Fusion", "Difference"],
-  Gcode: ["Export", "Tag"],
+  // Gcode has no output to connect anything to, so nothing is suggested
+  Gcode: [],
   Import: ["Gcode", "Move", "Tag"],
   //Export: ["Gcode", "Import"],
   GitHubMolecule: ["Extrude", "Move", "Rotate"],

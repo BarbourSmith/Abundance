@@ -53,12 +53,6 @@ function TopMenu({
     setAxes,
     setWire,
     setSolid,
-    backgroundUsdzFile,
-    setBackgroundUsdzFile,
-    backgroundUsdzSha,
-    setBackgroundUsdzSha,
-    showBackgroundModel,
-    setShowBackgroundModel,
   } = useRendering();
   const { duplicateProject, renameProject, loadProject } = useProject();
 
@@ -228,8 +222,9 @@ function TopMenu({
          */
         id: "Read Me",
         buttonFunc: () => {
+          const branch = GlobalVariables.currentRepo.default_branch || "master";
           var url =
-            GlobalVariables.currentRepo.html_url + "/blob/master/README.md";
+            GlobalVariables.currentRepo.html_url + "/blob/" + branch + "/README.md";
           window.open(url);
         },
       },
@@ -239,9 +234,10 @@ function TopMenu({
          */
         id: "Bill of Materials",
         buttonFunc: () => {
+          const branch = GlobalVariables.currentRepo.default_branch || "master";
           var url =
             GlobalVariables.currentRepo.html_url +
-            "/blob/master/BillOfMaterials.md";
+            "/blob/" + branch + "/BillOfMaterials.md";
           window.open(url);
         },
       },
@@ -506,13 +502,6 @@ function TopMenu({
             setAxes,
             setWire,
             setSolid,
-            backgroundUsdzFile,
-            setBackgroundUsdzFile,
-            backgroundUsdzSha,
-            setBackgroundUsdzSha,
-            showBackgroundModel,
-            setShowBackgroundModel,
-            authorizedUserOcto,
             saveProject,
             setSaveState,
             setSavePopUp,

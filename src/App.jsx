@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Octokit } from "octokit";
+import { Octokit } from "./js/githubClient.js";
 import {
   HashRouter as Router,
   // BrowserRouter as Router,
@@ -603,7 +603,6 @@ function AppContent() {
       backgroundMolecule = false,
       nonReplicadGeometryFromAtom = null,
     ) => {
-      console.trace(`writing to display called with : ${JSON.stringify(moleculeValue)}`)
       if (!moleculeValue) {
         // A non-null structure which still generates the default mesh
         moleculeValue = EMPTY_DISPLAY_VALUE;
