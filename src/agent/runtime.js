@@ -75,7 +75,11 @@ import { Octokit } from "octokit";
 import moleculeLibrary from "./moleculeLibrary.json";
 import { agentBridge } from "./bridgeClient.js";
 import { ERROR_CODES, ToolError } from "./protocol.js";
-import { BATCHABLE_TOOLS, TOOLS_BY_NAME } from "./tools.js";
+import {
+  BATCHABLE_TOOLS,
+  MAX_PROJECT_DESCRIPTION_LENGTH,
+  TOOLS_BY_NAME,
+} from "./tools.js";
 
 /** Whether a geometry id has been moved or rotated (see lazyTransform.ts). */
 const isTransformedId = (id) => !!id && !!parseTransformedId(id);
@@ -2555,11 +2559,17 @@ const handlers = {
         "This tab has no saved project to describe.",
       );
     }
-    const text = String(description).trim();
+    const text = String(description).replace(/\s+/g, " ").trim();
     if (!text) {
       throw new ToolError(
         ERROR_CODES.INVALID_PARAMS,
         "The description can't be empty.",
+      );
+    }
+    if (text.length > MAX_PROJECT_DESCRIPTION_LENGTH) {
+      throw new ToolError(
+        ERROR_CODES.INVALID_PARAMS,
+        `The description is ${text.length} characters; GitHub allows ${MAX_PROJECT_DESCRIPTION_LENGTH}. Keep it to a short summary and put the details in a Readme atom at the top level, which becomes the project's README.`,
       );
     }
     const before = node.description || "";

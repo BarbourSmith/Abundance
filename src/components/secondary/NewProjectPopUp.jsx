@@ -6,6 +6,7 @@ import CreatableSelect from "react-select/creatable";
 import topics from "../../js/maslowTopics.js";
 import { useProject } from "../../contexts/index.js";
 import { convertToGithubName } from "../../js/projectNameUtils.js";
+import { MAX_PROJECT_DESCRIPTION_LENGTH } from "../../agent/tools.js";
 
 // Helper function to validate project name
 const validateProjectName = (name) => {
@@ -297,6 +298,7 @@ const NewProjectPopUp = ({ setExportPopUp, authorizedUserOcto, exporting }) => {
             <label htmlFor="project-description">Project Description</label>
             <input
               placeholder="Project Description"
+              maxLength={MAX_PROJECT_DESCRIPTION_LENGTH}
               ref={projectDescriptionRef}
             />
             <label htmlFor="project-topics">Project Tags </label>

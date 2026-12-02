@@ -682,15 +682,15 @@ describe("project description", () => {
     await expectToolError(
       runTool(
         "set_project_description",
-        { description: "x".repeat(501) },
+        { description: "x".repeat(351) },
         EDIT,
       ),
       ERROR_CODES.INVALID_PARAMS,
-      /at most 500 characters/,
+      /351 characters; GitHub allows 350.*Readme atom/,
     );
     const result = await runTool(
       "set_project_description",
-      { description: "  A chair cut from plywood.  " },
+      { description: "  A chair cut\nfrom plywood.  " },
       EDIT,
     );
     expect(result).toEqual({
