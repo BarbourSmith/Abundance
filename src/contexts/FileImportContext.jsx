@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState } from "react";
 import GlobalVariables from "../js/globalvariables.js";
 import { useAuth } from "./AuthContext.jsx";
 import { useAppState } from "./AppStateContext.jsx";
-import { Octokit } from "octokit";
+import { Octokit } from "../js/githubClient.js";
 
 const FileImportContext = createContext();
 

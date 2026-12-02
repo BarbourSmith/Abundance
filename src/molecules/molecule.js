@@ -9,7 +9,7 @@ import {
   ReplaceConnectionCommand,
 } from "../js/undoCommands.js";
 
-import { Octokit } from "octokit";
+import { Octokit } from "../js/githubClient.js";
 import {
   AFFILIATE_DISCLOSURE,
   BOMEntry,
@@ -20,6 +20,10 @@ import {
 import { ObservableEntity, Status } from "../prototypes/observableEntity.js";
 import { saveAs } from "file-saver";
 import { extractBomList, walkAssembly } from "../worker/util";
+import {
+  MAX_SAVED_VALUE_LENGTH,
+  noteDroppedValue,
+} from "../js/savedValueLimit.js";
 
 /**
  * This class creates the Molecule atom.
@@ -378,15 +382,12 @@ export default class Molecule extends Atom {
 
     gcodeAtoms.forEach((atom) => {
       atom.setInputChanged = setInputChanged;
-      exportParams[`${atom.uniqueID}-gcode`] = {
-        type: "button",
-        label: `Download Gcode – ${atom.partName}`,
-        disabled: atom.status !== Status.READY,
-        onClick: () => {
-          atom.downloadGcode();
-        },
-        eyeIcon: () => this.previewHandler(atom),
-      };
+      Object.assign(
+        exportParams,
+        atom.createFileParams(atom.partName, {
+          eyeIcon: () => this.previewHandler(atom),
+        }),
+      );
     });
 
     return exportParams;
@@ -1316,7 +1317,6 @@ export default class Molecule extends Atom {
       const existingIoValues = thisAsObject.ioValues || [];
       const existingNames = new Set(existingIoValues.map((io) => io.name));
 
-      const MAX_VALUE_SIZE = 10000;
       const additionalIoValues = [];
 
       inputAtoms.forEach((inputAtom) => {
@@ -1338,10 +1338,11 @@ export default class Molecule extends Atom {
         }
 
         // Skip large strings
-        if (typeof value === "string" && value.length > MAX_VALUE_SIZE) {
-          console.warn(
-            `Skipping serialization of large string value (${value.length} chars) for Input atom: ${inputAtom.name}`,
-          );
+        if (
+          typeof value === "string" &&
+          value.length > MAX_SAVED_VALUE_LENGTH
+        ) {
+          noteDroppedValue(this.name, inputAtom.name, value.length);
           return;
         }
 

@@ -1,6 +1,6 @@
 import Atom from "../prototypes/atom.js";
 import GlobalVariables from "../js/globalvariables.js";
-import { Octokit } from "octokit";
+import { Octokit } from "../js/githubClient.js";
 import {
   DEFAULT_MODEL_UNITS,
   MODEL_UNITS,

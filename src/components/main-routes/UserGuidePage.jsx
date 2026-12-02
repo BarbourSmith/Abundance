@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
-import { Octokit } from "octokit";
+import { Octokit } from "../../js/githubClient.js";
 import { useAuth } from "../../contexts/index.js";
 import localReadme from "../../../README.md?raw";
 import RegisteredMark from "../secondary/RegisteredMark.jsx";

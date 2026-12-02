@@ -4,7 +4,6 @@ import ReplicadMesh from "../render/ReplicadMesh.jsx";
 import NonReplicadMesh from "../render/NonReplicadMesh.jsx";
 import ReferenceMeshes from "../render/ReferenceMeshes.jsx";
 
-import WireframeMesh from "../render/WireframeMesh.jsx";
 import GlobalVariables from "../../js/globalvariables.js";
 
 import ChangeMode from "../secondary/ChangeMode.jsx";
@@ -335,6 +334,7 @@ function runMode({ processing, setProcessing }) {
       />
       <RenderMenu
         {...{
+          runMode: true,
           activeAtom,
           gridParam,
           axesParam,
@@ -489,7 +489,6 @@ function runMode({ processing, setProcessing }) {
               <ThreeContext
                 {...{ cameraZoom, gridParam, axesParam, outdatedMesh }}
               >
-                {wireParam ? <WireframeMesh mesh={wireMesh} /> : null}
                 <NonReplicadMesh />
                 <ReferenceMeshes />
                 <ReplicadMesh

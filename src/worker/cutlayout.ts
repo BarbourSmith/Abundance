@@ -4,6 +4,7 @@ import type PlacementWrapper from "polygon-packer/src/placement-wrapper";
 import type { DisplayCallback } from "polygon-packer/src/types";
 import { Drawing, Face, Shape3D } from "replicad";
 import { RequestContext } from "./geometryProvider";
+import { sheetCenter, type CutLayoutSheetInfo } from "./cutLayoutSheets";
 import { reportCadProgress } from "./progress";
 import type { AbundanceLeaf, AbundanceObject } from "./util";
 import * as util from "./util";
@@ -337,7 +338,7 @@ function minWidthRotation(shape: Shape3D): number {
       if (better) best = m;
     }
   }
-  const deg = (((best!.deg % 360) + 360) % 360);
+  const deg = ((best!.deg % 360) + 360) % 360;
   return Math.abs(deg) < 1e-9 ? 0 : deg;
 }
 
@@ -822,24 +823,32 @@ async function applyLayout(
         transform.rotate,
         context,
       );
-      // Center the first sheet at origin, width along y axis, subsequent sheets offset in +y
-      // For first sheet (sheetNumber==0), offset by -width/2, -height/2 to center at (0,0)
-      // For others, offset by +sheetNumber * (layoutConfig.height + spacing) in y
-      const spacing = 10; // Spacing between sheets in mm, this is arbitrary and only for visual clarity in the UI, it doesn't affect the actual nesting layout.
-      const yOffset = sheetNumber * (layoutConfig.height + spacing);
+      // Placements are relative to the sheet's corner; move the part so its
+      // sheet sits where sheetCenter puts it (sheet 0 centred on the origin,
+      // later sheets above it in +y, only so they don't overlap on screen).
+      const center = sheetCenter(sheetNumber, layoutConfig.height);
       newGeom = await util.geometryProvider!.move(
         newGeom,
-        transform.translate.x - layoutConfig.width / 2,
-        transform.translate.y - layoutConfig.height / 2 + yOffset,
+        transform.translate.x - layoutConfig.width / 2 + center[0],
+        transform.translate.y - layoutConfig.height / 2 + center[1],
         0,
         context,
       );
 
+      // Record the sheet so the Gcode atom can make one file per sheet,
+      // each with its sheet's centre as the origin.
+      const cutLayoutSheet: CutLayoutSheetInfo = {
+        index: sheetNumber,
+        center,
+        width: layoutConfig.width,
+        height: layoutConfig.height,
+      };
       return {
         ...leaf,
         geometry: newGeom,
         referencePoint: undefined,
         tags: [...(leaf.tags || []), `sheet:${sheetNumber}`],
+        metadata: { ...leaf.metadata, cutLayoutSheet },
       };
     },
   );

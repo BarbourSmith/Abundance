@@ -44,6 +44,7 @@ export default function RenderMenu({
   collapsedOffset,
   setContentCollapsed,
   closeMenu,
+  runMode = false,
 }) {
   const {
     gridParam,
@@ -54,9 +55,6 @@ export default function RenderMenu({
     setAxes,
     setWire,
     setSolid,
-    backgroundUsdzFile,
-    showBackgroundModel,
-    setShowBackgroundModel,
     showTopLevelWireframe,
     setShowTopLevelWireframe,
     activeTags,
@@ -149,14 +147,18 @@ export default function RenderMenu({
         setAxes(value);
       },
     },
-    wire: {
-      value: wireParam,
-      label: "Output Context",
-      type: "boolean",
-      onChange: (value) => {
-        setWire(value);
+    // Run mode only ever shows the top-level output, so the context
+    // overlays would just draw a ghost copy of the same shape.
+    ...(!runMode && {
+      wire: {
+        value: wireParam,
+        label: "Output Context",
+        type: "boolean",
+        onChange: (value) => {
+          setWire(value);
+        },
       },
-    },
+    }),
     wireframe: {
       value: solidParam,
       label: "Wireframe",
@@ -165,25 +167,16 @@ export default function RenderMenu({
         setSolid(value);
       },
     },
-    backgroundModel: {
-      value: backgroundUsdzFile ? showBackgroundModel : false,
-      label: "Background Model",
-      type: "boolean",
-      disabled: !backgroundUsdzFile,
-      onChange: (value) => {
-        if (backgroundUsdzFile) {
-          setShowBackgroundModel(value);
-        }
+    ...(!runMode && {
+      topLevelContext: {
+        value: showTopLevelWireframe,
+        label: "Top Level Context",
+        type: "boolean",
+        onChange: (value) => {
+          setShowTopLevelWireframe(value);
+        },
       },
-    },
-    topLevelContext: {
-      value: showTopLevelWireframe,
-      label: "Top Level Context",
-      type: "boolean",
-      onChange: (value) => {
-        setShowTopLevelWireframe(value);
-      },
-    },
+    }),
     screenshot: {
       type: "button",
       label: "📸 Set New Project Thumbnail",
@@ -201,8 +194,6 @@ export default function RenderMenu({
     { controls, registerControl, removeControl },
   ] = useControls(renderSettings, [
     inputChanged,
-    backgroundUsdzFile,
-    showBackgroundModel,
     showTopLevelWireframe,
     availableTags,
     activeAtom,

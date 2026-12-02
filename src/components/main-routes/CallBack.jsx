@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { Octokit } from "octokit";
+import { Octokit } from "../../js/githubClient.js";
 import GlobalVariables from "../../js/globalvariables.js";
 import RegisteredMark from "../secondary/RegisteredMark.jsx";
 

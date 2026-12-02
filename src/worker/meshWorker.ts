@@ -66,19 +66,58 @@ void started.then(() => util.startHeapMonitor("meshWorker"));
 /**
  * LRU of deserialized shapes, keyed by project and geometry id.
  *
- * Display requests carry no operation id, so geometryProvider.get() reads
- * every leaf from IndexedDB and re-parses its BREP on every request. Clicking
- * back to something shown a moment ago paid that full cost again. Geometry ids
- * are content addressed, so a cached shape only goes stale when Recompute
- * Project rebuilds the stored shapes, which calls forgetProject. Otherwise
- * entries are only evicted to bound memory.
+ * Display requests carry no operation id, so GeometryProvider keeps nothing
+ * between them and each would read every leaf from IndexedDB and re-parse its
+ * BREP. Clicking back to something shown a moment ago paid that full cost
+ * again. Geometry ids are content addressed, so a cached shape only goes
+ * stale when Recompute Project rebuilds the stored shapes, which calls
+ * forgetProject. Otherwise entries are only evicted to bound memory.
+ *
+ * The bound is on the total length of the stored shapes the entries came
+ * from, a rough measure of their size in memory. A count of entries was too
+ * small for an assembly of many simple parts, which then reloaded some of
+ * its parts on every request, and too large for a few very detailed ones.
  *
  * workerpool runs one task at a time per worker, and eviction only happens
  * between tasks (see withShapeCache), so a shape is never deleted while a task
  * is still using it.
  */
-const SHAPE_CACHE_MAX_ENTRIES = 256;
-const shapeCache = new Map<string, ReplicadObject>();
+const SHAPE_CACHE_MAX_BYTES = 32 * 1024 * 1024;
+const shapeCache = new Map<string, { shape: ReplicadObject; bytes: number }>();
+let shapeCacheBytes = 0;
+
+const shapeCacheKey = (id: string, context: RequestContext) =>
+  `${context?.project ?? ""}|${id}`;
+
+/**
+ * Loads the shapes a task is about to use into the cache with one read of
+ * IndexedDB, instead of one read per shape as each is asked for. Ids that
+ * can't be loaded are skipped: getShapeCached reports them when it is asked
+ * for them.
+ */
+async function preloadShapes(
+  ids: string[],
+  context: RequestContext,
+): Promise<void> {
+  const missing = ids.filter(
+    (id) =>
+      typeof id === "string" &&
+      !isReferenceId(id) &&
+      !shapeCache.has(shapeCacheKey(id, context)),
+  );
+  if (missing.length === 0) return;
+  let loaded;
+  try {
+    loaded = await util.geometryProvider!.getMany(missing, context);
+  } catch (e) {
+    console.warn("Couldn't preload shapes; loading them one at a time", e);
+    return;
+  }
+  for (const [id, entry] of loaded) {
+    shapeCache.set(shapeCacheKey(id, context), entry);
+    shapeCacheBytes += entry.bytes;
+  }
+}
 
 /**
  * A leaf's shape. References (images, PDFs, models) have none and come back
@@ -91,31 +130,37 @@ async function getShapeCached(
   if (isReferenceId(id)) {
     return undefined as unknown as ReplicadObject;
   }
-  const key = `${context?.project ?? ""}|${id}`;
-  const hit = shapeCache.get(key);
+  const key = shapeCacheKey(id, context);
+  let hit = shapeCache.get(key);
+  if (!hit) {
+    await preloadShapes([id], context);
+    hit = shapeCache.get(key);
+  }
   if (hit) {
     // Refresh recency.
     shapeCache.delete(key);
     shapeCache.set(key, hit);
-    return hit;
+    return hit.shape;
   }
-  const shape = await util.geometryProvider!.get(id, context);
-  shapeCache.set(key, shape);
-  return shape;
+  // Not loadable in a batch (the empty shape, or a missing or broken one):
+  // get() returns it or throws the reason. Not cached.
+  return util.geometryProvider!.get(id, context);
 }
 
 function evictShape(key: string): void {
-  const shape = shapeCache.get(key);
+  const entry = shapeCache.get(key);
+  if (!entry) return;
   shapeCache.delete(key);
+  shapeCacheBytes -= entry.bytes;
   try {
-    (shape as { delete?: () => void } | undefined)?.delete?.();
+    (entry.shape as { delete?: () => void } | undefined)?.delete?.();
   } catch {
     // Already freed; nothing to do.
   }
 }
 
 function trimShapeCache(): void {
-  while (shapeCache.size > SHAPE_CACHE_MAX_ENTRIES) {
+  while (shapeCacheBytes > SHAPE_CACHE_MAX_BYTES && shapeCache.size > 0) {
     evictShape(shapeCache.keys().next().value as string);
   }
 }
@@ -402,6 +447,10 @@ async function generateDisplayMesh(
     if (flattened.length === 0) {
       return { id: id, mesh: await generateDefaultMesh() };
     }
+    await preloadShapes(
+      flattened.map((part) => part.geometry),
+      context,
+    );
 
     const meshArray: {
       sourceId: string;
@@ -599,6 +648,10 @@ async function generatePerFaceMeshes(
   const flattened = util.flattenAssembly(id).filter((part) => {
     return part.geometry !== util.geometryProvider?.EMPTY_SHAPE_SENTINEL;
   });
+  await preloadShapes(
+    flattened.map((part) => part.geometry),
+    context,
+  );
   for (let leafIndex = 0; leafIndex < flattened.length; leafIndex++) {
     const displayObject = flattened[leafIndex];
     const shape = await getShapeCached(displayObject.geometry, context);
@@ -645,6 +698,10 @@ async function generatePerEdgeMeshes(
   const flattened = util.flattenAssembly(id).filter((part) => {
     return part.geometry !== util.geometryProvider?.EMPTY_SHAPE_SENTINEL;
   });
+  await preloadShapes(
+    flattened.map((part) => part.geometry),
+    context,
+  );
   for (let leafIndex = 0; leafIndex < flattened.length; leafIndex++) {
     const displayObject = flattened[leafIndex];
     const shape = await getShapeCached(displayObject.geometry, context);
@@ -710,6 +767,10 @@ async function generatePerVertexPoints(
   const flattened = util.flattenAssembly(id).filter((part) => {
     return part.geometry !== util.geometryProvider?.EMPTY_SHAPE_SENTINEL;
   });
+  await preloadShapes(
+    flattened.map((part) => part.geometry),
+    context,
+  );
   for (let leafIndex = 0; leafIndex < flattened.length; leafIndex++) {
     const shape = await getShapeCached(flattened[leafIndex].geometry, context);
     if (

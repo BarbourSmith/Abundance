@@ -44,15 +44,20 @@ export function AgentIcon({ size = 20, color = "#c4a3d5" }) {
 
 /**
  * Square button that opens the Connect an AI agent dialog. Each mode places it
- * next to its own buttons with `style` (position, top, right, ...).
+ * next to its own buttons with `style` (position, top, right, ...). While the
+ * bridge is on, it also shows the connection status: a colored dot on the
+ * button, with details on hover or focus.
  */
 export function AgentButton({ size = 40, style }) {
-  const label = "Connect an AI agent";
-  return (
+  const state = useAgentBridgeState();
+  const enabled = state.settings.enabled;
+
+  const label = enabled ? statusText(state) : "Connect an AI agent";
+  const button = (
     <button
       id="Agent-button"
       style={{
-        position: "fixed",
+        position: enabled ? "relative" : "fixed",
         background: "var(--abundance-color-background)",
         border: "1px solid var(--panel-border)",
         boxShadow: "0 4px 16px rgba(20,24,31,0.16)",
@@ -70,14 +75,28 @@ export function AgentButton({ size = 40, style }) {
         fontFamily: "JetBrains Mono, monospace",
         outline: "none",
         zIndex: 2,
-        ...style,
+        ...(enabled ? {} : style),
       }}
       onClick={openAgentDialog}
-      title={label}
+      title={enabled ? undefined : label}
       aria-label={label}
     >
       <AgentIcon />
+      {enabled && <AgentStatusDot state={state} className="agent-button-dot" />}
     </button>
+  );
+
+  if (!enabled) return button;
+  return (
+    <div
+      className="agent-button-status"
+      role="status"
+      aria-live="polite"
+      style={{ position: "fixed", zIndex: 2, ...style }}
+    >
+      <AgentChipDetails state={state} className="agent-button-details" />
+      {button}
+    </div>
   );
 }
 
@@ -108,10 +127,9 @@ function statusText(state) {
  * Mounted once in the app shell. Starts the bridge client, relays agent
  * selection requests into React state, opens Developer Settings with
  * Ctrl/Cmd+Shift+D on every page, shows the Connect an AI agent dialog (from
- * menus or an #agent link), and shows the status chip.
+ * menus or an #agent link). The connection status shows on the AgentButton.
  */
 export function AgentBridgeHost() {
-  const state = useAgentBridgeState();
   const { setActiveAtom } = useAppState();
   const { openDevSettings } = useDevSettings();
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -173,12 +191,9 @@ export function AgentBridgeHost() {
     return () => window.removeEventListener("keydown", onKey);
   }, [openDevSettings]);
 
-  return (
-    <>
-      {dialogOpen && <AgentBridgeDialog onClose={() => setDialogOpen(false)} />}
-      {state.settings.enabled && <AgentBridgeChip state={state} />}
-    </>
-  );
+  return dialogOpen ? (
+    <AgentBridgeDialog onClose={() => setDialogOpen(false)} />
+  ) : null;
 }
 
 /** Standalone dialog for pairing, reachable without developer shortcuts. */
@@ -227,7 +242,21 @@ function AgentBridgeDialog({ onClose }) {
   );
 }
 
-function AgentBridgeChip({ state }) {
+/** Status dot: gray off, blue connecting, green connected, red error. */
+function AgentStatusDot({ state, className = "" }) {
+  const activity = state.activity;
+  const busy = activity && activity.ok === null;
+  return (
+    <span
+      className={`agent-chip-dot ${className}`.trim()}
+      data-status={state.status}
+      data-busy={busy ? "true" : "false"}
+    />
+  );
+}
+
+/** Status text, the running tool, and Retry/Disconnect buttons. */
+function AgentChipDetails({ state, className = "" }) {
   const [now, setNow] = useState(Date.now());
   const activity = state.activity;
   const busy = activity && activity.ok === null;
@@ -242,49 +271,34 @@ function AgentBridgeChip({ state }) {
   const connected = state.status === "connected";
 
   return (
-    // Collapsed to a colored dot; hovering or focusing it shows the rest.
-    <div
-      className="agent-chip"
-      role="status"
-      aria-live="polite"
-      aria-label={statusText(state)}
-      tabIndex={0}
-      title={statusText(state)}
-    >
-      <span
-        className="agent-chip-dot"
-        data-status={state.status}
-        data-busy={busy ? "true" : "false"}
-      />
-      <span className="agent-chip-details">
-        <span className="agent-chip-label" title={statusText(state)}>
-          {statusText(state)}
-        </span>
-        {connected && (busy || recent) && (
-          <span className="agent-chip-activity">{activity.tool}</span>
-        )}
-        {state.status === "error" &&
-          (state.errorKind === "no-token" ? (
-            <button className="agent-chip-button" onClick={openAgentDialog}>
-              Set up
-            </button>
-          ) : (
-            <button
-              className="agent-chip-button"
-              onClick={() => agentBridge.retry()}
-            >
-              Retry
-            </button>
-          ))}
-        <button
-          className="agent-chip-button"
-          onClick={() => agentBridge.updateSettings({ enabled: false })}
-          title="Disconnect and turn the AI agent bridge off"
-        >
-          Disconnect
-        </button>
+    <span className={`agent-chip-details ${className}`.trim()}>
+      <span className="agent-chip-label" title={statusText(state)}>
+        {statusText(state)}
       </span>
-    </div>
+      {connected && (busy || recent) && (
+        <span className="agent-chip-activity">{activity.tool}</span>
+      )}
+      {state.status === "error" &&
+        (state.errorKind === "no-token" ? (
+          <button className="agent-chip-button" onClick={openAgentDialog}>
+            Set up
+          </button>
+        ) : (
+          <button
+            className="agent-chip-button"
+            onClick={() => agentBridge.retry()}
+          >
+            Retry
+          </button>
+        ))}
+      <button
+        className="agent-chip-button"
+        onClick={() => agentBridge.updateSettings({ enabled: false })}
+        title="Disconnect and turn the AI agent bridge off"
+      >
+        Disconnect
+      </button>
+    </span>
   );
 }
 

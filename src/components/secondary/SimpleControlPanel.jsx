@@ -30,6 +30,7 @@ import React, {
 import { useControls } from "../../hooks/useControls";
 import ReactMarkdown from "react-markdown";
 import TrashCanIcon from "../icons/TrashCanIcon";
+import FileRow from "./FileRow.jsx";
 import { jogValue, restoreCaret } from "../../utils/caretJog";
 import { max } from "mathjs";
 
@@ -159,10 +160,19 @@ const headerStyle = {
   height: 24,
 };
 
+// Height of the strip at the bottom of the panel that holds the resize handle.
+// The control list always ends above it, so the handle never covers a control
+// (it used to sit over the list and swallow clicks on the last row's right-hand
+// buttons, such as a Gcode file's Send button).
+const RESIZE_HANDLE_STRIP = 24;
+
 const getControlListStyle = (maxHeight) => ({
   padding: "12px",
   background: "var(--panel-background)",
-  maxHeight: `${maxHeight - 50}px`,
+  // Count the padding in the max height, so the list ends where expected.
+  boxSizing: "border-box",
+  // 39px header, 3px slack, then the resize handle's strip.
+  maxHeight: `${maxHeight - 42 - RESIZE_HANDLE_STRIP}px`,
   overflowY: "auto",
 });
 
@@ -480,11 +490,9 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
     ) {
       // Use scrollHeight to get content height
       const contentHeight = contentRef.current.scrollHeight;
-      // Add header/footer heights (header: 38px, footer: ~2px, padding: 24px)
-      const headerHeight = 38;
-      const footerHeight = 2;
-      const padding = 24;
-      let total = contentHeight + headerHeight + footerHeight + padding;
+      // Add the header (39px), 3px slack and the resize handle's strip, the
+      // same allowance getControlListStyle takes off the list's max height.
+      let total = contentHeight + 42 + RESIZE_HANDLE_STRIP;
       // Clamp to maxHeight
       total = Math.min(total, maxHeight);
       setPanelSize((prev) => ({ ...prev, height: total }));
@@ -947,12 +955,14 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                         <hr
                           style={{
                             border: 0,
-                            borderTop: "1px solid var(--panel-separator)",
+                            borderTop: `1px solid ${
+                              config.color || "var(--panel-separator)"
+                            }`,
                             margin: 0,
                             width: "100%",
                           }}
                         />
-                        <div style={{ height: config.height || 12 }} />
+                        <div style={{ height: config.height ?? 12 }} />
                       </div>
                     );
                   case "point":
@@ -2092,7 +2102,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                                 // Only one part can be previewed at a time, so
                                 // selecting an eye clears any other selected eye.
                                 setActiveEye((prev) =>
-                                  prev[key] ? {} : { [key]: true }
+                                  prev[key] ? {} : { [key]: true },
                                 );
                                 if (typeof config.eyeIcon === "function") {
                                   config.eyeIcon(key);
@@ -2104,6 +2114,27 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                             </button>
                           )}
                         </div>
+                      </div>
+                    );
+                  case "fileRow":
+                    return (
+                      <div key={key} style={labelStyle}>
+                        <FileRow
+                          config={{
+                            ...config,
+                            disabled: isDisabled,
+                            eyeActive: Boolean(activeEye[key]),
+                            onEye: () => {
+                              // Only one part can be previewed at a time.
+                              setActiveEye((prev) =>
+                                prev[key] ? {} : { [key]: true },
+                              );
+                              if (typeof config.eyeIcon === "function") {
+                                config.eyeIcon(key);
+                              }
+                            },
+                          }}
+                        />
                       </div>
                     );
                   case "buttongroup":
@@ -2591,7 +2622,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
           )}
         </>
       )}
-      {/* Resize handle: bottom-right corner */}
+      {/* Resize handle: bottom-right corner, inside the strip below the list */}
       {!collapsed && (
         <div
           style={{
@@ -2599,7 +2630,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
             right: 0,
             bottom: 0,
             width: 44,
-            height: 44,
+            height: RESIZE_HANDLE_STRIP,
             cursor: "nwse-resize",
             zIndex: 20,
             background: "transparent",

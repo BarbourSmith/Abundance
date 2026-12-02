@@ -162,6 +162,42 @@ export async function getShape(
 }
 
 /**
+ * Reads several records in one transaction, which is far quicker than a
+ * getShape call for each: every getShape opens the database again. Keys with
+ * nothing stored are left out of the result.
+ */
+export async function getShapes(
+  projectId: string,
+  shapeKeys: string[],
+): Promise<Map<string, StoredGeometryRecord>> {
+  const found = new Map<string, StoredGeometryRecord>();
+  if (shapeKeys.length === 0) return found;
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readonly");
+    const store = tx.objectStore(STORE_NAME);
+    for (const shapeKey of shapeKeys) {
+      const req = store.get([projectId, shapeKey]);
+      req.onsuccess = () => {
+        if (req.result !== undefined) found.set(shapeKey, req.result);
+      };
+    }
+    tx.oncomplete = () => {
+      db.close();
+      resolve(found);
+    };
+    tx.onerror = () => {
+      db.close();
+      reject(tx.error);
+    };
+    tx.onabort = () => {
+      db.close();
+      reject(tx.error);
+    };
+  });
+}
+
+/**
  * Deletes a single shape from the IndexedDB cache for a given project and shapeKey.
  * @param projectId - The project ID
  * @param shapeKey - The shape key (ID)
