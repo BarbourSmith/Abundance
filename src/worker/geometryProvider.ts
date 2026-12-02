@@ -11,6 +11,7 @@ import {
 } from "./util";
 import {
   getShape,
+  getShapes,
   putShape,
   deleteProjectCache,
   shapeExists,
@@ -472,26 +473,87 @@ class GeometryProvider {
         )}`,
       );
     }
-    let result = undefined;
-    try {
-      result = replicad.deserializeDrawing(shape.serialized);
-      this.cacheMiss("deserialize");
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    } catch (e) {
-      // Not a Drawing, try Shape3D
-      try {
-        result = replicad.deserializeShape(shape.serialized) as ReplicadObject;
-        this.cacheMiss("deserialize");
-      } catch (e2) {
-        throw new Error("Failed to deserialize geometry: " + e2);
-      }
-    }
+    const result = this.deserialize(shape.serialized);
 
     if (context.operationId) {
       // stash in warm cache to avoid repeated deserialization
       this.putInWarmCache(id, context.operationId, result);
     }
     return Promise.resolve(result);
+  }
+
+  /** Parses a stored shape, which is either a sketch or a 3D shape. */
+  private deserialize(serialized: string): ReplicadObject {
+    try {
+      const result = replicad.deserializeDrawing(serialized);
+      this.cacheMiss("deserialize");
+      return result;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    } catch (e) {
+      // Not a Drawing, try Shape3D
+      try {
+        const result = replicad.deserializeShape(serialized) as ReplicadObject;
+        this.cacheMiss("deserialize");
+        return result;
+      } catch (e2) {
+        throw new Error("Failed to deserialize geometry: " + e2);
+      }
+    }
+  }
+
+  /**
+   * Loads many shapes at once, for callers outside an operation such as the
+   * mesh worker. All the stored shapes are read in one transaction, and
+   * moved or rotated copies of one stored shape share a single parse of it
+   * (and, being OpenCascade locations of it, its geometry).
+   *
+   * The result maps each id that loaded to its shape and `bytes`, the length
+   * of the stored shape it came from, as a rough measure of its size. Ids
+   * that are missing or can't be loaded are left out; get() on one of those
+   * gives the reason. The caller owns the shapes.
+   */
+  async getMany(
+    ids: string[],
+    context: RequestContext,
+  ): Promise<Map<string, { shape: ReplicadObject; bytes: number }>> {
+    const loaded = new Map<string, { shape: ReplicadObject; bytes: number }>();
+    // Stored id -> the requested ids built from it
+    const uses = new Map<string, { id: string; transform?: RigidTransform }[]>();
+    for (const id of new Set(ids)) {
+      if (id === this.EMPTY_SHAPE_SENTINEL || isReferenceId(id)) continue;
+      const transformed = parseTransformedId(id);
+      const base = transformed ? transformed.base : id;
+      if (!uses.has(base)) uses.set(base, []);
+      uses.get(base)!.push({ id, transform: transformed?.transform });
+    }
+    const records = await getShapes(context.project, [...uses.keys()]);
+    for (const [baseId, baseUses] of uses) {
+      const serialized = records.get(baseId)?.serialized;
+      if (typeof serialized !== "string") continue;
+      let base: ReplicadObject;
+      try {
+        base = this.deserialize(serialized);
+      } catch {
+        continue;
+      }
+      const bytes = serialized.length;
+      let baseReturned = false;
+      for (const { id, transform } of baseUses) {
+        try {
+          const shape = transform ? this.applyTransform(base, transform) : base;
+          if (shape === base) baseReturned = true;
+          loaded.set(id, { shape, bytes });
+        } catch {
+          // Left out; get() reports why
+        }
+      }
+      // A 3D copy keeps the geometry alive by itself, so a base nobody asked
+      // for is released. A sketch's copies may share its curves, so it stays.
+      if (!baseReturned && !(base instanceof replicad.Drawing)) {
+        (base as { delete?: () => void }).delete?.();
+      }
+    }
+    return loaded;
   }
 
   /**
