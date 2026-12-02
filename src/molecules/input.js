@@ -2,7 +2,7 @@ import Atom from "../prototypes/atom";
 import GlobalVariables from "../js/globalvariables.js";
 import { Status } from "../prototypes/observableEntity.js";
 import { ValueChangeCommand } from "../js/undoCommands.js";
-import { Octokit } from "octokit";
+import { Octokit } from "../js/githubClient.js";
 import { hashAssembly } from "../worker/util.ts";
 import { unitAbbreviation } from "../js/units.js";
 

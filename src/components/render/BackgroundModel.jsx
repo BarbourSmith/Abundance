@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader";
-import { Octokit } from "octokit";
+import { Octokit } from "../../js/githubClient.js";
 import GlobalVariables from "../../js/globalvariables.js";
 
 /**
