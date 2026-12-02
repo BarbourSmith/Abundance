@@ -9,7 +9,7 @@ import {
   ReplaceConnectionCommand,
 } from "../js/undoCommands.js";
 
-import { Octokit } from "octokit";
+import { Octokit } from "../js/githubClient.js";
 import {
   AFFILIATE_DISCLOSURE,
   BOMEntry,

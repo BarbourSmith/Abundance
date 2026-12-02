@@ -1,6 +1,6 @@
 import Molecule from "../molecules/molecule";
 import GlobalVariables from "../js/globalvariables.js";
-import { Octokit } from "octokit";
+import { Octokit } from "../js/githubClient.js";
 
 import { Status } from "../prototypes/observableEntity.js";
 import { formatOrdinalDate } from "../js/projectNameUtils.js";
