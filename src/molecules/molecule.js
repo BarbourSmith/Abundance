@@ -382,16 +382,12 @@ export default class Molecule extends Atom {
 
     gcodeAtoms.forEach((atom) => {
       atom.setInputChanged = setInputChanged;
-      exportParams[`${atom.uniqueID}-gcode`] = {
-        type: "button",
-        label: `Download Gcode – ${atom.partName}`,
-        disabled: atom.status !== Status.READY,
-        onClick: () => {
-          atom.downloadGcode();
-        },
-        eyeIcon: () => this.previewHandler(atom),
-      };
-      Object.assign(exportParams, atom.createSendToMaslowParams(atom.partName));
+      Object.assign(
+        exportParams,
+        atom.createFileParams(atom.partName, {
+          eyeIcon: () => this.previewHandler(atom),
+        }),
+      );
     });
 
     return exportParams;

@@ -104,13 +104,57 @@ export function saveMachineAddress(input, storage = globalThis.localStorage) {
  *   "bad-address", "popup-blocked", "timeout", "closed", "cancelled".
  */
 export function sendToMaslow({ address, name, gcode, onStatus, env = {} }) {
+  const { result, cancel } = sendFilesToMaslow({
+    address,
+    files: [{ name, gcode }],
+    onStatus: onStatus && (({ stage }) => onStatus({ stage })),
+    env,
+  });
+  return {
+    result: result.then((outcome) =>
+      outcome.ok
+        ? outcome.sent[0]
+        : { ok: false, reason: outcome.reason, detail: outcome.detail },
+    ),
+    cancel,
+  };
+}
+
+/**
+ * Open the machine's UI once and send it several G-code files, one after another. The UI takes
+ * each file as its own message with its own reply (jobreceiver.js), so they share one tab and one
+ * handshake. Sending stops at the first file the machine doesn't take.
+ *
+ * Call this directly from a click handler, as with sendToMaslow.
+ *
+ * @param {object} options
+ * @param {string} options.address - The machine address
+ * @param {Array<{name: string, gcode: string|Blob}>} options.files - The files, in sending order
+ * @param {(status: {stage: string, name?: string, index?: number, count: number}) => void}
+ *   [options.onStatus] - Called with "opening", "waiting", then "sending" once per file, with that
+ *   file's name and its index (from 0) of count
+ * @param {object} [options.env] - For tests, as for sendToMaslow
+ * @returns {{result: Promise<object>, cancel: () => void}} result never rejects. It resolves with
+ *   {ok, sent, reason?, detail?, name?}: sent lists {ok: true, name, path} for each file the
+ *   machine took, in order. When ok is false, reason and detail say why (as for sendToMaslow) and
+ *   name is the file that failed, if it got that far.
+ */
+export function sendFilesToMaslow({ address, files, onStatus, env = {} }) {
   const win = env.window ?? globalThis.window;
   const startInterval = env.setInterval ?? globalThis.setInterval;
   const stopInterval = env.clearInterval ?? globalThis.clearInterval;
   const startTimeout = env.setTimeout ?? globalThis.setTimeout;
   const stopTimeout = env.clearTimeout ?? globalThis.clearTimeout;
-  const status = (stage) => onStatus?.({ stage });
-  const failure = (reason, detail) => ({ ok: false, reason, detail });
+  const count = files.length;
+  const status = (stage, extra = {}) => onStatus?.({ stage, count, ...extra });
+  const sent = [];
+  const failure = (reason, detail, name) => ({
+    ok: false,
+    sent,
+    reason,
+    detail,
+    ...(name ? { name } : {}),
+  });
   const done = (value) => ({ result: Promise.resolve(value), cancel() {} });
 
   const target = normalizeMachineAddress(address);
@@ -130,8 +174,10 @@ export function sendToMaslow({ address, name, gcode, onStatus, env = {} }) {
     );
   }
 
-  const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  let sent = false;
+  const batch = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  // The file being sent (an index into files), or -1 before the UI is ready
+  let current = -1;
+  let id;
   let finish;
   let interval;
   let timeout;
@@ -144,17 +190,37 @@ export function sendToMaslow({ address, name, gcode, onStatus, env = {} }) {
     }
   };
 
+  const sendFile = (index) => {
+    current = index;
+    const file = files[index];
+    // The first file keeps the plain id older senders used
+    id = index === 0 ? batch : `${batch}-${index}`;
+    status("sending", { name: file.name, index });
+    stopTimeout(timeout);
+    timeout = startTimeout(() => {
+      finish(
+        failure(
+          "timeout",
+          "The Maslow did not confirm the file. Check the machine's file list before sending again.",
+          file.name,
+        ),
+      );
+    }, RESULT_TIMEOUT_MS);
+    post({ type: "maslow:gcode", id, name: file.name, gcode: file.gcode });
+  };
+
   const tick = () => {
     if (machine.closed) {
       finish(
         failure(
           "closed",
-          sent
+          current >= 0
             ? "The Maslow tab was closed before it confirmed the file. Check the machine's file list."
             : "The Maslow tab was closed before the file was sent.",
+          files[current]?.name,
         ),
       );
-    } else if (!sent) {
+    } else if (current < 0) {
       post({ type: "maslow:hello" });
     }
   };
@@ -167,28 +233,30 @@ export function sendToMaslow({ address, name, gcode, onStatus, env = {} }) {
     if (!data || typeof data !== "object") {
       return;
     }
-    if (data.type === "maslow:ready" && !sent) {
-      sent = true;
-      status("sending");
-      stopTimeout(timeout);
-      timeout = startTimeout(() => {
+    if (data.type === "maslow:ready" && current < 0) {
+      sendFile(0);
+    } else if (
+      data.type === "maslow:result" &&
+      current >= 0 &&
+      data.id === id
+    ) {
+      const file = files[current];
+      if (!data.ok) {
         finish(
           failure(
-            "timeout",
-            "The Maslow did not confirm the file. Check the machine's file list before sending again.",
+            data.reason ?? "failed",
+            data.detail || "The Maslow could not take the file.",
+            file.name,
           ),
         );
-      }, RESULT_TIMEOUT_MS);
-      post({ type: "maslow:gcode", id, name, gcode });
-    } else if (data.type === "maslow:result" && sent && data.id === id) {
-      finish(
-        data.ok
-          ? { ok: true, name: data.name ?? name, path: data.path }
-          : failure(
-              data.reason ?? "failed",
-              data.detail || "The Maslow could not take the file.",
-            ),
-      );
+        return;
+      }
+      sent.push({ ok: true, name: data.name ?? file.name, path: data.path });
+      if (current + 1 < count) {
+        sendFile(current + 1);
+      } else {
+        finish({ ok: true, sent });
+      }
     }
   };
 

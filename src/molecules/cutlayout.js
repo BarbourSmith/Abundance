@@ -4,6 +4,7 @@ import GlobalVariables from "../js/globalvariables.js";
 import { proxy } from "comlink";
 import { Status } from "../prototypes/observableEntity.js";
 import * as THREE from "three";
+import { sheetCenter } from "../worker/cutLayoutSheets";
 
 /**
  * Rearrange all input geometries to fit on a sheet of material. Parts are packed
@@ -300,10 +301,9 @@ export default class CutLayout extends Atom {
     }
 
     const geometryArray = [];
-    const spacing = 10; // Spacing between sheets, this is arbitrary and only for visual clarity in the UI but it is also declared inside the worker for the actual layout so it should be consistent with that spacing.
     for (let i = 0; i < sheetCount; i++) {
-      // Center first sheet at (0,0), others spaced in +y direction
-      const yOffset = i * (sheetHeight + spacing); // 10 units spacing, adjust as needed
+      // Drawn where the worker puts each sheet's parts (sheetCenter).
+      const yOffset = sheetCenter(i, sheetHeight)[1];
       const sheetShape = new THREE.Shape()
         .moveTo(-sheetWidth / 2, -sheetHeight / 2 + yOffset)
         .lineTo(-sheetWidth / 2, sheetHeight / 2 + yOffset)
@@ -629,7 +629,8 @@ export default class CutLayout extends Atom {
 
     let prepareLabel = (sheet, index, totalsheets) => {
       if (totalsheets > 1) {
-        return "sheet " + sheet + " p" + index;
+        // Counting from 1, like the Gcode atom's per-sheet files.
+        return "sheet " + (sheet + 1) + " p" + index;
       } else {
         return " " + index;
       }

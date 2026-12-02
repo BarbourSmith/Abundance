@@ -1,5 +1,6 @@
 import Atom from "../prototypes/atom.js";
 import { isReferenceLeaf } from "../worker/references";
+import { groupPartsBySheet } from "../worker/cutLayoutSheets";
 import GlobalVariables from "../js/globalvariables.js";
 
 import { saveAs } from "file-saver";
@@ -11,6 +12,7 @@ import {
   getMachineAddress,
   saveMachineAddress,
   sendToMaslow,
+  sendFilesToMaslow,
 } from "../js/maslowSender.js";
 
 /**
@@ -55,7 +57,7 @@ export default class Gcode extends Atom {
      * @type {string}
      */
     this.description =
-      "Generates Maslow gcode from the input geometry. For single parts, generates one gcode file. For assemblies, extracts individual parts, sorts them based on the selected direction (Left, Right, Top, or Bottom) using bounding boxes, generates gcode for each part sequentially, and concatenates the results into one file.";
+      "Generates Maslow gcode from the input geometry. For single parts, generates one gcode file. For assemblies, extracts individual parts, sorts them based on the selected direction (Left, Right, Top, or Bottom) using bounding boxes, generates gcode for each part sequentially, and concatenates the results into one file. When a Cut Layout put the parts on several sheets, makes one file per sheet, each with its own sheet's centre as the origin.";
 
     this.blob = null;
     /**
@@ -63,6 +65,15 @@ export default class Gcode extends Atom {
      * @type {string}
      */
     this.gcodeString = "";
+
+    /**
+     * The generated files, one per Cut Layout sheet (just one when the input
+     * isn't spread over several sheets): {sheet, sheetCount, center, gcode,
+     * partsGcode}. sheet counts from 1; center is the sheet's centre in
+     * design coordinates. gcodeString is the first file's gcode.
+     * @type {Array<object>}
+     */
+    this.gcodeFiles = [];
 
     /**
      * Whether gcode has been generated
@@ -192,14 +203,17 @@ export default class Gcode extends Atom {
       // Check if the input is an assembly
       const isAssembly = await this._checkIfAssembly(inputGeometry);
 
+      // One file per Cut Layout sheet; input without a layout is one sheet.
+      const parts = isAssembly
+        ? await this._extractPartsFromAssembly(inputGeometry)
+        : [inputGeometry];
+      const sheets = await this._partsBySheet(parts);
       if (isAssembly) {
-        // For assemblies, extract parts and generate G-code sequentially
-        const parts = await this._extractPartsFromAssembly(inputGeometry);
-        const sortedParts = await this._sortParts(parts);
-        const resultWire = await this._generateSequentialGcode(sortedParts);
-      } else {
-        const resultWire = await this._generateSequentialGcode([inputGeometry]);
+        for (const sheet of sheets) {
+          sheet.parts = await this._sortParts(sheet.parts);
+        }
       }
+      await this._generateSheetsGcode(sheets);
     } catch (err) {
       console.error(
         "Error generating G-code in " + this.getAtomPath() + ":",
@@ -465,18 +479,94 @@ export default class Gcode extends Atom {
    * @param {Array} sortedPartIDs - Array of part IDs sorted left to right
    */
   async _generateSequentialGcode(sortedPartIDs) {
-    this.setProcessing();
-    const allGcode = [];
-    this.progress = 0.0;
+    return this._generateSheetsGcode([
+      { index: 0, center: [0, 0], parts: sortedPartIDs },
+    ]);
+  }
 
+  /**
+   * Split parts by the Cut Layout sheet they were laid out on, and move each
+   * sheet's parts so that sheet's centre is the origin, as sheet 1's already
+   * is. Parts that didn't come from a Cut Layout all go on one sheet, unmoved.
+   * @param {Array} parts - Parts (leaves) to cut
+   * @returns {Promise<Array<{index: number, center: number[], parts: Array}>>}
+   *   Sheets in order, each with its parts
+   */
+  async _partsBySheet(parts) {
+    const sheets = groupPartsBySheet(parts);
+    for (const sheet of sheets) {
+      const [cx, cy] = sheet.center;
+      if (cx !== 0 || cy !== 0) {
+        sheet.parts = await Promise.all(
+          sheet.parts.map((part) =>
+            GlobalVariables.cad.move(part, -cx, -cy, 0, this.getContext()),
+          ),
+        );
+      }
+    }
+    return sheets;
+  }
+
+  /**
+   * Generate one G-code file per sheet, each from its parts in cutting order.
+   * @param {Array<{index: number, center: number[], parts: Array}>} sheets
+   *   From _partsBySheet, with each sheet's parts sorted
+   */
+  async _generateSheetsGcode(sheets) {
+    this.setProcessing();
+    this.progress = 0.0;
+    const totalParts = sheets.reduce((n, sheet) => n + sheet.parts.length, 0);
+    let partsDone = 0;
+    const generated = [];
+    for (const sheet of sheets) {
+      const partsGcode = await this._generatePartsGcode(sheet.parts, () => {
+        partsDone++;
+        this.progress = partsDone / totalParts;
+      });
+      if (partsGcode.length > 0) {
+        generated.push({ sheet, partsGcode });
+      }
+    }
+
+    if (generated.length === 0) {
+      throw new Error("G-code generation failed for all parts.");
+    }
+    const sheetCount = sheets.length;
+    this.gcodeFiles = generated.map(({ sheet, partsGcode }) => ({
+      sheet: sheet.index + 1,
+      sheetCount,
+      center: sheet.center,
+      gcode: this._concatenateGcode(
+        partsGcode,
+        sheetCount > 1 ? sheet.index + 1 : undefined,
+      ),
+      partsGcode,
+    }));
+    this.gcodeGenerated = true;
+    this.parseGcodeString(this.gcodeFiles).then(() => {
+      const geometryValue = this.findIOValue("geometry");
+      this.setReady(geometryValue);
+    });
+    // The first sheet's file, for callers that expect a single file.
+    this.gcodeString = this.gcodeFiles[0].gcode;
+    this.progress = 1.0;
+    this.setInputChanged?.();
+
+    return this.gcodeString ?? null;
+  }
+
+  /**
+   * Generate G-code for each part in turn. A part that fails is skipped.
+   * @param {Array} sortedPartIDs - Parts in cutting order
+   * @param {Function} onPartDone - Called after each part
+   * @returns {Promise<string[]>} One G-code string per part that worked
+   */
+  async _generatePartsGcode(sortedPartIDs, onPartDone = () => {}) {
+    const allGcode = [];
     for (let i = 0; i < sortedPartIDs.length; i++) {
       const partID = sortedPartIDs[i];
-      const partProgress = i / sortedPartIDs.length;
 
       try {
-        // Update progress
-        this.progress = partProgress;
-
         /*Because kirimoto defaults to MM units and we want to support both MM and IN, we will scale the geometry before exporting to STL for kirimoto. This is a temporary solution until we can pass units directly to kirimoto.*/
         const scaledMesh = await GlobalVariables.cad.scale(
           partID,
@@ -531,63 +621,59 @@ export default class Gcode extends Atom {
       } catch (err) {
         console.error(`Error generating G-code for part ${i + 1}:`, err);
         // Continue with next part
+      } finally {
+        onPartDone();
       }
     }
-
-    if (allGcode.length === 0) {
-      throw new Error("G-code generation failed for all parts.");
-    }
-    this.gcodeGenerated = true;
-    this.parseGcodeString(allGcode).then(() => {
-      const geometryValue = this.findIOValue("geometry");
-      this.setReady(geometryValue);
-    });
-    // Set the final result as ready for visualization to pass to loader - this is an array of G-code strings, one per part, which the loader can handle
-    // Concatenate all G-code for download
-    this.gcodeString = this._concatenateGcode(allGcode);
-    this.progress = 1.0;
-    this.setInputChanged?.();
-
-    return this.gcodeString ?? null;
+    return allGcode;
   }
 
   /**
    * Dispose of G-code geometries and materials to prevent GPU memory leaks
    */
   disposeGcodeGeometry() {
-    if (
-      this.nonReplicadGeom?.geometry &&
-      Array.isArray(this.nonReplicadGeom.geometry)
-    ) {
-      this.nonReplicadGeom.geometry.forEach((group) => {
-        if (group && typeof group === "object" && group.children) {
-          // Recursively dispose all children (LineSegments with geometries/materials)
-          group.traverse((child) => {
-            if (child.geometry) {
-              child.geometry.dispose();
+    const groups = new Set([
+      ...(this.gcodePreviewGroups?.values() || []),
+      ...(Array.isArray(this.nonReplicadGeom?.geometry)
+        ? this.nonReplicadGeom.geometry
+        : []),
+    ]);
+    groups.forEach((group) => {
+      if (group && typeof group === "object" && group.children) {
+        // Recursively dispose all children (LineSegments with geometries/materials)
+        group.traverse((child) => {
+          if (child.geometry) {
+            child.geometry.dispose();
+          }
+          if (child.material) {
+            if (Array.isArray(child.material)) {
+              child.material.forEach((mat) => {
+                if (mat && typeof mat.dispose === "function") {
+                  mat.dispose();
+                }
+              });
+            } else if (typeof child.material.dispose === "function") {
+              child.material.dispose();
             }
-            if (child.material) {
-              if (Array.isArray(child.material)) {
-                child.material.forEach((mat) => {
-                  if (mat && typeof mat.dispose === "function") {
-                    mat.dispose();
-                  }
-                });
-              } else if (typeof child.material.dispose === "function") {
-                child.material.dispose();
-              }
-            }
-          });
-        }
-      });
+          }
+        });
+      }
+    });
+    this.gcodePreviewGroups = null;
+    if (this.nonReplicadGeom?.geometry) {
       this.nonReplicadGeom.geometry = null;
     }
   }
 
-  parseGcodeString = async (allGcode) => {
-    if (!allGcode) {
+  /**
+   * Build the toolpath preview: one group of toolpaths per file, of which the
+   * one for previewSheet is shown. Each file is drawn about its own origin,
+   * as the machine will cut it.
+   * @param {Array<{sheet: number, partsGcode: string[]}>} files
+   */
+  parseGcodeString = async (files) => {
+    if (!files) {
       console.warn("No G-code string available for parsing.");
-      setObject(null);
       return;
     }
 
@@ -596,31 +682,61 @@ export default class Gcode extends Atom {
       this.disposeGcodeGeometry();
 
       const loader = new GCodeLoader();
-      const parsedObjects = [];
-      let lastPosition = { x: 0, y: 0, z: 0 };
-      for (const part of allGcode) {
-        const { object: parsedObject, lastPosition: partLastPosition } =
-          loader.parse(part, lastPosition.x, lastPosition.y);
-        lastPosition = partLastPosition;
-        parsedObjects.push(parsedObject);
+      const groups = new Map();
+      for (const file of files) {
+        const toolpaths = new Group();
+        // Each file starts with the machine at its own origin. The G-code is
+        // in the project's units (KirimotoUpdate sets G20 or G21), like the
+        // model.
+        let lastPosition = { x: 0, y: 0, z: 0 };
+        for (const part of file.partsGcode) {
+          const { object: parsedObject, lastPosition: partLastPosition } =
+            loader.parse(part, lastPosition.x, lastPosition.y);
+          lastPosition = partLastPosition;
+          toolpaths.add(parsedObject);
+        }
+        // The loader turns G-code's Z-up into Y-up; turn it back.
+        toolpaths.rotation.x = Math.PI / 2;
+        groups.set(file.sheet, toolpaths);
       }
-
-      const allGcodeObjects = new Group();
-      parsedObjects.forEach((obj) => {
-        //obj.children[1].material.color.set(0x0000ff); // blue
-        allGcodeObjects.add(obj);
-      });
-      allGcodeObjects.rotation.x = Math.PI / 2;
-      this.nonReplicadGeom = {
-        geometry: [allGcodeObjects],
-        material: null,
-        hideMainMesh: true, // Hide the main mesh when rendering G-code visualization
-      };
-      //setObject(allGcodeObjects);
+      this.gcodePreviewGroups = groups;
+      if (!groups.has(this.previewSheet)) {
+        this.previewSheet = files[0]?.sheet;
+      }
+      this._showPreviewSheet();
     } catch (err) {
       console.error("Error parsing G-code:", err);
     }
   };
+
+  /** Point the preview at previewSheet's toolpaths. */
+  _showPreviewSheet() {
+    const group = this.gcodePreviewGroups?.get(this.previewSheet);
+    this.nonReplicadGeom = {
+      geometry: group ? [group] : [],
+      material: null,
+      hideMainMesh: true, // Hide the main mesh when rendering G-code visualization
+    };
+  }
+
+  /**
+   * Preview another Cut Layout sheet's G-code, redrawing the view if it shows
+   * this atom and the panel so the chosen file is highlighted.
+   * @param {number} sheet - Counting from 1
+   */
+  selectPreviewSheet(sheet) {
+    if (!this.gcodePreviewGroups?.has(sheet)) {
+      return;
+    }
+    this.previewSheet = sheet;
+    this._showPreviewSheet();
+    if (GlobalVariables.displayedAtom === this) {
+      this.sendToRender();
+    }
+    if (typeof this.setInputChanged === "function") {
+      this.setInputChanged(`preview sheet ${sheet} ${Date.now()}`);
+    }
+  }
 
   /**
    * Generate G-code for a single part
@@ -692,11 +808,18 @@ export default class Gcode extends Atom {
   /**
    * Concatenate multiple G-code strings
    * @param {Array<string>} gcodeArray - Array of G-code strings
+   * @param {number} [sheetNumber] - Which Cut Layout sheet this file cuts,
+   *   counting from 1, when the layout has more than one
    * @returns {string} Concatenated G-code
    */
-  _concatenateGcode(gcodeArray) {
+  _concatenateGcode(gcodeArray, sheetNumber) {
     if (gcodeArray.length === 0) return "";
-    if (gcodeArray.length === 1) return gcodeArray[0];
+    // Only when a Cut Layout used several sheets, so other files are unchanged.
+    const sheetLines =
+      sheetNumber !== undefined
+        ? `; Sheet ${sheetNumber}\n; Origin: the centre of this sheet\n`
+        : "";
+    if (gcodeArray.length === 1) return sheetLines + gcodeArray[0];
 
     const partName =
       this.findIOValue("Part Name") || this.partName || "assembly";
@@ -704,6 +827,7 @@ export default class Gcode extends Atom {
     // Create header comment
     let result = `; Generated by Abundance CAD - Assembly G-code\n`;
     result += `; Project: ${partName}\n`;
+    result += sheetLines;
     result += `; Total parts: ${gcodeArray.length}\n`;
     result += `; Generated: ${new Date().toISOString()}\n\n`;
 
@@ -790,71 +914,95 @@ export default class Gcode extends Atom {
     };
 
     const partName = this.findIOValue("Part Name") || this.partName || "output";
-    inputParams[`Download Gcode - ${partName}`] = {
-      type: "button",
-      label: `Download Gcode - ${partName}`,
-      disabled: this.status !== Status.READY,
-      onClick: () => {
-        if (this.gcodeGenerated && this.gcodeString) {
-          // Get the current part name dynamically when button is clicked
-          this.downloadGcode(this.gcodeString, this.gcodeFileName());
-        } else {
-          console.warn("No G-code available. Please generate G-code first.");
-          // You could also show an alert or notification to the user here
-          alert("No G-code available. Please generate G-code first.");
-        }
-      },
+    // A line between the settings and the files
+    inputParams[`${this.uniqueID}-files-separator`] = {
+      type: "spacer",
+      height: 0,
+      color: "var(--abundance-color-mediumGrey, #545252)",
     };
-
-    Object.assign(inputParams, this.createSendToMaslowParams(partName));
+    Object.assign(inputParams, this.createFileParams(partName));
 
     return inputParams;
   }
 
   /**
-   * The file name the G-code is downloaded and sent to the machine under.
+   * The file name a G-code file is downloaded and sent to the machine under:
+   * the part name, plus the sheet number when the Cut Layout used more than
+   * one sheet.
+   * @param {{sheet: number, sheetCount: number}} [file] - From gcodeFiles
+   * @param {string} [partName] - Defaults to the Part Name input
    */
-  gcodeFileName() {
-    const partName = this.findIOValue("Part Name") || this.partName || "output";
-    return `${partName}.gcode`;
+  gcodeFileName(file, partName) {
+    const name =
+      partName || this.findIOValue("Part Name") || this.partName || "output";
+    return file && file.sheetCount > 1
+      ? `${name}-sheet-${file.sheet}.gcode`
+      : `${name}.gcode`;
   }
 
   /**
-   * The controls for sending the G-code to a Maslow on the local network: the button, the
-   * machine's address and a line of status. Shared by this atom's own panel and the export menu
-   * of the molecule it is in. The address is one setting for the whole app, so its key is the
-   * same for every Gcode atom and it appears once.
+   * One row per generated file (one per Cut Layout sheet), each with its file
+   * name and buttons to download it and send it to a Maslow on the local
+   * network, plus a line of send status. Shared by this atom's own panel and
+   * the export menu of the molecule it is in.
+   * @param {string} partName - Names the files
+   * @param {{eyeIcon?: Function}} [options] - eyeIcon adds a preview button
    */
-  createSendToMaslowParams(partName) {
+  createFileParams(partName, { eyeIcon } = {}) {
     const params = {};
-    params[`${this.uniqueID}-send-to-maslow`] = {
-      type: "button",
-      label: `Send to Maslow - ${partName}`,
-      title:
-        "Opens the Maslow's page in a new tab and puts this G-code on its SD card. Nothing starts cutting until you press Play there.",
-      disabled: this.status !== Status.READY,
-      onClick: () => this.sendToMaslow(),
-    };
+    const ready = this.status === Status.READY && this.gcodeGenerated;
+    const files =
+      this.gcodeGenerated && this.gcodeFiles?.length ? this.gcodeFiles : [null];
+    for (const file of files) {
+      const fileName = this.gcodeFileName(file, partName);
+      params[`${this.uniqueID}-gcode-file-${file?.sheet ?? 1}`] = {
+        type: "fileRow",
+        label: fileName,
+        disabled: !ready,
+        eyeIcon,
+        // With several sheets, the preview shows one; clicking a file shows it.
+        ...(files.length > 1
+          ? {
+              selected: file.sheet === (this.previewSheet ?? files[0].sheet),
+              onSelect: () => this.selectPreviewSheet(file.sheet),
+              selectTitle: `Preview sheet ${file.sheet}`,
+            }
+          : {}),
+        onDownload: () =>
+          this.downloadGcode(file?.gcode || this.gcodeString, fileName),
+        send: {
+          title: `Send ${fileName} to a Maslow. Nothing starts cutting until you press Play there.`,
+          getAddress: () => getMachineAddress(),
+          saveAddress: (address) => saveMachineAddress(address),
+          onSend: () => this.sendToMaslow(file || undefined),
+        },
+      };
+    }
+    if (files.length > 1) {
+      // Every sheet's file at once
+      params[`${this.uniqueID}-gcode-file-all`] = {
+        type: "fileRow",
+        label: `All ${files.length} sheets`,
+        summary: true,
+        disabled: !ready,
+        downloadTitle: `Download all ${files.length} files`,
+        onDownload: () => this.downloadAllGcode(),
+        send: {
+          title: `Send all ${files.length} files to a Maslow. Nothing starts cutting until you press Play there.`,
+          what: `all ${files.length} files`,
+          count: files.length,
+          getAddress: () => getMachineAddress(),
+          saveAddress: (address) => saveMachineAddress(address),
+          onSend: () => this.sendAllToMaslow(),
+        },
+      };
+    }
     if (this.maslowStatus) {
       params[`${this.uniqueID}-maslow-status`] = {
         type: "note",
         value: this.maslowStatus,
       };
     }
-    params["Maslow Address"] = {
-      type: "string",
-      value: getMachineAddress(),
-      label: "Maslow Address",
-      onChange: (value) => {
-        const saved = saveMachineAddress(value);
-        if (saved.error) {
-          this.setMaslowStatus(saved.error, "error");
-        } else {
-          // Redraw so the field shows the address as it was saved
-          this.setMaslowStatus(null);
-        }
-      },
-    };
     return params;
   }
 
@@ -877,9 +1025,11 @@ export default class Gcode extends Atom {
   /**
    * Send the G-code to the Maslow by opening its page in a new tab and handing it the file
    * (see maslowSender.js). Must run directly in a click handler or the tab is blocked as a popup.
+   * @param {object} [file] - Which of gcodeFiles to send; defaults to the first
    */
-  sendToMaslow() {
-    if (!this.gcodeGenerated || !this.gcodeString) {
+  sendToMaslow(file = this.gcodeFiles?.[0]) {
+    const gcode = file?.gcode || this.gcodeString;
+    if (!this.gcodeGenerated || !gcode) {
       this.setMaslowStatus("No G-code available to send.", "error");
       return;
     }
@@ -887,7 +1037,7 @@ export default class Gcode extends Atom {
     this.cancelMaslowSend?.();
 
     const address = getMachineAddress();
-    const fileName = this.gcodeFileName();
+    const fileName = this.gcodeFileName(file);
     const stageText = {
       opening: "Opening the Maslow page...",
       waiting: `Waiting for the Maslow at ${address}...`,
@@ -896,7 +1046,7 @@ export default class Gcode extends Atom {
     const { result, cancel } = sendToMaslow({
       address,
       name: fileName,
-      gcode: this.gcodeString,
+      gcode,
       onStatus: ({ stage }) => this.setMaslowStatus(stageText[stage]),
     });
     this.cancelMaslowSend = cancel;
@@ -913,6 +1063,75 @@ export default class Gcode extends Atom {
       } else {
         this.setMaslowStatus(outcome.detail, "error");
       }
+    });
+  }
+
+  /**
+   * Send every sheet's file to the Maslow, one after another through one tab (see
+   * sendFilesToMaslow). Must run directly in a click handler, like sendToMaslow.
+   */
+  sendAllToMaslow() {
+    const files = this.gcodeGenerated ? this.gcodeFiles || [] : [];
+    if (files.length === 0) {
+      this.setMaslowStatus("No G-code available to send.", "error");
+      return;
+    }
+    // A second click replaces a send that is still waiting
+    this.cancelMaslowSend?.();
+
+    const address = getMachineAddress();
+    const { result, cancel } = sendFilesToMaslow({
+      address,
+      files: files.map((file) => ({
+        name: this.gcodeFileName(file),
+        gcode: file.gcode,
+      })),
+      onStatus: ({ stage, name, index, count }) =>
+        this.setMaslowStatus(
+          {
+            opening: "Opening the Maslow page...",
+            waiting: `Waiting for the Maslow at ${address}...`,
+            sending: `Sending ${name} (${index + 1} of ${count}) to the Maslow...`,
+          }[stage],
+        ),
+    });
+    this.cancelMaslowSend = cancel;
+    result.then((outcome) => {
+      if (outcome.reason === "cancelled") {
+        return;
+      }
+      this.cancelMaslowSend = null;
+      if (outcome.ok) {
+        this.setMaslowStatus(
+          `Sent ${outcome.sent.length} files to the Maslow. Choose one there and press Play to start cutting.`,
+          "notice",
+        );
+      } else {
+        const sentText = outcome.sent.length
+          ? `Sent ${outcome.sent.map((f) => f.name).join(", ")}. `
+          : "";
+        const failedText = outcome.name ? `${outcome.name}: ` : "";
+        this.setMaslowStatus(
+          `${sentText}${failedText}${outcome.detail}`,
+          "error",
+        );
+      }
+    });
+  }
+
+  /**
+   * Download every sheet's file. The browser may ask once whether to allow
+   * this site to download several files.
+   */
+  downloadAllGcode() {
+    const files = this.gcodeGenerated ? this.gcodeFiles || [] : [];
+    // A short gap between downloads, as some browsers drop downloads that
+    // start together
+    files.forEach((file, index) => {
+      setTimeout(
+        () => this.downloadGcode(file.gcode, this.gcodeFileName(file)),
+        index * 300,
+      );
     });
   }
 

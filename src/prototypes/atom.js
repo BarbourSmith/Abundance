@@ -1606,12 +1606,16 @@ export default class Atom extends ObservableEntity {
     if (this.atomType == "Molecule") {
       return {};
     }
+    const predictedAtoms = getPredictedAtoms(this.atomType);
+    // Nothing to suggest (e.g. Gcode, which has no output): no empty section
+    if (predictedAtoms.length === 0) {
+      return {};
+    }
     let predictedParams = {};
     predictedParams[this.uniqueID + "spacer"] = {
       type: "spacer",
       height: 12,
     };
-    let predictedAtoms = getPredictedAtoms(this.atomType);
     // Create a buttongroup for all predicted atoms
     predictedParams[this.uniqueID + "predictedGroup"] = {
       type: "buttongroup",

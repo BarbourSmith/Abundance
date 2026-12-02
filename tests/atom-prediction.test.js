@@ -1,6 +1,10 @@
 // Test file for atomPrediction.js
 import { describe, it, expect } from "vitest";
 import { getPredictedAtoms } from "../src/js/atomPrediction.js";
+// Load the atom classes in the app's order; atom.js alone hits an import cycle.
+import "../src/prototypes/attachmentpoint.js";
+import "../src/molecules/molecule.js";
+import Atom from "../src/prototypes/atom.js";
 
 describe("Atom Predictions", () => {
   it("should return empty array for Readme atom", () => {
@@ -52,5 +56,14 @@ describe("Atom Predictions", () => {
       const predictions = getPredictedAtoms(atomType);
       expect(Array.isArray(predictions)).toBe(true);
     });
+  });
+
+  it("suggests nothing after a Gcode atom, which has no output", () => {
+    expect(getPredictedAtoms("Gcode")).toEqual([]);
+    const atom = Object.create(Atom.prototype);
+    atom.atomType = "Gcode";
+    atom.uniqueID = "g";
+    // No empty suggestions section either
+    expect(atom.createPredictedParams()).toEqual({});
   });
 });

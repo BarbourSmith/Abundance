@@ -2289,7 +2289,7 @@ const handlers = {
     };
   },
 
-  async get_gcode({ atom: ref }) {
+  async get_gcode({ atom: ref, sheet }) {
     const atom = resolveAtom(ref, { allowEmpty: false });
     if (atom.atomType !== "Gcode") {
       throw new ToolError(
@@ -2303,11 +2303,30 @@ const handlers = {
         `${atomPath(atom)} has not generated G-code yet (status: ${atom.status}).`,
       );
     }
-    const lines = atom.gcodeString.split("\n");
+    // One file per Cut Layout sheet; atoms without gcodeFiles have one file.
+    const files = atom.gcodeFiles?.length
+      ? atom.gcodeFiles
+      : [{ sheet: 1, sheetCount: 1, gcode: atom.gcodeString }];
+    const wanted = sheet ?? files[0].sheet;
+    const file = files.find((f) => f.sheet === wanted);
+    if (!file) {
+      throw new ToolError(
+        ERROR_CODES.INVALID_PARAMS,
+        `${atomPath(atom)} has G-code for sheet${files.length > 1 ? "s" : ""} ${files
+          .map((f) => f.sheet)
+          .join(", ")}, not sheet ${wanted}.`,
+      );
+    }
+    const lines = file.gcode.split("\n");
+    const partName = atom.findIOValue?.("Part Name") || atom.name || "output";
     return {
-      filename: `${atom.findIOValue?.("Part Name") || atom.name || "output"}.gcode`,
-      text: atom.gcodeString,
+      filename: atom.gcodeFileName
+        ? atom.gcodeFileName(file, partName)
+        : `${partName}.gcode`,
+      text: file.gcode,
       lines: lines.length,
+      sheet: file.sheet,
+      sheets: files.map((f) => f.sheet),
       preview: lines.slice(0, 15).join("\n"),
       atom: atomRef(atom),
     };
