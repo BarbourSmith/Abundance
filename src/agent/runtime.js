@@ -68,13 +68,14 @@ import {
 } from "./scanMeasure.js";
 import { millimetersPerUnit, unitAbbreviation } from "../js/units.js";
 import { addOrDeletePorts } from "../js/alwaysOneFreeInput.js";
+import { MAX_SAVED_VALUE_LENGTH } from "../js/savedValueLimit.js";
 import { isTranspilerReady } from "../molecules/code.js";
 import { fetchGitHubFileContent } from "../js/githubFileUtils.js";
 import { Octokit } from "../js/githubClient.js";
 import moleculeLibrary from "./moleculeLibrary.json";
 import { agentBridge } from "./bridgeClient.js";
 import { ERROR_CODES, ToolError } from "./protocol.js";
-import { BATCHABLE_TOOLS, TOOLS_BY_NAME, isToolAllowed } from "./tools.js";
+import { BATCHABLE_TOOLS, TOOLS_BY_NAME } from "./tools.js";
 
 /** Whether a geometry id has been moved or rotated (see lazyTransform.ts). */
 const isTransformedId = (id) => !!id && !!parseTransformedId(id);
@@ -1328,7 +1329,6 @@ const handlers = {
       error_count: errors.length,
       atoms,
       ...(codeAtomAdvice(atoms) ? { advice: codeAtomAdvice(atoms) } : {}),
-      edits_enabled: ctx.mode === "edit",
       can_save: canSave(),
       page: typeof window !== "undefined" ? window.location.pathname : null,
     };
@@ -2289,7 +2289,7 @@ const handlers = {
     };
   },
 
-  async get_gcode({ atom: ref }) {
+  async get_gcode({ atom: ref, sheet }) {
     const atom = resolveAtom(ref, { allowEmpty: false });
     if (atom.atomType !== "Gcode") {
       throw new ToolError(
@@ -2303,11 +2303,30 @@ const handlers = {
         `${atomPath(atom)} has not generated G-code yet (status: ${atom.status}).`,
       );
     }
-    const lines = atom.gcodeString.split("\n");
+    // One file per Cut Layout sheet; atoms without gcodeFiles have one file.
+    const files = atom.gcodeFiles?.length
+      ? atom.gcodeFiles
+      : [{ sheet: 1, sheetCount: 1, gcode: atom.gcodeString }];
+    const wanted = sheet ?? files[0].sheet;
+    const file = files.find((f) => f.sheet === wanted);
+    if (!file) {
+      throw new ToolError(
+        ERROR_CODES.INVALID_PARAMS,
+        `${atomPath(atom)} has G-code for sheet${files.length > 1 ? "s" : ""} ${files
+          .map((f) => f.sheet)
+          .join(", ")}, not sheet ${wanted}.`,
+      );
+    }
+    const lines = file.gcode.split("\n");
+    const partName = atom.findIOValue?.("Part Name") || atom.name || "output";
     return {
-      filename: `${atom.findIOValue?.("Part Name") || atom.name || "output"}.gcode`,
-      text: atom.gcodeString,
+      filename: atom.gcodeFileName
+        ? atom.gcodeFileName(file, partName)
+        : `${partName}.gcode`,
+      text: file.gcode,
       lines: lines.length,
+      sheet: file.sheet,
+      sheets: files.map((f) => f.sheet),
       preview: lines.slice(0, 15).join("\n"),
       atom: atomRef(atom),
     };
@@ -2378,6 +2397,15 @@ const handlers = {
       );
     }
     const coerced = coerceParamValue(target, value);
+    if (
+      typeof coerced === "string" &&
+      coerced.length > MAX_SAVED_VALUE_LENGTH
+    ) {
+      throw new ToolError(
+        ERROR_CODES.INVALID_PARAMS,
+        `"${param}" is ${coerced.length} characters; values over ${MAX_SAVED_VALUE_LENGTH} can't be saved in the project file. Compute large data inside a Code atom or import it as a file instead.`,
+      );
+    }
     const nameBefore = atom.name;
     // Some handlers (an Input's Default Values, Min Value, ...) refresh the
     // panel through atom.setInputChanged, which only exists once the
@@ -3939,19 +3967,13 @@ function describeEdit(name, args) {
  * Run one tool call from the bridge.
  * @param {string} name
  * @param {object} args
- * @param {{ mode: "read"|"edit", progress?: (p: object) => void }} ctx
+ * @param {{ progress?: (p: object) => void }} ctx
  */
-export async function runTool(name, args = {}, ctx = { mode: "read" }) {
+export async function runTool(name, args = {}, ctx = {}) {
   const tool = TOOLS_BY_NAME[name];
   const impl = handlers[name];
   if (!tool || !impl) {
     throw new ToolError(ERROR_CODES.METHOD_NOT_FOUND, `Unknown tool ${name}.`);
-  }
-  if (!isToolAllowed(name, ctx.mode)) {
-    throw new ToolError(
-      ERROR_CODES.PERMISSION_DENIED,
-      'Edits are turned off in the page. Ask the user to turn on "Allow edits" in the AI agent chip at the top of the Abundance window.',
-    );
   }
   validateArgs(tool, args);
 

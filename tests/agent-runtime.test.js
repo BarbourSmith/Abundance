@@ -124,29 +124,6 @@ describe("resolving atoms", () => {
 });
 
 describe("permissions and validation", () => {
-  it("refuses every edit tool in read-only mode", async () => {
-    await buildWidthAndDouble();
-    for (const [name, args] of [
-      ["set_param", { atom: D, param: "x", value: 3 }],
-      ["add_atom", { type: "Constant" }],
-      ["delete_atoms", { atoms: ["Width"] }],
-      [
-        "apply_edits",
-        {
-          description: "x",
-          edits: [{ tool: "add_atom", arguments: { type: "Constant" } }],
-        },
-      ],
-    ]) {
-      await expectToolError(
-        runTool(name, args, READ),
-        ERROR_CODES.PERMISSION_DENIED,
-        /Allow edits/,
-      );
-    }
-    expect(top.nodesOnTheScreen).toHaveLength(2);
-  });
-
   it("rejects unknown, missing, and mistyped arguments", async () => {
     await expectToolError(
       runTool("wait_for_settle", { timout_ms: 10 }, READ),
@@ -178,7 +155,6 @@ describe("reading the project", () => {
       project: { owner: "tester", repo: "Proj" },
       top_level: { name: "Proj" },
       open_molecule: { path: "Proj" },
-      edits_enabled: false,
       can_save: false,
     });
     const { atoms } = await runTool("list_atoms", {}, READ);
@@ -293,6 +269,23 @@ describe("editing", () => {
     await buildWidthAndDouble();
     await runTool("set_param", { atom: D, param: "x", value: 41 }, EDIT);
     expect(await valueOf(D)).toBe(42);
+  });
+
+  it("refuses text too long to save in the project file", async () => {
+    await buildWidthAndDouble();
+    await expectToolError(
+      runTool(
+        "set_param",
+        {
+          atom: D,
+          param: "Current Equation",
+          value: "1+".repeat(500_001),
+        },
+        EDIT,
+      ),
+      ERROR_CODES.INVALID_PARAMS,
+      /can't be saved in the project file/,
+    );
   });
 
   it("refuses to edit a parameter that is driven by a connection", async () => {
@@ -687,10 +680,6 @@ describe("project description", () => {
       "Old words",
     );
     await expectToolError(
-      runTool("set_project_description", { description: "New" }, READ),
-      ERROR_CODES.PERMISSION_DENIED,
-    );
-    await expectToolError(
       runTool(
         "set_project_description",
         { description: "x".repeat(501) },
@@ -732,10 +721,6 @@ describe("cut layout", () => {
       ERROR_CODES.CONFLICT,
       /no geometry to lay out/,
     );
-    await expectToolError(
-      runTool("compute_cut_layout", { atom: id }, READ),
-      ERROR_CODES.PERMISSION_DENIED,
-    );
   });
 
   it("presses Compute Layout and waits for the nesting to finish", async () => {
@@ -759,6 +744,58 @@ describe("cut layout", () => {
       status: "ready",
       sheets: 2,
       parts_placed: 3,
+    });
+  });
+});
+
+describe("G-code", () => {
+  it("returns one Cut Layout sheet's file at a time", async () => {
+    const { id } = await runTool("add_atom", { type: "Gcode" }, EDIT);
+    const gcode = resolveAtom(id);
+    await expectToolError(
+      runTool("get_gcode", { atom: id }, READ),
+      ERROR_CODES.CONFLICT,
+      /has not generated G-code/,
+    );
+    gcode.findIOValue = (name) => (name === "Part Name" ? "shelf" : null);
+    gcode.gcodeFiles = [
+      { sheet: 1, sheetCount: 2, center: [0, 0], gcode: "; Sheet 1\nG1" },
+      { sheet: 2, sheetCount: 2, center: [0, 510], gcode: "; Sheet 2\nG1" },
+    ];
+    gcode.gcodeString = gcode.gcodeFiles[0].gcode;
+    gcode.gcodeGenerated = true;
+
+    expect(await runTool("get_gcode", { atom: id }, READ)).toMatchObject({
+      filename: "shelf-sheet-1.gcode",
+      text: "; Sheet 1\nG1",
+      sheet: 1,
+      sheets: [1, 2],
+    });
+    expect(
+      await runTool("get_gcode", { atom: id, sheet: 2 }, READ),
+    ).toMatchObject({ filename: "shelf-sheet-2.gcode", text: "; Sheet 2\nG1" });
+    await expectToolError(
+      runTool("get_gcode", { atom: id, sheet: 3 }, READ),
+      ERROR_CODES.INVALID_PARAMS,
+      /sheets 1, 2, not sheet 3/,
+    );
+  });
+
+  it("returns the one file when there's no Cut Layout", async () => {
+    const { id } = await runTool("add_atom", { type: "Gcode" }, EDIT);
+    const gcode = resolveAtom(id);
+    gcode.findIOValue = (name) => (name === "Part Name" ? "shelf" : null);
+    gcode.gcodeFiles = [
+      { sheet: 1, sheetCount: 1, center: [0, 0], gcode: "G21\nG1" },
+    ];
+    gcode.gcodeString = "G21\nG1";
+    gcode.gcodeGenerated = true;
+
+    expect(await runTool("get_gcode", { atom: id }, READ)).toMatchObject({
+      filename: "shelf.gcode",
+      text: "G21\nG1",
+      lines: 2,
+      sheets: [1],
     });
   });
 });
@@ -841,14 +878,6 @@ describe("saving", () => {
     expect(calls).toEqual([
       { title: "Taller legs", description: "Legs are 50 mm taller." },
     ]);
-  });
-
-  it("needs edits allowed to open a pull request", async () => {
-    agentBridge.pullRequestHandler = async () => ({ opened: true });
-    await expectToolError(
-      runTool("open_pull_request", {}, READ),
-      ERROR_CODES.PERMISSION_DENIED,
-    );
   });
 });
 
@@ -1654,14 +1683,6 @@ describe("input selections", () => {
         message,
       );
     }
-    await expectToolError(
-      runTool(
-        "set_input_selection",
-        { atom: mol, input: "Shape", picks: [] },
-        READ,
-      ),
-      ERROR_CODES.PERMISSION_DENIED,
-    );
   });
 
   it("picks whole parts on a part-select input", async () => {

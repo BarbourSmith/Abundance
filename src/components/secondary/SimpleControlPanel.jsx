@@ -30,6 +30,7 @@ import React, {
 import { useControls } from "../../hooks/useControls";
 import ReactMarkdown from "react-markdown";
 import TrashCanIcon from "../icons/TrashCanIcon";
+import FileRow from "./FileRow.jsx";
 import { jogValue, restoreCaret } from "../../utils/caretJog";
 import { max } from "mathjs";
 
@@ -947,12 +948,14 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                         <hr
                           style={{
                             border: 0,
-                            borderTop: "1px solid var(--panel-separator)",
+                            borderTop: `1px solid ${
+                              config.color || "var(--panel-separator)"
+                            }`,
                             margin: 0,
                             width: "100%",
                           }}
                         />
-                        <div style={{ height: config.height || 12 }} />
+                        <div style={{ height: config.height ?? 12 }} />
                       </div>
                     );
                   case "point":
@@ -2104,6 +2107,27 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                             </button>
                           )}
                         </div>
+                      </div>
+                    );
+                  case "fileRow":
+                    return (
+                      <div key={key} style={labelStyle}>
+                        <FileRow
+                          config={{
+                            ...config,
+                            disabled: isDisabled,
+                            eyeActive: Boolean(activeEye[key]),
+                            onEye: () => {
+                              // Only one part can be previewed at a time.
+                              setActiveEye((prev) =>
+                                prev[key] ? {} : { [key]: true }
+                              );
+                              if (typeof config.eyeIcon === "function") {
+                                config.eyeIcon(key);
+                              }
+                            },
+                          }}
+                        />
                       </div>
                     );
                   case "buttongroup":
