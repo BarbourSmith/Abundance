@@ -6,6 +6,7 @@ import { ReplicadObject, RequestContext } from "./geometryProvider";
 import { text } from "./shapes";
 import type { AbundanceLeaf, AbundanceObject } from "./util";
 import * as util from "./util";
+import { calculateZoom } from "../js/cameraZoom.js";
 import {
   ReferenceInfo,
   isReferenceId,
@@ -57,6 +58,31 @@ type DisplayReference = ReferenceInfo & {
   /** The file, from the cache, if it is there. */
   file?: Blob;
   resourceFiles?: Record<string, Blob>;
+};
+
+type ShareBounds = {
+  min: [number, number, number];
+  max: [number, number, number];
+};
+
+/**
+ * Extra details generateDisplayMesh returns when it is asked to mesh one
+ * share of an assembly's parts, so the shares can be joined into the result
+ * a single request for the whole assembly gives (see parallelMesh.js).
+ */
+type ShareDetails = {
+  /** For each mesh entry, the index of the part it shows. */
+  parts: number[];
+  /** The box around the share's parts, which the camera zoom is set from. */
+  bounds?: ShareBounds;
+  /** True if the mesh is the "No output to display" text. */
+  fallback: boolean;
+};
+
+type DisplayMeshResult = {
+  id: AbundanceObject;
+  mesh: DisplayMesh[];
+  share?: ShareDetails;
 };
 
 const textCache: Map<string, DisplayMesh[]> = new Map();
@@ -190,6 +216,8 @@ function getLargestBoundingBox(meshArray: ReplicadObject[]):
       width: number;
       height: number;
       depth: number;
+      min: [number, number, number];
+      max: [number, number, number];
     }
   | undefined {
   const overallMin: [number, number, number] = [Infinity, Infinity, Infinity];
@@ -247,6 +275,11 @@ function getLargestBoundingBox(meshArray: ReplicadObject[]):
       }
     });
 
+    // As found, before the axes nothing reaches are flattened: boxes from
+    // several workers are joined in this form (see parallelMesh.js).
+    const min = [...overallMin] as [number, number, number];
+    const max = [...overallMax] as [number, number, number];
+
     for (let i = 0; i < 3; i++) {
       if (!isFinite(overallMax[i]) || !isFinite(overallMin[i])) {
         overallMin[i] = 0;
@@ -258,6 +291,8 @@ function getLargestBoundingBox(meshArray: ReplicadObject[]):
       width: overallMax[0] - overallMin[0],
       height: overallMax[1] - overallMin[1],
       depth: overallMax[2] - overallMin[2],
+      min,
+      max,
     };
   } catch (error) {
     console.error("Error in getLargestBoundingBox:", error);
@@ -266,48 +301,10 @@ function getLargestBoundingBox(meshArray: ReplicadObject[]):
   }
 }
 
-function calculateZoom(boundingBox: {
-  width: number;
-  height: number;
-  depth: number;
-}): number {
-  try {
-    // Given example bounding box and zoom level
-    const exampleBoundingBox = {
-      width: 312.0005000624958,
-      height: 312.00074999364347,
-      depth: 432.0009977339615,
-    };
-    const exampleZoom = 0.5;
-
-    // Calculate the diagonal length of the given example bounding box
-    const exampleDiagonal = Math.sqrt(
-      Math.pow(exampleBoundingBox.width, 2) +
-        Math.pow(exampleBoundingBox.height, 2) +
-        Math.pow(exampleBoundingBox.depth, 2),
-    );
-
-    // Calculate the diagonal length of the input bounding box
-    const diagonal = Math.sqrt(
-      Math.pow(boundingBox.width, 2) +
-        Math.pow(boundingBox.height, 2) +
-        Math.pow(boundingBox.depth, 2),
-    );
-
-    // Calculate the zoom level based on the proportional relationship
-    // Apply a margin factor (0.9) to leave visual breathing room around the object
-    // This prevents thumbnails from appearing too zoomed in
-    // The 0.9 factor means objects fill ~90% of the viewport, providing subtle margins
-    const marginFactor = 0.9;
-    const zoom = (exampleZoom * exampleDiagonal * marginFactor) / diagonal;
-    return zoom;
-  } catch (e) {
-    console.error("Error calculating zoom level:", e);
-    throw e;
-  }
-}
-
-function generateCameraPosition(meshArray: ReplicadObject[]): number {
+function generateCameraPosition(meshArray: ReplicadObject[]): {
+  zoom: number;
+  bounds: ShareBounds;
+} {
   // Get the largest bounding box from the mesh array
   const largestBoundingBox = getLargestBoundingBox(meshArray);
   if (largestBoundingBox == undefined) {
@@ -318,7 +315,10 @@ function generateCameraPosition(meshArray: ReplicadObject[]): number {
     throw new Error("Calculated zoom level is zero");
   }
   /*console.log("Generated camera zoom:", zoom);*/
-  return zoom;
+  return {
+    zoom,
+    bounds: { min: largestBoundingBox.min, max: largestBoundingBox.max },
+  };
 }
 /**
  * Generates and memoizes default mesh for display when no output is available.
@@ -422,7 +422,14 @@ function drawingMeshes(
 async function generateDisplayMesh(
   id: AbundanceObject,
   context: RequestContext,
-): Promise<{ id: AbundanceObject; mesh: DisplayMesh[] }> {
+  options: { share?: boolean } = {},
+): Promise<DisplayMeshResult> {
+  // The "No output to display" text, marked as such for a share
+  const fallback = async (): Promise<DisplayMeshResult> => ({
+    id,
+    mesh: await generateDefaultMesh(),
+    ...(options.share ? { share: { parts: [], fallback: true } } : {}),
+  });
   try {
     await started;
     let geom = undefined;
@@ -430,14 +437,14 @@ async function generateDisplayMesh(
       if (id.geometry.length !== 0) {
         geom = id;
       } else {
-        return { id: id, mesh: await generateDefaultMesh() };
+        return fallback();
       }
     } else {
       // handle other content types
       if (typeof id === "number" || typeof id === "string") {
         return { id: id, mesh: await textMesh(String(id)) };
       }
-      return { id: id, mesh: await generateDefaultMesh() };
+      return fallback();
     }
 
     // Flatten the assembly to remove hierarchy. Skip empty shapes
@@ -445,7 +452,7 @@ async function generateDisplayMesh(
       return part.geometry !== util.geometryProvider?.EMPTY_SHAPE_SENTINEL;
     });
     if (flattened.length === 0) {
-      return { id: id, mesh: await generateDefaultMesh() };
+      return fallback();
     }
     await preloadShapes(
       flattened.map((part) => part.geometry),
@@ -453,6 +460,7 @@ async function generateDisplayMesh(
     );
 
     const meshArray: {
+      part: number;
       sourceId: string;
       color: string;
       geometry: ReplicadObject;
@@ -460,13 +468,16 @@ async function generateDisplayMesh(
       plane: typeof geom.plane;
     }[] = [];
     // References aren't meshed; the main thread draws their files.
-    const references: DisplayReference[] = [];
+    const references: { part: number; reference: DisplayReference }[] = [];
 
     for (let i = 0; i < flattened.length; i++) {
       const displayObject = flattened[i];
       if (isReferenceLeaf(displayObject)) {
         try {
-          references.push(await displayReference(displayObject, context));
+          references.push({
+            part: i,
+            reference: await displayReference(displayObject, context),
+          });
         } catch (e) {
           console.error("Can't display reference:", e);
         }
@@ -474,6 +485,7 @@ async function generateDisplayMesh(
       }
       const geom = await getShapeCached(displayObject.geometry, context);
       meshArray.push({
+        part: i,
         sourceId: displayObject.geometry,
         color: displayObject.color,
         geometry: geom,
@@ -483,6 +495,7 @@ async function generateDisplayMesh(
     }
 
     let cameraZoom;
+    let bounds: ShareBounds | undefined;
     try {
       // Exclude Vertex (Point3D) geometries from bounding box — they produce a
       // degenerate single-point box that would skew or zero-out the zoom level.
@@ -500,14 +513,18 @@ async function generateDisplayMesh(
           // Shown without framing
         }
       }
-      cameraZoom =
-        cameraGeoms.length > 0 ? generateCameraPosition(cameraGeoms) : 1;
+      const camera =
+        cameraGeoms.length > 0 ? generateCameraPosition(cameraGeoms) : null;
+      cameraZoom = camera ? camera.zoom : 1;
+      bounds = camera?.bounds;
     } catch (e) {
       console.error("Error generating camera position:", e);
       cameraZoom = 1;
     }
 
-    const finalMeshes = [];
+    const finalMeshes: DisplayMesh[] = [];
+    // The part each entry of finalMeshes shows
+    const parts: number[] = [];
     // Iterate through the meshArray and create final meshes with faces, edges and color to pass to display
     for (const [index, meshObj] of meshArray.entries()) {
       try {
@@ -576,26 +593,32 @@ async function generateDisplayMesh(
         );
         // Skip this part and continue so other parts still display
       }
+      while (parts.length < finalMeshes.length) parts.push(meshObj.part);
     }
-    for (const reference of references) {
+    for (const { part, reference } of references) {
       finalMeshes.push({
         cameraZoom: cameraZoom,
         color: "",
         reference,
       });
+      parts.push(part);
     }
     if (finalMeshes.length === 0 && meshArray.length > 0) {
       console.error(
         "All geometry parts failed to mesh — falling back to default mesh",
       );
-      return { id: id, mesh: await generateDefaultMesh() };
+      return fallback();
     }
-    return { id: geom, mesh: finalMeshes };
+    return {
+      id: geom,
+      mesh: finalMeshes,
+      ...(options.share ? { share: { parts, bounds, fallback: false } } : {}),
+    };
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error("Error in generateDisplayMesh:", msg, e);
     // Fall back to default mesh while preserving the original id so callers can update UI state
-    return { id, mesh: await generateDefaultMesh() };
+    return fallback();
   }
 }
 
@@ -1381,8 +1404,11 @@ async function checkInterference(
 }
 
 workerpool.worker({
-  generateDisplayMesh: (id: AbundanceObject, context: RequestContext) =>
-    withShapeCache(() => generateDisplayMesh(id, context)),
+  generateDisplayMesh: (
+    id: AbundanceObject,
+    context: RequestContext,
+    options?: { share?: boolean },
+  ) => withShapeCache(() => generateDisplayMesh(id, context, options)),
   generatePerFaceMeshes: (id: AbundanceObject, context: RequestContext) =>
     withShapeCache(() => generatePerFaceMeshes(id, context)),
   generatePerEdgeMeshes: (id: AbundanceObject, context: RequestContext) =>

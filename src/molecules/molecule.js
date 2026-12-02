@@ -1568,10 +1568,14 @@ export default class Molecule extends Atom {
       await GlobalVariables.cad.clearCache(context);
       // The mesh worker, the 3D view and the geometry check remember shapes
       // by id. A shape stored broken can come back different under the same
-      // id, so they forget this project's shapes too. The mesh worker runs
-      // one task at a time, so by the time it has forgotten them any mesh
+      // id, so they forget this project's shapes too. Each mesh worker runs
+      // one task at a time, so by the time they have forgotten them any mesh
       // already requested is in the view's cache, which is cleared last.
-      await GlobalVariables.pool?.exec("forgetProject", [context.project]);
+      if (GlobalVariables.meshWorkers) {
+        await GlobalVariables.meshWorkers.forgetProject(context.project);
+      } else {
+        await GlobalVariables.pool?.exec("forgetProject", [context.project]);
+      }
       await forgetGeometryChecks(context.project);
       GlobalVariables.displayScheduler?.cache.clear();
     } catch (err) {

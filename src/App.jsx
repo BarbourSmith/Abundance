@@ -34,6 +34,7 @@ import UserGuidePage from "./components/main-routes/UserGuidePage.jsx";
 import cadWorker from "./worker/worker.ts?worker";
 import RenderURL from "./worker/meshWorker.ts?url&worker";
 import * as workerpool from "workerpool";
+import { MeshWorkers } from "./js/parallelMesh.js";
 
 import { QueryClient, QueryClientProvider } from "react-query";
 import Callback from "./components/main-routes/CallBack.jsx";
@@ -75,13 +76,18 @@ const queryClient = new QueryClient();
  * @type {object}
  */
 
-const pool = workerpool.pool(RenderURL, {
-  maxWorkers: 1,
-  workerOpts: {
-    // By default, Vite uses a module worker in dev mode, which can cause your application to fail. Therefore, we need to use a module worker in dev mode and a classic worker in prod mode.
-    type: import.meta.env.PROD ? undefined : "module",
-  },
-});
+const makeMeshPool = () =>
+  workerpool.pool(RenderURL, {
+    maxWorkers: 1,
+    workerOpts: {
+      // By default, Vite uses a module worker in dev mode, which can cause your application to fail. Therefore, we need to use a module worker in dev mode and a classic worker in prod mode.
+      type: import.meta.env.PROD ? undefined : "module",
+    },
+  });
+const pool = makeMeshPool();
+// Large assemblies are meshed on several workers at once. `pool` is the
+// first of them and still runs everything else.
+const meshWorkers = new MeshWorkers(pool, makeMeshPool);
 
 // CadWorkerManager wraps the comlink worker with a 90-second inactivity timeout.
 // The watchdog is reset whenever the worker reports mid-computation progress, so
@@ -97,7 +103,7 @@ window._debugWorkerHandle = cad;
 // caches finished meshes, so bursts of clicks collapse to the latest request
 // and stale results can never overwrite newer ones.
 const displayScheduler = new DisplayScheduler((method, args) =>
-  pool.exec(method, args),
+  meshWorkers.exec(method, args),
 );
 GlobalVariables.displayScheduler = displayScheduler;
 
@@ -714,6 +720,7 @@ function AppContent() {
 
     GlobalVariables.cad = cad;
     GlobalVariables.pool = pool;
+    GlobalVariables.meshWorkers = meshWorkers;
     GlobalVariables.displayScheduler = displayScheduler;
 
     // Wire up worker restart notification so the user sees a warning banner
