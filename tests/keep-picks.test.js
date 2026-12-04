@@ -1,12 +1,16 @@
 /**
  * The edges, faces, and parts picked on a molecule's inputs stay picked when the
- * molecule is reloaded from GitHub and when the project is opened again. They
- * used to be dropped or replaced without a word: a fillet just stopped rounding
- * its edges. Picks still go when the user wires in another shape, and follow
- * the shape when a molecule before this one picks by a rule (select.*).
+ * molecule is reloaded from GitHub, copied, or moved, and when the project is
+ * opened again. They used to be dropped or replaced without a word: a fillet
+ * just stopped rounding its edges. Picks still go when the user wires in another
+ * shape, and follow the shape when a molecule before this one picks by a rule
+ * (select.*).
  *
  * Run: npx vitest run --config=vitest.headless.config.ts tests/keep-picks.test.js
  */
+import { createElement } from "react";
+import { cleanup, fireEvent, render } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("comlink", async (importOriginal) => ({
@@ -18,6 +22,9 @@ import "../src/prototypes/attachmentpoint.js";
 import Molecule from "../src/molecules/molecule.js";
 import GlobalVariables from "../src/js/globalvariables.js";
 import { serializeProjectForChangeDetection } from "../src/js/projectSaveBaseline.js";
+import FlowCanvas from "../src/components/main-routes/flowCanvas.jsx";
+import { RenderingProvider } from "../src/contexts/index.js";
+import { runTool } from "../src/agent/runtime.js";
 
 const solid = (selection) => ({
   geometry: "stub-leaf",
@@ -171,6 +178,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  cleanup();
+  GlobalVariables.ctrlDown = false;
   GlobalVariables.cad = realCad;
 });
 
@@ -227,6 +236,26 @@ async function reload(molecule, inputs = INPUTS) {
     expect(runs.length).toBeGreaterThan(0);
   });
   await ready();
+}
+
+/** Select atoms in the editor and press shortcuts, as the user does. */
+function press(keys, atoms) {
+  const props = { shortCuts: { c: "Copy", v: "Paste", m: "Move" } };
+  for (const set of ["setActiveAtom", "setExpandedMenu"]) props[set] = () => {};
+  const { container } = render(
+    createElement(
+      MemoryRouter,
+      null,
+      createElement(RenderingProvider, null, createElement(FlowCanvas, props)),
+    ),
+  );
+  top.nodesOnTheScreen.forEach((atom) => {
+    atom.selected = atoms.includes(atom);
+  });
+  GlobalVariables.ctrlDown = true;
+  for (const key of keys) {
+    fireEvent.keyDown(container.querySelector("#flow-canvas"), { key });
+  }
 }
 
 describe("reloading a molecule from GitHub", () => {
@@ -318,6 +347,108 @@ describe("opening a project", () => {
       await open(saved);
       expect(picksOf(first()).edges).toEqual({ 0: [6] });
     }
+  });
+});
+
+describe("copying and moving molecules", () => {
+  const picks = [
+    PICKED,
+    { edges: { 0: [7] }, faces: { 0: [2, 3] }, parts: [0] },
+  ];
+  const find = (type) => top.nodesOnTheScreen.find((a) => a.atomType === type);
+
+  /** The picks on the copies of Mark in a molecule, once it has computed. */
+  async function picksIn(molecule, count = 2) {
+    const copies = () =>
+      molecule.nodesOnTheScreen.filter((a) => a.atomType === "GitHubMolecule");
+    await vi.waitFor(() =>
+      expect([molecule, ...copies()].map((atom) => atom.status)).toEqual(
+        Array(1 + count).fill("ready"),
+      ),
+    );
+    return copies().map(picksOf);
+  }
+
+  beforeEach(async () => {
+    // The second molecule gets a shape that carries the first one's picks
+    resultKeepsMarks = true;
+    await open(project(...picks));
+  });
+
+  it("keeps the picks on pasted copies", async () => {
+    press("cv", top.nodesOnTheScreen);
+    expect(await picksIn(top, 4)).toEqual([...picks, ...picks]);
+  });
+
+  it("keeps the picks inside a pasted copy of a molecule", async () => {
+    const part = { ...top.serialize(), uniqueID: "part", topLevel: false };
+    await open({
+      ...project(),
+      allAtoms: [output("whole-output"), part],
+      allConnectors: [wire("part", "whole-output")],
+    });
+    press("cv", [find("Molecule")]);
+    await vi.waitFor(() => expect(top.nodesOnTheScreen.length).toBe(3));
+    expect(await picksIn(top.nodesOnTheScreen[2])).toEqual(picks);
+  });
+
+  it("keeps every shape a pasted Fusion joins, so later picks still fit", async () => {
+    GlobalVariables.cad.fusion = async () => solid();
+    const through = {
+      atomType: "Molecule",
+      uniqueID: "through",
+      allAtoms: [
+        output("through-output"),
+        { atomType: "Input", uniqueID: "in", name: "shape", type: "geometry" },
+      ],
+      allConnectors: [wire("in", "through-output")],
+    };
+    const ioValues = [{ name: "Shape 1" }, { name: "Shape 2" }];
+    await open({
+      ...project(),
+      allAtoms: [
+        output("project-output"),
+        code("source", "SOURCE"),
+        through,
+        { atomType: "Fusion", uniqueID: "fusion", ioValues },
+      ],
+      allConnectors: [
+        wire("source", "through", "shape"),
+        wire("source", "fusion", "Shape 1"),
+        wire("through", "fusion", "Shape 2"),
+        wire("fusion", "project-output"),
+      ],
+    });
+    press("cv", top.nodesOnTheScreen);
+    const copies = () => top.nodesOnTheScreen.slice(4);
+    await vi.waitFor(() =>
+      expect(copies().map((atom) => atom.status)).toEqual(
+        Array(3).fill("ready"),
+      ),
+    );
+    const { inputs } = copies().find((atom) => atom.atomType === "Fusion");
+    expect(inputs.filter((input) => input.connectors.length)).toHaveLength(2);
+  });
+
+  it("keeps the picks on molecules moved into a new one, and on undo", async () => {
+    press("m", top.nodesOnTheScreen);
+    await vi.waitFor(() => expect(find("Molecule")).toBeDefined());
+    expect(await picksIn(find("Molecule"))).toEqual(picks);
+
+    while (GlobalVariables.undoCommandStack.length) await top.undo();
+    expect(find("Molecule")).toBeUndefined();
+    expect(await picksIn(top)).toEqual(picks);
+  });
+
+  it("keeps the picks on a molecule an agent groups, and on the one after it", async () => {
+    const atoms = ["source", "first"];
+    await runTool("group_atoms", { atoms, name: "Group" }, { mode: "edit" });
+    expect(await picksIn(find("Molecule"), 1)).toEqual([picks[0]]);
+    expect(await picksIn(top, 1)).toEqual([picks[1]]);
+
+    await top.undo();
+    await picksIn(top);
+    expect([first(), second()].map(picksOf)).toEqual(picks);
   });
 });
 

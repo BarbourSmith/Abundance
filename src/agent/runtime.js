@@ -2968,7 +2968,8 @@ const handlers = {
     };
   },
 
-  async connect({ from, to, input }) {
+  // isRestored is for group_atoms, not an argument of the tool
+  async connect({ from, to, input, isRestored }) {
     const source = resolveAtom(from, { allowEmpty: false });
     const target = resolveAtom(to, { allowEmpty: false });
     assertEditable(target);
@@ -2992,11 +2993,14 @@ const handlers = {
       );
     }
     try {
-      target.parent.placeConnector({
-        ap1ID: source.uniqueID,
-        ap2ID: target.uniqueID,
-        ap2Name: ap.name,
-      });
+      target.parent.placeConnector(
+        {
+          ap1ID: source.uniqueID,
+          ap2ID: target.uniqueID,
+          ap2Name: ap.name,
+        },
+        isRestored,
+      );
     } catch (err) {
       throw new ToolError(
         ERROR_CODES.INVALID_PARAMS,
@@ -3141,13 +3145,13 @@ const handlers = {
     for (const atomData of copied.allAtoms) {
       await target.placeAtom(atomData, false);
     }
-    copied.allConnectors.forEach((data) => target.placeConnector(data));
+    copied.allConnectors.forEach((data) => target.placeConnector(data, true));
     if (source) target.connectAtomByIDToOutput(newID.get(source.uniqueID));
     // Atoms placed in a molecule that isn't open start disabled
     target.enableAllChildrenInOrder();
 
-    // Remove the originals as delete_atoms does, so undo restores them
-    await handlers.delete_atoms({ atoms: oldIDs });
+    // Rewired while the originals are still there: an input that lost its
+    // connection would lose the picks made on it
     const rewired = [];
     const dropped = [];
     for (const conn of leaving) {
@@ -3156,6 +3160,7 @@ const handlers = {
           from: molecule.id,
           to: conn.to.uniqueID,
           input: conn.input,
+          isRestored: true,
         });
         rewired.push({ to: atomRef(conn.to), input: conn.input });
       } else {
@@ -3173,6 +3178,8 @@ const handlers = {
         input: conn.input,
       });
     }
+    // Remove the originals as delete_atoms does, so undo restores them
+    await handlers.delete_atoms({ atoms: oldIDs });
     return {
       molecule: atomRef(target),
       moved: oldIDs.map((id) => ({

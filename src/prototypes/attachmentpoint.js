@@ -987,8 +987,8 @@ export default class AttachmentPoint extends ObservableEntity {
       // This must happen before subscribing: subscribing delivers an upstream
       // that has already computed right away, and its selection would
       // otherwise be read and then cleared.
-      // Connections that are being restored (when loading or reloading, or
-      // while undoing) rather than newly made by the user keep their selection.
+      // Connections that are being restored (when loading, reloading, copying,
+      // or undoing) rather than newly made by the user keep their selection.
       const selector = this.options?.inputAtom;
       if (
         connector.isRestored ||

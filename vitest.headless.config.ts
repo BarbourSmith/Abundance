@@ -32,6 +32,8 @@ export default defineConfig({
       "three/examples/jsm/libs/meshopt_decoder.module.js",
       "three/examples/jsm/exporters/GLTFExporter.js",
       "workerpool",
+      "react-router-dom",
+      "@testing-library/react",
     ],
   },
   test: {
