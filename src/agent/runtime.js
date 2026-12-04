@@ -71,7 +71,7 @@ import { addOrDeletePorts } from "../js/alwaysOneFreeInput.js";
 import { MAX_SAVED_VALUE_LENGTH } from "../js/savedValueLimit.js";
 import { isTranspilerReady } from "../molecules/code.js";
 import { fetchGitHubFileContent } from "../js/githubFileUtils.js";
-import { Octokit } from "../js/githubClient.js";
+import { getSignedInOctokit, Octokit } from "../js/githubClient.js";
 import moleculeLibrary from "./moleculeLibrary.json";
 import { agentBridge } from "./bridgeClient.js";
 import { ERROR_CODES, ToolError } from "./protocol.js";
@@ -156,12 +156,31 @@ function isCopy(r) {
   return Boolean(r.parentRepo) || /-copy\d*$/i.test(r.repoName);
 }
 
+function privateMoleculeError(owner, repo) {
+  return new ToolError(
+    ERROR_CODES.PERMISSION_DENIED,
+    `${owner}/${repo} is private; the agent can only import public molecules.`,
+  );
+}
+
 const fetchers = {
-  /** Parsed project.abundance of a public GitHub molecule. */
+  /**
+   * Parsed project.abundance of a public GitHub molecule. Uses the user's login
+   * when there is one, because signed-out requests are limited to 60 an hour.
+   * The login may be able to read private repositories, so those are refused.
+   */
   async projectFile(owner, repo) {
-    const octokit = new Octokit({
-      headers: { "X-GitHub-Api-Version": "2022-11-28" },
-    });
+    const signedIn = getSignedInOctokit();
+    if (signedIn) {
+      const { data } = await signedIn.request("GET /repos/{owner}/{repo}", {
+        owner,
+        repo,
+      });
+      if (data.private !== false) throw privateMoleculeError(owner, repo);
+    }
+    const octokit =
+      signedIn ??
+      new Octokit({ headers: { "X-GitHub-Api-Version": "2022-11-28" } });
     const response = await octokit.request(
       "GET /repos/{owner}/{repo}/contents/project.abundance",
       { owner, repo },
@@ -2738,10 +2757,7 @@ const handlers = {
           (r) => r.owner === owner && r.repoName === repoName,
         );
         if (hit?.privateRepo) {
-          throw new ToolError(
-            ERROR_CODES.PERMISSION_DENIED,
-            `${owner}/${repoName} is private; the agent can only import public molecules.`,
-          );
+          throw privateMoleculeError(owner, repoName);
         }
         if (hit?.dateModified) parentRepo.dateModified = hit.dateModified;
       } catch (err) {
@@ -2754,6 +2770,7 @@ const handlers = {
     try {
       project = await fetchers.projectFile(owner, repoName);
     } catch (err) {
+      if (err instanceof ToolError) throw err;
       throw new ToolError(
         ERROR_CODES.NOT_FOUND,
         `Couldn't load ${owner}/${repoName} from GitHub: ${err.message}`,
