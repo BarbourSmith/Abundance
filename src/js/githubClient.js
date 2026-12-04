@@ -37,3 +37,19 @@ export const Octokit = BaseOctokit.plugin(retryFailedRequests).defaults({
   throttle: { enabled: false },
   retry: { enabled: false },
 });
+
+let signedInOctokit = null;
+
+/** Remember the signed-in user's Octokit (null when signed out). */
+export function setSignedInOctokit(octokit) {
+  signedInOctokit = octokit;
+}
+
+/**
+ * The signed-in user's Octokit, or null, for code outside React. Signed-out
+ * requests share a limit of 60 an hour per IP address, so use this when it's
+ * there.
+ */
+export function getSignedInOctokit() {
+  return signedInOctokit;
+}

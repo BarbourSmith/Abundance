@@ -22,11 +22,12 @@ import {
 let nextResponse;
 const reset = Math.floor(Date.now() / 1000) + 1800;
 
-function githubResponse(url, status, remaining) {
+function githubResponse(url, status, remaining, limit = 60) {
   return {
     url,
     status,
     headers: new Headers({
+      "x-ratelimit-limit": String(limit),
       "x-ratelimit-remaining": String(remaining),
       "x-ratelimit-reset": String(reset),
     }),
@@ -79,9 +80,15 @@ describe("GitHub rate limit warning", () => {
     });
   });
 
-  it("only tells signed-in users when it resets", async () => {
+  it("only tells signed-in users when their own limit resets", async () => {
     auth.authorizedUserOcto = {};
     const view = renderBanner();
+    // The anonymous limit ran out above; signed-in requests still work
+    expect(view.queryByRole("alert")).toBeNull();
+
+    await respond(
+      githubResponse("https://api.github.com/repos/a/b", 403, 0, 5000),
+    );
     expect(view.getByRole("alert").textContent).toMatch(/Try again after/);
     expect(view.queryByText("Sign in with GitHub")).toBeNull();
     auth.authorizedUserOcto = null;
