@@ -1550,6 +1550,9 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                         <span
                           style={{
                             width: 90,
+                            // Shifts the label only, so checkboxes stay lined up
+                            marginLeft: (config.indent ?? 0) * 16,
+                            marginRight: (config.indent ?? 0) * -16,
                             color: isDisabled
                               ? inputDisabledStyle.color
                               : undefined,

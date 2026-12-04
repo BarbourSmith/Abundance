@@ -1,12 +1,8 @@
 import Atom from "../prototypes/atom.js";
 import GlobalVariables from "../js/globalvariables.js";
 import { Status } from "../prototypes/observableEntity.js";
-import {
-  filterAssembly,
-  walkAssembly,
-  extractKeepOut,
-  isLeaf,
-} from "../worker/util";
+import { groupTags } from "../js/tagGroups.js";
+import { filterAssembly, extractKeepOut, isLeaf } from "../worker/util";
 
 /**
  * The cut away tag adds a tag to a part indicating that it should be cut away from the rest of the model in the next assembly. Essentially it creates a negitive version of itself.
@@ -71,7 +67,7 @@ export default class ExtractTag extends Atom {
      */
     this.notKeepOut = false;
 
-    /** Value stored in tagList Observable is a struct of {source: "geomID", tags: ["tag1", "tag2"...]} */
+    /** The input geometry and its tags, as listed by groupTags */
     this.tagList = { source: undefined, tags: [] };
 
     this.addAllIOs([
@@ -138,21 +134,17 @@ export default class ExtractTag extends Atom {
     // Forward to super so it can register `setInputChanged`. We discard
     // its returned controls because ExtractTag builds a fully custom panel.
     super.createInputParams(setInputChanged);
-    // "Select Tag" is a placeholder value added by extractAllTags, not a real tag.
-    let tagList = (this.tagList.tags || []).filter(
-      (tag) => tag !== "Select Tag",
-    );
     // Ticked tags the input no longer has still get a checkbox, so they can
     // be unticked. They stay ticked until then, in case the tag comes back.
     const missingTags = this.getMissingTags();
     let inputParams = {};
 
-    [...tagList, ...missingTags].forEach((tag) => {
-      const missing = missingTags.includes(tag);
+    const addTag = (tag, indent = 0, missing = false) => {
       inputParams[this.uniqueID + "tag_" + tag] = {
         type: "boolean",
         value: this.selectedTags.includes(tag),
         label: missing ? `${tag} (missing)` : tag,
+        indent,
         onChange: (checked) => {
           if (checked) {
             if (!this.selectedTags.includes(tag)) {
@@ -169,7 +161,21 @@ export default class ExtractTag extends Atom {
           }
         },
       };
-    });
+    };
+
+    const tags = this.tagList.tags;
+    tags
+      .filter(({ shared }) => !shared)
+      .forEach(({ tag, depth }) => addTag(tag, depth));
+    const sharedTags = tags.filter(({ shared }) => shared);
+    if (sharedTags.length > 0) {
+      inputParams[this.uniqueID + "shared_tags"] = {
+        type: "note",
+        value: "Used in several groups",
+      };
+      sharedTags.forEach(({ tag, depth }) => addTag(tag, depth + 1));
+    }
+    missingTags.forEach((tag) => addTag(tag, 0, true));
 
     inputParams[this.uniqueID + "untagged"] = {
       type: "boolean",
@@ -205,8 +211,8 @@ export default class ExtractTag extends Atom {
     if (!this.tagList.source) {
       return [];
     }
-    const tags = this.tagList.tags || [];
-    return this.selectedTags.filter((tag) => !tags.includes(tag));
+    const tags = new Set(this.tagList.tags.map(({ tag }) => tag));
+    return this.selectedTags.filter((tag) => !tags.has(tag));
   }
 
   /**
@@ -254,7 +260,7 @@ export default class ExtractTag extends Atom {
       if (!this.tagList.source || this.tagList.source != geomId) {
         this.setProcessing();
 
-        this.tagList = { source: geomId, tags: this.getTagList(geomId) };
+        this.tagList = { source: geomId, tags: groupTags(geomId) };
         if (typeof this.setInputChanged === "function") {
           this.setInputChanged(this.tagList.tags); // Mark input as changed to trigger re-render of tag checkboxes
         }
@@ -304,15 +310,6 @@ export default class ExtractTag extends Atom {
     superSerialObject.notKeepOut = this.notKeepOut;
 
     return superSerialObject;
-  }
-
-  getTagList(abundanceObject) {
-    const tags = [];
-    walkAssembly(abundanceObject, (leaf) => {
-      tags.push(...(leaf.tags || []));
-    });
-
-    return ["Select Tag", ...new Set(tags)];
   }
 
   extractTags(geometry, selectedTags, includeUntagged, notKeepOut) {

@@ -40,6 +40,8 @@ export interface NumberControlConfig {
 export interface BooleanControlConfig {
   type: "boolean";
   value: boolean;
+  /** Levels to indent the label, for nested lists of checkboxes */
+  indent?: number;
   label?: string;
   order?: number;
   disabled?: boolean;
