@@ -298,23 +298,32 @@ export default class Equation extends Atom {
     }
 
     // Second check: verify parent inputs referenced in equation are also READY
+    return this._parentInputStatuses().every(
+      (status) => status === Status.READY,
+    );
+  }
+
+  /** Also checks the parent inputs referenced in the equation. */
+  inputsHaveErrors() {
+    return (
+      super.inputsHaveErrors() ||
+      this._parentInputStatuses().some(
+        (status) => status === Status.ERROR || status === Status.UPSTREAM_ERROR,
+      )
+    );
+  }
+
+  /**
+   * The statuses of the parent inputs the equation references by name, which
+   * this atom has no connection to.
+   */
+  _parentInputStatuses() {
     const variables = this.extractVariablesFromEquation(this.currentEquation);
-    const parentInputs = this.getInputsFromAncestors();
-
-    for (const variable of variables) {
-      const parentInput = parentInputs.find((p) => p.name === variable);
-      if (parentInput) {
-        // Parent input is referenced in equation - it must be READY
-        const status = parentInput.getState?.()
-          ? parentInput.getState().status
-          : parentInput.status;
-        if (status !== Status.READY) {
-          return false;
-        }
-      }
-    }
-
-    return true;
+    return this.getInputsFromAncestors()
+      .filter((input) => variables.includes(input.name))
+      .map((input) =>
+        input.getState?.() ? input.getState().status : input.status,
+      );
   }
 
   compute(_) {

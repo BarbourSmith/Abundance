@@ -215,68 +215,10 @@ export default memo(function FlowCanvas({
       atom.selected = false;
     });
 
-    // If we have connectors to paste, handle the full molecule structure
-    if (
-      GlobalVariables.connectorsSelected &&
-      GlobalVariables.connectorsSelected.length > 0
-    ) {
-      // Create a temporary molecule data structure
-      const moleculeData = {
-        allAtoms: GlobalVariables.atomsSelected,
-        allConnectors: GlobalVariables.connectorsSelected,
-        fileTypeVersion: 1,
-      };
-
-      // Remap IDs to avoid conflicts
-      const remappedData =
-        GlobalVariables.currentMolecule.remapIDs(moleculeData);
-
-      // Place atoms first
-      const atomPromises = [];
-      if (remappedData?.allAtoms) {
-        remappedData.allAtoms.forEach((atomData) => {
-          const promise = GlobalVariables.currentMolecule.placeAtom(
-            atomData,
-            true,
-            undefined,
-            true, // skipAutoConnect = true for paste operations
-          );
-          atomPromises.push(promise);
-        });
-      }
-
-      // Wait for all atoms to be placed, then place connectors
-      Promise.all(atomPromises).then(() => {
-        if (remappedData?.allConnectors) {
-          remappedData.allConnectors.forEach((connectorData) => {
-            GlobalVariables.currentMolecule.placeConnector(connectorData);
-          });
-        }
-      });
-    } else {
-      // Regular paste without connectors
-      GlobalVariables.atomsSelected.forEach((item) => {
-        if (item.atomType == "Molecule" || item.atomType == "GitHubMolecule") {
-          // For regular molecules, use comprehensive ID remapping that handles nested atoms
-          item = GlobalVariables.currentMolecule.remapIDs(item);
-          GlobalVariables.currentMolecule.placeAtom(
-            item,
-            true,
-            undefined,
-            true,
-          ); // skipAutoConnect = true for paste
-        } else {
-          // For simple atoms, just assign a new unique ID
-          item.uniqueID = GlobalVariables.generateUniqueID();
-          GlobalVariables.currentMolecule.placeAtom(
-            item,
-            true,
-            undefined,
-            true,
-          ); // skipAutoConnect = true for paste
-        }
-      });
-    }
+    GlobalVariables.currentMolecule.placeCopies({
+      allAtoms: GlobalVariables.atomsSelected,
+      allConnectors: GlobalVariables.connectorsSelected,
+    });
   };
 
   const keyDown = async (e) => {

@@ -6,6 +6,7 @@ import { fetchGitHubFileContent } from "../js/githubFileUtils.js";
 import { forgetGeometryChecks } from "../js/geometryCheck.js";
 import {
   AddAtomCommand,
+  DeleteAtomsCommand,
   ReplaceConnectionCommand,
 } from "../js/undoCommands.js";
 
@@ -595,9 +596,10 @@ export default class Molecule extends Atom {
     const selectedAtomIDs = new Set();
     const internalConnectors = [];
 
-    // First pass: collect selected atoms and their IDs
+    // First pass: collect selected atoms and their IDs. A molecule has one
+    // Output, which stays where it is.
     this.nodesOnTheScreen.forEach((atom) => {
-      if (atom.selected) {
+      if (atom.selected && atom.atomType !== "Output") {
         selectedAtoms.push(atom.serialize({ x: 0.05, y: 0.05 }));
         selectedAtomIDs.add(atom.uniqueID);
       }
@@ -609,7 +611,6 @@ export default class Molecule extends Atom {
     }
 
     // Second pass: collect connectors for selected atoms
-    const connectorSet = new Set();
     this.nodesOnTheScreen.forEach((atom) => {
       // Check all connectors for this atom's output (outbound)
       if (atom.output && atom.output.connectors) {
@@ -620,11 +621,7 @@ export default class Molecule extends Atom {
           const ap2Selected = selectedAtomIDs.has(ap2ID);
           // Include if both ends are selected, or if the input is a selected atom (inbound)
           if ((ap1Selected && ap2Selected) || ap2Selected) {
-            const key = `${ap1ID}->${ap2ID}`;
-            if (!connectorSet.has(key)) {
-              internalConnectors.push(connector.serialize());
-              connectorSet.add(key);
-            }
+            internalConnectors.push(connector.serialize());
           }
         });
       }
@@ -633,6 +630,23 @@ export default class Molecule extends Atom {
     // Store in a structured format that includes both atoms and connectors
     GlobalVariables.atomsSelected = selectedAtoms;
     GlobalVariables.connectorsSelected = internalConnectors;
+  }
+
+  /**
+   * Place copies of atoms in this molecule, with their connections
+   * @param {object} data - What was copied, as allAtoms and allConnectors. Its IDs are replaced.
+   */
+  async placeCopies(data) {
+    this.remapIDs(data);
+    await Promise.all(
+      data.allAtoms.map((atom) => this.placeAtom(atom, true, undefined, true)),
+    );
+    data.allConnectors?.forEach((connector) =>
+      this.placeConnector(connector, true),
+    );
+    // Enabled before it's connected, an Assembly or Fusion would delete all its
+    // inputs but the first
+    this.enableAllChildrenInOrder();
   }
 
   /**
@@ -708,13 +722,25 @@ export default class Molecule extends Atom {
    * @param {object} targetMolecule - The target molecule to place atoms into
    */
   completeAtomMove(targetMolecule) {
-    // Remove selected atoms from current molecule, excluding the target molecule
-    const atomsToRemove = [];
-    this.nodesOnTheScreen.forEach((atom) => {
-      if (atom.selected && atom !== targetMolecule) {
-        atomsToRemove.push(atom);
-      }
-    });
+    // Remove copied atoms from current molecule, excluding the target molecule
+    const copiedIDs = GlobalVariables.atomsSelected.map((a) => a.uniqueID);
+    const atomsToRemove = this.nodesOnTheScreen.filter(
+      (atom) => copiedIDs.includes(atom.uniqueID) && atom !== targetMolecule,
+    );
+
+    // Undo puts them back, with their connections
+    const connectors = new Set(
+      atomsToRemove.flatMap((atom) =>
+        [...atom.inputs, atom.output].flatMap((ap) => ap?.connectors ?? []),
+      ),
+    );
+    GlobalVariables.pushUndoCommand(
+      new DeleteAtomsCommand(
+        atomsToRemove.map((atom) => atom.serialize()),
+        [...connectors].map((connector) => connector.serialize()),
+        this,
+      ),
+    );
 
     // Delete atoms from current molecule (this also removes their connectors)
     atomsToRemove.forEach((atom) => {
@@ -734,38 +760,16 @@ export default class Molecule extends Atom {
       rightmostAtomID, // Pass the rightmost atom ID to connect after moving
     };
 
-    // Remap IDs to avoid conflicts
-    const remappedData = targetMolecule.remapIDs(moleculeData);
-
-    // Place atoms in target molecule
-    if (remappedData?.allAtoms) {
-      const atomPromises = [];
-      remappedData.allAtoms.forEach((atomData) => {
-        const promise = targetMolecule.placeAtom(
-          atomData,
-          true,
-          undefined,
-          true,
-        ); // skipAutoConnect = true
-        atomPromises.push(promise);
+    // Place atoms and connectors in target molecule
+    targetMolecule
+      .placeCopies(moleculeData)
+      .then(() => {
+        // Connect the rightmost atom (identified before moving) to the output
+        targetMolecule.connectAtomByIDToOutput(moleculeData.rightmostAtomID);
+      })
+      .catch((error) => {
+        console.warn("Error placing atoms or connectors:", error);
       });
-
-      // Place connectors after atoms are placed
-      Promise.all(atomPromises)
-        .then(() => {
-          if (remappedData.allConnectors) {
-            remappedData.allConnectors.forEach((connectorData) => {
-              targetMolecule.placeConnector(connectorData);
-            });
-          }
-
-          // Connect the rightmost atom (identified before moving) to the output
-          targetMolecule.connectAtomByIDToOutput(remappedData.rightmostAtomID);
-        })
-        .catch((error) => {
-          console.warn("Error placing atoms or connectors:", error);
-        });
-    }
 
     // Clear selection
     GlobalVariables.atomsSelected = [];
@@ -990,20 +994,23 @@ export default class Molecule extends Atom {
       return;
     }
 
+    const outputAtom = this.getOutputAtom();
+
     // If there's an upstream error in this context (ie the inputs to this molecule have an error),
     // Set upstream error status to indicate that the issue is not within this molecule.
+    // An input that the output turned out not to need makes no difference.
     const hasErrorInputs = this.inputs.some((input) => {
       return (
         input.status === Status.ERROR || input.status === Status.UPSTREAM_ERROR
       );
     });
 
-    if (hasErrorInputs) {
+    if (hasErrorInputs && outputAtom?.status !== Status.READY) {
       this.setUpstreamError();
+      this.enableAllChildrenInOrder();
       return;
     }
 
-    const outputAtom = this.getOutputAtom();
     if (outputAtom) {
       const outputState = outputAtom.getState();
       if (outputState.status == Status.READY) {
@@ -1114,7 +1121,9 @@ export default class Molecule extends Atom {
         const equationVariables = atom._extractVariablesFromEquation();
         if (
           equationVariables.includes(inputName) &&
-          !atom.inputs.some((input) => input.name === inputName) &&
+          !atom.inputs.some(
+            (input) => input.name === inputName && input.connectors.length > 0,
+          ) &&
           atom.isEnabled()
         ) {
           atom.onUpstreamChange();
@@ -1161,6 +1170,8 @@ export default class Molecule extends Atom {
         this.setWaiting();
         if (currentValue !== null && currentValue !== undefined) {
           this.setReady(currentValue);
+        } else {
+          this.onUpstreamChange(); // No value: it failed, or is still computing
         }
       }
 
@@ -1429,7 +1440,7 @@ export default class Molecule extends Atom {
         if (json.allConnectors) {
           json.allConnectors.forEach((connector) => {
             if (connector) {
-              this.placeConnector(connector);
+              this.placeConnector(connector, true);
             }
           });
         }
@@ -1701,14 +1712,26 @@ export default class Molecule extends Atom {
               valuesToOverwriteInLoadedVersion,
             )
             .then((placedAtom) => {
+              // Keep the parts, edges, and faces picked on the old copy. Every
+              // atom in the new one has a new ID, so match by name and type.
+              placedAtom.nodesOnTheScreen.forEach((atom) =>
+                atom.restoreSelection?.(
+                  oldObject.allAtoms?.find(
+                    (old) =>
+                      old.atomType === "Input" &&
+                      (old.name ?? "Input") === atom.name &&
+                      old.type === atom.type,
+                  ),
+                ),
+              );
               oldParentObjectConnectors.forEach((connector) => {
                 if (connector.ap1ID == oldObject.uniqueID) {
                   connector.ap1ID = newMoleculeUniqueID;
-                  this.parent.placeConnector(connector);
+                  this.parent.placeConnector(connector, true);
                 }
                 if (connector.ap2ID == oldObject.uniqueID) {
                   connector.ap2ID = newMoleculeUniqueID;
-                  this.parent.placeConnector(connector);
+                  this.parent.placeConnector(connector, true);
                 }
               });
               // Once placed and connected, enable
@@ -2002,9 +2025,9 @@ export default class Molecule extends Atom {
    * @param {object} newAtomObj - An object defining the new atom to be placed
    * @param {boolean} unlock - A flag to indicate if this atom should spawn in the unlocked state.
    * @param {object} values - Optional values to overwrite in the loaded atom
-   * @param {boolean} skipAutoConnect - If true, skip automatic connection creation (used for paste operations)
+   * @param {boolean} isCopy - If true, leave connecting and enabling the atom to placeCopies
    */
-  async placeAtom(newAtomObj, unlock, values, skipAutoConnect = false) {
+  async placeAtom(newAtomObj, unlock, values, isCopy = false) {
     try {
       //If the input has a name and is a copy, we need to make sure it is unique so that the constructors adds IO
       if (GlobalVariables.isReferencableByName(newAtomObj) && unlock) {
@@ -2047,7 +2070,11 @@ export default class Molecule extends Atom {
             atom.atomType == "Molecule" ||
             atom.atomType == "GitHubMolecule"
           ) {
-            atom = await atom.deserialize(newAtomObj, values, unlock);
+            atom = await atom.deserialize(
+              newAtomObj,
+              values,
+              unlock && !isCopy,
+            );
           }
 
           //reassign the name of the Inputs to preserve linking
@@ -2097,11 +2124,13 @@ export default class Molecule extends Atom {
               return;
             }
             // Only auto-create connectors for manual atom creation, not for paste operations
-            if (!skipAutoConnect) {
+            if (!isCopy) {
               this.autoCreateConnector(atom);
             }
             atom.selected = true; // TODO: this feels hacky. probably should forward to it's children?
-            atom.enable(); // Enable the atom after placing it
+            if (!isCopy) {
+              atom.enable(); // Enable the atom after placing it
+            }
             this.makeActiveAtom(flowCanvas, atom);
           }
         }
@@ -2158,8 +2187,9 @@ export default class Molecule extends Atom {
   /**
    * Places a new connector within the molecule
    * @param {object} connectorObj - An object representation of the connector specifying its inputs and outputs.
+   * @param {boolean} isRestored - True to put back a connection that was already there, or a copy of one. This keeps the picks on its input and isn't a step to undo.
    */
-  placeConnector(connectorObj) {
+  placeConnector(connectorObj, isRestored = false) {
     if (!connectorObj) {
       console.warn("placeConnector called with null or undefined connectorObj");
       return;
@@ -2236,6 +2266,7 @@ export default class Molecule extends Atom {
           return;
         }
       } else if (
+        !isRestored &&
         !GlobalVariables.isUndoing &&
         !GlobalVariables.projectIsLoading
       ) {
@@ -2284,6 +2315,7 @@ export default class Molecule extends Atom {
         atomType: "Connector",
         attachmentPoint1: outputAttachmentPoint,
         attachmentPoint2: inputAttachmentPoint,
+        isRestored,
       });
     } else {
       console.warn("Unable to place connector");

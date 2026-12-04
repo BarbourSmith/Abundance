@@ -32,6 +32,12 @@ export default class Connector {
      */
     this.selected = false;
     /**
+     * True if this connector puts back a connection that was already there,
+     * rather than being newly made by the user.
+     * @type {boolean}
+     */
+    this.isRestored = false;
+    /**
      * The first attachment point this connector is connected to (an ouput)
      * @type {object}
      */
