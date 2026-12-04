@@ -2,7 +2,7 @@
 name: Puppeteer Tests
 
 on:
-  pull_request_target:
+  pull_request:
     branches: [main]
     types: [opened, synchronize, closed]
 
@@ -68,6 +68,8 @@ jobs:
       - name: Checkout ${{ matrix.branch_name }} branch
         uses: actions/checkout@v4.2.2
         with:
+          # A fork's branch only exists in the fork.
+          repository: ${{ matrix.branch_name == 'pr' && github.event.pull_request.head.repo.full_name || github.repository }}
           ref: ${{ matrix.ref }}
       - name: Configure Git Safe Directory
         run: |
@@ -129,7 +131,8 @@ jobs:
           path: Puppet/images/*.png
       - name: Create screenshot comparison comment
         uses: actions/github-script@v7
-        if: github.event_name == 'pull_request_target' && matrix.branch_name == 'pr'
+        # PRs from forks get a read-only token, which can't comment.
+        if: github.event.pull_request.head.repo.full_name == github.repository && matrix.branch_name == 'pr'
         with:
           script: |
             const fs = require('fs');
@@ -144,7 +147,7 @@ jobs:
             const s3Folder = process.env.S3_FOLDER;
             const hasS3 = s3Bucket && s3Folder;
             let comment = '## 📸 Puppeteer Test Screenshots\n\n';
-            comment += `Screenshots from commit: ${context.sha.substring(0, 7)}\n\n`;
+            comment += `Screenshots from commit: ${context.payload.pull_request.head.sha.substring(0, 7)}\n\n`;
             if (files.length === 0) {
               comment += 'No screenshots were generated.';
             } else {
@@ -304,7 +307,9 @@ jobs:
   comment-performance:
     needs: metrics
     runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request_target' && github.event.action != 'closed'
+    # PRs from forks get a read-only token, which can't comment. Their report is
+    # in the metrics job's summary.
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.action != 'closed'
     steps:
       - name: Download report
         uses: actions/download-artifact@v4
