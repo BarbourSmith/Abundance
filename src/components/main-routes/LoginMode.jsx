@@ -1074,9 +1074,11 @@ const ShowProjects = ({
       "&mode=all" +
       lastKeyQuery;
 
-    // Only add query parameter if there's a search term
+    // Only add query parameter if there's a search term. Encoded, because a
+    // "#" in it (as in "#6 screw") would otherwise end the URL there and the
+    // search would never be sent.
     if (normalizedSearchTerm) {
-      url += "&query=" + normalizedSearchTerm;
+      url += "&query=" + encodeURIComponent(normalizedSearchTerm);
     }
 
     return fetch(url, { signal }).then((res) => res.json());
@@ -1086,9 +1088,9 @@ const ShowProjects = ({
       "https://hg5gsgv9te.execute-api.us-east-2.amazonaws.com/abundance-stage/scan-search-abundance?" +
         "attribute=searchField" +
         "&query=" +
-        normalizedSearchTerm +
+        encodeURIComponent(normalizedSearchTerm) +
         "&user=" +
-        GlobalVariables.currentUser +
+        encodeURIComponent(GlobalVariables.currentUser) +
         "&mode=user" +
         lastKeyQuery,
       { signal },
