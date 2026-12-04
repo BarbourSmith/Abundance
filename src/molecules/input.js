@@ -441,9 +441,10 @@ export default class Input extends Atom {
           }
           return true;
         }
-      } else {
-        this.setWaiting();
       }
+      // No value yet. It can come later from something used by name, such as a
+      // constant that isn't enabled yet, and a disabled input would ignore it.
+      this.setWaiting();
     }
     return true;
   }

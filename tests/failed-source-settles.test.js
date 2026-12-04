@@ -140,6 +140,27 @@ const equationBeforeInput = {
   wires: equationAtom.wires,
 };
 
+/** A molecule inside Part whose own input uses Part's input by name. */
+const moleculeInput = {
+  atoms: [
+    {
+      atomType: "Molecule",
+      uniqueID: "last",
+      name: "Inside",
+      x: 0.6,
+      y: 0.5,
+      ioValues: [{ name: "T", ioValue: 10, currentEquation: "T" }],
+      allAtoms: [
+        output("inside-output"),
+        { atomType: "Input", uniqueID: "inside-in", name: "T", type: "number" },
+        { ...parameterEquation.atoms[0], uniqueID: "circle" },
+      ],
+      allConnectors: [wire("circle", "inside-output")],
+    },
+  ],
+  wires: [],
+};
+
 let realCad;
 /** What the Code atom before Part returns; it fails while this is null. */
 let sourceValue;
@@ -212,6 +233,7 @@ describe("a project with an atom that fails", () => {
     ["an equation in a parameter", "number", parameterEquation, 5],
     ["an Equation atom", "number", equationAtom, 5],
     ["an older Equation atom", "number", equationBeforeInput, 5],
+    ["a molecule's input", "number", moleculeInput, 5],
   ]) {
     it(`finishes loading when ${taker} uses the failed value`, async () => {
       await open(project({ type, inside }));
