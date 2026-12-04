@@ -232,6 +232,14 @@ export default class Input extends Atom {
       // We also subscribe directly to the parent ap.
       this.parentAP.subscribe(() => {
         this.onUpstreamChange(); // Subscribe with our callback instead of our parent's which is default.
+        // A molecule in error only hears that its inputs work again if its
+        // output depends on them
+        if (
+          this.parent.status === Status.UPSTREAM_ERROR &&
+          !this.parent.inputsHaveErrors()
+        ) {
+          this.parent.onUpstreamChange();
+        }
       }, this.uniqueID);
 
       // If this is a range type, propagate min/max to parentAP (restored from serialized data)
@@ -419,6 +427,25 @@ export default class Input extends Atom {
         if (this.status !== Status.READY) {
           this.setReady(this.value);
         }
+        return;
+      }
+
+      const sourceFailed =
+        parentState.status === Status.ERROR ||
+        parentState.status === Status.UPSTREAM_ERROR;
+      if (
+        sourceFailed !== (this.status === Status.UPSTREAM_ERROR) &&
+        typeof this.parent?.propagateInputChange === "function"
+      ) {
+        // Tell the equations that use this input by name that it failed, or
+        // started again: they aren't wired to it
+        this.parent.propagateInputChange(this.name);
+      }
+      if (sourceFailed) {
+        // Pass it on. The molecule this input belongs to doesn't listen to its
+        // own inputs, only to its output atom, so waiting for a value that
+        // isn't coming would leave it waiting forever.
+        this.setUpstreamError();
         return;
       }
 

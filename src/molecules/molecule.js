@@ -990,20 +990,23 @@ export default class Molecule extends Atom {
       return;
     }
 
+    const outputAtom = this.getOutputAtom();
+
     // If there's an upstream error in this context (ie the inputs to this molecule have an error),
     // Set upstream error status to indicate that the issue is not within this molecule.
+    // An input that the output turned out not to need makes no difference.
     const hasErrorInputs = this.inputs.some((input) => {
       return (
         input.status === Status.ERROR || input.status === Status.UPSTREAM_ERROR
       );
     });
 
-    if (hasErrorInputs) {
+    if (hasErrorInputs && outputAtom?.status !== Status.READY) {
       this.setUpstreamError();
+      this.enableAllChildrenInOrder();
       return;
     }
 
-    const outputAtom = this.getOutputAtom();
     if (outputAtom) {
       const outputState = outputAtom.getState();
       if (outputState.status == Status.READY) {
@@ -1114,7 +1117,9 @@ export default class Molecule extends Atom {
         const equationVariables = atom._extractVariablesFromEquation();
         if (
           equationVariables.includes(inputName) &&
-          !atom.inputs.some((input) => input.name === inputName) &&
+          !atom.inputs.some(
+            (input) => input.name === inputName && input.connectors.length > 0,
+          ) &&
           atom.isEnabled()
         ) {
           atom.onUpstreamChange();
@@ -1161,6 +1166,8 @@ export default class Molecule extends Atom {
         this.setWaiting();
         if (currentValue !== null && currentValue !== undefined) {
           this.setReady(currentValue);
+        } else {
+          this.onUpstreamChange(); // No value: it failed, or is still computing
         }
       }
 

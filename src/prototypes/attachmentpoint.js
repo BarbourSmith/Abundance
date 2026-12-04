@@ -885,6 +885,7 @@ export default class AttachmentPoint extends ObservableEntity {
       // substitute the variable values directly and evaluate
       let substitutedEquation = this._currentEquation;
       let allReady = true;
+      let anyFailed = false;
 
       for (const [varName, inputAtom] of this._nameSubscribedAtoms) {
         const state = inputAtom.getState();
@@ -900,12 +901,16 @@ export default class AttachmentPoint extends ObservableEntity {
           );
         } else {
           allReady = false;
+          anyFailed ||=
+            state.status === Status.ERROR ||
+            state.status === Status.UPSTREAM_ERROR;
         }
       }
 
       if (!allReady) {
-        // Some variables are not ready yet
-        this.setStatus(Status.WAITING);
+        // Some variables are not ready yet. One that failed won't become
+        // ready, so pass that on instead of waiting for it.
+        this.setStatus(anyFailed ? Status.UPSTREAM_ERROR : Status.WAITING);
         return;
       }
 
