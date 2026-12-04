@@ -2514,7 +2514,7 @@ const handlers = {
     };
     if (add) result.picks = all.slice(0, 50);
     if (carriesOwnPicks(value, spec)) {
-      result.note = `The shape wired into "${ap.name}" already carries ${spec.plural} picked upstream. Whenever it recomputes, the input takes those picks in place of these.`;
+      result.note = `The shape wired into "${ap.name}" already carries ${spec.plural} picked upstream. If those change, the input takes them in place of these.`;
     }
     return result;
   },
@@ -3492,9 +3492,7 @@ function copySelection(data, spec) {
 
 /**
  * Give a selection Input atom new picks and send the geometry they mark
- * downstream, as finishing a pick in the 3D view does. Re-marks the
- * geometry already wired in instead of running the input's upstream change,
- * which would let picks the geometry carries replace these.
+ * downstream, as finishing a pick in the 3D view does.
  */
 function applySelection(inputAtom, data) {
   const spec = SELECTION_KINDS[inputAtom.type];

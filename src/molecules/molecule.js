@@ -1708,14 +1708,26 @@ export default class Molecule extends Atom {
               valuesToOverwriteInLoadedVersion,
             )
             .then((placedAtom) => {
+              // Keep the parts, edges, and faces picked on the old copy. Every
+              // atom in the new one has a new ID, so match by name and type.
+              placedAtom.nodesOnTheScreen.forEach((atom) =>
+                atom.restoreSelection?.(
+                  oldObject.allAtoms?.find(
+                    (old) =>
+                      old.atomType === "Input" &&
+                      (old.name ?? "Input") === atom.name &&
+                      old.type === atom.type,
+                  ),
+                ),
+              );
               oldParentObjectConnectors.forEach((connector) => {
                 if (connector.ap1ID == oldObject.uniqueID) {
                   connector.ap1ID = newMoleculeUniqueID;
-                  this.parent.placeConnector(connector);
+                  this.parent.placeConnector(connector, true);
                 }
                 if (connector.ap2ID == oldObject.uniqueID) {
                   connector.ap2ID = newMoleculeUniqueID;
-                  this.parent.placeConnector(connector);
+                  this.parent.placeConnector(connector, true);
                 }
               });
               // Once placed and connected, enable
@@ -2165,8 +2177,9 @@ export default class Molecule extends Atom {
   /**
    * Places a new connector within the molecule
    * @param {object} connectorObj - An object representation of the connector specifying its inputs and outputs.
+   * @param {boolean} isRestored - True to put back a connection that was already there. This keeps the picks on its input and isn't a step to undo.
    */
-  placeConnector(connectorObj) {
+  placeConnector(connectorObj, isRestored = false) {
     if (!connectorObj) {
       console.warn("placeConnector called with null or undefined connectorObj");
       return;
@@ -2243,6 +2256,7 @@ export default class Molecule extends Atom {
           return;
         }
       } else if (
+        !isRestored &&
         !GlobalVariables.isUndoing &&
         !GlobalVariables.projectIsLoading
       ) {
@@ -2291,6 +2305,7 @@ export default class Molecule extends Atom {
         atomType: "Connector",
         attachmentPoint1: outputAttachmentPoint,
         attachmentPoint2: inputAttachmentPoint,
+        isRestored,
       });
     } else {
       console.warn("Unable to place connector");

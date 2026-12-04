@@ -3,7 +3,6 @@ import GlobalVariables from "../js/globalvariables.js";
 import { Status } from "../prototypes/observableEntity.js";
 import { ValueChangeCommand } from "../js/undoCommands.js";
 import { Octokit } from "../js/githubClient.js";
-import { hashAssembly } from "../worker/util.ts";
 import { unitAbbreviation } from "../js/units.js";
 
 // Default values for range type inputs
@@ -12,6 +11,42 @@ const DEFAULT_RANGE_MAX = 100;
 
 function isGeometry(value) {
   return !!value && typeof value === "object" && "geometry" in value;
+}
+
+/** The property holding the picks of each Input type that has them. */
+const PICKS = {
+  partselect: "selectedLeafIndexes",
+  edgeselect: "selectedEdgeData",
+  faceselect: "selectedFaceData",
+};
+
+const isEmpty = (picks) => Object.keys(picks).length === 0;
+const samePicks = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * The picks of an Input type that a shape comes with, in the form that type
+ * keeps its own. Leaves are numbered in flattenAssembly order.
+ */
+function picksOn(assembly, type) {
+  const picks = type === "partselect" ? [] : {};
+  let leafIndex = 0;
+  const walk = (node) => {
+    if (!node) return;
+    if (Array.isArray(node.geometry)) {
+      node.geometry.forEach(walk);
+      return;
+    }
+    const index = leafIndex++;
+    const { part, edges, faces } = node.selection ?? {};
+    if (type === "partselect") {
+      if (part) picks.push(index);
+      return;
+    }
+    const ids = type === "edgeselect" ? edges : faces;
+    if (ids?.length) picks[index] = [...ids];
+  };
+  walk(assembly);
+  return picks;
 }
 
 /**
@@ -124,6 +159,13 @@ export default class Input extends Atom {
      * @type {Object.<number, number[]>}
      */
     this.selectedFaceData = {};
+
+    /**
+     * The picks the wired-in shape last came with, in the form of this type's
+     * own picks. Undefined if it hasn't come with any.
+     * @type {number[]|Object.<number, number[]>|undefined}
+     */
+    this.upstreamPicks = undefined;
 
     /**
      * Flag indicating if the name text is currently truncated
@@ -390,7 +432,13 @@ export default class Input extends Atom {
           return true;
         }
         if (apState.value !== null && apState.value !== undefined) {
-          this.setStatus(Status.READY, apState.value);
+          if (this.parentAP.connectors?.length > 0) {
+            // Came in while this was disabled. Treat it like any other value
+            // wired in, so that picks are marked on it and units converted.
+            this.onUpstreamChange();
+          } else {
+            this.setStatus(Status.READY, apState.value);
+          }
           return true;
         }
       } else {
@@ -646,14 +694,15 @@ export default class Input extends Atom {
   }
 
   /**
-   * Reset all selection state for this input. Used when the upstream
-   * connection is removed entirely (no assembly left to inherit from).
+   * Reset all selection state for this input. Used when its connection is
+   * removed or a new one is made, since the picks may not exist on the newly
+   * connected shape. That shape's own picks are taken over once it arrives.
    */
   resetSelectionState() {
     this.selectedLeafIndexes = [];
     this.selectedEdgeData = {};
     this.selectedFaceData = {};
-    this._lastUpstreamSelectionHash = undefined;
+    this.upstreamPicks = undefined;
     GlobalVariables.bumpSelectionVersion();
     if (typeof this._panelSetInputChanged === "function") {
       this._panelSetInputChanged(String(Date.now()));
@@ -661,76 +710,41 @@ export default class Input extends Atom {
   }
 
   /**
-   * Called when a new upstream connection is made. Clears current selection
-   * and marks it to be re-derived from the newly connected assembly's own
-   * selection.part/.edges/.faces flags (e.g. set upstream by a code atom)
-   * once that assembly's first READY value arrives in onUpstreamChange.
-   */
-  markPendingSelectionInheritance() {
-    this.selectedLeafIndexes = [];
-    this.selectedEdgeData = {};
-    this.selectedFaceData = {};
-    this._lastUpstreamSelectionHash = undefined;
-    this._selectionInheritancePending = true;
-    GlobalVariables.bumpSelectionVersion();
-    if (typeof this._panelSetInputChanged === "function") {
-      this._panelSetInputChanged(String(Date.now()));
-    }
-  }
-
-  /**
-   * Walk an assembly in flattenAssembly order and copy any existing
-   * selection.part/.edges/.faces flags into this input's local selection
-   * state, so a selector input linked to an already-selected assembly
-   * (e.g. produced by a code atom) starts populated instead of empty.
+   * Take over the picks a wired-in shape comes with (e.g. from a molecule that
+   * selects edges by a rule), and again whenever those change. Any other change
+   * to the shape keeps the picks on this input, which the user may have made
+   * here: shapes also carry along the picks made on earlier molecules' inputs.
    */
   inheritSelectionFromAssembly(assembly) {
-    // Re-deliveries of the same upstream value keep the current selection
-    // (which may hold picks the user made here). Compare against the last
-    // upstream value, not this input's own output: the output carries the
-    // applied selection, so it can match an upstream that already has the
-    // same picks and wrongly skip re-reading them after a new connection.
-    const upstreamHash = hashAssembly(assembly);
-    if (
-      !this._selectionInheritancePending &&
-      upstreamHash === this._lastUpstreamSelectionHash
-    ) {
-      return;
-    }
-    this._lastUpstreamSelectionHash = upstreamHash;
-    this._selectionInheritancePending = false;
-    const leafIndexes = [];
-    const edgeData = {};
-    const faceData = {};
-    let leafCounter = 0;
-    const walk = (node) => {
-      if (!node) return;
-      if (!Array.isArray(node.geometry)) {
-        const idx = leafCounter++;
-        if (node.selection?.part) leafIndexes.push(idx);
-        if (node.selection?.edges?.length)
-          edgeData[idx] = [...node.selection.edges];
-        if (node.selection?.faces?.length)
-          faceData[idx] = [...node.selection.faces];
-      } else {
-        node.geometry.forEach(walk);
-      }
-    };
-    walk(assembly);
-    // if upstream doesn't have a selection defer to our existing selection
-    // state
-    if (leafIndexes.length > 0) {
-      this.selectedLeafIndexes = leafIndexes;
-    }
-    if (Object.keys(edgeData).length > 0) {
-      console.log(
-        "updating edge selection with data:  " + JSON.stringify(edgeData),
-      );
-      this.selectedEdgeData = edgeData;
-    }
-    if (Object.keys(faceData).length > 0) {
-      this.selectedFaceData = faceData;
-    }
+    const picks = picksOn(assembly, this.type);
+    if (isEmpty(picks) || samePicks(picks, this.upstreamPicks)) return;
+    this.upstreamPicks = picks;
+    this[PICKS[this.type]] = picks;
+  }
+
+  /**
+   * Take over the picks made on this input in an older copy of its molecule.
+   * @param {object} saved - This input in the older copy, as serialize() saved it
+   */
+  restoreSelection(saved) {
+    const property = PICKS[this.type];
+    if (!property || !saved) return;
+    this[property] = saved[property];
+    this.upstreamPicks = saved.upstreamPicks;
+  }
+
+  /**
+   * Projects saved before upstreamPicks existed don't say whether the shape
+   * came with other picks than the ones here. If it's from a molecule that
+   * takes picks itself, it comes with those, so they aren't new when it arrives.
+   */
+  recallUpstreamPicks(source) {
+    const property = PICKS[this.type];
+    if (!property || this.upstreamPicks || isEmpty(this[property])) return;
+    const theirs = source.nodesOnTheScreen?.find(
+      (atom) => atom.atomType === "Input" && atom.type === this.type,
+    )?.[property];
+    if (theirs && !isEmpty(theirs)) this.upstreamPicks = theirs;
   }
 
   /**
@@ -1725,6 +1739,7 @@ export default class Input extends Atom {
           if (newType !== "partselect") this.selectedLeafIndexes = [];
           if (newType !== "edgeselect") this.selectedEdgeData = {};
           if (newType !== "faceselect") this.selectedFaceData = {};
+          this.upstreamPicks = undefined;
         }
       },
     };
@@ -2004,19 +2019,17 @@ export default class Input extends Atom {
       superSerialObject.SVGwidth = this.SVGwidth;
     }
 
-    // Save selected leaf indexes if type is partselect
-    if (this.type === "partselect") {
-      superSerialObject.selectedLeafIndexes = this.selectedLeafIndexes;
-    }
-
-    // Save edge selection data if type is edgeselect
-    if (this.type === "edgeselect") {
-      superSerialObject.selectedEdgeData = this.selectedEdgeData;
-    }
-
-    // Save face selection data if type is faceselect
-    if (this.type === "faceselect") {
-      superSerialObject.selectedFaceData = this.selectedFaceData;
+    const property = PICKS[this.type];
+    if (property) {
+      superSerialObject[property] = this[property];
+      // The shape came with other picks. Save those too, so that they don't
+      // replace these when it arrives after loading.
+      if (
+        this.upstreamPicks &&
+        !samePicks(this[property], this.upstreamPicks)
+      ) {
+        superSerialObject.upstreamPicks = this.upstreamPicks;
+      }
     }
 
     return superSerialObject;
