@@ -9,6 +9,7 @@ import { shapeExists } from "../src/worker/indexeddbUtils.ts";
 import {
   parseTransformedId,
   rotationXYZ,
+  transformBox,
   transformId,
   translation,
 } from "../src/worker/lazyTransform.ts";
@@ -283,5 +284,61 @@ describe("lazy move and rotate in GeometryProvider", () => {
     expect(await shapeExists(context.project, baseId)).toBe(true);
     expect(await shapeExists(context.project, otherId)).toBe(false);
     await expect(gp.get(moved, context)).resolves.toBeDefined();
+  });
+});
+
+describe("transformBox", () => {
+  const box = { min: [1, 2, 3], max: [4, 6, 9] };
+
+  /** The box around the eight corners of `box` put through a lazy id's transform. */
+  function cornersBox(transform) {
+    const shape = replicad
+      .makeBaseBox(3, 4, 6)
+      .translate(2.5, 4, 3); // x 1..4, y 2..6, z 3..9
+    const [w, x, y, z] = transform.rotation;
+    const angle = 2 * Math.atan2(Math.hypot(x, y, z), w);
+    const turned =
+      angle === 0
+        ? shape
+        : shape.rotate((angle * 180) / Math.PI, [0, 0, 0], [x, y, z]);
+    const [[x0, y0, z0], [x1, y1, z1]] = turned.translate(
+      ...transform.translation,
+    ).boundingBox.bounds;
+    return { min: [x0, y0, z0], max: [x1, y1, z1] };
+  }
+  const expectSameBox = (actual, expected) => {
+    expect(actual).toBeDefined();
+    for (const corner of ["min", "max"]) {
+      for (let axis = 0; axis < 3; axis++) {
+        // OpenCascade pads the boxes it measures by its tolerance.
+        expect(actual[corner][axis]).toBeCloseTo(expected[corner][axis], 5);
+      }
+    }
+  };
+  const then = (first, second) =>
+    parseTransformedId(transformId(transformId("base", first), second)).transform;
+
+  it("shifts the box with a move", () => {
+    expect(transformBox(box, translation(10, -20, 0.5))).toEqual({
+      min: [11, -18, 3.5],
+      max: [14, -14, 9.5],
+    });
+  });
+
+  it("swaps and flips the axes for quarter turns, as rotating the shape does", () => {
+    for (const x of [0, 90, 180, 270, -90]) {
+      for (const y of [0, 90, 180, -90]) {
+        for (const z of [0, 90, 180, 270, 450]) {
+          const transform = then(rotationXYZ(x, y, z), translation(5, 6, 7));
+          expectSameBox(transformBox(box, transform), cornersBox(transform));
+        }
+      }
+    }
+  });
+
+  it("gives no box for a rotation that tilts it", () => {
+    for (const [x, y, z] of [[30, 0, 0], [0, 45, 0], [0, 0, 89.99], [90, 90, 1e-6]]) {
+      expect(transformBox(box, rotationXYZ(x, y, z))).toBeUndefined();
+    }
   });
 });

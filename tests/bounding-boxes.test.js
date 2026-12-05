@@ -4,10 +4,11 @@
 // children had one, and once set it was trusted without checking deeper.
 //
 // Run: npx vitest run --config=vitest.headless.config.ts tests/bounding-boxes.test.js
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { assembly } from "../src/worker/interaction.ts";
 import { rectangle } from "../src/worker/shapes.ts";
-import { extrude, move } from "../src/worker/actions.ts";
+import { extrude, move, rotate } from "../src/worker/actions.ts";
+import * as replicad from "replicad";
 import * as util from "../src/worker/util.ts";
 
 let projectCount = 0;
@@ -120,5 +121,176 @@ describe("Assembly", () => {
     const result = await assembly([target, cutter], context);
 
     expect(result.geometry[0].geometry).toMatch(/^cut-/);
+  });
+});
+
+// A move or a rotation by quarter turns takes a part's box along instead of
+// discarding it, so an Assembly further on doesn't load the shape to measure
+// it again. The box carried has to be the one measuring would give: a box that
+// misses the part lets a cut be skipped.
+describe("a bounding box through Move and Rotate", () => {
+  /** A block with no symmetry about the origin, with its box measured. */
+  async function lopsided(context) {
+    const block = await extrude(await rectangle(10, 20, context), 30, context);
+    return util.withAssemblyBoundingBoxes(await move(block, 7, 3, 2, context), context);
+  }
+  /** The box measured from the part's shape, whatever box it carries. */
+  const measure = async (part, context) =>
+    (await util.withAssemblyBoundingBoxes(part, context, true)).boundingBox;
+  const expectSameBox = (actual, expected, digits = 6) => {
+    expect(actual).toBeDefined();
+    for (const corner of ["min", "max"]) {
+      for (let axis = 0; axis < 3; axis++) {
+        expect(actual[corner][axis]).toBeCloseTo(expected[corner][axis], digits);
+      }
+    }
+  };
+  // Measured boxes are a hair larger than the shape: written out by hand,
+  // they are only right to about a millionth.
+  const NOMINAL = 4;
+  const volumeOf = async (leaf, context) =>
+    replicad.measureVolume(await util.geometryProvider.get(leaf.geometry, context));
+
+  it("follows a move", async () => {
+    const context = newContext();
+    const part = await lopsided(context);
+    expectSameBox(part.boundingBox, bb([2, -7, 2], [12, 13, 32]), NOMINAL);
+
+    const moved = await move(structuredClone(part), 100, -50, 25, context);
+
+    expectSameBox(moved.boundingBox, bb([102, -57, 27], [112, -37, 57]), NOMINAL);
+    expectSameBox(moved.boundingBox, await measure(moved, context));
+  });
+
+  it("follows quarter turns about every axis", async () => {
+    const context = newContext();
+    const part = await lopsided(context);
+    const turns = [
+      [90, 0, 0],
+      [0, 90, 0],
+      [0, 0, 90],
+      [180, 0, 0],
+      [0, -90, 0],
+      [0, 0, 270],
+      [90, 90, 0],
+      [270, 180, 90],
+      [0, 0, 450],
+    ];
+    for (const [x, y, z] of turns) {
+      const turned = await rotate(structuredClone(part), x, y, z, context);
+      expectSameBox(turned.boundingBox, await measure(turned, context));
+    }
+  });
+
+  it("follows a turn and a move one after the other", async () => {
+    const context = newContext();
+    const part = await lopsided(context);
+    const placed = await move(
+      await rotate(structuredClone(part), 90, 0, 180, context),
+      -40,
+      15,
+      6,
+      context,
+    );
+    expectSameBox(placed.boundingBox, await measure(placed, context));
+  });
+
+  it("is dropped by any other rotation", async () => {
+    const context = newContext();
+    const part = await lopsided(context);
+    for (const [x, y, z] of [[0, 0, 30], [45, 0, 0], [90, 0.5, 0]]) {
+      const turned = await rotate(structuredClone(part), x, y, z, context);
+      expect(turned.boundingBox).toBeUndefined();
+    }
+  });
+
+  it("stays unknown for a part that had none", async () => {
+    const context = newContext();
+    const part = await extrude(await rectangle(10, 20, context), 30, context);
+    expect(part.boundingBox).toBeUndefined();
+    expect((await move(part, 5, 0, 0, context)).boundingBox).toBeUndefined();
+    expect((await rotate(part, 90, 0, 0, context)).boundingBox).toBeUndefined();
+  });
+
+  it("is carried by every part of a moved assembly", async () => {
+    const context = newContext();
+    const pair = await assembly(
+      [await box(10, context), await move(await box(10, context), 30, 0, 0, context)],
+      context,
+    );
+    const moved = await rotate(await move(pair, 3, 4, 5, context), 0, 0, 90, context);
+    const leaves = util.flattenAssembly(moved);
+    expect(leaves).toHaveLength(2);
+    for (const part of leaves) {
+      expectSameBox(part.boundingBox, await measure(part, context));
+    }
+  });
+
+  it("follows a sketch moved or turned within its plane", async () => {
+    const context = newContext();
+    const sketch = await util.withAssemblyBoundingBoxes(
+      await move(await rectangle(10, 20, context), 7, 3, 0, context),
+      context,
+    );
+    expectSameBox(sketch.boundingBox, bb([2, -7, 0], [12, 13, 0]), NOMINAL);
+
+    // Its z distance moves the sketch's plane, not the sketch within it.
+    const moved = await move(structuredClone(sketch), 100, -50, 25, context);
+    expectSameBox(moved.boundingBox, bb([102, -57, 0], [112, -37, 0]), NOMINAL);
+    expectSameBox(moved.boundingBox, await measure(moved, context));
+
+    const turned = await rotate(structuredClone(sketch), 0, 0, 90, context);
+    expectSameBox(turned.boundingBox, await measure(turned, context));
+
+    const tilted = await rotate(structuredClone(sketch), 0, 0, 30, context);
+    expect(tilted.boundingBox).toBeUndefined();
+  });
+
+  it("lets an Assembly cut parts that a move or a turn brought together", async () => {
+    const context = newContext();
+    // Two parts measured where they don't touch.
+    const apart = await assembly(
+      [await box(10, context), await move(await box(10, context), 30, 0, 0, context)],
+      context,
+    );
+    const [first, second] = util.flattenAssembly(apart);
+    expect(first.geometry).not.toMatch(/^cut/);
+
+    // Moved back so it covers half of the first: x 0..10 against -5..5.
+    const overlapping = await move(structuredClone(second), -25, 0, 0, context);
+    const moved = await assembly([structuredClone(first), overlapping], context);
+    expect(await volumeOf(util.flattenAssembly(moved)[0], context)).toBeCloseTo(500, 3);
+
+    // Turned a half turn about z it sits at x -35..-25; moved it covers
+    // x -5..5 again, but only y 0..10 of the first's -5..5.
+    const turned = await move(
+      await rotate(structuredClone(second), 0, 0, 180, context),
+      30,
+      5,
+      0,
+      context,
+    );
+    const viaTurn = await assembly([structuredClone(first), turned], context);
+    expect(await volumeOf(util.flattenAssembly(viaTurn)[0], context)).toBeCloseTo(500, 3);
+  });
+
+  it("lets an Assembly leave alone parts that a move took apart", async () => {
+    const context = newContext();
+    const touching = await assembly(
+      [await box(10, context), await move(await box(10, context), 5, 0, 0, context)],
+      context,
+    );
+    const [first, second] = util.flattenAssembly(touching);
+    // The first part was cut; put through a later assembly with the second
+    // moved clear of it, it isn't cut again.
+    const cut = vi.spyOn(util.geometryProvider, "cut");
+    try {
+      const clear = await move(structuredClone(second), 100, 0, 0, context);
+      const result = await assembly([structuredClone(first), clear], context);
+      expect(cut).not.toHaveBeenCalled();
+      expect(util.flattenAssembly(result)[0].geometry).toBe(first.geometry);
+    } finally {
+      cut.mockRestore();
+    }
   });
 });

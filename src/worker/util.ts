@@ -1063,6 +1063,7 @@ export {
   validateMixOfTypes,
   isAbundanceObject,
   isAssembly,
+  isKnownBounds,
   isLeaf,
   isPoint3D,
   isReferenceLeaf,

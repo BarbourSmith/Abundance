@@ -1,6 +1,12 @@
 import * as util from "./util";
 import { AbundanceLeaf, AbundanceObject } from "./util";
 import { RequestContext } from "./geometryProvider";
+import {
+  RigidTransform,
+  rotationXYZ,
+  transformBox,
+  translation,
+} from "./lazyTransform";
 
 /**
  * Methods in this file act on a single geometry and return a modified copy of it.
@@ -144,6 +150,35 @@ function handleNonReplicadMove(
 }
 
 /**
+ * `leaf` after a move or rotation: `changes` holds its new shape (and plane),
+ * and `transform` is what was done to the shape.
+ *
+ * The bounding box follows the shape where the old box says where the new one
+ * is: after a move, or a rotation by quarter turns (see transformBox). An
+ * Assembly further on then doesn't have to load the shape to measure it.
+ * Otherwise the result has no box, and is measured when one is needed.
+ * References never keep theirs: it is worked out from the file's size and
+ * placement, which costs nothing.
+ */
+function transformedLeaf(
+  leaf: AbundanceLeaf,
+  changes: Partial<AbundanceLeaf>,
+  transform: RigidTransform,
+): AbundanceLeaf {
+  const transformed = { ...leaf, ...changes };
+  const bounds =
+    util.isKnownBounds(leaf.boundingBox) && !util.isReferenceLeaf(leaf)
+      ? transformBox(leaf.boundingBox, transform)
+      : undefined;
+  if (util.isKnownBounds(bounds)) {
+    transformed.boundingBox = bounds;
+  } else {
+    delete transformed.boundingBox;
+  }
+  return transformed;
+}
+
+/**
  * References (images, PDFs, models) are moved by their id alone, in all three
  * axes, whatever else they are assembled with. See references.ts.
  */
@@ -216,22 +251,20 @@ async function move(
   ) {
     return util.actOnLeafs(
       toMove,
-      async (leaf: AbundanceLeaf) => {
-        const transformed = {
-          ...leaf,
-          geometry: await util.geometryProvider!.move(
-            leaf.geometry,
-            x,
-            y,
-            z,
-            context,
-          ),
-        };
-        // Delete boundingBox - it's stale after transform
-        // The box will be recomputed fresh when needed
-        delete transformed.boundingBox;
-        return transformed;
-      },
+      async (leaf: AbundanceLeaf) =>
+        transformedLeaf(
+          leaf,
+          {
+            geometry: await util.geometryProvider!.move(
+              leaf.geometry,
+              x,
+              y,
+              z,
+              context,
+            ),
+          },
+          translation(x, y, z),
+        ),
       toMove.plane,
       toMove.nonReplicadSerialized,
     );
@@ -255,17 +288,22 @@ async function move(
         if (util.isReferenceLeaf(leaf)) {
           return moveReference(leaf, x, y, z, context);
         }
-        return {
-          ...leaf,
-          geometry: await util.geometryProvider!.move(
-            leaf.geometry,
-            x,
-            y,
-            0,
-            context,
-          ),
-          plane: zTranslate(leaf.plane, z),
-        };
+        // A sketch's box is measured in its own plane, which is what the z
+        // distance moves.
+        return transformedLeaf(
+          leaf,
+          {
+            geometry: await util.geometryProvider!.move(
+              leaf.geometry,
+              x,
+              y,
+              0,
+              context,
+            ),
+            plane: zTranslate(leaf.plane, z),
+          },
+          translation(x, y, 0),
+        );
       },
       zTranslate(toMove.plane, z),
       toMove.nonReplicadSerialized,
@@ -409,21 +447,20 @@ async function rotate(
   ) {
     return util.actOnLeafs(
       toRotate,
-      async (leaf: AbundanceLeaf) => {
-        const transformed = {
-          ...leaf,
-          geometry: await util.geometryProvider!.rotate(
-            leaf.geometry,
-            x,
-            y,
-            z,
-            context,
-          ),
-        };
-        // Delete boundingBox - it's stale after transform
-        delete transformed.boundingBox;
-        return transformed;
-      },
+      async (leaf: AbundanceLeaf) =>
+        transformedLeaf(
+          leaf,
+          {
+            geometry: await util.geometryProvider!.rotate(
+              leaf.geometry,
+              x,
+              y,
+              z,
+              context,
+            ),
+          },
+          rotationXYZ(x, y, z),
+        ),
       toRotate.plane,
       toRotate.nonReplicadSerialized,
     );
@@ -432,22 +469,23 @@ async function rotate(
       if (util.isReferenceLeaf(leaf)) {
         return rotateReference(leaf, x, y, z, context);
       }
-      const transformed = {
-        ...leaf,
-        geometry: await util.geometryProvider!.rotate(
-          leaf.geometry,
-          0,
-          0,
-          z,
-          context,
-        ),
-        plane: util.asSimplePlane(
-          util.asReplicadPlane(leaf.plane).pivot(x, "X").pivot(y, "Y"),
-        ),
-      };
-      // Delete boundingBox - it's stale after transform
-      delete transformed.boundingBox;
-      return transformed;
+      // Within its plane a sketch only turns by z; x and y tilt the plane.
+      return transformedLeaf(
+        leaf,
+        {
+          geometry: await util.geometryProvider!.rotate(
+            leaf.geometry,
+            0,
+            0,
+            z,
+            context,
+          ),
+          plane: util.asSimplePlane(
+            util.asReplicadPlane(leaf.plane).pivot(x, "X").pivot(y, "Y"),
+          ),
+        },
+        rotationXYZ(0, 0, z),
+      );
     });
   }
 }

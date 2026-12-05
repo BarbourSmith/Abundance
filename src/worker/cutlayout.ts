@@ -129,6 +129,9 @@ async function displayOrientation(
         0,
         context,
       );
+      // A box the sketch came with is for where it was. Later moves keep a
+      // part's box, so one left here would be taken for where it is now.
+      delete leaf.boundingBox;
       bottomLeftTarget.x += bbox.width + padding;
       return leaf;
     }
@@ -843,13 +846,17 @@ async function applyLayout(
         width: layoutConfig.width,
         height: layoutConfig.height,
       };
-      return {
+      const placed = {
         ...leaf,
         geometry: newGeom,
         referencePoint: undefined,
         tags: [...(leaf.tags || []), `sheet:${sheetNumber}`],
         metadata: { ...leaf.metadata, cutLayoutSheet },
       };
+      // The part's box, if it came with one, is for where it was before it
+      // was placed on its sheet.
+      delete placed.boundingBox;
+      return placed;
     },
   );
 
