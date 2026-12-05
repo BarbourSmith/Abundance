@@ -23,3 +23,6 @@ test-*.html
 
 # Rust build output for the vendored nesting engine
 vendor/polygon-packer-algo/target/
+
+# Local Wrangler/Miniflare state (cloudflare/, wrangler.toml)
+.wrangler/

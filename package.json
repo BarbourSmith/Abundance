@@ -1,8 +1,8 @@
 {
   "homepage": "https://abundance.maslowcnc.com",
-  "name": "replicad-app-example",
+  "name": "abundance",
   "version": "0.14.6",
-  "description": "A simple React app based on replicad.",
+  "description": "A browser-based parametric CAD tool for open source projects, built on replicad.",
   "private": true,
   "license": "GPL-3.0-or-later",
   "type": "module",

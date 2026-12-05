@@ -2,128 +2,90 @@
 
 Abundance is a web-based CAD program for cooperative design that inherits from programming languages rather than drawing programs. It's built with React, Vite, and the replicad CAD library, enabling collaborative 3D modeling with GitHub integration.
 
-**ALWAYS reference these instructions first and fallback to search or bash commands only when you encounter unexpected information that does not match the info here.**
+`CLAUDE.md` in the repository root holds the notes for AI agents that are kept most up to date. Where this file and `CLAUDE.md` disagree, follow `CLAUDE.md`.
 
 ## Quick Setup & Validation
 
-Bootstrap, build, and test the repository:
-
 ```bash
-# 1. Install dependencies (15 seconds, NEVER CANCEL)
+# 1. Install dependencies
 npm install
 
-# 2. Build application (17 seconds, NEVER CANCEL - set timeout to 60+ seconds)
+# 2. Build the application (allow a few minutes; do not cancel)
 npm run build
 
-# 3. Run unit tests (4 seconds, includes 47 geometry tests)
-npm run unit
+# 3. Run the unit tests related to your change (headless Chromium)
+npx vitest run --config=vitest.headless.config.ts <files>
 
-# 4. Start development server (starts in ~300ms on port 4444)
+# 4. Start the development server on port 4444
 npm start
 
-# 5. Run end-to-end tests (50 seconds, NEVER CANCEL - set timeout to 120+ seconds)
+# 5. Run end-to-end tests (needs the dev server from step 4; do not cancel)
 npm test
 ```
 
-**CRITICAL TIMING REQUIREMENTS:**
-
-- **NEVER CANCEL BUILD OR TEST COMMANDS** - They may take longer than expected
-- Set minimum 60-second timeout for `npm run build`
-- Set minimum 120-second timeout for `npm test` (Puppeteer tests)
+Builds and tests take longer than in a typical web application because of the 3D geometry computations. Give `npm run build` and `npm test` generous timeouts and let them finish.
 
 ## Development Environment Setup
 
 ### Prerequisites
 
-- Node.js 20 (verified working version from GitHub Actions)
-- npm with legacy peer dependencies support
+- Node.js 20 (the version the GitHub Actions workflows use)
+- npm
 
 ### Local Development vs Production
 
-Edit configuration files for local development:
+There is nothing to edit when switching between the two. `vite.config.js` sets `base: "/"`, and the environment files are split by Vite mode:
 
-1. **For local development** - Uncomment the dev section in `.env`:
-
-   ```bash
-   # Uncomment these lines in .env for local development:
-   #VITE_APP_DEV = "/"
-   #VITE_REDIRECT_URI = "http://localhost:4444/"
-   #VITE_GH_OAUTH_CLIENT_ID = "Ov23liN8Q3iGPXSUHUsH"
-   ```
-
-2. **Change base path in `vite.config.js`**:
-   ```javascript
-   // Change from "/Abundance" to "/" for local development
-   base: "/", // for local development
-   ```
+- `.env` - shared by every mode
+- `.env.development` - added for the dev server (`npm start`)
+- `.env.production` - added for builds (`npm run build`), including the GitHub Pages deploy
 
 ### Running the Application
 
-**Development Mode:**
-
 ```bash
-npm start
-# Starts Vite dev server at http://localhost:4444
-# Ready in ~300ms, includes hot reload
-```
-
-**Production Build:**
-
-```bash
-npm run build
-# Builds to dist/ folder (17 seconds)
-# Automatically copies index.html to 404.html for GitHub Pages routing
-```
-
-**Serve Production Build:**
-
-```bash
-npm run serve
-# Serves built files from dist/ for testing production build
+npm start       # Vite dev server at http://localhost:4444, with hot reload
+npm run build   # Builds to dist/ and copies index.html to 404.html for GitHub Pages routing
+npm run serve   # Serves the built files from dist/
 ```
 
 ## Testing & Validation
 
 ### Unit Tests (Vitest)
 
+Unit tests need a real browser for the OpenCascade WASM. The default Node config (`vitest.config.mjs`) can't load it.
+
 ```bash
-# Run all unit tests (4 seconds, 47 tests)
+# Headless: use this one
+npx vitest run --config=vitest.headless.config.ts <files>
+
+# The same tests in a visible browser window
 npm run unit
-
-# Watch mode for development
-npm run unit:watch
-
-# Generate coverage report
-npm run coverage
 ```
 
-**Unit Test Coverage:**
+- Many tests already fail on `main`. Compare failures before and after a change instead of expecting a green run.
+- A full-suite run often crashes the browser partway through, reliably at `tests/gcode-incremental-visualization.test.js`. Run files individually when comparing.
+- There is no watch script in `package.json`.
 
-- Geometry operations (shapes, extrude, interactions)
-- CAD functions (rotation, translation, boolean operations)
-- Code execution and validation
-- BOM (Bill of Materials) functionality
+### Agent Bridge Tests
+
+```bash
+npm run test:bridge       # Node tests in bridge/
+npx vitest run --config=vitest.headless.config.ts tests/agent-runtime.test.js
+npm run test:bridge:e2e   # needs npm start running
+```
 
 ### End-to-End Tests (Puppeteer)
 
 ```bash
-# NEVER CANCEL: Run Puppeteer tests (50 seconds, requires dev server running)
+# Requires the dev server to be running. Do not cancel.
 npm test
 ```
 
 **E2E Test Process:**
 
-1. Starts headless Chrome browser
-2. Tests projects: "Wall-Anchor" and "Test-Everything-Fully"
-3. Generates screenshots in `Puppet/images/`
-4. Validates 3D rendering and UI functionality
-
-**VALIDATION REQUIREMENT:** Always run through complete user scenarios after making changes:
-
-1. Start the development server (`npm start`)
-2. Navigate to http://localhost:4444
-3. Verify the login screen loads (should show GitHub OAuth login)
-4. Test both unit tests (`npm run unit`) and e2e tests (`npm test`)
+1. Starts a headless Chrome browser
+2. Opens each project listed in `Puppet/projects_to_test.js` in Run Mode at `http://localhost:4444`
+3. Writes screenshots to `Puppet/images/` (ignored by git)
 
 ## Project Structure & Key Locations
 
@@ -131,22 +93,20 @@ npm test
 
 ```
 src/
-├── App.jsx              # Main React application
-├── components/          # Reusable UI components
-├── worker/             # CAD computation workers (shapes, actions, etc.)
-├── molecules/          # Reusable CAD components/assemblies
-└── js/                 # Core application logic
+├── App.jsx              # Main React application and routes
+├── components/          # UI components (main-routes/ holds the pages)
+├── contexts/            # React contexts (auth, app state, rendering, ...)
+├── worker/              # CAD computation workers, in TypeScript (shapes.ts, actions.ts, interaction.ts, ...)
+├── molecules/           # Atom and molecule classes (one file per atom type)
+├── agent/               # In-browser side of the AI agent bridge
+└── js/                  # Core application logic
 ```
 
 ### Testing Infrastructure
 
 ```
-tests/                  # Unit tests (Vitest)
-├── shapes.test.js      # Geometry creation tests
-├── interaction.test.js # Boolean operations tests
-├── extrude.test.js     # 2D to 3D conversion tests
-└── ...
-
+tests/                  # Unit tests (Vitest, run in a browser)
+bridge/                 # Local AI agent bridge and its Node tests
 Puppet/                 # End-to-end tests (Puppeteer)
 ├── index.js            # Main test runner
 ├── projects_to_test.js # List of projects to validate
@@ -156,10 +116,12 @@ Puppet/                 # End-to-end tests (Puppeteer)
 ### Build & Configuration
 
 ```
-vite.config.js          # Vite build configuration
-vitest.config.mjs       # Unit test configuration
-package.json            # Dependencies and scripts
-.env                    # Environment variables (dev/prod switch)
+vite.config.js             # Vite build configuration
+vitest.headless.config.ts  # Unit tests, headless browser
+vitest.browser.config.ts   # Unit tests, visible browser (npm run unit)
+vitest.bridge.config.mjs   # Agent bridge tests (Node)
+package.json               # Dependencies and scripts
+.env, .env.development, .env.production  # Environment variables, split by Vite mode
 ```
 
 ## GitHub Integration & Deployment
@@ -167,7 +129,8 @@ package.json            # Dependencies and scripts
 ### CI/CD Workflows
 
 - **`.github/workflows/Actions.yaml`** - GitHub Pages deployment
-- **`.github/workflows/test.yaml`** - Puppeteer tests on PRs
+- **`.github/workflows/test.yaml`** - Puppeteer tests and performance metrics on PRs
+- **`.github/workflows/agent-bridge.yaml`** - Agent bridge tests
 
 ### Deployment Process
 
@@ -180,15 +143,15 @@ package.json            # Dependencies and scripts
 ### Core Technologies
 
 - **React 18.2.0** - UI framework
-- **Vite 5.1.6** - Build tool and dev server
-- **replicad 0.16.1** - 3D CAD library
-- **three.js 0.161.0** - 3D rendering
+- **Vite 5** - Build tool and dev server
+- **replicad 1.2.0** - 3D CAD library (OpenCascade WASM)
+- **three.js 0.161** - 3D rendering
 - **@react-three/fiber** - React Three.js integration
 
 ### Authentication & Storage
 
-- **@auth0/auth0-react** - OAuth authentication
-- **@octokit/rest** - GitHub API integration
+- **GitHub OAuth** - handled in `src/contexts/AuthContext.jsx` and `src/components/main-routes/CallBack.jsx`
+- **octokit / @octokit/rest** - GitHub API integration
 - Projects stored as GitHub repositories
 
 ## Common Development Tasks
@@ -197,52 +160,35 @@ package.json            # Dependencies and scripts
 
 **Location:** `src/worker/` directory contains core CAD functions:
 
-- `shapes.js` - Basic shape creation (circle, rectangle, polygon)
-- `actions.js` - Transformations (move, rotate, extrude)
-- `interaction.js` - Boolean operations (union, difference, intersection)
+- `shapes.ts` - Basic shape creation (circle, rectangle, polygon)
+- `actions.ts` - Transformations (move, rotate, extrude)
+- `interaction.ts` - Boolean operations (union, difference, intersection)
 
 ### Adding New Tests
 
 **Unit Tests:** Add to `tests/` directory using Vitest framework
 **E2E Tests:** Modify `Puppet/projects_to_test.js` to include new projects
 
-### Debugging Build Issues
+### AI Agent Bridge
 
-1. Check for replicad compatibility issues
-2. Run `npm run unit` to catch geometry calculation errors
-3. Use `npm start` for development debugging with hot reload
+Guidance for agents that use a project through the bridge goes in the MCP server (`MODELING_GUIDE` in `bridge/modelingGuide.js`, `SERVER_INSTRUCTIONS` in `bridge/mcpServer.js`, tool descriptions in `src/agent/tools.js`), not in other repo files. Setup and the safety model are in `bridge/README.md`.
 
 ## Validation Checklist
 
-Before committing changes, ALWAYS:
+Before committing changes:
 
-- [ ] Run `npm run build` and wait for completion (NEVER CANCEL)
-- [ ] Run `npm run unit` to verify unit tests pass
-- [ ] Start `npm start` and verify application loads at http://localhost:4444
-- [ ] Run `npm test` for full e2e validation (NEVER CANCEL)
-- [ ] Verify login screen displays correctly
-- [ ] Test core CAD functionality if making worker changes
+- [ ] Run `npm run build` and wait for completion
+- [ ] Run the unit test files related to the change with the headless config, and compare failures with `main`
+- [ ] Start `npm start` and verify the application loads at http://localhost:4444
+- [ ] Run `npm test` for e2e validation when the change can affect how projects load or render
 
 ## Known Issues & Workarounds
-
-### Dependencies
-
-- Some deprecation warnings are expected (rimraf, react-three-fiber)
-- 4 npm audit vulnerabilities present but do not affect functionality
-
-### Development Environment
 
 - OAuth integration requires GitHub configuration for full functionality
 - Local development uses different OAuth client IDs than production
 - Puppeteer tests require the development server to be running
-
-### Performance Notes
-
-- Initial build includes large WebAssembly files (10MB+ replicad_single.wasm)
-- Main bundle is large (5.6MB) - this is expected for CAD applications
+- The build includes large WebAssembly files and a large main bundle; this is expected for a CAD application
 - 3D rendering requires WebGL support in browser
-
-**Never skip validation steps due to timing - builds and tests may take longer than typical web applications due to 3D geometry computations.**
 
 ## Coding Guidelines
 

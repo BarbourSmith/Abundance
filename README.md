@@ -507,22 +507,7 @@ How to contribute to the Abundance project.
    npm install
    ```
 
-3. **Configure for local development:**
-
-   Edit `.env` file - uncomment the dev section:
-   ```bash
-   # Uncomment these lines for local development:
-   VITE_APP_DEV = "/"
-   VITE_REDIRECT_URI = "http://localhost:4444/"
-   VITE_GH_OAUTH_CLIENT_ID = "Ov23liN8Q3iGPXSUHUsH"
-   ```
-
-   Edit `vite.config.js` - change the base path:
-   ```javascript
-   base: "/", // Change from "/Abundance" to "/" for local development
-   ```
-
-4. **Start the development server:**
+3. **Start the development server:**
 
    ```bash
    npm start
@@ -530,27 +515,41 @@ How to contribute to the Abundance project.
 
    The application will be available at [http://localhost:4444](http://localhost:4444)
 
+   There is nothing to configure when switching between local development and a production build. Vite loads `.env` in every mode, adds `.env.development` for the dev server (`npm start`), and adds `.env.production` for builds (`npm run build`).
+
 ## Available Scripts
 
 - **`npm start`** - Start the Vite development server on port 4444
 - **`npm run build`** - Build the production bundle to `dist/` folder
 - **`npm run serve`** - Preview the production build locally
-- **`npm run unit`** - Run unit tests with Vitest
-- **`npm test`** - Run end-to-end Puppeteer tests
+- **`npm run unit`** - Run unit tests with Vitest in a visible browser window (see [Unit Tests](#unit-tests) for the headless command)
+- **`npm test`** - Run end-to-end Puppeteer tests (needs `npm start`)
+- **`npm run test:metrics`** - Measure load performance with Puppeteer
 - **`npm run coverage`** - Generate test coverage report
+- **`npm run lint`** - Lint the TypeScript sources with ESLint
+- **`npm run deploy`** - Build and publish `dist/` with `gh-pages`
 - **`npm run test:bridge`** - Test the local AI agent bridge
 - **`npm run test:bridge:e2e`** - Drive a live project through the agent bridge (needs `npm start`)
 - **`npm run bridge:token`** - Print the pairing token for the AI agent bridge
+- **`npm run agent:library`** - Rebuild the molecule library the AI agent bridge searches
 
 ## Testing
 
 ### Unit Tests
 
-Unit tests use Vitest and test core CAD functionality:
+Unit tests use Vitest and run in a real Chromium browser, because the OpenCascade WebAssembly module does not load in Node. Run them headless, for all tests or for the files you name:
 
 ```bash
-npm run unit
+# Install the Playwright browser (first time only)
+npx playwright install chromium
+
+npx vitest run --config=vitest.headless.config.ts
+npx vitest run --config=vitest.headless.config.ts tests/shapes.test.js
 ```
+
+`npm run unit` runs the same tests in a visible browser window.
+
+Many tests already fail on `main`, and a run of the whole suite often crashes the browser partway through. Run the files related to your change, and compare their failures before and after it instead of expecting a green run.
 
 Tests cover:
 - Geometry operations (shapes, extrude, interactions)
@@ -563,8 +562,8 @@ Tests cover:
 E2E tests use Puppeteer to test the complete application:
 
 ```bash
-# Install Playwright browsers (first time only)
-npx playwright install chromium
+# Install Puppeteer's browser (first time only)
+npx puppeteer install
 
 # Run E2E tests
 npm test
@@ -584,7 +583,6 @@ This creates an optimized production build in the `dist/` directory. The build p
 - Bundles all assets and code
 - Minifies JavaScript and CSS
 - Copies `index.html` to `404.html` for GitHub Pages SPA routing
-- Generates source maps
 
 ## Deployment
 
@@ -617,7 +615,8 @@ npm install
 
 **Problem:** Puppeteer/Playwright browser not found
 ```bash
-npx playwright install chromium
+npx puppeteer install             # end-to-end tests
+npx playwright install chromium   # unit tests
 ```
 
 **Problem:** E2E tests fail to connect
@@ -633,7 +632,7 @@ lsof -ti:4444 | xargs kill -9
 ```
 
 **Problem:** OAuth login not working locally
-- Verify `.env` has correct local development settings
+- Verify `.env.development` has correct local development settings
 - Ensure `VITE_REDIRECT_URI` matches your local URL
 
 ### Common Warnings
@@ -647,7 +646,7 @@ These warnings are expected and do not affect functionality:
 
 - **Frontend Framework:** React 18.2.0
 - **Build Tool:** Vite 5.1.6
-- **3D CAD Engine:** replicad 0.16.1 (OpenCascade-based)
+- **3D CAD Engine:** replicad 1.2.0 (OpenCascade-based)
 - **3D Rendering:** Three.js 0.161.0 with @react-three/fiber
 - **Authentication:** GitHub OAuth
 - **Testing:** Vitest (unit tests) & Puppeteer (E2E tests)
@@ -659,7 +658,7 @@ We welcome contributions! Here's how you can help:
 1. **Fork the repository**
 2. **Create a feature branch:** `git checkout -b feature/amazing-feature`
 3. **Make your changes**
-4. **Run tests:** `npm run unit && npm test`
+4. **Run tests:** `npx vitest run --config=vitest.headless.config.ts <files>` for the unit tests related to your change, and `npm test` with `npm start` running
 5. **Build the project:** `npm run build`
 6. **Commit your changes:** `git commit -m 'Add amazing feature'`
 7. **Push to the branch:** `git push origin feature/amazing-feature`
