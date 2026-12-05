@@ -16,6 +16,16 @@ import {
 } from "../js/maslowSender.js";
 
 /**
+ * How far, in mm, the mesh Kiri:Moto is given may stray from the part's true
+ * surface. Parts are scaled to mm before they are meshed, so this is mm in
+ * every project. It is an Export atom's default STL tolerance. Left unset,
+ * replicad meshes to 0.001 mm, far finer than a router cuts: one part came to
+ * 457,450 triangles where this gives 33,044, and Kiri:Moto took about 1 GB
+ * and 26 to 30 s on every load to slice it.
+ */
+const GCODE_MESH_TOLERANCE_MM = 0.05;
+
+/**
  * This class creates the circle atom.
  */
 export default class Gcode extends Atom {
@@ -290,7 +300,7 @@ export default class Gcode extends Atom {
             null,
             "MM",
             this.getContext(),
-            undefined,
+            GCODE_MESH_TOLERANCE_MM,
             true,
           )
           .then((result) => {
@@ -605,7 +615,7 @@ export default class Gcode extends Atom {
           null,
           "MM",
           this.getContext(),
-          undefined,
+          GCODE_MESH_TOLERANCE_MM,
           true,
         );
 

@@ -1,13 +1,21 @@
 /**
- * A G-code atom hands each part to Kiri:Moto as an STL file. Kiri:Moto reads
- * a binary STL straight into an array of numbers, but it turns a text STL
- * into a string one character at a time and then picks it apart with regular
- * expressions, all on the main thread. For one part of a large project the
- * text file was 145 MB, and reading it froze the page for 10 seconds and took
- * about 3 GB, enough to run the tab out of memory.
+ * A G-code atom hands each part to Kiri:Moto as an STL file. Two things about
+ * that file decided how much memory loading a project took.
  *
- * So G-code atoms ask the CAD worker for the binary form. STL files people
- * download are unchanged.
+ * Text or binary. Kiri:Moto reads a binary STL straight into an array of
+ * numbers, but it turns a text STL into a string one character at a time and
+ * then picks it apart with regular expressions, all on the main thread. For
+ * one part of a large project the text file was 145 MB, and reading it froze
+ * the page for 10 seconds and took about 3 GB, enough to run the tab out of
+ * memory.
+ *
+ * How fine the mesh is. Given no tolerance, replicad meshes to 0.001 mm, which
+ * made that part 457,450 triangles, and Kiri:Moto took about 1 GB and 26 to
+ * 30 s to slice it on every load. At 0.05 mm, an Export atom's default, it is
+ * 33,044.
+ *
+ * So G-code atoms ask the CAD worker for a binary STL meshed to 0.05 mm. STL
+ * files people download are unchanged.
  *
  * Run: npx vitest run --config=vitest.headless.config.ts tests/gcode-binary-stl.test.js
  */
@@ -37,8 +45,22 @@ function isBinaryStl(buffer) {
 }
 
 /** A cylinder: curved, so its mesh depends on the tolerance. */
-async function cylinder() {
-  return extrude(await circle(40, context), 10, context);
+async function cylinder(diameter = 40) {
+  return extrude(await circle(diameter, context), 10, context);
+}
+
+/** A part as a binary STL, meshed to `tolerance` (replicad's default if none). */
+async function binaryStl(part, tolerance) {
+  const blob = await worker.downExport(
+    part,
+    "STL",
+    null,
+    "MM",
+    context,
+    tolerance,
+    true,
+  );
+  return blob.arrayBuffer();
 }
 
 /** The corners of every triangle in a text STL, in file order. */
@@ -65,6 +87,28 @@ function binaryVertices(buffer) {
   return numbers;
 }
 
+/**
+ * How far the flat facets of a meshed cylinder of `radius` about the z axis
+ * cut inside its true surface: the sagitta of the widest gap between
+ * neighbouring corners on its rim.
+ */
+function rimDeviation(vertices, radius) {
+  const angles = new Set();
+  for (let i = 0; i < vertices.length; i += 3) {
+    const [x, y] = [vertices[i], vertices[i + 1]];
+    if (Math.abs(Math.hypot(x, y) - radius) < 1e-3) {
+      // Rounded so the same corner, shared by several triangles, counts once
+      angles.add(Math.round(Math.atan2(y, x) * 1e6) / 1e6);
+    }
+  }
+  const sorted = [...angles].sort((a, b) => a - b);
+  let widest = sorted[0] + 2 * Math.PI - sorted[sorted.length - 1];
+  for (let i = 1; i < sorted.length; i++) {
+    widest = Math.max(widest, sorted[i] - sorted[i - 1]);
+  }
+  return radius * (1 - Math.cos(widest / 2));
+}
+
 beforeAll(async () => {
   await worker.started;
 });
@@ -86,16 +130,7 @@ describe("the CAD worker's STL export", () => {
   it("writes the same triangles in binary, in a fraction of the size", async () => {
     const part = await cylinder();
     const text = await worker.downExport(part, "STL", null, "MM", context);
-    const binary = await worker.downExport(
-      part,
-      "STL",
-      null,
-      "MM",
-      context,
-      undefined,
-      true,
-    );
-    const buffer = await binary.arrayBuffer();
+    const buffer = await binaryStl(part);
 
     expect(isBinaryStl(buffer)).toBe(true);
     const fromText = textVertices(await text.text());
@@ -106,35 +141,38 @@ describe("the CAD worker's STL export", () => {
     fromBinary.forEach((value, i) => {
       expect(Math.abs(value - fromText[i])).toBeLessThan(1e-4);
     });
-    expect(binary.size).toBeLessThan(text.size / 3);
+    expect(buffer.byteLength).toBeLessThan(text.size / 3);
   });
 
-  it("meshes the binary form to the tolerance it is given", async () => {
-    const part = await cylinder();
-    const size = async (tolerance) =>
-      (
-        await worker.downExport(
-          part,
-          "STL",
-          null,
-          "MM",
-          context,
-          tolerance,
-          true,
-        )
-      ).size;
-    expect(await size(0.5)).toBeLessThan(await size(0.005));
+  it("keeps a curved part's mesh within the tolerance it is given", async () => {
+    // 400 mm across, wide enough that the tolerance, not the angle between
+    // facets, decides how many facets it gets
+    const part = await cylinder(400);
+    const coarse = await binaryStl(part, 0.05);
+    const fine = await binaryStl(part);
+
+    const deviation = rimDeviation(binaryVertices(coarse), 200);
+    expect(deviation).toBeLessThanOrEqual(0.05 + 1e-6);
+    // No finer than it has to be, either
+    expect(deviation).toBeGreaterThan(0.05 / 4);
+    expect(rimDeviation(binaryVertices(fine), 200)).toBeLessThan(0.002);
+    expect(coarse.byteLength).toBeLessThan(fine.byteLength / 3);
   });
 });
 
 describe("a G-code atom", () => {
   const realCad = GlobalVariables.cad;
+  // Set directly: the topLevelMolecule setter disables the molecule it replaces
+  const realTopLevel = GlobalVariables._topLevelMolecule;
   afterEach(() => {
     GlobalVariables.cad = realCad;
+    GlobalVariables._topLevelMolecule = realTopLevel;
   });
 
-  it("asks the CAD worker for a binary STL of each part", async () => {
+  /** Runs a G-code atom on one part with a stand-in for the CAD worker. */
+  async function exportOnePart(unitsKey) {
     const part = { geometry: "part", tags: [] };
+    GlobalVariables._topLevelMolecule = { unitsKey };
     GlobalVariables.cad = {
       scale: vi.fn(async (value) => value),
       findFlatFaces: vi.fn(async () => []),
@@ -147,17 +185,35 @@ describe("a G-code atom", () => {
     atom.getAtomPath = () => "Gcode";
     atom._generateGcodeForPart = vi.fn(async () => "G1 X0 Y0\nM30");
 
-    const gcode = await atom._generatePartsGcode([part]);
+    expect(await atom._generatePartsGcode([part])).toEqual(["G1 X0 Y0\nM30"]);
+    expect(GlobalVariables.cad.downExport.mock.calls).toHaveLength(1);
+    return {
+      part,
+      scale: GlobalVariables.cad.scale.mock.calls[0],
+      downExport: GlobalVariables.cad.downExport.mock.calls[0],
+    };
+  }
 
-    expect(gcode).toEqual(["G1 X0 Y0\nM30"]);
-    const calls = GlobalVariables.cad.downExport.mock.calls;
-    expect(calls).toHaveLength(1);
-    const [exported, fileType, , units, , tolerance, binary] = calls[0];
+  it("asks the CAD worker for a binary STL of each part, meshed to 0.05 mm", async () => {
+    const { part, scale, downExport } = await exportOnePart("MM");
+
+    expect(scale[1]).toBe(1);
+    const [exported, fileType, , units, , tolerance, binary] = downExport;
     expect(exported).toBe(part);
     expect(fileType).toBe("STL");
     expect(units).toBe("MM");
-    // The mesh itself is as fine as it was before
-    expect(tolerance).toBeUndefined();
+    expect(tolerance).toBe(0.05);
+    expect(binary).toBe(true);
+  });
+
+  it("meshes an inch project's parts to 0.05 mm too, after scaling them to mm", async () => {
+    const { scale, downExport } = await exportOnePart("Inches");
+
+    expect(scale[1]).toBe(25.4);
+    const [, , , units, , tolerance, binary] = downExport;
+    // "MM" stops the worker converting the part, or the tolerance, again
+    expect(units).toBe("MM");
+    expect(tolerance).toBe(0.05);
     expect(binary).toBe(true);
   });
 });
