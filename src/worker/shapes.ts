@@ -1,4 +1,4 @@
-import Fonts from "../js/fonts.js";
+import { loadFont } from "./fonts";
 import * as util from "./util";
 import { AbundanceLeaf, AbundanceObject } from "./util";
 import { RequestContext } from "./geometryProvider";
@@ -128,10 +128,7 @@ async function textGeom(
   context: RequestContext,
 ): Promise<AbundanceObject> {
   await util.init();
-  await util.replicad.loadFont(
-    Fonts[fontFamily as keyof typeof Fonts],
-    fontFamily,
-  );
+  await loadFont(fontFamily);
 
   // Handle empty string - return empty assembly
   if (!text || text.length === 0) {
