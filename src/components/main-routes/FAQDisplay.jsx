@@ -62,7 +62,7 @@ const FAQ_LIST = [
   {
     question: "Can I collaborate with others on my designs?",
     answer:
-      "Yes! Others can fork your project repository and make their own changes. We haven't yet added pull request built in features or branching but we will in the future.",
+      "Yes! Others can fork your project repository and make their own changes. They can then open a pull request from their copy, and you can compare the two versions, merge the changes, or close the pull request without leaving Abundance.",
   },
   {
     question: "How does saving work? Do I need to save my work manually?",
@@ -77,7 +77,7 @@ const FAQ_LIST = [
   {
     question: "Can I import files or export my designs?",
     answer:
-      "You can import or export designs using the 'Import' or 'Export' options in the interface. Supported formats are SVG, STL, and STEP for import, and STL and SVG for export.",
+      "You can import or export designs using the 'Import' and 'Export' atoms. Import reads SVG, STL, and STEP files as shapes, and PNG, JPG, PDF, GLB, and glTF files as references to model against. Export writes STEP, STL, GLB, and SVG files, and TXT for text.",
   },
   {
     question: "Are there templates or sample projects to learn from?",
