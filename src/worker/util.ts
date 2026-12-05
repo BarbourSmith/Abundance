@@ -889,6 +889,36 @@ async function hashFileContents(file: File): Promise<string> {
 }
 
 /**
+ * JSON text of `value` that doesn't depend on the order its properties were
+ * added in: every object's keys are written in sorted order. Arrays keep their
+ * order.
+ *
+ * Cache keys are built from this rather than JSON.stringify, because the same
+ * value can arrive with its properties in a different order. A result that was
+ * just computed and the same result read back from the cache are one case: a
+ * property that is `undefined` when computed is missing once stored, so a
+ * later `{ ...part, selection }` puts it in a different place.
+ *
+ * @param value - Any JSON-like value
+ * @param omitKeys - Property names to leave out, at any depth
+ */
+function stableStringify(value: unknown, omitKeys: string[] = []): string {
+  return JSON.stringify(value, (key, val) => {
+    if (omitKeys.includes(key)) {
+      return undefined;
+    }
+    if (val && typeof val === "object" && !Array.isArray(val)) {
+      const sorted: Record<string, unknown> = {};
+      for (const name of Object.keys(val).sort()) {
+        sorted[name] = (val as Record<string, unknown>)[name];
+      }
+      return sorted;
+    }
+    return val;
+  });
+}
+
+/**
  * Generates a concise 32-bit FNV-1a hash for a string (suitable for cache keys).
  * @param {string} str - The input string to hash (e.g., G-code)
  * @returns {string} - 8-character hex hash
@@ -1024,6 +1054,7 @@ export {
   getBounds,
   hashFileContents,
   hashString,
+  stableStringify,
   hashStringWide,
   init,
   is2D,
@@ -1032,6 +1063,7 @@ export {
   validateMixOfTypes,
   isAbundanceObject,
   isAssembly,
+  isKnownBounds,
   isLeaf,
   isPoint3D,
   isReferenceLeaf,

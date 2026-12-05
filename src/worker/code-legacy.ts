@@ -263,7 +263,8 @@ async function executeCode(
         const realized = await realizeAssembly(actualValue, context);
         userLib[newKey] = realized;
         argumentsArray[key] = newKey;
-        argsSignature.push(JSON.stringify(actualValue));
+        // Not JSON.stringify: the key mustn't depend on property order.
+        argsSignature.push(util.stableStringify(actualValue));
       } else {
         // Use original value for signature (NO_GEOMETRY object or primitive)
         argsSignature.push(String(value));

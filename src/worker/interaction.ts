@@ -423,25 +423,17 @@ async function assembly(
 
   await util.init();
 
-  // Pre-emptively compute bounding boxes for all input geometries.
-  geometries = await Promise.all(
-    geometries.map((geometry) =>
-      util.withAssemblyBoundingBoxes(geometry, context),
-    ),
-  );
   const insideOtherBatch = !!context.operationId;
   let startedOwnBatch = false;
   if (!insideOtherBatch) {
     // Bounding boxes are left out of the key: they follow from the geometry,
     // and an input's bounds can differ between a computed and a cached value
     // without the parts being any different (as Code atoms' keys also do).
+    // Neither does the key depend on the order of the inputs' properties,
+    // which differs the same way (see util.stableStringify).
     const batchId =
       "assembly-" +
-      util.hashString(
-        JSON.stringify(geometries, (key, value) =>
-          key === "boundingBox" ? undefined : value,
-        ),
-      );
+      util.hashString(util.stableStringify(geometries, ["boundingBox"]));
     const batch: RequestContext | AbundanceObject =
       await util.geometryProvider!.startBatchOperation(context, batchId);
 
@@ -467,6 +459,16 @@ async function assembly(
 
   try {
     // The general case of a cache miss assembly operation.
+
+    // Measure the inputs that came without a bounding box. This waits until
+    // the assembly is known not to be cached, because a cached result needs
+    // none of them and measuring loads each part's shape. Inside the batch,
+    // the shapes loaded here are also kept for the cuts below.
+    geometries = await Promise.all(
+      geometries.map((geometry) =>
+        util.withAssemblyBoundingBoxes(geometry, context),
+      ),
+    );
     const assembly: AbundanceObject[] = [];
 
     const leafcounts = geometries.map(util.leafCount);

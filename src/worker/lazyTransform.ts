@@ -131,6 +131,49 @@ function rotationXYZ(x: number, y: number, z: number): RigidTransform {
   return { rotation, translation: [0, 0, 0] };
 }
 
+/** An axis-aligned box, as a part's bounding box is stored. */
+type Box = { min: Vec3; max: Vec3 };
+
+// How close each rotated axis must be to an axis for the rotation to count as
+// quarter turns. Real quarter turns come out within float noise of exact.
+const AXIS_TOLERANCE = 1e-12;
+
+/**
+ * The bounding box, after `transform`, of whatever `box` was the bounding box
+ * of. Undefined where the old box doesn't say what the new one is.
+ *
+ * A move shifts the box along with the shape, and a rotation by quarter turns
+ * only swaps and flips its axes. After any other rotation the new box depends
+ * on the shape itself, and has to be measured.
+ */
+function transformBox(box: Box, transform: RigidTransform): Box | undefined {
+  const min: Vec3 = [0, 0, 0];
+  const max: Vec3 = [0, 0, 0];
+  const taken = [false, false, false];
+  for (let axis = 0; axis < 3; axis++) {
+    // Where the rotation sends this axis. It has to land on an axis.
+    const unit: Vec3 = [0, 0, 0];
+    unit[axis] = 1;
+    const image = rotateVector(transform.rotation, unit);
+    const target = image.findIndex(
+      (c) => Math.abs(Math.abs(c) - 1) <= AXIS_TOLERANCE,
+    );
+    if (
+      target < 0 ||
+      taken[target] ||
+      image.some((c, i) => i !== target && Math.abs(c) > AXIS_TOLERANCE)
+    ) {
+      return undefined;
+    }
+    taken[target] = true;
+    const flipped = image[target] < 0;
+    const shift = transform.translation[target];
+    min[target] = (flipped ? -box.max[axis] : box.min[axis]) + shift;
+    max[target] = (flipped ? -box.min[axis] : box.max[axis]) + shift;
+  }
+  return { min, max };
+}
+
 /** The base and transform of a transformed id, or undefined for any other id. */
 function parseTransformedId(id: string): TransformedId | undefined {
   if (!id.startsWith(PREFIX)) {
@@ -191,6 +234,7 @@ export {
   parseTransformedId,
   rotationXYZ,
   storedId,
+  transformBox,
   transformId,
   translation,
 };
