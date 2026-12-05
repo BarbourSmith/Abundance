@@ -110,7 +110,7 @@ export default class Gcode extends Atom {
         name: "Tool Size",
         valueType: "number",
         defaultValue:
-          GlobalVariables.topLevelMolecule?.unitsKey === "MM" ? 6.35 : 0.25,
+          GlobalVariables.topLevelMolecule?.unitsKey === "MM" ? 3.175 : 0.125,
       },
       { name: "Passes", valueType: "number", defaultValue: 1 },
       { name: "Speed", valueType: "number", defaultValue: 1500 },

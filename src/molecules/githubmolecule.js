@@ -1,6 +1,6 @@
 import Molecule from "../molecules/molecule";
 import GlobalVariables from "../js/globalvariables.js";
-import { Octokit } from "octokit";
+import { Octokit } from "../js/githubClient.js";
 
 import { Status } from "../prototypes/observableEntity.js";
 import { formatOrdinalDate } from "../js/projectNameUtils.js";
@@ -226,16 +226,17 @@ export default class GitHubMolecule extends Molecule {
   }
 
   onChildError() {
-    // find the causal error.
+    // find the causal error. Atoms added to the buffer below are checked too.
     let buffer = [this.getOutputAtom()];
-    while (buffer.length > 0) {
-      let atom = buffer.shift();
+    for (const atom of buffer) {
       if (atom.getState().status === Status.ERROR) {
         this.setError(atom.alert?.message);
         return;
       }
       if (atom.getState().status === Status.UPSTREAM_ERROR) {
-        atom.inputs.forEach((input) => {
+        // An Input's source is wired to the molecule the Input is in
+        const inputs = atom.parentAP ? [atom.parentAP] : atom.inputs;
+        inputs.forEach((input) => {
           if (input.connectors.length > 0) {
             let toAdd = input.connectors[0].attachmentPoint1.parentMolecule;
             if (

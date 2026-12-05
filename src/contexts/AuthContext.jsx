@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { Octokit } from "octokit";
+import { Octokit, setSignedInOctokit } from "../js/githubClient.js";
 import GlobalVariables from "../js/globalvariables.js";
 
 const AuthContext = createContext();
@@ -186,6 +186,11 @@ export function AuthProvider({ children }) {
     const link = buildOAuthUrl({ client_id, scope, stateObj });
     window.location.assign(link);
   };
+
+  // Share the login with code outside React, such as the agent's tools
+  useEffect(() => {
+    setSignedInOctokit(authorizedUserOcto);
+  }, [authorizedUserOcto]);
 
   // Attempt to restore session on mount
   useEffect(() => {

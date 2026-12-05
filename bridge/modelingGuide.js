@@ -85,6 +85,7 @@ Fit parts together with Assembly instead of modeling the joints:
 Keep the project description up to date:
 - The description (get_project shows it) is what people see in the project list and search results, and what search_molecules matches when others look for a molecule to reuse. A missing or stale one makes good work hard to find.
 - When you create a project, or change what it makes or how it's built, call set_project_description with one to three plain sentences: what it makes, how it's made (such as "cut from 19 mm plywood on a CNC router"), and the main inputs a user can adjust. For a molecule meant to be reused, name the job it does in the words people would search for.
+- The description is also the GitHub repository's description, so it is one line of at most 350 characters. Anything longer, such as build steps, materials, assembly notes, or how to use the inputs, goes in a Readme atom (atom type Readme, set its text with set_param) at the top level, which becomes the project's README; get_readme shows the result. A molecule meant to be reused gets its own Readme explaining its inputs.
 - Check it at the end of every session of changes, not only the first. If the user wrote the current description, keep their wording where it's still accurate and tell them what you changed.
 - It's saved with the project, so remind the user to save.
 

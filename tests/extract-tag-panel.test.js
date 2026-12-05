@@ -8,9 +8,11 @@ import { describe, expect, it } from "vitest";
 import "../src/prototypes/attachmentpoint.js";
 import ExtractTag from "../src/molecules/extracttag.js";
 
+const entries = (tags) => tags.map((tag) => ({ tag, depth: 0, shared: false }));
+
 function makeAtom(tags, selectedTags) {
   const atom = new ExtractTag({ uniqueID: "x", selectedTags });
-  atom.tagList = { source: "geom", tags: ["Select Tag", ...tags] };
+  atom.tagList = { source: "geom", tags: entries(tags) };
   atom.onUpstreamChange = () => {};
   return atom;
 }
@@ -42,7 +44,7 @@ describe("Extract Tag panel", () => {
 
   it("drops the missing label when the tag comes back", () => {
     const atom = makeAtom(["wood"], ["plan"]);
-    atom.tagList = { source: "geom2", tags: ["Select Tag", "wood", "plan"] };
+    atom.tagList = { source: "geom2", tags: entries(["wood", "plan"]) };
     expect(tagLabels(atom.createInputParams(() => {}))).toEqual([
       ["wood", false],
       ["plan", true],
@@ -53,5 +55,24 @@ describe("Extract Tag panel", () => {
     const atom = makeAtom([], ["plan"]);
     atom.tagList = { source: undefined, tags: [] };
     expect(tagLabels(atom.createInputParams(() => {}))).toEqual([]);
+  });
+
+  it("indents nested tags and puts shared ones under a heading", () => {
+    const atom = makeAtom([], ["gone"]);
+    atom.tagList.tags = [
+      { tag: "Drivetrain", depth: 0, shared: false },
+      { tag: "Wheel", depth: 1, shared: false },
+      { tag: "Screws", depth: 0, shared: true },
+    ];
+    const rows = Object.values(atom.createInputParams(() => {}));
+    expect(rows.map((r) => [r.label ?? r.value, r.indent ?? 0])).toEqual([
+      ["Drivetrain", 0],
+      ["Wheel", 1],
+      ["Used in several groups", 0],
+      ["Screws", 1],
+      ["gone (missing)", 0],
+      ["Untagged", 0],
+      ["Not Keep Out", 0],
+    ]);
   });
 });

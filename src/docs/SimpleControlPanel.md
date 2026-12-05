@@ -55,6 +55,7 @@ This document describes the available control types and their properties for use
 - `value`: boolean
 - `label`: string
 - `onChange`: function(checked)
+- `indent`: number (optional, levels to indent the label for nested lists)
 
 ### 6. `button`
 

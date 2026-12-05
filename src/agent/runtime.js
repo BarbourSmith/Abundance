@@ -71,11 +71,15 @@ import { addOrDeletePorts } from "../js/alwaysOneFreeInput.js";
 import { MAX_SAVED_VALUE_LENGTH } from "../js/savedValueLimit.js";
 import { isTranspilerReady } from "../molecules/code.js";
 import { fetchGitHubFileContent } from "../js/githubFileUtils.js";
-import { Octokit } from "octokit";
+import { getSignedInOctokit, Octokit } from "../js/githubClient.js";
 import moleculeLibrary from "./moleculeLibrary.json";
 import { agentBridge } from "./bridgeClient.js";
 import { ERROR_CODES, ToolError } from "./protocol.js";
-import { BATCHABLE_TOOLS, TOOLS_BY_NAME } from "./tools.js";
+import {
+  BATCHABLE_TOOLS,
+  MAX_PROJECT_DESCRIPTION_LENGTH,
+  TOOLS_BY_NAME,
+} from "./tools.js";
 
 /** Whether a geometry id has been moved or rotated (see lazyTransform.ts). */
 const isTransformedId = (id) => !!id && !!parseTransformedId(id);
@@ -152,12 +156,31 @@ function isCopy(r) {
   return Boolean(r.parentRepo) || /-copy\d*$/i.test(r.repoName);
 }
 
+function privateMoleculeError(owner, repo) {
+  return new ToolError(
+    ERROR_CODES.PERMISSION_DENIED,
+    `${owner}/${repo} is private; the agent can only import public molecules.`,
+  );
+}
+
 const fetchers = {
-  /** Parsed project.abundance of a public GitHub molecule. */
+  /**
+   * Parsed project.abundance of a public GitHub molecule. Uses the user's login
+   * when there is one, because signed-out requests are limited to 60 an hour.
+   * The login may be able to read private repositories, so those are refused.
+   */
   async projectFile(owner, repo) {
-    const octokit = new Octokit({
-      headers: { "X-GitHub-Api-Version": "2022-11-28" },
-    });
+    const signedIn = getSignedInOctokit();
+    if (signedIn) {
+      const { data } = await signedIn.request("GET /repos/{owner}/{repo}", {
+        owner,
+        repo,
+      });
+      if (data.private !== false) throw privateMoleculeError(owner, repo);
+    }
+    const octokit =
+      signedIn ??
+      new Octokit({ headers: { "X-GitHub-Api-Version": "2022-11-28" } });
     const response = await octokit.request(
       "GET /repos/{owner}/{repo}/contents/project.abundance",
       { owner, repo },
@@ -2510,7 +2533,7 @@ const handlers = {
     };
     if (add) result.picks = all.slice(0, 50);
     if (carriesOwnPicks(value, spec)) {
-      result.note = `The shape wired into "${ap.name}" already carries ${spec.plural} picked upstream. Whenever it recomputes, the input takes those picks in place of these.`;
+      result.note = `The shape wired into "${ap.name}" already carries ${spec.plural} picked upstream. If those change, the input takes them in place of these.`;
     }
     return result;
   },
@@ -2555,11 +2578,17 @@ const handlers = {
         "This tab has no saved project to describe.",
       );
     }
-    const text = String(description).trim();
+    const text = String(description).replace(/\s+/g, " ").trim();
     if (!text) {
       throw new ToolError(
         ERROR_CODES.INVALID_PARAMS,
         "The description can't be empty.",
+      );
+    }
+    if (text.length > MAX_PROJECT_DESCRIPTION_LENGTH) {
+      throw new ToolError(
+        ERROR_CODES.INVALID_PARAMS,
+        `The description is ${text.length} characters; GitHub allows ${MAX_PROJECT_DESCRIPTION_LENGTH}. Keep it to a short summary and put the details in a Readme atom at the top level, which becomes the project's README.`,
       );
     }
     const before = node.description || "";
@@ -2728,10 +2757,7 @@ const handlers = {
           (r) => r.owner === owner && r.repoName === repoName,
         );
         if (hit?.privateRepo) {
-          throw new ToolError(
-            ERROR_CODES.PERMISSION_DENIED,
-            `${owner}/${repoName} is private; the agent can only import public molecules.`,
-          );
+          throw privateMoleculeError(owner, repoName);
         }
         if (hit?.dateModified) parentRepo.dateModified = hit.dateModified;
       } catch (err) {
@@ -2744,6 +2770,7 @@ const handlers = {
     try {
       project = await fetchers.projectFile(owner, repoName);
     } catch (err) {
+      if (err instanceof ToolError) throw err;
       throw new ToolError(
         ERROR_CODES.NOT_FOUND,
         `Couldn't load ${owner}/${repoName} from GitHub: ${err.message}`,
@@ -2958,7 +2985,8 @@ const handlers = {
     };
   },
 
-  async connect({ from, to, input }) {
+  // isRestored is for group_atoms, not an argument of the tool
+  async connect({ from, to, input, isRestored }) {
     const source = resolveAtom(from, { allowEmpty: false });
     const target = resolveAtom(to, { allowEmpty: false });
     assertEditable(target);
@@ -2982,11 +3010,14 @@ const handlers = {
       );
     }
     try {
-      target.parent.placeConnector({
-        ap1ID: source.uniqueID,
-        ap2ID: target.uniqueID,
-        ap2Name: ap.name,
-      });
+      target.parent.placeConnector(
+        {
+          ap1ID: source.uniqueID,
+          ap2ID: target.uniqueID,
+          ap2Name: ap.name,
+        },
+        isRestored,
+      );
     } catch (err) {
       throw new ToolError(
         ERROR_CODES.INVALID_PARAMS,
@@ -3131,13 +3162,13 @@ const handlers = {
     for (const atomData of copied.allAtoms) {
       await target.placeAtom(atomData, false);
     }
-    copied.allConnectors.forEach((data) => target.placeConnector(data));
+    copied.allConnectors.forEach((data) => target.placeConnector(data, true));
     if (source) target.connectAtomByIDToOutput(newID.get(source.uniqueID));
     // Atoms placed in a molecule that isn't open start disabled
     target.enableAllChildrenInOrder();
 
-    // Remove the originals as delete_atoms does, so undo restores them
-    await handlers.delete_atoms({ atoms: oldIDs });
+    // Rewired while the originals are still there: an input that lost its
+    // connection would lose the picks made on it
     const rewired = [];
     const dropped = [];
     for (const conn of leaving) {
@@ -3146,6 +3177,7 @@ const handlers = {
           from: molecule.id,
           to: conn.to.uniqueID,
           input: conn.input,
+          isRestored: true,
         });
         rewired.push({ to: atomRef(conn.to), input: conn.input });
       } else {
@@ -3163,6 +3195,8 @@ const handlers = {
         input: conn.input,
       });
     }
+    // Remove the originals as delete_atoms does, so undo restores them
+    await handlers.delete_atoms({ atoms: oldIDs });
     return {
       molecule: atomRef(target),
       moved: oldIDs.map((id) => ({
@@ -3482,9 +3516,7 @@ function copySelection(data, spec) {
 
 /**
  * Give a selection Input atom new picks and send the geometry they mark
- * downstream, as finishing a pick in the 3D view does. Re-marks the
- * geometry already wired in instead of running the input's upstream change,
- * which would let picks the geometry carries replace these.
+ * downstream, as finishing a pick in the 3D view does.
  */
 function applySelection(inputAtom, data) {
   const spec = SELECTION_KINDS[inputAtom.type];

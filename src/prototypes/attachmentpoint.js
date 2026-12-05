@@ -608,8 +608,10 @@ export default class AttachmentPoint extends ObservableEntity {
         // Reset selection state to avoid stuck/unselectable stale indexes.
         // Skip while a project is being loaded/torn down or during undo, since
         // those disconnects are transient/mechanical rather than a user
-        // deliberately removing a connection.
+        // deliberately removing a connection. Skip silent ones too: another
+        // connection follows, and attaching it resets the selection if needed.
         if (
+          !silent &&
           !GlobalVariables.projectIsLoading &&
           !GlobalVariables.isUndoing &&
           typeof this.options?.inputAtom?.resetSelectionState === "function"
@@ -885,6 +887,7 @@ export default class AttachmentPoint extends ObservableEntity {
       // substitute the variable values directly and evaluate
       let substitutedEquation = this._currentEquation;
       let allReady = true;
+      let anyFailed = false;
 
       for (const [varName, inputAtom] of this._nameSubscribedAtoms) {
         const state = inputAtom.getState();
@@ -900,12 +903,16 @@ export default class AttachmentPoint extends ObservableEntity {
           );
         } else {
           allReady = false;
+          anyFailed ||=
+            state.status === Status.ERROR ||
+            state.status === Status.UPSTREAM_ERROR;
         }
       }
 
       if (!allReady) {
-        // Some variables are not ready yet
-        this.setStatus(Status.WAITING);
+        // Some variables are not ready yet. One that failed won't become
+        // ready, so pass that on instead of waiting for it.
+        this.setStatus(anyFailed ? Status.UPSTREAM_ERROR : Status.WAITING);
         return;
       }
 
@@ -977,21 +984,20 @@ export default class AttachmentPoint extends ObservableEntity {
 
       // A new upstream connection means any previously selected parts/edges/faces
       // may no longer correspond to valid indexes on the newly connected geometry.
-      // Mark for re-derivation from the new assembly's own selection flags (if
-      // any) once its first READY value arrives, instead of just clearing.
       // This must happen before subscribing: subscribing delivers an upstream
       // that has already computed right away, and its selection would
       // otherwise be read and then cleared.
-      // Skip this while a project is being loaded/deserialized, or while undoing,
-      // since those connections are being restored rather than newly made by
-      // the user — the saved selection state should be preserved in that case.
+      // Connections that are being restored (when loading, reloading, copying,
+      // or undoing) rather than newly made by the user keep their selection.
+      const selector = this.options?.inputAtom;
       if (
-        !GlobalVariables.projectIsLoading &&
-        !GlobalVariables.isUndoing &&
-        typeof this.options?.inputAtom?.markPendingSelectionInheritance ===
-          "function"
+        connector.isRestored ||
+        GlobalVariables.projectIsLoading ||
+        GlobalVariables.isUndoing
       ) {
-        this.options.inputAtom.markPendingSelectionInheritance();
+        selector?.recallUpstreamPicks?.(upstream);
+      } else {
+        selector?.resetSelectionState?.();
       }
 
       upstream.subscribe(() => {

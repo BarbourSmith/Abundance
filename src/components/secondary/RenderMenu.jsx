@@ -44,6 +44,7 @@ export default function RenderMenu({
   collapsedOffset,
   setContentCollapsed,
   closeMenu,
+  runMode = false,
 }) {
   const {
     gridParam,
@@ -146,14 +147,18 @@ export default function RenderMenu({
         setAxes(value);
       },
     },
-    wire: {
-      value: wireParam,
-      label: "Output Context",
-      type: "boolean",
-      onChange: (value) => {
-        setWire(value);
+    // Run mode only ever shows the top-level output, so the context
+    // overlays would just draw a ghost copy of the same shape.
+    ...(!runMode && {
+      wire: {
+        value: wireParam,
+        label: "Output Context",
+        type: "boolean",
+        onChange: (value) => {
+          setWire(value);
+        },
       },
-    },
+    }),
     wireframe: {
       value: solidParam,
       label: "Wireframe",
@@ -162,14 +167,16 @@ export default function RenderMenu({
         setSolid(value);
       },
     },
-    topLevelContext: {
-      value: showTopLevelWireframe,
-      label: "Top Level Context",
-      type: "boolean",
-      onChange: (value) => {
-        setShowTopLevelWireframe(value);
+    ...(!runMode && {
+      topLevelContext: {
+        value: showTopLevelWireframe,
+        label: "Top Level Context",
+        type: "boolean",
+        onChange: (value) => {
+          setShowTopLevelWireframe(value);
+        },
       },
-    },
+    }),
     screenshot: {
       type: "button",
       label: "📸 Set New Project Thumbnail",

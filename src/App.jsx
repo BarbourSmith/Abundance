@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Octokit } from "octokit";
+import { Octokit } from "./js/githubClient.js";
 import {
   HashRouter as Router,
   // BrowserRouter as Router,

@@ -580,9 +580,7 @@ describe("references in the graph", () => {
     await settle();
 
     const atom = resolveAtom(extract);
-    expect(atom.getTagList(valueOf(assembly))).toEqual(
-      expect.arrayContaining(["plan", "wood"]),
-    );
+    expect(atom.tagList.tags.map(({ tag }) => tag)).toEqual(["plan", "wood"]);
     atom.selectedTags = ["plan"];
     atom.onUpstreamChange();
     await settle();

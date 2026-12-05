@@ -13,8 +13,9 @@ import "../../styles/GitHubRateLimitBanner.css";
  * offered a GitHub sign-in that brings them back to this page.
  */
 export default function GitHubRateLimitBanner() {
-  const resetsAt = useGitHubRateLimit();
   const { authorizedUserOcto, authRedirectHandler } = useAuth();
+  const signedOut = !authorizedUserOcto;
+  const resetsAt = useGitHubRateLimit(!signedOut);
   const location = useLocation();
   const [, rerender] = useReducer((n) => n + 1, 0);
 
@@ -31,7 +32,6 @@ export default function GitHubRateLimitBanner() {
     hour: "numeric",
     minute: "2-digit",
   });
-  const signedOut = !authorizedUserOcto;
 
   return (
     <div className="github-limit-banner" role="alert">
@@ -58,7 +58,7 @@ export default function GitHubRateLimitBanner() {
           type="button"
           className="github-limit-banner-dismiss"
           aria-label="Dismiss"
-          onClick={dismissGitHubRateLimit}
+          onClick={() => dismissGitHubRateLimit(!signedOut)}
         >
           ×
         </button>

@@ -61,6 +61,20 @@ describe("Geometry wired into a GitHub molecule", () => {
     expect(input.value.scaledBy).toBeCloseTo(25.4);
   });
 
+  it("is converted when the molecule is enabled after the shape arrived", async () => {
+    // As when it's reloaded: wired in again first, then enabled
+    const input = inputFed(mmMoleculeInInches(true), shape);
+    const source = { enable: () => false }; // already running
+    input.parentAP.connectors = [
+      { attachmentPoint1: { parentMolecule: source } },
+    ];
+    input.status = Status.DISABLED;
+    input.enable();
+    await settle();
+
+    expect(input.value.scaledBy).toBeCloseTo(25.4);
+  });
+
   it("passes through unchanged when the molecule doesn't scale", async () => {
     const input = inputFed(mmMoleculeInInches(false), shape);
     input.onUpstreamChange();

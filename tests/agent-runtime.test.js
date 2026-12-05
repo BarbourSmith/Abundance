@@ -12,6 +12,7 @@ import GlobalVariables from "../src/js/globalvariables.js";
 import { ValueChangeCommand } from "../src/js/undoCommands.js";
 import { agentBridge } from "../src/agent/bridgeClient.js";
 import { ERROR_CODES } from "../src/agent/protocol.js";
+import { setSignedInOctokit } from "../src/js/githubClient.js";
 import {
   AGENT_EDIT_EVENT,
   AGENT_SELECT_EVENT,
@@ -682,15 +683,15 @@ describe("project description", () => {
     await expectToolError(
       runTool(
         "set_project_description",
-        { description: "x".repeat(501) },
+        { description: "x".repeat(351) },
         EDIT,
       ),
       ERROR_CODES.INVALID_PARAMS,
-      /at most 500 characters/,
+      /351 characters; GitHub allows 350.*Readme atom/,
     );
     const result = await runTool(
       "set_project_description",
-      { description: "  A chair cut from plywood.  " },
+      { description: "  A chair cut\nfrom plywood.  " },
       EDIT,
     );
     expect(result).toEqual({
@@ -1108,6 +1109,50 @@ describe("built-in catalog and molecule library", () => {
     expect(
       top.nodesOnTheScreen.find((a) => a.name === "Doubler"),
     ).toBeUndefined();
+  });
+
+  it("downloads molecules with the user's login, but never private ones", async () => {
+    __test__.fetchers.search = async () => [];
+    const requests = [];
+    let isPrivate = false;
+    setSignedInOctokit({
+      request: async (route) => {
+        requests.push(route);
+        if (route === "GET /repos/{owner}/{repo}") {
+          return { data: { private: isPrivate } };
+        }
+        return {
+          data: {
+            path: "project.abundance",
+            encoding: "base64",
+            content: btoa(JSON.stringify(fakeProject())),
+          },
+        };
+      },
+    });
+    try {
+      const result = await runTool(
+        "add_github_molecule",
+        { repo: "someone/Doubler" },
+        EDIT,
+      );
+      expect(result.repo).toBe("someone/Doubler");
+      expect(requests).toEqual([
+        "GET /repos/{owner}/{repo}",
+        "GET /repos/{owner}/{repo}/contents/project.abundance",
+      ]);
+
+      requests.length = 0;
+      isPrivate = true;
+      await expectToolError(
+        runTool("add_github_molecule", { repo: "someone/Secret" }, EDIT),
+        ERROR_CODES.PERMISSION_DENIED,
+        /is private/,
+      );
+      expect(requests).toEqual(["GET /repos/{owner}/{repo}"]);
+    } finally {
+      setSignedInOctokit(null);
+    }
   });
 
   it("explains bad repository names and missing projects", async () => {
