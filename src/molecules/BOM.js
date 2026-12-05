@@ -65,8 +65,6 @@ export default class AddBOMTag extends Atom {
   }
 
   compute(inputs) {
-    const input = inputs.geometry;
-
     // Sync BOMitem with current input values before computing
     // This ensures values from upstream connections are properly used
     if (inputs["Item Name"] !== null && inputs["Item Name"] !== undefined) {

@@ -133,7 +133,6 @@ const createCMenu = (targetElement, setExpandedMenu, shortCuts) => {
     );
     //Simulate a click on the new atom
     cmenu.hide();
-    var clickHandledByAtom = false;
 
     // Ensure canvas regains focus after placing atom
     const flowCanvas = document.getElementById("flow-canvas");

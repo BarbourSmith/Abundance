@@ -198,35 +198,6 @@ export async function getShapes(
 }
 
 /**
- * Deletes a single shape from the IndexedDB cache for a given project and shapeKey.
- * @param projectId - The project ID
- * @param shapeKey - The shape key (ID)
- */
-export async function deleteShape(
-  projectId: string,
-  shapeKey: string,
-): Promise<void> {
-  const db = await openDB();
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE_NAME, "readwrite");
-    const store = tx.objectStore(STORE_NAME);
-    const req = store.delete([projectId, shapeKey]);
-    tx.oncomplete = () => {
-      db.close();
-      resolve();
-    };
-    tx.onerror = () => {
-      db.close();
-      reject(tx.error);
-    };
-    req.onerror = () => {
-      db.close();
-      reject(req.error);
-    };
-  });
-}
-
-/**
  * Stores a serialized blob (eg: a JSON-encoded array of known disjoint/occlusion
  * pairs) under the "PairCache" type. Blob stored as a single record keyed by
  * project and blobkey.

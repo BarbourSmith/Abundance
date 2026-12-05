@@ -70,10 +70,9 @@ export function ThumbnailDialogProvider({ children }) {
         uploadParams.sha = sha;
       }
 
-      const result =
-        await authorizedUserOcto.rest.repos.createOrUpdateFileContents(
-          uploadParams,
-        );
+      await authorizedUserOcto.rest.repos.createOrUpdateFileContents(
+        uploadParams,
+      );
 
       // Construct the download URL for the uploaded file
       const downloadUrl = `https://raw.githubusercontent.com/${owner}/${repo}/main/project.png`;

@@ -78,41 +78,6 @@
     {
       "type": "aws-sam",
       "request": "direct-invoke",
-      "name": "Test_lambda:HelloWorldFunction (python3.12)",
-      "invokeTarget": {
-        "target": "template",
-        "templatePath": "${workspaceFolder}/Lambda AWS Functions/Test_lambda/template.yaml",
-        "logicalId": "HelloWorldFunction"
-      },
-      "lambda": {
-        "payload": {},
-        "environmentVariables": {},
-        "runtime": "python3.12"
-      }
-    },
-    {
-      "type": "aws-sam",
-      "request": "direct-invoke",
-      "name": "API Test_lambda:HelloWorldFunction (python3.12)",
-      "invokeTarget": {
-        "target": "api",
-        "templatePath": "${workspaceFolder}/Lambda AWS Functions/Test_lambda/template.yaml",
-        "logicalId": "HelloWorldFunction"
-      },
-      "api": {
-        "path": "/hello",
-        "httpMethod": "get",
-        "payload": {
-          "json": {}
-        }
-      },
-      "lambda": {
-        "runtime": "python3.12"
-      }
-    },
-    {
-      "type": "aws-sam",
-      "request": "direct-invoke",
       "name": "updateUser:lambda_function.lambda_handler (python3.12)",
       "invokeTarget": {
         "target": "code",
