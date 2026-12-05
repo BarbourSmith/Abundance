@@ -1,5 +1,6 @@
 import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
+import { partBoxes } from "../js/mergedDisplayGeometry.js";
 
 /**
  * Custom hook to capture high-resolution screenshots of only the mesh geometry.
@@ -17,27 +18,28 @@ import * as THREE from "three";
  * The x/y extent of every visible mesh and line, in the camera's view space.
  * Returns null when nothing with geometry is visible.
  */
-function visibleBoundsInView(scene, camera) {
+export function visibleBoundsInView(scene, camera) {
   camera.updateMatrixWorld();
   const bounds = new THREE.Box2();
-  const box = new THREE.Box3();
   const corner = new THREE.Vector3();
   const toView = new THREE.Matrix4();
   scene.traverseVisible((obj) => {
     if (!(obj.isMesh || obj.isLine) || !obj.geometry) return;
-    if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
-    box.copy(obj.geometry.boundingBox);
-    if (box.isEmpty()) return;
     toView.multiplyMatrices(camera.matrixWorldInverse, obj.matrixWorld);
-    for (let i = 0; i < 8; i++) {
-      corner
-        .set(
-          i & 1 ? box.max.x : box.min.x,
-          i & 2 ? box.max.y : box.min.y,
-          i & 4 ? box.max.z : box.min.z,
-        )
-        .applyMatrix4(toView);
-      bounds.expandByPoint(corner);
+    // Parts drawn from one merged geometry are framed one by one: seen at
+    // an angle, the single box around all of them reaches well past them
+    for (const box of partBoxes(obj.geometry)) {
+      if (box.isEmpty()) continue;
+      for (let i = 0; i < 8; i++) {
+        corner
+          .set(
+            i & 1 ? box.max.x : box.min.x,
+            i & 2 ? box.max.y : box.min.y,
+            i & 4 ? box.max.z : box.min.z,
+          )
+          .applyMatrix4(toView);
+        bounds.expandByPoint(corner);
+      }
     }
   });
   return bounds.isEmpty() ? null : bounds;
