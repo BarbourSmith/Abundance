@@ -10,11 +10,10 @@ These tests are orchestrated with the vitest framework.
 ## Test Structure
 
 ```
-vitest.config.mjs         # Configuration for testing testing targets and setups.
+vitest.headless.config.ts # Runs the tests in headless Chromium (the CAD kernel needs a real browser).
+vitest.browser.config.ts  # The same in a visible browser window (`npm run unit`).
 tests/
-├── setupVitestMocks.mjs  # Setup run before each test suite. Primarily fixes imports for the
-                          # test environment.
-├── extrude.test.mjs      # Tests of the extrude function which takes 2d shapes to 3d.
+├── extrude.test.js       # Tests of the extrude function which takes 2d shapes to 3d.
 ```
 
 ## Running Tests

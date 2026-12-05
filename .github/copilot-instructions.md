@@ -157,7 +157,7 @@ Puppet/                 # End-to-end tests (Puppeteer)
 
 ```
 vite.config.js          # Vite build configuration
-vitest.config.mjs       # Unit test configuration
+vitest.headless.config.ts # Unit test configuration (headless Chromium)
 package.json            # Dependencies and scripts
 .env                    # Environment variables (dev/prod switch)
 ```
@@ -188,7 +188,7 @@ package.json            # Dependencies and scripts
 ### Authentication & Storage
 
 - **@auth0/auth0-react** - OAuth authentication
-- **@octokit/rest** - GitHub API integration
+- **octokit** - GitHub API integration
 - Projects stored as GitHub repositories
 
 ## Common Development Tasks

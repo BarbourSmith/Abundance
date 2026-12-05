@@ -10,7 +10,7 @@ Claude Code keeps only the first 4,096 characters of `SERVER_INSTRUCTIONS`, so t
 
 ## Tests
 
-- Unit tests need a real browser for the OpenCascade WASM: `npx vitest run --config=vitest.headless.config.ts <files>`. The default Node config can't load it.
+- Unit tests need a real browser for the OpenCascade WASM: `npx vitest run --config=vitest.headless.config.ts <files>`.
 - Many tests already fail on `main`. Compare failures before and after a change instead of expecting a green run.
 - A full-suite run often crashes the browser partway through, reliably at `tests/gcode-incremental-visualization.test.js`. Run files individually when comparing.
 - Agent bridge: `npm run test:bridge` (Node), `tests/agent-runtime.test.js` (headless browser), and `npm run test:bridge:e2e` with `npm start` running.
