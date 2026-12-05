@@ -1,7 +1,7 @@
-import Fonts from "../js/fonts.js";
 import * as workerpool from "workerpool";
 import type { ShapeMesh } from "replicad";
 import * as replicad from "replicad";
+import { loadFont } from "./fonts";
 import { ReplicadObject, RequestContext } from "./geometryProvider";
 import { text } from "./shapes";
 import type { AbundanceLeaf, AbundanceObject } from "./util";
@@ -302,7 +302,7 @@ async function generateDefaultMesh(): Promise<DisplayMesh[]> {
 
 async function textMesh(text: string): Promise<DisplayMesh[]> {
   await util.init();
-  await util.replicad.loadFont(Fonts["ROBOTO" as keyof typeof Fonts], "ROBOTO");
+  await loadFont("ROBOTO");
 
   const drawing = replicad.drawText(text, {
     fontFamily: "ROBOTO",
