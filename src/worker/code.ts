@@ -430,11 +430,14 @@ function formatLogArg(value: any): string {
   }
 }
 
+/**
+ * The key a Code atom's result is cached under: its code and its arguments.
+ * Two runs with the same arguments must get the same key however the
+ * arguments' properties happen to be ordered, or the atom runs again and
+ * everything downstream of it is recomputed (see util.stableStringify).
+ */
 function composeCacheKey(code: string, args: { [key: string]: any }) {
-  const argString = Object.entries(args)
-    .map(([k, v]) => `${k}:${JSON.stringify(v)}`)
-    .join("-");
-  return util.hashString(code + "-" + argString);
+  return util.hashString(code + "-" + util.stableStringify(args));
 }
 
 async function executeTsCode(
