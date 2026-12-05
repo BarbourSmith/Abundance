@@ -19,9 +19,21 @@ Modes:
 Uses the usageRanking index for efficient queries:
   - Partition key: ranking (1-5 tier system based on molecule usage)
   - Sort key: dateCreated (newest first)
-  
-Filters out: private repos, tutorial-default project, and fork projects (parentRepo not null)
+
+Filters out private repos and the tutorial-default project (except in "user" mode),
+and forks from the ranked listings ("all" without a search query, and the default
+mode). Search results keep forks.
+
+A fork is a project whose parentRepo is an "owner/repo" string. A project that is
+not a fork either has no parentRepo attribute or stores it as NULL, and both are
+listed.
 """
+
+# Tests for the string, not for the attribute: attribute_exists() is true for a
+# parentRepo stored as NULL, which is how the app saves every project that is not
+# a fork, so "NOT attribute_exists" hid all of them. attribute_type() is false for
+# a NULL and for a missing attribute alike.
+IS_FORK = Attr('parentRepo').attribute_type('S')
 
 
 def lambda_handler(event: any, context: any):
@@ -137,7 +149,7 @@ def lambda_handler(event: any, context: any):
                         'KeyConditionExpression': Key('ranking').eq(ranking_tier),
                         # Most recent first (by dateCreated)
                         'ScanIndexForward': False,
-                        'FilterExpression': ~(Attr('privateRepo').eq(True)) & ~(Attr('repoName').eq('tutorial-default')) & ~(Attr('parentRepo').exists()),
+                        'FilterExpression': ~(Attr('privateRepo').eq(True)) & ~(Attr('repoName').eq('tutorial-default')) & ~IS_FORK,
                     }
                     while True:
                         response = table.query(**query_args)
@@ -156,7 +168,7 @@ def lambda_handler(event: any, context: any):
                     'KeyConditionExpression': Key('ranking').eq(ranking_tier),
                     # Most recent first (by dateCreated)
                     'ScanIndexForward': False,
-                    'FilterExpression': ~(Attr('privateRepo').eq(True)) & ~(Attr('repoName').eq('tutorial-default')) & ~(Attr('parentRepo').exists())
+                    'FilterExpression': ~(Attr('privateRepo').eq(True)) & ~(Attr('repoName').eq('tutorial-default')) & ~IS_FORK
                 }
                 if exclusiveKey and not item_array:  # Only apply pagination to first query
                     query_args['ExclusiveStartKey'] = exclusiveKey
