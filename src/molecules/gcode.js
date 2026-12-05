@@ -281,9 +281,18 @@ export default class Gcode extends Atom {
     GlobalVariables.cad
       .visExport(scaledMesh, "STL", this.getContext())
       .then((visExported) => {
-        // scaledMesh is already in MM, so export without further unit conversion
+        // scaledMesh is already in MM, so export without further unit conversion.
+        // Binary, as in _generatePartsGcode.
         GlobalVariables.cad
-          .downExport(visExported, "STL", null, "MM", this.getContext())
+          .downExport(
+            visExported,
+            "STL",
+            null,
+            "MM",
+            this.getContext(),
+            undefined,
+            true,
+          )
           .then((result) => {
             //Delete anything previously stored
             if (this.stlURL) {
@@ -585,13 +594,19 @@ export default class Gcode extends Atom {
           "STL",
           this.getContext(),
         );
-        // scaledMesh is already in MM, so export without further unit conversion
+        // scaledMesh is already in MM, so export without further unit conversion.
+        // The STL is binary because Kiri:Moto reads that form straight into
+        // an array. It builds a text STL into a string one character at a
+        // time on the main thread, which for a large part (a 145 MB file)
+        // took 3 GB and ran the tab out of memory.
         const stlBlob = await GlobalVariables.cad.downExport(
           visExported,
           "STL",
           null,
           "MM",
           this.getContext(),
+          undefined,
+          true,
         );
 
         const stlURL = URL.createObjectURL(stlBlob);

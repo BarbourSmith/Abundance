@@ -253,6 +253,7 @@ function visExport(
  * @param {number} svgResolution - The resolution for SVG export
  * @param {string} units - The units for scaling ("Inches", "MM", or other)
  * @param {number} [stlTolerance] - Max chordal deviation, in project units, when meshing for STL export
+ * @param {boolean} [stlBinary] - Write the STL in its binary form instead of as text. The triangles are the same and the file is about a sixth of the size. Kiri:Moto must be given this form (see the Gcode atom).
  * @returns {Promise<Blob>} A promise that resolves to a Blob containing the exported file data
  */
 async function downExport(
@@ -262,6 +263,7 @@ async function downExport(
   units: string,
   context: RequestContext,
   stlTolerance?: number,
+  stlBinary?: boolean,
 ): Promise<Blob> {
   await started;
   // TXT export
@@ -330,6 +332,7 @@ async function downExport(
       stlTolerance && stlTolerance > 0 ? stlTolerance * mmScale : undefined;
     return (mmScale === 1 ? stlShape : stlShape.scale(mmScale)).blobSTL({
       tolerance,
+      binary: stlBinary === true,
     });
   } else {
     if ("blobSTEP" in geom == false) {
