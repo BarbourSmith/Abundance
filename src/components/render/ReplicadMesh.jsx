@@ -26,7 +26,7 @@ import {
   syncFaces,
   syncLines,
   syncLinesFromFaces,
-} from "replicad-threejs-helper";
+} from "../../js/displayMeshGeometry.js";
 import { Wireframe } from "@react-three/drei";
 import { useRendering } from "../../contexts/index.js";
 

@@ -213,10 +213,14 @@ export class DisplayScheduler {
   /**
    * @param {(method: string, args: unknown[]) => PromiseLike<unknown>} exec
    *   Runs one task on the mesh worker (e.g. `(m, a) => pool.exec(m, a)`).
-   * @param {{cache?: MeshLruCache, slots?: readonly string[]}} [options]
+   * @param {{cache?: MeshLruCache, slots?: readonly string[], now?: (method: string, args: unknown[]) => unknown}} [options]
+   *   `now` answers a request that needs no work from the worker (see
+   *   PartMeshes.now), or returns undefined. Methods it answers for are not
+   *   kept in `cache`: whatever answers them holds their results.
    */
-  constructor(exec, { cache, slots = DISPLAY_SLOTS } = {}) {
+  constructor(exec, { cache, slots = DISPLAY_SLOTS, now = null } = {}) {
     this._exec = exec;
+    this._now = now;
     this.cache = cache || new MeshLruCache();
     /** Wanted request per slot, in priority order. */
     this._slots = new Map(slots.map((s) => [s, null]));
@@ -239,9 +243,10 @@ export class DisplayScheduler {
       throw new Error(`Unknown display slot: ${slot}`);
     }
     const req = this._makeRequest(request);
-    if (req.cacheKey && this.cache.has(req.cacheKey)) {
+    const ready = this._ready(req);
+    if (ready) {
       this._slots.set(slot, null);
-      this._deliver(req, this.cache.get(req.cacheKey), null);
+      this._deliver(req, ready.result, null);
       return req.id;
     }
     this._slots.set(slot, req);
@@ -266,8 +271,9 @@ export class DisplayScheduler {
         onResult: resolve,
         onError: reject,
       });
-      if (req.cacheKey && this.cache.has(req.cacheKey)) {
-        resolve(this.cache.get(req.cacheKey));
+      const ready = this._ready(req);
+      if (ready) {
+        resolve(ready.result);
         return;
       }
       this._jobs.push(req);
@@ -292,6 +298,29 @@ export class DisplayScheduler {
     if (this._running || this._jobs.length > 0) return true;
     for (const req of this._slots.values()) if (req) return true;
     return false;
+  }
+
+  /** A request's result if it can be had without the worker, as {result}. */
+  _ready(req) {
+    if (req.cacheKey && this.cache.has(req.cacheKey)) {
+      return { result: this.cache.get(req.cacheKey) };
+    }
+    if (this._now) {
+      try {
+        const result = this._now(req.method, req.args);
+        if (result !== undefined) return { result };
+      } catch (e) {
+        console.error("[DisplayScheduler] couldn't answer from cache:", e);
+      }
+    }
+    return null;
+  }
+
+  /** Display meshes are kept per part by whatever `now` belongs to. */
+  _keeps(req) {
+    return Boolean(
+      req.cacheKey && !(this._now && req.method === "generateDisplayMesh"),
+    );
   }
 
   _makeRequest({ method = "generateDisplayMesh", args, key = null, onResult, onError }) {
@@ -347,7 +376,7 @@ export class DisplayScheduler {
     if (this._running === task) {
       this._running = null;
     }
-    if (!error && task.req.cacheKey) {
+    if (!error && this._keeps(task.req)) {
       this.cache.set(task.req.cacheKey, result);
     }
 

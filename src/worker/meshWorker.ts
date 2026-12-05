@@ -6,6 +6,7 @@ import { ReplicadObject, RequestContext } from "./geometryProvider";
 import { text } from "./shapes";
 import type { AbundanceLeaf, AbundanceObject } from "./util";
 import * as util from "./util";
+import { calculateZoom } from "../js/cameraZoom.js";
 import {
   ReferenceInfo,
   isReferenceId,
@@ -185,47 +186,6 @@ async function withShapeCache<T>(task: () => Promise<T>): Promise<T> {
   }
 }
 
-function calculateZoom(boundingBox: {
-  width: number;
-  height: number;
-  depth: number;
-}): number {
-  try {
-    // Given example bounding box and zoom level
-    const exampleBoundingBox = {
-      width: 312.0005000624958,
-      height: 312.00074999364347,
-      depth: 432.0009977339615,
-    };
-    const exampleZoom = 0.5;
-
-    // Calculate the diagonal length of the given example bounding box
-    const exampleDiagonal = Math.sqrt(
-      Math.pow(exampleBoundingBox.width, 2) +
-        Math.pow(exampleBoundingBox.height, 2) +
-        Math.pow(exampleBoundingBox.depth, 2),
-    );
-
-    // Calculate the diagonal length of the input bounding box
-    const diagonal = Math.sqrt(
-      Math.pow(boundingBox.width, 2) +
-        Math.pow(boundingBox.height, 2) +
-        Math.pow(boundingBox.depth, 2),
-    );
-
-    // Calculate the zoom level based on the proportional relationship
-    // Apply a margin factor (0.9) to leave visual breathing room around the object
-    // This prevents thumbnails from appearing too zoomed in
-    // The 0.9 factor means objects fill ~90% of the viewport, providing subtle margins
-    const marginFactor = 0.9;
-    const zoom = (exampleZoom * exampleDiagonal * marginFactor) / diagonal;
-    return zoom;
-  } catch (e) {
-    console.error("Error calculating zoom level:", e);
-    throw e;
-  }
-}
-
 type Box = { min: number[]; max: number[] };
 
 /** Grows `box` to hold the points in `coordinates` (x, y, z, x, y, z, ...). */
@@ -253,15 +213,8 @@ function growBox(box: Box, coordinates: ArrayLike<number>): void {
  */
 function zoomToFit(meshes: DisplayMesh[], referenceBoxes: Box[]): number {
   try {
-    const box: Box = {
-      min: [Infinity, Infinity, Infinity],
-      max: [-Infinity, -Infinity, -Infinity],
-    };
-    for (const mesh of meshes) {
-      // A solid's edges lie on its faces, so they only matter for a wire
-      if (mesh.faces) growBox(box, mesh.faces.vertices);
-      else if (mesh.edges) growBox(box, mesh.edges.lines);
-    }
+    const box = emptyBox();
+    for (const mesh of meshes) growBoxToMesh(box, mesh);
     for (const reference of referenceBoxes) {
       growBox(box, reference.min);
       growBox(box, reference.max);
@@ -280,6 +233,58 @@ function zoomToFit(meshes: DisplayMesh[], referenceBoxes: Box[]): number {
     console.error("Error generating camera position:", e);
     return 1;
   }
+}
+
+const emptyBox = (): Box => ({
+  min: [Infinity, Infinity, Infinity],
+  max: [-Infinity, -Infinity, -Infinity],
+});
+
+/** Grows `box` to hold a mesh. Points (Point3D) are left out. */
+function growBoxToMesh(box: Box, mesh: DisplayMesh): void {
+  // A solid's edges lie on its faces, so they only matter for a wire
+  if (mesh.faces) growBox(box, mesh.faces.vertices);
+  else if (mesh.edges) growBox(box, mesh.edges.lines);
+}
+
+/**
+ * What generateDisplayMesh adds when asked for `parts`, for the per-part
+ * mesh cache on the main thread (see partMeshCache.js).
+ */
+type PartDetails = {
+  /** For each mesh entry, the index of the part (leaf) it shows. */
+  parts: number[];
+  /** For each mesh entry, the box it is framed by, or null for none. */
+  boxes: (Box | null)[];
+  /** True if the mesh is the "No output to display" text. */
+  fallback: boolean;
+};
+
+/**
+ * Replaces a mesh's number arrays with typed arrays, which take about a
+ * third of the memory and cross to the main thread without being copied.
+ * Returns the buffers to hand over.
+ */
+function toTypedArrays(mesh: DisplayMesh): ArrayBuffer[] {
+  const buffers: ArrayBuffer[] = [];
+  const typed = <T extends Float32Array | Uint32Array>(
+    Type: new (values: ArrayLike<number>) => T,
+    values: unknown,
+  ): T => {
+    const array =
+      values instanceof Type ? values : new Type(values as number[]);
+    buffers.push(array.buffer as ArrayBuffer);
+    return array;
+  };
+  const faces = mesh.faces as any;
+  if (faces) {
+    faces.vertices = typed(Float32Array, faces.vertices);
+    faces.normals = typed(Float32Array, faces.normals ?? []);
+    faces.triangles = typed(Uint32Array, faces.triangles);
+  }
+  const edges = mesh.edges as any;
+  if (edges) edges.lines = typed(Float32Array, edges.lines);
+  return buffers;
 }
 
 /**
@@ -384,7 +389,16 @@ function drawingMeshes(
 async function generateDisplayMesh(
   id: AbundanceObject,
   context: RequestContext,
-): Promise<{ id: AbundanceObject; mesh: DisplayMesh[] }> {
+  options: { parts?: boolean } = {},
+): Promise<
+  { id: AbundanceObject; mesh: DisplayMesh[] } & Partial<PartDetails>
+> {
+  // The "No output to display" text, marked as such when parts are asked for
+  const fallback = async () => ({
+    id,
+    mesh: await generateDefaultMesh(),
+    ...(options.parts ? { parts: [], boxes: [], fallback: true } : {}),
+  });
   try {
     await started;
     let geom = undefined;
@@ -392,14 +406,14 @@ async function generateDisplayMesh(
       if (id.geometry.length !== 0) {
         geom = id;
       } else {
-        return { id: id, mesh: await generateDefaultMesh() };
+        return fallback();
       }
     } else {
       // handle other content types
       if (typeof id === "number" || typeof id === "string") {
         return { id: id, mesh: await textMesh(String(id)) };
       }
-      return { id: id, mesh: await generateDefaultMesh() };
+      return fallback();
     }
 
     // Flatten the assembly to remove hierarchy. Skip empty shapes
@@ -407,7 +421,7 @@ async function generateDisplayMesh(
       return part.geometry !== util.geometryProvider?.EMPTY_SHAPE_SENTINEL;
     });
     if (flattened.length === 0) {
-      return { id: id, mesh: await generateDefaultMesh() };
+      return fallback();
     }
     await preloadShapes(
       flattened.map((part) => part.geometry),
@@ -415,6 +429,7 @@ async function generateDisplayMesh(
     );
 
     const meshArray: {
+      part: number;
       sourceId: string;
       color: string;
       geometry: ReplicadObject;
@@ -422,13 +437,16 @@ async function generateDisplayMesh(
       plane: typeof geom.plane;
     }[] = [];
     // References aren't meshed; the main thread draws their files.
-    const references: DisplayReference[] = [];
+    const references: { part: number; reference: DisplayReference }[] = [];
 
     for (let i = 0; i < flattened.length; i++) {
       const displayObject = flattened[i];
       if (isReferenceLeaf(displayObject)) {
         try {
-          references.push(await displayReference(displayObject, context));
+          references.push({
+            part: i,
+            reference: await displayReference(displayObject, context),
+          });
         } catch (e) {
           console.error("Can't display reference:", e);
         }
@@ -436,6 +454,7 @@ async function generateDisplayMesh(
       }
       const geom = await getShapeCached(displayObject.geometry, context);
       meshArray.push({
+        part: i,
         sourceId: displayObject.geometry,
         color: displayObject.color,
         geometry: geom,
@@ -448,6 +467,8 @@ async function generateDisplayMesh(
     const cameraZoom = 1;
 
     const finalMeshes: DisplayMesh[] = [];
+    // The part each entry of finalMeshes shows
+    const parts: number[] = [];
     // Iterate through the meshArray and create final meshes with faces, edges and color to pass to display
     for (const [index, meshObj] of meshArray.entries()) {
       try {
@@ -516,37 +537,55 @@ async function generateDisplayMesh(
         );
         // Skip this part and continue so other parts still display
       }
+      while (parts.length < finalMeshes.length) parts.push(meshObj.part);
     }
-    for (const reference of references) {
+    for (const { part, reference } of references) {
       finalMeshes.push({
         cameraZoom: cameraZoom,
         color: "",
         reference,
       });
+      parts.push(part);
     }
     if (finalMeshes.length === 0 && meshArray.length > 0) {
       console.error(
         "All geometry parts failed to mesh — falling back to default mesh",
       );
-      return { id: id, mesh: await generateDefaultMesh() };
+      return fallback();
     }
     // References are framed by their boxes
-    const referenceBoxes: Box[] = [];
-    for (const leaf of flattened.filter(isReferenceLeaf)) {
+    const referenceBoxes = new Map<number, Box>();
+    flattened.forEach((leaf, part) => {
+      if (!isReferenceLeaf(leaf)) return;
       try {
-        referenceBoxes.push(referenceBounds(leaf));
+        referenceBoxes.set(part, referenceBounds(leaf));
       } catch {
         // Shown without framing
       }
-    }
-    const zoom = zoomToFit(finalMeshes, referenceBoxes);
+    });
+    const zoom = zoomToFit(finalMeshes, [...referenceBoxes.values()]);
     for (const mesh of finalMeshes) mesh.cameraZoom = zoom;
-    return { id: geom, mesh: finalMeshes };
+    if (!options.parts) return { id: geom, mesh: finalMeshes };
+
+    // For the per-part cache: each entry's own box, and typed arrays that
+    // are handed to the main thread instead of copied.
+    const buffers: ArrayBuffer[] = [];
+    const boxes = finalMeshes.map((mesh, i) => {
+      buffers.push(...toTypedArrays(mesh));
+      if (mesh.reference) return referenceBoxes.get(parts[i]) ?? null;
+      const box = emptyBox();
+      growBoxToMesh(box, mesh);
+      return isFinite(box.min[0]) ? box : null;
+    });
+    return new workerpool.Transfer(
+      { id: geom, mesh: finalMeshes, parts, boxes, fallback: false },
+      [...new Set(buffers)],
+    ) as any;
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error("Error in generateDisplayMesh:", msg, e);
     // Fall back to default mesh while preserving the original id so callers can update UI state
-    return { id, mesh: await generateDefaultMesh() };
+    return fallback();
   }
 }
 
@@ -1332,8 +1371,11 @@ async function checkInterference(
 }
 
 workerpool.worker({
-  generateDisplayMesh: (id: AbundanceObject, context: RequestContext) =>
-    withShapeCache(() => generateDisplayMesh(id, context)),
+  generateDisplayMesh: (
+    id: AbundanceObject,
+    context: RequestContext,
+    options?: { parts?: boolean },
+  ) => withShapeCache(() => generateDisplayMesh(id, context, options)),
   generatePerFaceMeshes: (id: AbundanceObject, context: RequestContext) =>
     withShapeCache(() => generatePerFaceMeshes(id, context)),
   generatePerEdgeMeshes: (id: AbundanceObject, context: RequestContext) =>
