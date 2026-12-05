@@ -1,34 +1,14 @@
 import React from "react";
 import { useTutorial } from "./TutorialManager";
 import { createPortal } from "react-dom";
-import { Global } from "@emotion/react";
 import GlobalVariables from "../js/globalvariables";
 import ReactMarkdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
 export const TutorialOverlay: React.FC = () => {
   const { currentStep, isActive, next, back, complete } = useTutorial();
 
-  const abundanceSVG = (
-    <svg
-      width="64"
-      height="64"
-      viewBox="0 0 24 24"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <circle cx="12" cy="12" r="10" stroke="#d368cdff" strokeWidth="2" />
-      <circle cx="12" cy="12" r="6" fill="#d368cdff" />
-      <circle cx="12" cy="12" r="2" fill="#fff" />
-    </svg>
-  );
-
   if (!isActive || !currentStep) return null;
   // Calculate highlight rectangle and overlay positions
-  const [lastClick, setLastClick] = React.useState<{
-    x: number;
-    y: number;
-  } | null>(null);
-
   // Support offset from step (e.g. {top, left, width, height})
   let highlightRect = null;
 

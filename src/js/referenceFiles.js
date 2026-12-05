@@ -61,14 +61,6 @@ export function isReferenceType(type) {
   return Object.hasOwn(REFERENCE_TYPES, type);
 }
 
-/** The reference file type for a file extension (no dot), or undefined. */
-export function referenceTypeForExtension(extension) {
-  const wanted = String(extension).toLowerCase();
-  return Object.keys(REFERENCE_TYPES).find((type) =>
-    REFERENCE_TYPES[type].extensions.includes(wanted),
-  );
-}
-
 // ---------------------------------------------------------------------------
 // The asset store
 // ---------------------------------------------------------------------------

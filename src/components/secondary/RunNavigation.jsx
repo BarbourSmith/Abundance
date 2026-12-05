@@ -3,7 +3,6 @@ import ShareDialog from "./ShareDialog.jsx";
 import ForkConfirmDialog from "./ForkConfirmDialog.jsx";
 import { useNavigate } from "react-router-dom";
 import GlobalVariables from "../../js/globalvariables.js";
-import { re } from "mathjs";
 import { useProgressBar } from "./ProgressBarManager.jsx";
 import { useProject } from "../../contexts/ProjectContext.jsx";
 import { AgentButton } from "./AgentBridge.jsx";
@@ -109,10 +108,6 @@ function RunNavigation({
     Star: starredState ? "Unlike this project" : "Like this project",
   };
 
-  // Helper to show/hide tooltip for a button
-  const handleTooltip = (btn, show) => {
-    setShowTooltip((prev) => ({ ...prev, [btn]: show }));
-  };
   var navigate = useNavigate();
 
   const currentOwner = GlobalVariables.currentAWSnode?.owner;

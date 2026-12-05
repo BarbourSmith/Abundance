@@ -599,19 +599,6 @@ async function visualizeGcodeIncremental(
 }
 
 /**
- * Visualize gcode incrementally, forcing visualization even with high edge counts
- * @param gcodeArray - Array of individual gcode strings for each part
- * @param context - Request context for caching
- * @returns Promise<AbundanceObject> - The assembled visualization
- */
-async function visualizeGcodeIncrementalForced(
-  gcodeArray: string[],
-  context: RequestContext,
-): Promise<AbundanceObject> {
-  return visualizeGcodeIncrementalInternal(gcodeArray, context, true);
-}
-
-/**
  * Internal implementation of gcode visualization
  * @param gcodeArray - Array of individual gcode strings for each part
  * @param context - Request context for caching
@@ -723,137 +710,6 @@ async function visualizeGcodeIncrementalInternal(
 
   // Use the assembly function to combine multiple wires
   return await assembly(wireObjects, context);
-}
-
-/**
- * EXPERIMENTAL: Visualize gcode as an assembly of separate wires
- * This allows individual wires to be created and potentially displayed progressively
- * @param gcodeArray - Array of individual gcode strings for each part
- * @param context - Request context for caching
- * @returns Promise<AbundanceObject> - The assembly of wire visualizations
- */
-async function visualizeGcodeAsAssembly(
-  gcodeArray: string[],
-  context: RequestContext,
-): Promise<AbundanceObject> {
-  // Create a generation-specific ID by hashing all gcode content together
-  const generationId = util.hashString(gcodeArray.join("|||"));
-
-  const currentPosition: [number, number, number] = [0, 0, 0];
-  const wireObjects: AbundanceObject[] = [];
-
-  // Process each gcode part and create a separate AbundanceObject for each wire
-  for (let i = 0; i < gcodeArray.length; i++) {
-    const gcode = gcodeArray[i];
-    const partEdges = parseGcodeToEdges(gcode, currentPosition);
-
-    if (partEdges.length > 0) {
-      try {
-        const edgeCount = partEdges.length;
-
-        // Check for potential issues
-        if (edgeCount > 10000) {
-          console.warn(
-            `  ⚠️ Warning: Part ${i + 1} has unusually high edge count (${edgeCount})`,
-          );
-        }
-
-        const wire = util.replicad.assembleWire(partEdges);
-
-        // Use generationId to prevent cache collisions between different generations
-        const partHash = util.hashString(
-          `gcode-exp-${generationId}-${i}-${gcode}`,
-        );
-
-        wireObjects.push({
-          geometry: await util.geometryProvider!.addSingularToCache(
-            wire,
-            context,
-            `gcode-part-${i}`,
-            [partHash],
-          ),
-          tags: [],
-          plane: util.XYPlane,
-          color: util.defaultColor,
-          bom: [],
-          geometryType: "replicad.Shape3D",
-        });
-      } catch (err) {
-        console.error(`  ❌ Failed to create wire for part ${i + 1}:`, err);
-      }
-    }
-  }
-
-  // Return as an assembly
-  if (wireObjects.length === 0) {
-    throw new Error("No valid wires could be created");
-  }
-
-  if (wireObjects.length === 1) {
-    return wireObjects[0];
-  }
-
-  // Use the assembly function to combine them
-  return await assembly(wireObjects, context);
-}
-
-/**
- * Creates a pretty projection of a 3D shape for thumbnail generation.
- * @param {Object} shape - The 3D shape to create a projection from
- * @returns {Object} An object containing visible and hidden projection lines
- */
-const prettyProjection = (shape: Shape3D | replicad.Wire) => {
-  const bbox = shape.boundingBox;
-  const center = bbox.center;
-  const corner: [number, number, number] = [
-    bbox.center[0] + bbox.width,
-    bbox.center[1] - bbox.height,
-    bbox.center[2] + bbox.depth,
-  ];
-  const camera = new util.replicad.ProjectionCamera(corner).lookAt(center);
-  const { visible, hidden } = util.replicad.drawProjection(shape, camera);
-
-  return { visible, hidden };
-};
-
-/**
- * Generates an SVG thumbnail representation of a geometry.
- * @param {AbundanceObject} input - geometry to generate a thumbnail for
- * @returns {Promise<string>} A promise that resolves to an SVG string representing the thumbnail
- * @throws {Error} Throws an error if the geometry is undefined or thumbnail generation fails
- */
-async function generateThumbnail(
-  input: AbundanceObject,
-  context: RequestContext,
-): Promise<string> {
-  return started.then(async () => {
-    const fusedAssembly = await fuseAssembly(input, context);
-    const fusedGeometry = await util.geometryProvider!.get(
-      fusedAssembly.geometry,
-      context,
-    );
-    let projectionShape;
-    let svg;
-    if (
-      util.geometryProvider!.isShape3D(fusedGeometry) ||
-      fusedGeometry instanceof replicad.Wire
-    ) {
-      projectionShape = prettyProjection(fusedGeometry);
-      svg = projectionShape.visible.toSVG();
-    } else if (fusedGeometry instanceof replicad.Vertex) {
-      throw new Error(
-        "Cannot generate an SVG projection for a Point3D geometry.",
-      );
-    } else {
-      projectionShape = util.replicad.drawProjection(
-        (fusedGeometry as replicad.Drawing).sketchOnPlane("XY").extrude(0.0001),
-        "top",
-      ).visible;
-      svg = projectionShape.toSVG();
-    }
-    //let hiddenSvg = projectionShape.hidden.toSVGPaths();
-    return svg;
-  });
 }
 
 function getBoundingBox(
@@ -1032,7 +888,6 @@ const REFERENCE_POLICY: Record<string, ["reject", string] | ["skip"]> = {
   downExport: ["skip"],
   exportMeshes: ["skip"],
   findFlatFaces: ["skip"],
-  generateThumbnail: ["skip"],
   layout: ["skip"],
   orient: ["skip"],
   visExport: ["skip"],
@@ -1069,20 +924,6 @@ async function getAsPoint3D(
   return (
     await util.geometryProvider!._getAsPoint(geometry, context)
   ).asTuple();
-}
-
-/**
- * Extracts all geometry except those tagged as "keepout".
- * Throws an error if no geometry remains after removing keepout geometry.
- * @param {AbundanceObject} input - The geometry to filter
- * @returns {AbundanceObject} The geometry with all keepout-tagged geometry removed
- */
-function extractNotKeepOut(input: AbundanceObject): AbundanceObject {
-  const result = util.extractKeepOut(input);
-  if (!result) {
-    throw new Error("No geometry remaining after removing keepout geometry");
-  }
-  return result;
 }
 
 if (
@@ -1161,7 +1002,6 @@ if (
     rectangle,
     extrude,
     fusion,
-    generateThumbnail,
     visExport,
     downExport,
     exportMeshes,
@@ -1178,7 +1018,6 @@ if (
     orient,
     displayOrientation,
     createAndDisplayDefaultLayout,
-    extractNotKeepOut,
     intersect,
     assembly,
     loftShapes,
@@ -1186,8 +1025,6 @@ if (
     vertex,
     resetView,
     visualizeGcodeIncremental,
-    visualizeGcodeIncrementalForced,
-    visualizeGcodeAsAssembly,
     getBoundingBox,
     isAssembly,
     extractParts,
@@ -1271,12 +1108,10 @@ export {
   displayLayout,
   downExport,
   exportMeshes,
-  extractNotKeepOut,
   extractParts,
   extrude,
   fillet,
   findFlatFaces,
-  generateThumbnail,
   getBoundingBox,
   importingSTEP,
   importingSTL,
@@ -1298,7 +1133,5 @@ export {
   vertex,
   visExport,
   visualizeGcodeIncremental,
-  visualizeGcodeIncrementalForced,
-  visualizeGcodeAsAssembly,
   getAsPoint3D,
 };

@@ -159,18 +159,13 @@ class GCodeLoader extends Loader {
       // - state.extruding === false && (p1.z === p2.z): pathMaterial (cutting)
       // - state.extruding === false && (p1.z === p2.z) && (p1.z === maxZ): rapidMaterial (highest Z is always rapid)
 
-      let segmentType;
       if (state.extruding) {
-        segmentType = "extruding";
         currentLayer.vertex.push({ p1, p2, type: "extruding" });
       } else if (p1.z !== p2.z) {
-        segmentType = "rapid";
         currentLayer.vertex.push({ p1, p2, type: "rapid" });
       } else if (p1.z === maxZ && p2.z === maxZ) {
-        segmentType = "rapid";
         currentLayer.vertex.push({ p1, p2, type: "rapid" });
       } else {
-        segmentType = "path";
         currentLayer.vertex.push({ p1, p2, type: "path" });
       }
     }
