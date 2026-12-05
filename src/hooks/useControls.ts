@@ -17,6 +17,12 @@ export interface ListControlConfig {
   onItemMouseOver?: (item: any, idx: number, event: React.MouseEvent) => void;
   onItemMouseOut?: (item: any, idx: number, event: React.MouseEvent) => void;
   onItemKeyDown?: (item: any, idx: number, event: React.KeyboardEvent) => void;
+  /**
+   * An item to show highlighted and keep in view, for a list whose owner
+   * moves the highlight itself. While there is one, the item under the
+   * pointer isn't highlighted as well.
+   */
+  activeIndex?: number;
   disabled?: boolean;
 }
 export interface ButtonControlConfig {
@@ -54,6 +60,15 @@ export interface StringControlConfig {
   order?: number;
   disabled?: boolean;
   multiline?: boolean;
+  /** Called with the committed text: on Enter, or when focus leaves. */
+  onChange?: (value: string, key: string) => void;
+  /** Called on every keystroke of a single-line control. */
+  onInput?: (value: string, key: string) => void;
+  /**
+   * Called for each key pressed in a single-line control, before the control
+   * acts on it. Calling preventDefault keeps the key from the control.
+   */
+  onKeyDown?: (event: React.KeyboardEvent, key: string) => void;
 }
 
 export interface SelectControlConfig {

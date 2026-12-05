@@ -519,6 +519,78 @@ canvas {
   background-color: transparent;
 }
 
+/* Rows of the GitHub molecule search (GitSearchMenu.jsx): a name, its owner
+   and a usage star, with a line under them saying what the project is. */
+.git-search-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.git-search-row-top {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* The name keeps its full width, up to the row's less the star, and the
+   owner gives way to it. */
+.git-search-name {
+  flex: 0 0 auto;
+  max-width: calc(100% - 19px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.git-search-owner {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--control-text-muted);
+}
+
+.git-search-star {
+  flex: 0 0 auto;
+  margin-left: auto;
+  align-self: center;
+}
+
+.git-search-summary {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 400;
+  color: #9aa3b5;
+}
+
+/* The part of a result that matched what was typed */
+.git-search-hit {
+  background: rgba(190, 63, 229, 0.3);
+  color: inherit;
+  border-radius: 2px;
+}
+
+.git-search-summary .git-search-hit {
+  color: var(--control-text);
+}
+
+/* Lines in the list that aren't results: searching, nothing found, more */
+.git-search-note {
+  font-size: 12px;
+  font-style: italic;
+  font-weight: 400;
+  color: var(--control-text-muted);
+  cursor: default;
+}
+
 /*gitmolecule info panel on hover gitmolecule from list*/
 .GitProjectInfoPanel {
   padding: 10px;
