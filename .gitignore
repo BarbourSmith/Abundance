@@ -3,6 +3,8 @@
 /test_*.js
 dist/
 coverage/
+# Wrangler's local dev state (cloudflare/worker.js)
+.wrangler/
 # Puppeteer test screenshots (generated during CI)
 Puppet/images/*.png
 # Puppeteer temp error files
