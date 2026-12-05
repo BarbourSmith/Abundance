@@ -34,6 +34,7 @@ import UserGuidePage from "./components/main-routes/UserGuidePage.jsx";
 import cadWorker from "./worker/worker.ts?worker";
 import RenderURL from "./worker/meshWorker.ts?url&worker";
 import * as workerpool from "workerpool";
+import { PartMeshes } from "./js/partMeshCache.js";
 
 import { QueryClient, QueryClientProvider } from "react-query";
 import Callback from "./components/main-routes/CallBack.jsx";
@@ -96,8 +97,12 @@ window._debugWorkerHandle = cad;
 // request per display slot, runs one task at a time in priority order, and
 // caches finished meshes, so bursts of clicks collapse to the latest request
 // and stale results can never overwrite newer ones.
-const displayScheduler = new DisplayScheduler((method, args) =>
-  pool.exec(method, args),
+// Display meshes are cached one per part, so the worker is only asked for
+// parts that haven't been meshed yet (see partMeshCache.js).
+const partMeshes = new PartMeshes((method, args) => pool.exec(method, args));
+const displayScheduler = new DisplayScheduler(
+  (method, args) => partMeshes.exec(method, args),
+  { now: (method, args) => partMeshes.now(method, args) },
 );
 GlobalVariables.displayScheduler = displayScheduler;
 
@@ -714,6 +719,7 @@ function AppContent() {
 
     GlobalVariables.cad = cad;
     GlobalVariables.pool = pool;
+    GlobalVariables.partMeshes = partMeshes;
     GlobalVariables.displayScheduler = displayScheduler;
 
     // Wire up worker restart notification so the user sees a warning banner
