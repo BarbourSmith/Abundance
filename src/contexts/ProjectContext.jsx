@@ -17,7 +17,6 @@ import {
 import Molecule from "../molecules/molecule.js";
 import { isModelComputing, sweepCacheWhenIdle } from "../js/modelActivity.js";
 import { licenses } from "../js/licenseOptions.js";
-import { re } from "mathjs";
 import { useAuth } from "./AuthContext.jsx";
 import { useAppState } from "./AppStateContext.jsx";
 import { useNavigate } from "react-router-dom";

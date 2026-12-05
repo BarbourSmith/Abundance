@@ -1,4 +1,4 @@
-import React, { useState, useEffect, use } from "react";
+import React, { useState } from "react";
 import { useRendering } from "../../contexts/RenderingContext.jsx";
 import * as THREE from "three";
 import { useLayoutEffect } from "react";

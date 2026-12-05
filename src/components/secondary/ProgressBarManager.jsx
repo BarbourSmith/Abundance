@@ -114,7 +114,3 @@ function ProgressBarDisplay({ bars }) {
     </>
   );
 }
-
-export function useProgressBarContext() {
-  return useContext(ProgressBarContext);
-}

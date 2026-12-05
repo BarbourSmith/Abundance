@@ -1,6 +1,5 @@
 import { useMemo } from "react";
 import { SimpleControlPanel } from "./SimpleControlPanel.jsx";
-import GlobalVariables from "../../js/globalvariables.js";
 
 // Book icon for ReadmePanel (slightly bigger)
 const BookIcon = ({ size = 24 }) => (

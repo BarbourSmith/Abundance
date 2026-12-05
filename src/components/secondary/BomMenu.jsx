@@ -1,8 +1,7 @@
 import React from "react";
-import { useEffect, useState, useMemo } from "react";
+import { useState } from "react";
 import { SimpleControlPanel } from "./SimpleControlPanel";
 import { useControls } from "../../hooks/useControls";
-import GlobalVariables from "../../js/globalvariables";
 import { useAppState } from "../../contexts/index.js";
 
 export default function BomMenu({

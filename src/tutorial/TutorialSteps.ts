@@ -1,7 +1,3 @@
-import { ImgHTMLAttributes } from "react";
-import Molecule from "../molecules/molecule";
-import GitHubMolecule from "../molecules/githubmolecule";
-
 export interface TutorialStep {
   id: string;
   message: string;

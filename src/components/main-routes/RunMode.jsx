@@ -8,16 +8,11 @@ import GlobalVariables from "../../js/globalvariables.js";
 
 import ChangeMode from "../secondary/ChangeMode.jsx";
 import RunNavigation from "../secondary/RunNavigation.jsx";
-import Molecule from "../../molecules/molecule.js";
 import RunParams from "../secondary/RunParams.jsx";
 import RenderMenu from "../secondary/RenderMenu.jsx";
 import BomMenu from "../secondary/BomMenu.jsx";
 import ReadmePanel from "../secondary/ReadmePanel.jsx";
-import {
-  BrowserRouter as Router,
-  useParams,
-  useNavigate,
-} from "react-router-dom";
+import { useParams, useNavigate } from "react-router-dom";
 
 // Import contexts
 import {
@@ -305,7 +300,6 @@ function runMode({ processing, setProcessing }) {
     };
   }, [owner, repoName, isRestoringSession]);
 
-  const screenHeight = window.innerHeight;
   const screenWidth = window.innerWidth;
 
   /* Since we can't see current atoms processing status, set outdated mesh when active atom goes to waiting */

@@ -1,6 +1,5 @@
 import React, { useEffect, useState, useRef } from "react";
 import GlobalVariables from "../../js/globalvariables.js";
-import Molecule from "../../molecules/molecule.js";
 import ChangeMode from "../secondary/ChangeMode.jsx";
 import FlowCanvas from "./flowCanvas.jsx";
 import LowerHalf from "./lowerHalf.jsx";
@@ -9,10 +8,6 @@ import { useParams, useNavigate } from "react-router-dom";
 import GoUpLevelButton from "../secondary/GoUpLevelButton.jsx";
 
 import ParamsMenu from "../secondary/ParamsMenu.jsx";
-import RenderMenu from "../secondary/RenderMenu.jsx";
-import BomMenu from "../secondary/BomMenu.jsx";
-import GitSearchMenu from "../secondary/GitSearchMenu.jsx";
-import RenderProgressBar from "../secondary/RenderProgressBar.jsx";
 import { useProgressBar } from "../secondary/ProgressBarManager.jsx";
 
 // Import contexts

@@ -1,6 +1,5 @@
 import React, { memo, useEffect, useState, useRef } from "react";
 import GlobalVariables from "../../js/globalvariables.js";
-import Molecule from "../../molecules/molecule.js";
 import { ObservableEntity } from "../../prototypes/observableEntity.js";
 import { createCMenu, cmenu } from "../../js/NewMenu.js";
 import { DeleteAtomsCommand } from "../../js/undoCommands.js";

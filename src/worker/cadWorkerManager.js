@@ -363,14 +363,6 @@ export class CadWorkerManager {
     entry.startTime = Date.now();
     this._emitTaskStart(entry, entry.announcedAt || entry.startTime);
 
-    // Log progress every 5 seconds so it's visible in the console.
-    entry.progressIntervalId = setInterval(() => {
-      const elapsed = Math.round((Date.now() - entry.startTime) / 1000);
-      const remaining = Math.round(
-        (this._timeoutMs - (Date.now() - entry.startTime)) / 1000,
-      );
-    }, 5000);
-
     // Arm the inactivity watchdog. It is reset every time the worker reports
     // mid-computation progress (see `_onWorkerMessage`), so it only fires when
     // the worker has been silent for `_timeoutMs`.
@@ -405,8 +397,6 @@ export class CadWorkerManager {
     // A shorter delay means the entry has already been silent for the rest.
     entry.lastActivityAt = Date.now() - (this._timeoutMs - delayMs);
     entry.timeoutId = setTimeout(() => {
-      clearInterval(entry.progressIntervalId);
-      entry.progressIntervalId = null;
 
       // If a specific boolean `.cut()` was in flight when the worker went
       // silent, that cut is the hang. Record it as known-hanging (persisted +
@@ -503,7 +493,6 @@ export class CadWorkerManager {
         resolve,
         reject,
         timeoutId: null,
-        progressIntervalId: null,
         method,
         callArgs,
         startTime: null,
@@ -602,8 +591,6 @@ export class CadWorkerManager {
    * @param {object} newer - The call replacing it.
    */
   _supersede(entry, newer) {
-    clearInterval(entry.progressIntervalId);
-    entry.progressIntervalId = null;
     clearTimeout(entry.timeoutId);
     entry.timeoutId = null;
     this._pendingCalls = this._pendingCalls.filter((c) => c !== entry);
@@ -651,8 +638,6 @@ export class CadWorkerManager {
     entry.epoch = dispatchEpoch;
 
     const cleanup = () => {
-      clearInterval(entry.progressIntervalId);
-      entry.progressIntervalId = null;
       clearTimeout(entry.timeoutId);
       entry.timeoutId = null;
     };
@@ -803,7 +788,6 @@ export class CadWorkerManager {
     const pending = [...this._pendingCalls];
     this._pendingCalls = [];
     pending.forEach((entry) => {
-      clearInterval(entry.progressIntervalId);
       clearTimeout(entry.timeoutId);
       this._emitCadWorkerEvent("cad-worker-task-cancelled", {
         taskId: entry.taskId,
@@ -868,8 +852,6 @@ export class CadWorkerManager {
     // somehow did, the epoch stamp applied below makes `_dispatch` ignore it.
     let survivors = [...this._pendingCalls];
     survivors.forEach((entry) => {
-      clearInterval(entry.progressIntervalId);
-      entry.progressIntervalId = null;
       clearTimeout(entry.timeoutId);
       entry.timeoutId = null;
       entry.startTime = null;
