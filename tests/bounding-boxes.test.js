@@ -8,6 +8,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { assembly } from "../src/worker/interaction.ts";
 import { rectangle } from "../src/worker/shapes.ts";
 import { extrude, move, rotate } from "../src/worker/actions.ts";
+import { executeCode } from "../src/worker/code.ts";
 import * as replicad from "replicad";
 import * as util from "../src/worker/util.ts";
 
@@ -272,6 +273,42 @@ describe("a bounding box through Move and Rotate", () => {
     );
     const viaTurn = await assembly([structuredClone(first), turned], context);
     expect(await volumeOf(util.flattenAssembly(viaTurn)[0], context)).toBeCloseTo(500, 3);
+  });
+
+  it("keeps every copy in its place when a pattern of moved sketches runs on two rows", async () => {
+    // The pattern library molecules do this in a legacy Code atom. When a
+    // moved sketch kept its old box, every copy in a column looked as if it
+    // overlapped the others, so the pattern cut them against each other, and
+    // a second run on another row was handed the first run's cut copies.
+    // A honeycomb panel built this way lost 28 of its 70 hexagons.
+    const PATTERN = `//Inputs:[Shape, Count, Dist];
+let copies = [];
+for (let i = 0; i < Count; i++) {
+  copies.push(await Move(Shape, 0, Dist * i, 0));
+}
+return await Assembly(copies);`;
+    const context = newContext();
+    const sketches = [];
+    for (let i = 0; i < 3; i++) {
+      sketches.push(await move(await rectangle(10, 10, context), 30 * i, 0, 0, context));
+    }
+    // Three sketches side by side, measured by the assembly, and the same
+    // row again half a step along and up.
+    const row = await assembly(sketches, context);
+    const offsetRow = await move(structuredClone(row), 15, 13, 0, context);
+    const run = (shape) =>
+      executeCode(PATTERN, { Shape: shape, Count: 3, Dist: 30 }, context, 0, "MM", "pattern");
+
+    const both = await assembly([await run(structuredClone(row)), await run(offsetRow)], context);
+
+    const places = [];
+    for (const part of util.flattenAssembly(both)) {
+      expect(part.geometry).not.toBe(util.geometryProvider.EMPTY_SHAPE_SENTINEL);
+      const { min } = await measure(part, context);
+      places.push(`${Math.round(min[0])},${Math.round(min[1])}`);
+    }
+    expect(places).toHaveLength(18);
+    expect(new Set(places).size).toBe(18);
   });
 
   it("lets an Assembly leave alone parts that a move took apart", async () => {
