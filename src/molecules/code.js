@@ -2,6 +2,7 @@ import Atom from "../prototypes/atom.js";
 import GlobalVariables from "../js/globalvariables.js";
 import { ValueChangeCommand } from "../js/undoCommands.js";
 import { parseCodeHeader } from "./utils/code-header-parser.js";
+import { parseLiteral } from "./utils/parse-literal.js";
 import { proxy } from "comlink";
 
 /** Maximum number of console entries retained on a Code atom. Older
@@ -627,13 +628,15 @@ return assembly;
         if (allInputsMatches.length > 0) {
           const firstMatch = allInputsMatches[0];
 
-          // If it's a const declaration, use safe eval
+          // If it's a const declaration, parse the array as plain data.
+          // Never evaluate it: this runs on the main thread for projects
+          // and library molecules written by other people.
           if (/const\s+Inputs\s*=/.test(firstMatch[0])) {
             try {
-              const sandboxFn = new Function(
-                firstMatch[0] + "; return Inputs;",
-              );
-              const inputsArray = sandboxFn();
+              const inputsArray = parseLiteral(`[${firstMatch[1]}]`);
+              if (!inputsArray.every((x) => x && typeof x === "object")) {
+                throw new Error("Each input must be an object");
+              }
 
               const variableNames = [];
               inputsArray.forEach(({ inputName, type, defaultValue }) => {
