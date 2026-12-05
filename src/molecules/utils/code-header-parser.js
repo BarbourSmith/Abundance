@@ -10,6 +10,8 @@
  * same parameter list.
  */
 
+import { parseLiteral } from "./parse-literal.js";
+
 /** @typedef {"number" | "string" | "boolean" | "geometry" | "array"} AbundanceValueType */
 /** @typedef {"number" | "string" | "boolean"} AbundanceArrayElementType */
 
@@ -259,10 +261,9 @@ function parseDefaultLiteral(raw, valueType, paramName, elementType) {
   if (valueType === "array") {
     let parsed;
     try {
-      // User code is already executed in a worker sandbox; treat the raw
-      // expression as a JS literal. Parens force expression context so a
-      // bare `[...]` is parsed as an array, not a block.
-      parsed = new Function(`return (${raw});`)();
+      // This runs on the main thread for other people's projects, so the
+      // default is parsed as plain data and never evaluated.
+      parsed = parseLiteral(raw);
     } catch (e) {
       throw new Error(
         `Parameter "${paramName}" has an invalid array default value: "${raw}" (${e.message})`,
