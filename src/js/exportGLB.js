@@ -1,6 +1,6 @@
 import { BufferGeometry, Group, Mesh, MeshStandardMaterial } from "three";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
-import { syncFaces } from "replicad-threejs-helper";
+import { syncFaces } from "./displayMeshGeometry.js";
 import GlobalVariables from "./globalvariables.js";
 
 /** Keep-out regions are clearance volumes, not parts, so they're left out. */

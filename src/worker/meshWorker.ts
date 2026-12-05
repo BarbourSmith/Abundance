@@ -60,26 +60,6 @@ type DisplayReference = ReferenceInfo & {
   resourceFiles?: Record<string, Blob>;
 };
 
-/**
- * Extra details generateDisplayMesh returns when it is asked to mesh one
- * share of an assembly's parts, so the shares can be joined into the result
- * a single request for the whole assembly gives (see parallelMesh.js).
- */
-type ShareDetails = {
-  /** For each mesh entry, the index of the part it shows. */
-  parts: number[];
-  /** The box around what the share shows, which the camera zoom is set from. */
-  bounds?: { min: number[]; max: number[] };
-  /** True if the mesh is the "No output to display" text. */
-  fallback: boolean;
-};
-
-type DisplayMeshResult = {
-  id: AbundanceObject;
-  mesh: DisplayMesh[];
-  share?: ShareDetails;
-};
-
 const textCache: Map<string, DisplayMesh[]> = new Map();
 const started: Promise<boolean> = util.init(false);
 void started.then(() => util.startHeapMonitor("meshWorker"));
@@ -233,8 +213,13 @@ function growBox(box: Box, coordinates: ArrayLike<number>): void {
  */
 function zoomToFit(meshes: DisplayMesh[], referenceBoxes: Box[]): number {
   try {
-    const box = boxAround(meshes, referenceBoxes);
-    if (!box) return 1; // nothing to frame
+    const box = emptyBox();
+    for (const mesh of meshes) growBoxToMesh(box, mesh);
+    for (const reference of referenceBoxes) {
+      growBox(box, reference.min);
+      growBox(box, reference.max);
+    }
+    if (!isFinite(box.min[0])) return 1; // nothing to frame
     const zoom = calculateZoom({
       width: box.max[0] - box.min[0],
       height: box.max[1] - box.min[1],
@@ -250,25 +235,56 @@ function zoomToFit(meshes: DisplayMesh[], referenceBoxes: Box[]): number {
   }
 }
 
-/** The box zoomToFit frames, or undefined if there is nothing to frame. */
-function boxAround(
-  meshes: DisplayMesh[],
-  referenceBoxes: Box[],
-): Box | undefined {
-  const box: Box = {
-    min: [Infinity, Infinity, Infinity],
-    max: [-Infinity, -Infinity, -Infinity],
+const emptyBox = (): Box => ({
+  min: [Infinity, Infinity, Infinity],
+  max: [-Infinity, -Infinity, -Infinity],
+});
+
+/** Grows `box` to hold a mesh. Points (Point3D) are left out. */
+function growBoxToMesh(box: Box, mesh: DisplayMesh): void {
+  // A solid's edges lie on its faces, so they only matter for a wire
+  if (mesh.faces) growBox(box, mesh.faces.vertices);
+  else if (mesh.edges) growBox(box, mesh.edges.lines);
+}
+
+/**
+ * What generateDisplayMesh adds when asked for `parts`, for the per-part
+ * mesh cache on the main thread (see partMeshCache.js).
+ */
+type PartDetails = {
+  /** For each mesh entry, the index of the part (leaf) it shows. */
+  parts: number[];
+  /** For each mesh entry, the box it is framed by, or null for none. */
+  boxes: (Box | null)[];
+  /** True if the mesh is the "No output to display" text. */
+  fallback: boolean;
+};
+
+/**
+ * Replaces a mesh's number arrays with typed arrays, which take about a
+ * third of the memory and cross to the main thread without being copied.
+ * Returns the buffers to hand over.
+ */
+function toTypedArrays(mesh: DisplayMesh): ArrayBuffer[] {
+  const buffers: ArrayBuffer[] = [];
+  const typed = <T extends Float32Array | Uint32Array>(
+    Type: new (values: ArrayLike<number>) => T,
+    values: unknown,
+  ): T => {
+    const array =
+      values instanceof Type ? values : new Type(values as number[]);
+    buffers.push(array.buffer as ArrayBuffer);
+    return array;
   };
-  for (const mesh of meshes) {
-    // A solid's edges lie on its faces, so they only matter for a wire
-    if (mesh.faces) growBox(box, mesh.faces.vertices);
-    else if (mesh.edges) growBox(box, mesh.edges.lines);
+  const faces = mesh.faces as any;
+  if (faces) {
+    faces.vertices = typed(Float32Array, faces.vertices);
+    faces.normals = typed(Float32Array, faces.normals ?? []);
+    faces.triangles = typed(Uint32Array, faces.triangles);
   }
-  for (const reference of referenceBoxes) {
-    growBox(box, reference.min);
-    growBox(box, reference.max);
-  }
-  return isFinite(box.min[0]) ? box : undefined;
+  const edges = mesh.edges as any;
+  if (edges) edges.lines = typed(Float32Array, edges.lines);
+  return buffers;
 }
 
 /**
@@ -373,13 +389,15 @@ function drawingMeshes(
 async function generateDisplayMesh(
   id: AbundanceObject,
   context: RequestContext,
-  options: { share?: boolean } = {},
-): Promise<DisplayMeshResult> {
-  // The "No output to display" text, marked as such for a share
-  const fallback = async (): Promise<DisplayMeshResult> => ({
+  options: { parts?: boolean } = {},
+): Promise<
+  { id: AbundanceObject; mesh: DisplayMesh[] } & Partial<PartDetails>
+> {
+  // The "No output to display" text, marked as such when parts are asked for
+  const fallback = async () => ({
     id,
     mesh: await generateDefaultMesh(),
-    ...(options.share ? { share: { parts: [], fallback: true } } : {}),
+    ...(options.parts ? { parts: [], boxes: [], fallback: true } : {}),
   });
   try {
     await started;
@@ -536,29 +554,33 @@ async function generateDisplayMesh(
       return fallback();
     }
     // References are framed by their boxes
-    const referenceBoxes: Box[] = [];
-    for (const leaf of flattened.filter(isReferenceLeaf)) {
+    const referenceBoxes = new Map<number, Box>();
+    flattened.forEach((leaf, part) => {
+      if (!isReferenceLeaf(leaf)) return;
       try {
-        referenceBoxes.push(referenceBounds(leaf));
+        referenceBoxes.set(part, referenceBounds(leaf));
       } catch {
         // Shown without framing
       }
-    }
-    const zoom = zoomToFit(finalMeshes, referenceBoxes);
+    });
+    const zoom = zoomToFit(finalMeshes, [...referenceBoxes.values()]);
     for (const mesh of finalMeshes) mesh.cameraZoom = zoom;
-    return {
-      id: geom,
-      mesh: finalMeshes,
-      ...(options.share
-        ? {
-            share: {
-              parts,
-              bounds: boxAround(finalMeshes, referenceBoxes),
-              fallback: false,
-            },
-          }
-        : {}),
-    };
+    if (!options.parts) return { id: geom, mesh: finalMeshes };
+
+    // For the per-part cache: each entry's own box, and typed arrays that
+    // are handed to the main thread instead of copied.
+    const buffers: ArrayBuffer[] = [];
+    const boxes = finalMeshes.map((mesh, i) => {
+      buffers.push(...toTypedArrays(mesh));
+      if (mesh.reference) return referenceBoxes.get(parts[i]) ?? null;
+      const box = emptyBox();
+      growBoxToMesh(box, mesh);
+      return isFinite(box.min[0]) ? box : null;
+    });
+    return new workerpool.Transfer(
+      { id: geom, mesh: finalMeshes, parts, boxes, fallback: false },
+      [...new Set(buffers)],
+    ) as any;
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error("Error in generateDisplayMesh:", msg, e);
@@ -1352,7 +1374,7 @@ workerpool.worker({
   generateDisplayMesh: (
     id: AbundanceObject,
     context: RequestContext,
-    options?: { share?: boolean },
+    options?: { parts?: boolean },
   ) => withShapeCache(() => generateDisplayMesh(id, context, options)),
   generatePerFaceMeshes: (id: AbundanceObject, context: RequestContext) =>
     withShapeCache(() => generatePerFaceMeshes(id, context)),

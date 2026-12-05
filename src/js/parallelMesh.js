@@ -1,23 +1,23 @@
 /**
- * Meshing an assembly on several mesh workers at once.
+ * Meshing parts on several mesh workers at once.
  *
  * Each part of an assembly is tessellated on its own, so the parts can be
  * dealt out to several workers and the results joined. With four workers a
  * 1,296-part assembly meshed in about a third of the time one worker took.
  *
+ * Requests come from the part mesh cache (see partMeshCache.js), which asks
+ * only for the parts it doesn't hold and puts the assembly together itself,
+ * so what is split here is that list of missing parts.
+ *
  * Each worker is a workerpool pool of one, so that a part can be sent to a
  * particular worker: a part always goes to the same one, which keeps its
  * shape in that worker's cache from one request to the next. The first pool
  * is the app's ordinary mesh worker and runs everything that isn't split.
- * The others are only started when an assembly large enough to split is
- * first shown.
- *
- * The joined result is what one worker gives for the whole assembly: the
- * same entries in the same order, framed by the same camera zoom.
+ * The others are only started when enough parts to split are first asked
+ * for.
  */
 
 import { hashString } from "./displayScheduler.js";
-import { zoomForBounds } from "./cameraZoom.js";
 
 /** Assemblies with fewer parts than this aren't worth splitting. */
 export const MIN_PARTS_TO_SPLIT = 64;
@@ -88,44 +88,36 @@ export function splitForWorkers(value, count) {
 }
 
 /**
- * Joins the shares' results into the result one worker gives for `value`.
+ * Joins the shares' results into the result one worker gives the part mesh
+ * cache for `value`: every entry with the index of its part and its box.
+ * A part's entries stay together and in order; the cache puts the parts in
+ * the assembly's order.
  * @param {unknown} value
  * @param {{indexes: number[]}[]} shares
- * @param {{id: unknown, mesh: object[], share: {parts: number[], bounds?: {min: number[], max: number[]}, fallback: boolean}}[]} results
+ * @param {{id: unknown, mesh: object[], parts: number[], boxes: (object | null)[], fallback: boolean}[]} results
  */
 export function joinShares(value, shares, results) {
-  // One worker shows "No output to display" in place of an assembly it
-  // can't load a part of, so the joined result does too.
-  const failed = results.find((result) => result.share?.fallback);
-  if (failed) return { id: value, mesh: failed.mesh };
-
-  const min = [Infinity, Infinity, Infinity];
-  const max = [-Infinity, -Infinity, -Infinity];
-  let framed = false;
-  const meshes = [];
-  const references = [];
+  // One worker shows "No output to display" in place of parts it can't
+  // load, so the joined result does too.
+  const failed = results.find((result) => result.fallback);
+  if (failed) {
+    return {
+      id: value,
+      mesh: failed.mesh,
+      parts: [],
+      boxes: [],
+      fallback: true,
+    };
+  }
+  const joined = { id: value, mesh: [], parts: [], boxes: [], fallback: false };
   results.forEach((result, s) => {
-    const { parts, bounds } = result.share;
-    if (bounds) {
-      framed = true;
-      for (let i = 0; i < 3; i++) {
-        min[i] = Math.min(min[i], bounds.min[i]);
-        max[i] = Math.max(max[i], bounds.max[i]);
-      }
-    }
     result.mesh.forEach((entry, i) => {
-      const item = { part: shares[s].indexes[parts[i]], entry };
-      (entry.reference ? references : meshes).push(item);
+      joined.mesh.push(entry);
+      joined.parts.push(shares[s].indexes[result.parts[i]]);
+      joined.boxes.push(result.boxes[i]);
     });
   });
-  const cameraZoom = framed ? zoomForBounds(min, max) : 1;
-  // Parts in the assembly's order (a part's own pieces keep theirs, since
-  // the sort is stable), then the references, as one worker returns them.
-  const inOrder = (items) =>
-    items
-      .sort((a, b) => a.part - b.part)
-      .map(({ entry }) => ({ ...entry, cameraZoom }));
-  return { id: value, mesh: [...inOrder(meshes), ...inOrder(references)] };
+  return joined;
 }
 
 export class MeshWorkers {
@@ -147,28 +139,25 @@ export class MeshWorkers {
   }
 
   /**
-   * Runs a mesh worker method. Display meshes of large assemblies are split
-   * between the workers; everything else runs on the primary worker.
+   * Runs a mesh worker method. A request from the part mesh cache for many
+   * parts is split between the workers; everything else runs on the primary
+   * worker.
    * @param {string} method
    * @param {unknown[]} args
    * @returns {Promise<unknown>}
    */
   async exec(method, args) {
+    const [value, context, options] = args;
     const shares =
-      method === "generateDisplayMesh"
-        ? splitForWorkers(args[0], this.count)
+      method === "generateDisplayMesh" && options?.parts
+        ? splitForWorkers(value, this.count)
         : null;
     if (!shares || shares.length < 2) {
       return this._pools[0].exec(method, args);
     }
-    const [value, context] = args;
     const results = await Promise.all(
       shares.map((share) =>
-        this._pool(share.worker).exec("generateDisplayMesh", [
-          share.value,
-          context,
-          { share: true },
-        ]),
+        this._pool(share.worker).exec(method, [share.value, context, options]),
       ),
     );
     return joinShares(value, shares, results);

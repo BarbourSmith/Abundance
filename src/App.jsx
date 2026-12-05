@@ -35,6 +35,7 @@ import cadWorker from "./worker/worker.ts?worker";
 import RenderURL from "./worker/meshWorker.ts?url&worker";
 import * as workerpool from "workerpool";
 import { MeshWorkers } from "./js/parallelMesh.js";
+import { PartMeshes } from "./js/partMeshCache.js";
 
 import { QueryClient, QueryClientProvider } from "react-query";
 import Callback from "./components/main-routes/CallBack.jsx";
@@ -102,8 +103,14 @@ window._debugWorkerHandle = cad;
 // request per display slot, runs one task at a time in priority order, and
 // caches finished meshes, so bursts of clicks collapse to the latest request
 // and stale results can never overwrite newer ones.
-const displayScheduler = new DisplayScheduler((method, args) =>
+// Display meshes are cached one per part, so the workers are only asked for
+// parts that haven't been meshed yet (see partMeshCache.js).
+const partMeshes = new PartMeshes((method, args) =>
   meshWorkers.exec(method, args),
+);
+const displayScheduler = new DisplayScheduler(
+  (method, args) => partMeshes.exec(method, args),
+  { now: (method, args) => partMeshes.now(method, args) },
 );
 GlobalVariables.displayScheduler = displayScheduler;
 
@@ -721,6 +728,7 @@ function AppContent() {
     GlobalVariables.cad = cad;
     GlobalVariables.pool = pool;
     GlobalVariables.meshWorkers = meshWorkers;
+    GlobalVariables.partMeshes = partMeshes;
     GlobalVariables.displayScheduler = displayScheduler;
 
     // Wire up worker restart notification so the user sees a warning banner
@@ -760,7 +768,10 @@ function AppContent() {
     // Only filter if we're viewing the top-level molecule AND not in export/gcode preview mode
     if (activeAtom === GlobalVariables.topLevelMolecule && activeAtom?.value) {
       const context = activeAtom.getContext();
-      const filteredGeometry = filterGeometryByTags(activeAtom.value, activeTags);
+      const filteredGeometry = filterGeometryByTags(
+        activeAtom.value,
+        activeTags,
+      );
       // The foreground target this filter applies to. If the user displays
       // something else before the filtered mesh is ready, it is discarded.
       const baseKey = targetKeyRef.current;
@@ -1011,8 +1022,7 @@ function AppContent() {
       {errorNotification && (
         <div className={errorClass}>{errorNotification}</div>
       )}{" "}
-      <DevSettingsModal />{" "}
-      <AgentBridgeHost />
+      <DevSettingsModal /> <AgentBridgeHost />
       <GitHubRateLimitBanner />
       <Routes>
         <Route

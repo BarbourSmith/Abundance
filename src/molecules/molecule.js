@@ -1589,6 +1589,7 @@ export default class Molecule extends Atom {
       }
       await forgetGeometryChecks(context.project);
       GlobalVariables.displayScheduler?.cache.clear();
+      GlobalVariables.partMeshes?.cache.forgetProject(context.project);
     } catch (err) {
       // If cache clear fails before deserialize runs, ensure the flag is cleared
       GlobalVariables.projectIsLoading = false;

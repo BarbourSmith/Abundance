@@ -3,7 +3,7 @@ import {
   syncFaces,
   syncLines,
   syncLinesFromFaces,
-} from "replicad-threejs-helper";
+} from "./displayMeshGeometry.js";
 
 /**
  * Generate a high-resolution PNG from mesh data returned by the worker

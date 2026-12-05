@@ -1,7 +1,7 @@
-// Large assemblies are meshed on several mesh workers at once: the parts are
-// dealt out, each worker meshes its share, and the shares are joined
-// (src/js/parallelMesh.js). The joined result has to be what one worker gives
-// for the whole assembly: same entries, same order, same camera zoom.
+// Parts are meshed on several mesh workers at once: the part mesh cache asks
+// for the parts it is missing, they are dealt out, each worker meshes its
+// share, and the shares are joined (src/js/parallelMesh.js). What is shown
+// has to be what one worker gives: same entries, same order, same zoom.
 //
 // Run: npx vitest run --config=vitest.headless.config.ts tests/parallel-mesh.test.js
 
@@ -18,6 +18,7 @@ import {
   joinShares,
   splitForWorkers,
 } from "../src/js/parallelMesh.js";
+import { PartMeshes } from "../src/js/partMeshCache.js";
 
 const leaf = (id, geometryType = "replicad.Shape3D") => ({
   geometry: id,
@@ -122,46 +123,29 @@ describe("splitForWorkers", () => {
 });
 
 describe("joinShares", () => {
-  it("puts parts back in order, references last, under one zoom", () => {
+  it("numbers each entry by its part in the whole request, with its box", () => {
     const shares = [{ indexes: [0, 3] }, { indexes: [1, 2] }];
-    const entry = (name, extra = {}) => ({ name, cameraZoom: 99, ...extra });
     const results = [
       {
-        mesh: [entry("p0"), entry("p3a"), entry("p3b")],
-        share: {
-          parts: [0, 1, 1],
-          bounds: { min: [0, 0, 0], max: [10, 10, 10] },
-          fallback: false,
-        },
+        mesh: ["p0", "p3a", "p3b"],
+        parts: [0, 1, 1],
+        boxes: ["b0", "b3a", "b3b"],
+        fallback: false,
       },
       {
-        mesh: [entry("p2"), entry("ref1", { reference: {} })],
-        share: {
-          parts: [1, 0],
-          bounds: { min: [-10, 0, 0], max: [0, 30, 10] },
-          fallback: false,
-        },
+        mesh: ["p2", "p1"],
+        parts: [1, 0],
+        boxes: ["b2", null],
+        fallback: false,
       },
     ];
-    const joined = joinShares("value", shares, results);
-    expect(joined.id).toBe("value");
-    expect(joined.mesh.map((m) => m.name)).toEqual([
-      "p0",
-      "p2",
-      "p3a",
-      "p3b",
-      "ref1",
-    ]);
-    const zooms = new Set(joined.mesh.map((m) => m.cameraZoom));
-    expect(zooms.size).toBe(1);
-    // The 20 x 30 x 10 box around both shares
-    const diagonal = Math.hypot(20, 30, 10);
-    const example = Math.hypot(
-      312.0005000624958,
-      312.00074999364347,
-      432.0009977339615,
-    );
-    expect([...zooms][0]).toBeCloseTo((0.5 * example * 0.9) / diagonal, 9);
+    expect(joinShares("value", shares, results)).toEqual({
+      id: "value",
+      mesh: ["p0", "p3a", "p3b", "p2", "p1"],
+      parts: [0, 3, 3, 2, 1],
+      boxes: ["b0", "b3a", "b3b", "b2", null],
+      fallback: false,
+    });
   });
 
   it("is the 'No output' text if any share is", () => {
@@ -170,16 +154,41 @@ describe("joinShares", () => {
       "value",
       [{ indexes: [0] }, { indexes: [1] }],
       [
-        { mesh: [{ name: "p0" }], share: { parts: [0], fallback: false } },
-        { mesh: text, share: { parts: [], fallback: true } },
+        { mesh: ["p0"], parts: [0], boxes: [null], fallback: false },
+        { mesh: text, parts: [], boxes: [], fallback: true },
       ],
     );
-    expect(joined).toEqual({ id: "value", mesh: text });
+    expect(joined).toEqual({
+      id: "value",
+      mesh: text,
+      parts: [],
+      boxes: [],
+      fallback: true,
+    });
   });
 });
 
-describe("MeshWorkers", () => {
-  it("meshes a large assembly on several workers exactly as one worker does", async () => {
+describe("MeshWorkers under the part mesh cache", () => {
+  /** Display meshes with plain arrays and without per-load ids. */
+  const plain = (mesh) =>
+    comparable(mesh).map((entry) => ({
+      ...entry,
+      ...(entry.faces
+        ? {
+            faces: {
+              ...entry.faces,
+              vertices: Array.from(entry.faces.vertices),
+              normals: Array.from(entry.faces.normals),
+              triangles: Array.from(entry.faces.triangles),
+            },
+          }
+        : {}),
+      ...(entry.edges
+        ? { edges: { ...entry.edges, lines: Array.from(entry.edges.lines) } }
+        : {}),
+    }));
+
+  it("shows a large assembly meshed on several workers exactly as one worker's", async () => {
     await util.init(false);
     const gp = util.geometryProvider;
     const context = { project: `parallel-mesh-${Date.now()}` };
@@ -225,67 +234,57 @@ describe("MeshWorkers", () => {
       3,
     );
     const single = makePool();
+    // The app's arrangement: the cache asks the workers for missing parts
+    const viaWorkers = new PartMeshes((m, a) => workers.exec(m, a));
+    const viaOne = new PartMeshes((m, a) => single.exec(m, a));
+    const show = (meshes, v) =>
+      meshes.exec("generateDisplayMesh", [v, context]);
     try {
-      const expected = await single.exec("generateDisplayMesh", [
-        value,
-        context,
-      ]);
+      const expected = await show(viaOne, value);
       expect(expected.mesh).toHaveLength(92);
 
-      const joined = await workers.exec("generateDisplayMesh", [
-        value,
-        context,
-      ]);
+      const joined = await show(viaWorkers, value);
       expect(extra.length).toBe(2); // really split three ways
       expect(joined.mesh).toHaveLength(92);
-      const want = comparable(expected.mesh);
-      comparable(joined.mesh).forEach((entry, i) => {
+      const want = plain(expected.mesh);
+      plain(joined.mesh).forEach((entry, i) => {
         expect(entry, `entry ${i}`).toEqual(want[i]);
       });
 
-      // Anything else, and small assemblies, run on the primary worker alone
-      const few = assembly(parts.slice(0, 5));
-      const fewJoined = await workers.exec("generateDisplayMesh", [
-        few,
-        context,
-      ]);
-      const fewSingle = await single.exec("generateDisplayMesh", [
-        few,
-        context,
-      ]);
-      expect(comparable(fewJoined.mesh)).toEqual(comparable(fewSingle.mesh));
+      // Few missing parts, and everything else, run on the primary alone
+      const few = assembly(
+        [0, 1, 2].map((i) =>
+          leaf(transformId(box, translation(0, 0, 900 + i))),
+        ),
+      );
+      expect(plain((await show(viaWorkers, few)).mesh)).toEqual(
+        plain((await show(viaOne, few)).mesh),
+      );
+      const text = await workers.exec("generateDisplayMesh", [5, context]);
+      expect(text.mesh).toHaveLength(1);
       expect(extra.length).toBe(2);
 
       // A part that can't be loaded: the whole assembly shows the text
-      const broken = assembly([...parts, leaf("not stored")]);
-      const brokenJoined = await workers.exec("generateDisplayMesh", [
-        broken,
-        context,
-      ]);
-      const brokenSingle = await single.exec("generateDisplayMesh", [
-        broken,
-        context,
-      ]);
-      expect(comparable(brokenJoined.mesh)).toEqual(
-        comparable(brokenSingle.mesh),
+      const fresh = Array.from({ length: 70 }, (_, i) =>
+        leaf(transformId(box, translation(0, 5000 + i, 0))),
       );
+      const broken = assembly([...fresh, leaf("not stored")]);
+      const brokenJoined = await show(viaWorkers, broken);
       expect(brokenJoined.mesh).toHaveLength(1);
+      expect(plain(brokenJoined.mesh)).toEqual(
+        plain((await show(viaOne, broken)).mesh),
+      );
 
       // Every worker forgets a project: a rebuilt shape is shown by all
       const bigger = replicad.makeBaseBox(400, 200, 100);
       await putShape(context.project, box, bigger.serialize());
       await workers.forgetProject(context.project);
-      const rebuilt = await workers.exec("generateDisplayMesh", [
-        value,
-        context,
-      ]);
+      viaWorkers.cache.forgetProject(context.project);
       await single.exec("forgetProject", [context.project]);
-      const rebuiltSingle = await single.exec("generateDisplayMesh", [
-        value,
-        context,
-      ]);
-      expect(comparable(rebuilt.mesh)).toEqual(comparable(rebuiltSingle.mesh));
-      expect(comparable(rebuilt.mesh)).not.toEqual(want);
+      viaOne.cache.forgetProject(context.project);
+      const rebuilt = plain((await show(viaWorkers, value)).mesh);
+      expect(rebuilt).toEqual(plain((await show(viaOne, value)).mesh));
+      expect(rebuilt).not.toEqual(want);
     } finally {
       await Promise.all(
         [primary, single, ...extra].map((pool) => pool.terminate()),
