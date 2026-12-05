@@ -10,7 +10,7 @@ import {
   ReplaceConnectionCommand,
 } from "../js/undoCommands.js";
 
-import { Octokit } from "../js/githubClient.js";
+import { Octokit, getSignedInOctokit } from "../js/githubClient.js";
 import {
   AFFILIATE_DISCLOSURE,
   BOMEntry,
@@ -395,60 +395,64 @@ export default class Molecule extends Atom {
   }
 
   async reloadFork() {
-    const octokit = new Octokit({
-      headers: { "X-GitHub-Api-Version": "2022-11-28" },
-    });
-    let parent = GlobalVariables.currentAWSnode.parentRepo.split("/");
-    let parentOwner = parent[0];
-    let parentRepo = parent[1];
-    octokit
-      .request("GET /repos/{owner}/{repo}", {
-        owner: parentOwner,
-        repo: parentRepo,
+    const octokit =
+      getSignedInOctokit() ??
+      new Octokit({
+        headers: { "X-GitHub-Api-Version": "2022-11-28" },
+      });
+    // Ask GitHub which repository this project was forked from. The index's
+    // parentRepo field can be written by anyone, so it only decides whether
+    // the button is shown, never where the replacement project comes from.
+    const { owner, repoName } = GlobalVariables.currentAWSnode;
+    const { data: repoData } = await octokit.request(
+      "GET /repos/{owner}/{repo}",
+      { owner, repo: repoName },
+    );
+    const parent = repoData.parent;
+    if (!parent) {
+      console.warn(
+        `${owner}/${repoName} is not a fork on GitHub; nothing to reload.`,
+      );
+      return;
+    }
+    octokit.rest.repos
+      .getContent({
+        owner: parent.owner.login,
+        repo: parent.name,
+        path: "project.abundance",
       })
-      .then((response) => {
-        octokit.rest.repos
-          .getContent({
-            owner: response.data.owner.login,
-            repo: response.data.name,
-            path: "project.abundance",
-          })
-          .then(async (response) => {
-            // Set loading flag before clearing atoms to prevent saves during the clear+reload window
-            GlobalVariables.projectIsLoading = true;
-            try {
-              // Clear the nodesOnTheScreen array before deserialization to avoid doubling
-              GlobalVariables.topLevelMolecule.nodesOnTheScreen.forEach(
-                (atom) => {
-                  atom.deleteNode();
-                },
-              );
-              GlobalVariables.topLevelMolecule.nodesOnTheScreen = []; // <-- clear the array
-              const rawFileContent = await fetchGitHubFileContent(
-                response.data,
-                { octokit },
-              );
-
-              let rawFile;
-              try {
-                rawFile = await this.asyncJsonParse(rawFileContent); // Use the async parser from previous answer
-              } catch (err) {
-                console.error("Failed to parse project.abundance:", err);
-                return;
-              }
-              // Reset ID counter to avoid collisions with existing IDs
-              GlobalVariables.resetIdCounter(rawFile);
-              // Only call deserialize after rawFile is ready
-              if (rawFile.filetypeVersion == 1) {
-                await GlobalVariables.topLevelMolecule.deserialize(rawFile);
-              }
-              GlobalVariables.currentMolecule.selected = true;
-            } finally {
-              // Ensure flag is cleared even if fetch/parse/deserialize fails
-              // (deserialize's own .finally() also clears the flag when it runs)
-              GlobalVariables.projectIsLoading = false;
-            }
+      .then(async (response) => {
+        // Set loading flag before clearing atoms to prevent saves during the clear+reload window
+        GlobalVariables.projectIsLoading = true;
+        try {
+          // Clear the nodesOnTheScreen array before deserialization to avoid doubling
+          GlobalVariables.topLevelMolecule.nodesOnTheScreen.forEach((atom) => {
+            atom.deleteNode();
           });
+          GlobalVariables.topLevelMolecule.nodesOnTheScreen = []; // <-- clear the array
+          const rawFileContent = await fetchGitHubFileContent(response.data, {
+            octokit,
+          });
+
+          let rawFile;
+          try {
+            rawFile = await this.asyncJsonParse(rawFileContent); // Use the async parser from previous answer
+          } catch (err) {
+            console.error("Failed to parse project.abundance:", err);
+            return;
+          }
+          // Reset ID counter to avoid collisions with existing IDs
+          GlobalVariables.resetIdCounter(rawFile);
+          // Only call deserialize after rawFile is ready
+          if (rawFile.filetypeVersion == 1) {
+            await GlobalVariables.topLevelMolecule.deserialize(rawFile);
+          }
+          GlobalVariables.currentMolecule.selected = true;
+        } finally {
+          // Ensure flag is cleared even if fetch/parse/deserialize fails
+          // (deserialize's own .finally() also clears the flag when it runs)
+          GlobalVariables.projectIsLoading = false;
+        }
       });
   }
 
