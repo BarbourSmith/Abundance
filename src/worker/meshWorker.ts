@@ -185,87 +185,6 @@ async function withShapeCache<T>(task: () => Promise<T>): Promise<T> {
   }
 }
 
-function getLargestBoundingBox(meshArray: ReplicadObject[]):
-  | {
-      width: number;
-      height: number;
-      depth: number;
-    }
-  | undefined {
-  const overallMin: [number, number, number] = [Infinity, Infinity, Infinity];
-  const overallMax: [number, number, number] = [
-    -Infinity,
-    -Infinity,
-    -Infinity,
-  ];
-
-  try {
-    if (!Array.isArray(meshArray)) {
-      throw new Error("meshArray is not defined or not an array");
-    }
-    meshArray.forEach((mesh, idx) => {
-      //console.log(mesh.boundingBox.bounds);
-      if (!mesh.boundingBox || !Array.isArray(mesh.boundingBox.bounds)) {
-        console.error(
-          `mesh[${idx}] missing boundingBox or bounds:`,
-          mesh.boundingBox,
-        );
-        throw new Error("Invalid mesh geometry or boundingBox structure");
-      }
-
-      if (mesh.boundingBox.bounds instanceof Error) {
-        throw new Error("Bounding box calculation error");
-        // handle or skip this mesh
-      }
-      const boundingBox = mesh.boundingBox.bounds;
-      if (
-        boundingBox.length < 2 ||
-        !Array.isArray(boundingBox[0]) ||
-        !Array.isArray(boundingBox[1])
-      ) {
-        console.error(
-          `mesh[${idx}] boundingBox bounds not properly defined:`,
-          boundingBox,
-        );
-        throw new Error("boundingBox bounds are not properly defined");
-      }
-
-      const min = boundingBox[0];
-      const max = boundingBox[1];
-
-      // Update overall minimum coordinates
-      overallMin[0] = Math.min(overallMin[0], min[0]);
-      overallMin[1] = Math.min(overallMin[1], min[1]);
-      if (min[2] != undefined) {
-        overallMin[2] = Math.min(overallMin[2], min[2]);
-      }
-      // Update overall maximum coordinates
-      overallMax[0] = Math.max(overallMax[0], max[0]);
-      overallMax[1] = Math.max(overallMax[1], max[1]);
-      if (max[2] != undefined) {
-        overallMax[2] = Math.max(overallMax[2], max[2]);
-      }
-    });
-
-    for (let i = 0; i < 3; i++) {
-      if (!isFinite(overallMax[i]) || !isFinite(overallMin[i])) {
-        overallMin[i] = 0;
-        overallMax[i] = 0;
-      }
-    }
-
-    return {
-      width: overallMax[0] - overallMin[0],
-      height: overallMax[1] - overallMin[1],
-      depth: overallMax[2] - overallMin[2],
-    };
-  } catch (error) {
-    console.error("Error in getLargestBoundingBox:", error);
-    // Return a default bounding box if error occurs
-    //return { width: 0, height: 0, depth: 0 };
-  }
-}
-
 function calculateZoom(boundingBox: {
   width: number;
   height: number;
@@ -307,19 +226,62 @@ function calculateZoom(boundingBox: {
   }
 }
 
-function generateCameraPosition(meshArray: ReplicadObject[]): number {
-  // Get the largest bounding box from the mesh array
-  const largestBoundingBox = getLargestBoundingBox(meshArray);
-  if (largestBoundingBox == undefined) {
-    throw new Error("Could not determine largest bounding box");
+type Box = { min: number[]; max: number[] };
+
+/** Grows `box` to hold the points in `coordinates` (x, y, z, x, y, z, ...). */
+function growBox(box: Box, coordinates: ArrayLike<number>): void {
+  for (let i = 0; i + 2 < coordinates.length; i += 3) {
+    for (let axis = 0; axis < 3; axis++) {
+      const c = coordinates[i + axis];
+      if (c < box.min[axis]) box.min[axis] = c;
+      if (c > box.max[axis]) box.max[axis] = c;
+    }
   }
-  const zoom = calculateZoom(largestBoundingBox);
-  if (zoom == 0) {
-    throw new Error("Calculated zoom level is zero");
-  }
-  /*console.log("Generated camera zoom:", zoom);*/
-  return zoom;
 }
+
+/**
+ * The camera zoom that frames what is shown: the meshes and the boxes of
+ * the references shown with them.
+ *
+ * The box around the parts is read from the meshes' own points. Asking
+ * OpenCascade for each shape's bounding box instead took longer than meshing
+ * them (7.6 s of a 14 s request for a 693-part assembly), and the points are
+ * within the mesh tolerance of the shapes.
+ *
+ * Points (Point3D) are left out: one alone is a box of no size, which would
+ * zero the zoom. Nothing to frame gives a zoom of 1.
+ */
+function zoomToFit(meshes: DisplayMesh[], referenceBoxes: Box[]): number {
+  try {
+    const box: Box = {
+      min: [Infinity, Infinity, Infinity],
+      max: [-Infinity, -Infinity, -Infinity],
+    };
+    for (const mesh of meshes) {
+      // A solid's edges lie on its faces, so they only matter for a wire
+      if (mesh.faces) growBox(box, mesh.faces.vertices);
+      else if (mesh.edges) growBox(box, mesh.edges.lines);
+    }
+    for (const reference of referenceBoxes) {
+      growBox(box, reference.min);
+      growBox(box, reference.max);
+    }
+    if (!isFinite(box.min[0])) return 1; // nothing to frame
+    const zoom = calculateZoom({
+      width: box.max[0] - box.min[0],
+      height: box.max[1] - box.min[1],
+      depth: box.max[2] - box.min[2],
+    });
+    if (zoom == 0) {
+      throw new Error("Calculated zoom level is zero");
+    }
+    return zoom;
+  } catch (e) {
+    console.error("Error generating camera position:", e);
+    return 1;
+  }
+}
+
 /**
  * Generates and memoizes default mesh for display when no output is available.
  * @param {string} id - The unique identifier to store the default mesh in the library
@@ -482,32 +444,10 @@ async function generateDisplayMesh(
       });
     }
 
-    let cameraZoom;
-    try {
-      // Exclude Vertex (Point3D) geometries from bounding box — they produce a
-      // degenerate single-point box that would skew or zero-out the zoom level.
-      const cameraGeoms = meshArray
-        .map((m) => m.geometry)
-        .filter((g) => !(g instanceof replicad.Vertex));
-      // References are framed by their boxes, in the shape the zoom reads.
-      for (const leaf of flattened.filter(isReferenceLeaf)) {
-        try {
-          const { min, max } = referenceBounds(leaf);
-          cameraGeoms.push({
-            boundingBox: { bounds: [min, max] },
-          } as unknown as ReplicadObject);
-        } catch {
-          // Shown without framing
-        }
-      }
-      cameraZoom =
-        cameraGeoms.length > 0 ? generateCameraPosition(cameraGeoms) : 1;
-    } catch (e) {
-      console.error("Error generating camera position:", e);
-      cameraZoom = 1;
-    }
+    // Set on every entry once the parts are meshed (see zoomToFit)
+    const cameraZoom = 1;
 
-    const finalMeshes = [];
+    const finalMeshes: DisplayMesh[] = [];
     // Iterate through the meshArray and create final meshes with faces, edges and color to pass to display
     for (const [index, meshObj] of meshArray.entries()) {
       try {
@@ -590,6 +530,17 @@ async function generateDisplayMesh(
       );
       return { id: id, mesh: await generateDefaultMesh() };
     }
+    // References are framed by their boxes
+    const referenceBoxes: Box[] = [];
+    for (const leaf of flattened.filter(isReferenceLeaf)) {
+      try {
+        referenceBoxes.push(referenceBounds(leaf));
+      } catch {
+        // Shown without framing
+      }
+    }
+    const zoom = zoomToFit(finalMeshes, referenceBoxes);
+    for (const mesh of finalMeshes) mesh.cameraZoom = zoom;
     return { id: geom, mesh: finalMeshes };
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
