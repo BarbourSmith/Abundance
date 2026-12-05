@@ -1,6 +1,6 @@
 import Atom from "../prototypes/atom.js";
 import GlobalVariables from "../js/globalvariables.js";
-import { unitAbbreviation, unitsContextOf } from "../js/units.js";
+import { unitsContextOf } from "../js/units.js";
 
 /** The text old projects saved by default; it now means "show the length". */
 const LEGACY_DEFAULT_TEXT = "label";

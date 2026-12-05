@@ -527,7 +527,6 @@ How to contribute to the Abundance project.
 - **`npm run test:metrics`** - Measure load performance with Puppeteer
 - **`npm run coverage`** - Generate test coverage report
 - **`npm run lint`** - Lint the TypeScript sources with ESLint
-- **`npm run deploy`** - Build and publish `dist/` with `gh-pages`
 - **`npm run test:bridge`** - Test the local AI agent bridge
 - **`npm run test:bridge:e2e`** - Drive a live project through the agent bridge (needs `npm start`)
 - **`npm run bridge:token`** - Print the pairing token for the AI agent bridge
@@ -588,10 +587,7 @@ This creates an optimized production build in the `dist/` directory. The build p
 
 The application is automatically deployed to GitHub Pages when changes are pushed to the `main` branch via GitHub Actions (`.github/workflows/Actions.yaml`).
 
-**Manual deployment:**
-```bash
-npm run deploy
-```
+To redeploy without a new commit, run the **Deploy static content to Pages** workflow from the repository's Actions tab.
 
 The live application is available at: [https://abundance.maslowcnc.com](https://abundance.maslowcnc.com)
 

@@ -52,7 +52,7 @@ npm run serve   # Serves the built files from dist/
 
 ### Unit Tests (Vitest)
 
-Unit tests need a real browser for the OpenCascade WASM. The default Node config (`vitest.config.mjs`) can't load it.
+Unit tests need a real browser for the OpenCascade WASM. Node can't load it, so there is no Node config for them.
 
 ```bash
 # Headless: use this one
@@ -151,7 +151,7 @@ package.json               # Dependencies and scripts
 ### Authentication & Storage
 
 - **GitHub OAuth** - handled in `src/contexts/AuthContext.jsx` and `src/components/main-routes/CallBack.jsx`
-- **octokit / @octokit/rest** - GitHub API integration
+- **octokit** - GitHub API integration
 - Projects stored as GitHub repositories
 
 ## Common Development Tasks

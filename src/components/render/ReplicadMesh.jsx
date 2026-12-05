@@ -27,6 +27,11 @@ import {
   syncLines,
   syncLinesFromFaces,
 } from "../../js/displayMeshGeometry.js";
+import {
+  disposeMerged,
+  mergeDisplayMeshes,
+  raycastParts,
+} from "../../js/mergedDisplayGeometry.js";
 import { Wireframe } from "@react-three/drei";
 import { useRendering } from "../../contexts/index.js";
 
@@ -79,18 +84,34 @@ export default React.memo(
       }
     });
 
+    // With nothing being picked, parts that look alike are drawn together
+    // from one geometry (see mergedDisplayGeometry.js): an object for every
+    // part cost a draw call each, which set the frame rate on a large
+    // assembly. Picking needs each part as an object of its own, and the
+    // Wireframe view (isSolid) draws parts its own way.
+    const drawnTogether = !isSolid && selectionModeAtom == null;
+
+    // The parts drawn one by one: all of them, or with `merged` only those
+    // it leaves out
     const [fullMesh, setFullMesh] = useState([]);
+    const [merged, setMerged] = useState(null);
 
     useLayoutEffect(() => {
-      let meshArray = makeMeshes(mesh);
+      const together =
+        drawnTogether && Array.isArray(mesh) ? mergeDisplayMeshes(mesh) : null;
+      let meshArray = makeMeshes(mesh, together?.own);
+      setMerged(together);
       setFullMesh(meshArray);
       // We have configured the canvas to only refresh when there is a change,
       // the invalidate function is here to tell it to recompute
       invalidate();
       // Free the GPU buffers of the previous mesh once it is replaced. They
       // were never released before, so every displayed atom leaked them.
-      return () => disposeMeshArray(meshArray);
-    }, [mesh, invalidate]);
+      return () => {
+        disposeMeshArray(meshArray);
+        disposeMerged(together);
+      };
+    }, [mesh, drawnTogether, invalidate]);
 
     // Per-element geometries for face/edge selection mode. Built once per
     // per-element result instead of on every render (each selection toggle
@@ -153,13 +174,21 @@ export default React.memo(
       invalidate();
     }, [selectionVersion, selectionModeAtom, isSolid, invalidate]);
 
-    function makeMeshes(meshes) {
+    /**
+     * Geometry for the display mesh entries drawn one by one: all of them,
+     * or those at the positions in `only`. Each remembers its position in
+     * `meshes`, which is the part's number in a selection.
+     */
+    function makeMeshes(meshes, only) {
       let meshArray = [];
       if (!Array.isArray(meshes)) return meshArray;
-      meshes.map((m) => {
+      const positions = only ?? meshes.map((_, i) => i);
+      positions.forEach((index) => {
+        const m = meshes[index];
         // Point3D — no buffer geometry to build, just store the coordinate
         if (m.point) {
           meshArray.push({
+            index,
             pointPosition: m.point,
             color: m.color,
             solid: false,
@@ -196,6 +225,7 @@ export default React.memo(
         // If the color is keep out or glass make it transparent
         if (thisColor == "#D9544D" || thisColor == "#E6F3FF") {
           meshArray.push({
+            index,
             body: thisBody,
             lines: thisLines,
             color: thisColor,
@@ -207,6 +237,7 @@ export default React.memo(
           });
         } else {
           meshArray.push({
+            index,
             body: thisBody,
             lines: thisLines,
             color: thisColor,
@@ -474,7 +505,28 @@ export default React.memo(
 
     return (
       <>
-        {fullMesh.map((m, index) => {
+        {merged?.bodies.map(({ color, geometry }) => (
+          <mesh
+            key={"merged" + color}
+            geometry={geometry}
+            raycast={raycastParts}
+          >
+            {/*the offsets are here to avoid z fighting between the mesh and the lines*/}
+            <meshMatcapMaterial
+              color={color}
+              polygonOffset
+              polygonOffsetFactor={2.0}
+              polygonOffsetUnits={1.0}
+            />
+          </mesh>
+        ))}
+        {merged?.lines && (
+          <lineSegments geometry={merged.lines} raycast={raycastParts}>
+            <lineBasicMaterial color={"#3c5a6e"} />
+          </lineSegments>
+        )}
+        {fullMesh.map((m) => {
+          const index = m.index;
           const isInSelectionMode = selectionModeAtom != null;
           const selectionType = selectionModeAtom?.type;
 
@@ -533,17 +585,13 @@ export default React.memo(
                 </points>
               ) : m.isWire ? (
                 // Wire — render as lines only, no body mesh
-                <>
-                  <lineSegments key={"wirelines" + index} geometry={m.lines} />
-                  <lineSegments key={"wirelinesdark" + index} geometry={m.lines}>
-                    <lineBasicMaterial
-                      color={"#3c5a6e"}
-                      opacity={"1"}
-                      linewidth={8}
-                    />
-                  </lineSegments>
-                </>
-              
+                <lineSegments key={"wirelinesdark" + index} geometry={m.lines}>
+                  <lineBasicMaterial
+                    color={"#3c5a6e"}
+                    opacity={"1"}
+                    linewidth={8}
+                  />
+                </lineSegments>
               ) : (
                 // Normal solid / 2D geometry
                 <>
@@ -795,12 +843,9 @@ export default React.memo(
                   )}
                   {/* Normal edge lines when not in face/edge select modes */}
                   {!isFaceMode && !isEdgeMode && !isVertexMode && (
-                    <>
-                      <lineSegments key={"lines" + index} geometry={m.lines} />
-                      <lineSegments key={"linesmesh" + index} geometry={m.lines}>
-                        <lineBasicMaterial color={"#3c5a6e"} opacity={"1"} linewidth={8} />
-                      </lineSegments>
-                    </>
+                    <lineSegments key={"linesmesh" + index} geometry={m.lines}>
+                      <lineBasicMaterial color={"#3c5a6e"} opacity={"1"} linewidth={8} />
+                    </lineSegments>
                   )}
                 </>
               )}

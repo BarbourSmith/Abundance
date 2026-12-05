@@ -14,6 +14,8 @@ export default defineConfig({
       "file-saver",
       "mathjs",
       "three",
+      "@react-three/fiber",
+      "@react-three/drei",
       "three/addons/lines/Line2.js",
       "three/addons/lines/LineMaterial.js",
       "three/examples/jsm/lines/LineGeometry.js",

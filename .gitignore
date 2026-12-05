@@ -3,6 +3,8 @@
 /test_*.js
 dist/
 coverage/
+# Wrangler's local dev state (cloudflare/worker.js)
+.wrangler/
 # Puppeteer test screenshots (generated during CI)
 Puppet/images/*.png
 # Puppeteer temp error files
@@ -23,6 +25,3 @@ test-*.html
 
 # Rust build output for the vendored nesting engine
 vendor/polygon-packer-algo/target/
-
-# Local Wrangler/Miniflare state (cloudflare/, wrangler.toml)
-.wrangler/

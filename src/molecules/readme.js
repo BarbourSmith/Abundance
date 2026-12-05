@@ -1,7 +1,6 @@
 import Atom from "../prototypes/atom";
 import GlobalVariables from "../js/globalvariables.js";
 import { meshKey } from "../js/displayScheduler.js";
-import { e, re } from "mathjs";
 import { Status } from "../prototypes/observableEntity.js";
 
 /**
