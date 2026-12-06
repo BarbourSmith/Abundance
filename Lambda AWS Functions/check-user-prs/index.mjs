@@ -215,6 +215,23 @@ export const handler = async (event, context) => {
     }
   }
 
+  async function markPrivate(owner, repoName) {
+    console.log(`Marking ${owner}/${repoName} private (GitHub says private)`);
+    await dynamo.send(
+      new UpdateCommand({
+        TableName: tableName,
+        Key: { owner: owner, repoName: repoName },
+        UpdateExpression:
+          "SET privateRepo = :private, pullRequests = :none, lastFoundGit = :lastFoundGit REMOVE failureCount",
+        ExpressionAttributeValues: {
+          ":private": true,
+          ":none": [],
+          ":lastFoundGit": today,
+        },
+      }),
+    );
+  }
+
   async function getPullRequests(owner, repoName) {
     try {
       const prsResponse = await octokit.rest.pulls.list({
@@ -256,6 +273,14 @@ export const handler = async (event, context) => {
         owner: owner,
         repo: repoName,
       });
+
+      // The caller's token can see private repos, but the record is listed
+      // publicly. A repo made private after it was indexed still has
+      // privateRepo false, so fix the flag and copy nothing from it.
+      if (repoResponse.data.private) {
+        await markPrivate(owner, repoName);
+        return { owner, repoName, pullRequests: [] };
+      }
 
       // Fetch pull requests if repo has open issues
       let pullRequests = [];

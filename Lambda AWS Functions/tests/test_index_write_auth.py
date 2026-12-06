@@ -82,12 +82,15 @@ def load(function_dir):
         sys.path.pop(0)
 
 
-def fake_github(login="alice", repos=None, renamed=None):
+def fake_github(login="alice", repos=None, private=None, renamed=None):
     """GitHub where TOKEN belongs to `login` and `repos` maps "o/r" to push access.
 
+    `private` maps "o/r" to its visibility; those repos report a `private`
+    field, and private ones are 404 without TOKEN, as on GitHub.
     `renamed` maps an old "o/r" to the new one GitHub redirects it to.
     """
     repos = dict(repos or {})
+    private = private or {}
     renamed = renamed or {}
 
     def get(path, token):
@@ -96,7 +99,12 @@ def fake_github(login="alice", repos=None, renamed=None):
         name = path[len("/repos/"):]
         name = renamed.get(name, name)
         if name in repos:
-            return 200, {"full_name": name, "permissions": {"push": repos[name]}}
+            if private.get(name) and token != TOKEN:
+                return 404, None
+            data = {"full_name": name, "permissions": {"push": repos[name]}}
+            if name in private:
+                data["private"] = private[name]
+            return 200, data
         return 404, None
 
     return get
@@ -201,6 +209,46 @@ class UpdateItem(Base):
             self.run_with(self.event({"description": "x"}), "enforce", gh)
         self.assertNotIn(TOKEN, repr(printed.call_args_list))
         self.assertNotIn(TOKEN, repr(TABLE.calls))
+
+    def stored_private_flag(self):
+        call = TABLE.calls[-1][1]
+        names = {v: k for k, v in call["ExpressionAttributeNames"].items()}
+        if "privateRepo" not in names:
+            return "missing"
+        return call["ExpressionAttributeValues"][":v" + names["privateRepo"][2:]]
+
+    def test_private_flag_comes_from_github(self):
+        gh = fake_github(repos={"alice/proj": True}, private={"alice/proj": True})
+        for mode in ("enforce", "log"):
+            self.run_with(self.event({"privateRepo": False, "description": "x"}), mode, gh)
+            self.assertIs(self.stored_private_flag(), True)
+            # Added even when the caller didn't send it.
+            self.run_with(self.event({"description": "x"}), mode, gh)
+            self.assertIs(self.stored_private_flag(), True)
+
+    def test_public_repo_cannot_be_hidden(self):
+        gh = fake_github(repos={"alice/proj": True}, private={"alice/proj": False})
+        self.run_with(self.event({"privateRepo": True}), "enforce", gh)
+        self.assertIs(self.stored_private_flag(), False)
+
+    def test_private_flag_kept_when_github_cannot_tell(self):
+        # No token in log mode: GitHub says 404 for a private repo.
+        gh = fake_github(repos={"alice/proj": True}, private={"alice/proj": True})
+        self.run_with(self.event({"privateRepo": True}, token=None), "log", gh)
+        self.assertIs(self.stored_private_flag(), True)
+
+        def down(path, token):
+            raise OSError("network down")
+
+        self.run_with(self.event({"privateRepo": False}), "log", down)
+        self.assertIs(self.stored_private_flag(), False)
+
+    def test_private_flag_untouched_by_public_fields_and_off_mode(self):
+        gh = fake_github(repos={"alice/proj": True}, private={"alice/proj": True})
+        self.run_with(self.event({"ranking": 1}, token=None), "enforce", gh)
+        self.assertEqual(self.stored_private_flag(), "missing")
+        self.run_with(self.event({"privateRepo": False}), "off", gh)
+        self.assertIs(self.stored_private_flag(), False)
 
 
 class PostNewProject(Base):
