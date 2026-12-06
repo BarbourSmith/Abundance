@@ -3,6 +3,7 @@ import ThumbnailDialog from "../components/dialogs/ThumbnailDialog.jsx";
 import GlobalVariables from "../js/globalvariables.js";
 import { useAuth } from "./AuthContext.jsx";
 import { USER_THUMBNAIL_COMMIT } from "../js/userThumbnail.js";
+import { withGitHubToken } from "../js/indexApi.js";
 
 const ThumbnailDialogContext = createContext();
 
@@ -90,14 +91,14 @@ export function ThumbnailDialogProvider({ children }) {
         // Call the update API or method
         const response = await fetch(apiUpdateUrl, {
           method: "POST",
-          body: JSON.stringify({
+          body: JSON.stringify(await withGitHubToken({
             owner: owner,
             repoName: repo,
             attributeUpdates: {
               pngURL: downloadUrl,
               userSetAsThumbnail: true,
             },
-          }),
+          })),
           headers: {
             "Content-type": "application/json; charset=UTF-8",
           },

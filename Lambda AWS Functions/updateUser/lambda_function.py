@@ -5,9 +5,13 @@ import datetime
 import logging
 from botocore.exceptions import ClientError
 
+from github_auth import AuthError, caller_login, check, pop_token, same_login
+
 
 logger = logging.getLogger(__name__)
 MAX_UPDATE_ATTEMPTS = 5
+# The only fields the site writes to a user record.
+ALLOWED_FIELDS = {"numProjectsOwned", "likedProjects"}
 
 
 def build_response(status_code, body):
@@ -21,7 +25,18 @@ def build_response(status_code, body):
     }
 
 
+def check_caller(user, updates, token):
+    """Raise AuthError unless the token belongs to `user` and the fields are allowed."""
+    unknown = set(updates) - ALLOWED_FIELDS
+    if unknown:
+        raise AuthError("fields not allowed: " + ", ".join(sorted(unknown)))
+    login = caller_login(token)
+    if not same_login(login, user):
+        raise AuthError(f"{login} cannot change user {user}")
+
+
 def lambda_handler(event, context):
+    token = pop_token(event)
     user = event.get("user")
     update_type = event.get("updateType")
     updates = event.get("attributeUpdates")
@@ -50,6 +65,13 @@ def lambda_handler(event, context):
     ):
         logger.warning("Invalid likedProjects update")
         return build_response(400, "Each liked project must have owner and repoName")
+
+    refused = check(
+        f"update user {user} {sorted(updates)}",
+        lambda: check_caller(user, updates, token),
+    )
+    if refused:
+        return build_response(403, refused)
 
     table = boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"])
     new_date = datetime.datetime.now().strftime("%m/%d/%Y")
