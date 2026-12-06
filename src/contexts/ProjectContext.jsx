@@ -29,7 +29,12 @@ import {
   MAX_SAVED_VALUE_LENGTH,
   takeDroppedValues,
 } from "../js/savedValueLimit.js";
-import { githubAuthHeaders, withGitHubToken } from "../js/indexApi.js";
+import {
+  fetchFullProjectNode,
+  githubAuthHeaders,
+  isRestrictedNode,
+  withGitHubToken,
+} from "../js/indexApi.js";
 
 const ProjectContext = createContext();
 
@@ -1574,6 +1579,20 @@ export function ProjectProvider({ children, cad, loadProject }) {
         if (!result.committed) {
           console.log("Project already matches GitHub. AWS update skipped.");
           return result;
+        }
+
+        // A restricted record has no description or topics. Saving from it
+        // would blank them in the index, so load the full record first, and
+        // if that still isn't possible, leave the index as it is this time.
+        if (isRestrictedNode(GlobalVariables.currentAWSnode)) {
+          const fullNode = await fetchFullProjectNode(owner, repo);
+          if (!fullNode) {
+            console.warn(
+              "Project committed to GitHub. Index update skipped: its details couldn't be loaded.",
+            );
+            return result;
+          }
+          GlobalVariables.currentAWSnode = fullNode;
         }
 
         const githubMoleculeUsedList = await searchGithubMolecules(
