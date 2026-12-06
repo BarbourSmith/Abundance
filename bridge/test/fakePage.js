@@ -1,9 +1,18 @@
 import WebSocket from "ws";
-import { PROTOCOL_VERSION } from "../../src/agent/protocol.js";
+import {
+  MUTUAL_AUTH_VERSION,
+  PROTOCOL_VERSION,
+} from "../../src/agent/protocol.js";
+import { newNonce, signProof, tokensMatch } from "../token.js";
 
 /**
  * A minimal stand-in for an Abundance tab: connects, says hello, and answers
  * tool.call requests with `handler(name, args, ctx)`.
+ *
+ * With protocolVersion 2 it sends no token: it checks the bridge's proof
+ * (page.bridgeProved), then proves itself with `proofToken` (default `token`)
+ * in bridge.auth. page.hello resolves with the hello error, or with the
+ * answer to bridge.auth.
  */
 export function connectFakePage(
   port,
@@ -16,6 +25,9 @@ export function connectFakePage(
     focused = true,
     handler = async () => ({ ok: true }),
     sendHello = true,
+    proofToken = token,
+    clientNonce = newNonce(),
+    sendAuth = true,
   } = {},
 ) {
   const ws = new WebSocket(`ws://127.0.0.1:${port}`, { origin });
@@ -28,6 +40,9 @@ export function connectFakePage(
       ),
     ),
     hello: null,
+    /** Version 2: the bridge's answer to bridge.hello, and whether its proof checked out. */
+    challenge: null,
+    bridgeProved: null,
     send(msg) {
       ws.send(JSON.stringify(msg));
     },
@@ -46,6 +61,31 @@ export function connectFakePage(
     ws.on("message", async (data) => {
       const msg = JSON.parse(data.toString());
       if (msg.id === "hello") {
+        if (protocolVersion !== MUTUAL_AUTH_VERSION || msg.error) {
+          resolve(msg);
+          return;
+        }
+        page.challenge = msg.result;
+        const { serverNonce, proof } = msg.result;
+        page.bridgeProved = tokensMatch(
+          signProof(token, "bridge", clientNonce, serverNonce),
+          proof,
+        );
+        if (!sendAuth) {
+          resolve(msg);
+          return;
+        }
+        page.send({
+          jsonrpc: "2.0",
+          id: "auth",
+          method: "bridge.auth",
+          params: {
+            proof: signProof(proofToken, "page", clientNonce, serverNonce),
+          },
+        });
+        return;
+      }
+      if (msg.id === "auth") {
         resolve(msg);
         return;
       }
@@ -82,7 +122,9 @@ export function connectFakePage(
           method: "bridge.hello",
           params: {
             protocolVersion,
-            token,
+            ...(protocolVersion === MUTUAL_AUTH_VERSION
+              ? { clientNonce }
+              : { token }),
             clientId,
             project,
             focused,

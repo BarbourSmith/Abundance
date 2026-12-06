@@ -4,7 +4,7 @@
  * The page opens a WebSocket to the bridge (never the other way around) and
  * both sides exchange JSON-RPC 2.0 messages:
  *
- *   page   -> bridge  request       "bridge.hello"   (first message, carries the pairing token)
+ *   page   -> bridge  request       "bridge.hello"   (first message; see below)
  *   bridge -> page    request       "tool.call"      { name, arguments }
  *   page   -> bridge  notification  "session.update" (project/focus changed)
  *   page   -> bridge  notification  "tool.progress"  { callId, message, progress, total }
@@ -15,6 +15,40 @@
 
 /** Bumped whenever a change would break an older page or bridge. */
 export const PROTOCOL_VERSION = 1;
+
+/**
+ * From this version on, neither side sends the pairing token. Instead each
+ * proves it knows the token:
+ *
+ *   page   -> bridge  "bridge.hello" { protocolVersion: 2, clientNonce, ...info }
+ *   bridge -> page    result { serverNonce, proof: sign("bridge") }
+ *   page   -> bridge  "bridge.auth"  { proof: sign("page") }   (only if the bridge's proof checks out)
+ *   bridge -> page    result { sessionId, ... }
+ *
+ * A bridge taking over the port from another does the same with
+ * "bridge.handoff" / "bridge.handoff.auth" and the roles "holder" and
+ * "requester". Version 1 sends the raw token in "bridge.hello" (and
+ * "bridge.handoff"); bridges still accept it while pages move to version 2.
+ */
+export const MUTUAL_AUTH_VERSION = 2;
+
+/**
+ * The text a side signs, with HMAC-SHA256 keyed by the pairing token's UTF-8
+ * bytes, to prove it knows the token. Signatures are base64url. The role keeps
+ * one side's proof from standing in for the other's, and the two random
+ * nonces keep any proof from being replayed.
+ * @param {"bridge"|"page"|"holder"|"requester"} role
+ * @param {string} clientNonce - from the side that connected
+ * @param {string} serverNonce - from the side that accepted
+ */
+export function proofMessage(role, clientNonce, serverNonce) {
+  return `abundance-bridge-v2|${role}|${clientNonce}|${serverNonce}`;
+}
+
+/** A nonce as the handshake expects it: 22 to 128 base64url characters. */
+export function isNonce(value) {
+  return typeof value === "string" && /^[A-Za-z0-9_-]{22,128}$/.test(value);
+}
 
 /** Default localhost port the bridge listens on. */
 export const DEFAULT_BRIDGE_PORT = 4455;
