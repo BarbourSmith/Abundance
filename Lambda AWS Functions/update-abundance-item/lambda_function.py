@@ -3,7 +3,14 @@ import os
 import json
 import datetime
 
-from github_auth import AuthError, check, pop_token, repo_info, require_push
+from github_auth import (
+    AuthError,
+    auth_mode,
+    check,
+    pop_token,
+    repo_info,
+    require_push,
+)
 
 # Fields only someone who can push to the project's repository may change.
 OWNER_FIELDS = {
@@ -52,6 +59,22 @@ def check_caller(owner, repoName, updates, token):
             )
 
 
+def github_says_private(owner, repoName, token):
+    """GitHub's private flag for the repo, or None when GitHub can't tell us.
+
+    Without a token, or with one that can't see the repo, GitHub answers 404
+    for a private repo, so None, not False.
+    """
+    try:
+        data = repo_info(owner, repoName, token)
+    except Exception as error:  # GitHub down or rate-limited: keep the caller's value
+        print("update-item: could not read visibility from GitHub:", type(error).__name__)
+        return None
+    if not data or not isinstance(data.get("private"), bool):
+        return None
+    return data["private"]
+
+
 def lambda_handler(event: any, context: any):
     token = pop_token(event)
     owner = event.get("owner")
@@ -75,6 +98,20 @@ def lambda_handler(event: any, context: any):
     )
     if refused:
         return response(403, refused)
+
+    # Owner writes store GitHub's visibility, not the caller's, so a repo made
+    # private after it was indexed stops being listed. Uses the repo lookup
+    # require_push just cached. Skipped when AUTH_MODE=off (no GitHub calls).
+    if set(updates) & OWNER_FIELDS and auth_mode() != "off":
+        private = github_says_private(owner, repoName, token)
+        if private is not None:
+            if updates.get("privateRepo", private) != private:
+                print(
+                    "update-item",
+                    json.dumps({"owner": owner, "repoName": repoName, "privateRepo": private}),
+                    "(from GitHub)",
+                )
+            updates["privateRepo"] = private
 
     table = boto3.resource("dynamodb").Table(os.environ["TABLE_NAME"])
 
