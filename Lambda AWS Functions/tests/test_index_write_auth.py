@@ -349,6 +349,22 @@ class UpdateProjectKeys(Base):
         self.assertEqual(item["searchField"], "new alice a box cad")
         self.assertIn("Access-Control-Allow-Origin", r["headers"])
 
+    def test_thumbnail_link_follows_the_rename(self):
+        raw = "https://raw.githubusercontent.com/alice/"
+        cases = [
+            (raw + "old/main/project.png", raw + "new/main/project.png"),
+            (raw + "old/master/project.png?sanitize=true", raw + "new/master/project.png?sanitize=true"),
+            (raw + "older/main/project.png", raw + "older/main/project.png"),
+            ("https://example.com/alice/old/x.png", "https://example.com/alice/old/x.png"),
+        ]
+        for before, after in cases:
+            TABLE.items.clear()
+            TABLE.items[("alice", "old")] = {"owner": "alice", "repoName": "old", "pngURL": before}
+            self.auth._cache.clear()
+            r = self.run_with(self.event(), "enforce", self.github())
+            self.assertEqual(r["statusCode"], 200)
+            self.assertEqual(TABLE.items[("alice", "new")]["pngURL"], after)
+
     def test_links_from_request_are_ignored(self):
         evil = "https://evil.example/project.abundance"
         self.run_with(self.event(contentURL=evil, html_url=evil, searchField="spam"), "log", self.github())
