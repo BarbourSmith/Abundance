@@ -255,14 +255,18 @@ export default class Atom extends ObservableEntity {
       this[key] = values[key];
     }
 
+    // this.inputs is set by current version of this atom's code. Saved
+    // connectors can still name an input by an old name, so record the old
+    // names even when nothing was saved in ioValues: some older saves have
+    // no ioValues on an atom whose inputs are all geometry, like Difference.
+    this.inputs.forEach((ap) => {
+      if (Object.hasOwn(backCompatInputNames, ap.name)) {
+        ap.oldNames = backCompatInputNames[ap.name];
+      }
+    });
+
     if (typeof this.ioValues !== "undefined") {
-      // this.inputs is set by current version of this atom's code.
-
       this.inputs.forEach((ap) => {
-        if (ap.name in backCompatInputNames) {
-          ap.oldNames = backCompatInputNames[ap.name];
-        }
-
         //Find the matching IO and set it to be the saved value
         const matchingSavedVal = this.ioValues?.find(
           (savedVal) =>
