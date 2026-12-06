@@ -26,6 +26,17 @@ import {
 const GCODE_MESH_TOLERANCE_MM = 0.05;
 
 /**
+ * The angle limit, in radians, of the mesh Kiri:Moto is given (see the CAD
+ * worker's downExport). It decides how many facets a circle under about
+ * 40 mm across gets: 64 here. Kiri:Moto writes a move for every facet it is
+ * given, unless facets lie within about 0.0025 mm of a straight line, which
+ * it merges. With replicad's default of 0.1 a circle is 126 facets and so
+ * 126 moves, more than the 79 to 122 Kiri:Moto kept from a 0.001 mm mesh for
+ * holes under 13 mm.
+ */
+const GCODE_MESH_ANGLE_RAD = 0.2;
+
+/**
  * This class creates the circle atom.
  */
 export default class Gcode extends Atom {
@@ -302,6 +313,7 @@ export default class Gcode extends Atom {
             this.getContext(),
             GCODE_MESH_TOLERANCE_MM,
             true,
+            GCODE_MESH_ANGLE_RAD,
           )
           .then((result) => {
             //Delete anything previously stored
@@ -617,6 +629,7 @@ export default class Gcode extends Atom {
           this.getContext(),
           GCODE_MESH_TOLERANCE_MM,
           true,
+          GCODE_MESH_ANGLE_RAD,
         );
 
         const stlURL = URL.createObjectURL(stlBlob);

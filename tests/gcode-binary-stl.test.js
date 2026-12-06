@@ -12,10 +12,16 @@
  * How fine the mesh is. Given no tolerance, replicad meshes to 0.001 mm, which
  * made that part 457,450 triangles, and Kiri:Moto took about 1 GB and 26 to
  * 30 s to slice it on every load. At 0.05 mm, an Export atom's default, it is
- * 33,044.
+ * a small fraction of that.
  *
- * So G-code atoms ask the CAD worker for a binary STL meshed to 0.05 mm. STL
- * files people download are unchanged.
+ * How far the mesh may turn between facets. Kiri:Moto writes a G-code move
+ * for every facet it is given. On a small circle the angle limit, not the
+ * tolerance, sets the number of facets: 126 at replicad's default of 0.1,
+ * which is more moves than the 0.001 mm mesh ended up with for holes under
+ * 13 mm. At 0.2 a circle is 64 facets.
+ *
+ * So G-code atoms ask the CAD worker for a binary STL meshed to 0.05 mm with
+ * an angle limit of 0.2. STL files people download are unchanged.
  *
  * Run: npx vitest run --config=vitest.headless.config.ts tests/gcode-binary-stl.test.js
  */
@@ -49,8 +55,11 @@ async function cylinder(diameter = 40) {
   return extrude(await circle(diameter, context), 10, context);
 }
 
-/** A part as a binary STL, meshed to `tolerance` (replicad's default if none). */
-async function binaryStl(part, tolerance) {
+/**
+ * A part as a binary STL, meshed to `tolerance` with the angle limit `angle`
+ * (replicad's defaults where not given).
+ */
+async function binaryStl(part, tolerance, angle) {
   const blob = await worker.downExport(
     part,
     "STL",
@@ -59,6 +68,7 @@ async function binaryStl(part, tolerance) {
     context,
     tolerance,
     true,
+    angle,
   );
   return blob.arrayBuffer();
 }
@@ -88,11 +98,10 @@ function binaryVertices(buffer) {
 }
 
 /**
- * How far the flat facets of a meshed cylinder of `radius` about the z axis
- * cut inside its true surface: the sagitta of the widest gap between
- * neighbouring corners on its rim.
+ * Where the corners on the rim of a meshed cylinder of `radius` about the z
+ * axis are, as sorted angles. Their number is the number of facets around it.
  */
-function rimDeviation(vertices, radius) {
+function rimAngles(vertices, radius) {
   const angles = new Set();
   for (let i = 0; i < vertices.length; i += 3) {
     const [x, y] = [vertices[i], vertices[i + 1]];
@@ -101,7 +110,16 @@ function rimDeviation(vertices, radius) {
       angles.add(Math.round(Math.atan2(y, x) * 1e6) / 1e6);
     }
   }
-  const sorted = [...angles].sort((a, b) => a - b);
+  return [...angles].sort((a, b) => a - b);
+}
+
+/**
+ * How far the flat facets of a meshed cylinder of `radius` about the z axis
+ * cut inside its true surface: the sagitta of the widest gap between
+ * neighbouring corners on its rim.
+ */
+function rimDeviation(vertices, radius) {
+  const sorted = rimAngles(vertices, radius);
   let widest = sorted[0] + 2 * Math.PI - sorted[sorted.length - 1];
   for (let i = 1; i < sorted.length; i++) {
     widest = Math.max(widest, sorted[i] - sorted[i - 1]);
@@ -158,6 +176,21 @@ describe("the CAD worker's STL export", () => {
     expect(rimDeviation(binaryVertices(fine), 200)).toBeLessThan(0.002);
     expect(coarse.byteLength).toBeLessThan(fine.byteLength / 3);
   });
+
+  it("gives a small circle fewer facets when the angle limit is raised", async () => {
+    // 8 mm across: the angle limit decides, since even a few facets are
+    // within 0.05 mm of so small a circle
+    const part = await cylinder(8);
+    const facets = async (angle) =>
+      rimAngles(binaryVertices(await binaryStl(part, 0.05, angle)), 4).length;
+
+    const atDefault = await facets(undefined);
+    const atPointTwo = await facets(0.2);
+    expect(atDefault).toBeGreaterThan(100);
+    // About half as many, and still round: no facet turns more than 0.2 rad
+    expect(atPointTwo).toBeLessThan(atDefault * 0.6);
+    expect(atPointTwo).toBeGreaterThanOrEqual(Math.ceil((2 * Math.PI) / 0.2));
+  });
 });
 
 describe("a G-code atom", () => {
@@ -194,26 +227,29 @@ describe("a G-code atom", () => {
     };
   }
 
-  it("asks the CAD worker for a binary STL of each part, meshed to 0.05 mm", async () => {
+  it("asks the CAD worker for a binary STL of each part, meshed to 0.05 mm and 0.2 rad", async () => {
     const { part, scale, downExport } = await exportOnePart("MM");
 
     expect(scale[1]).toBe(1);
-    const [exported, fileType, , units, , tolerance, binary] = downExport;
+    const [exported, fileType, , units, , tolerance, binary, angle] =
+      downExport;
     expect(exported).toBe(part);
     expect(fileType).toBe("STL");
     expect(units).toBe("MM");
     expect(tolerance).toBe(0.05);
     expect(binary).toBe(true);
+    expect(angle).toBe(0.2);
   });
 
   it("meshes an inch project's parts to 0.05 mm too, after scaling them to mm", async () => {
     const { scale, downExport } = await exportOnePart("Inches");
 
     expect(scale[1]).toBe(25.4);
-    const [, , , units, , tolerance, binary] = downExport;
+    const [, , , units, , tolerance, binary, angle] = downExport;
     // "MM" stops the worker converting the part, or the tolerance, again
     expect(units).toBe("MM");
     expect(tolerance).toBe(0.05);
     expect(binary).toBe(true);
+    expect(angle).toBe(0.2);
   });
 });
