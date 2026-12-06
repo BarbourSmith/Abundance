@@ -11,7 +11,6 @@
   --abundance-color-fontWhite: #eae6e6;
   --abundance-color-darkGrey: #3f4243;
   --abundance-color-veryLightPurple: rgb(248 243 251);
-  --abundance-color-veryLightPurpleHighlight: rgba(233, 221, 242, 0.961);
   --abundance-color-hightlightOffWhite: #fffffff6;
   --abundance-color-mediumGrey: #545252;
   --abundance-color-veryLightPurpleHighlight: #f9e9fd;
@@ -116,6 +115,34 @@
   --loginPopup-project-border: var(--abundance-color-lightPurple);
 }
 
+/*
+ * Panel and control tokens, used by the settings panel, InfoPanel, the
+ * control panel and the floating editor buttons. Panels stay dark in both
+ * themes, so both themes share one set. SimpleControlPanel.jsx still sets
+ * its own copies inline on its root.
+ */
+.dark-theme,
+.light-theme {
+  --panel-background: var(--abundance-color-background);
+  --panel-background-hover: #292e3b;
+  --panel-header-background: #1e1e1e;
+  --panel-foreground: #e0e5ef;
+  --panel-border: #272a31;
+  --panel-separator: #31343b;
+
+  --control-text: var(--panel-foreground);
+  --control-text-muted: #9a9ca3;
+  --control-accent: var(--abundance-color-lightPurple);
+  --control-background-hover: var(--panel-background-hover);
+  --control-border: rgba(0, 0, 0, 0.15);
+
+  --method-item-background: #252525;
+  --method-name-color: #e39ef1;
+
+  --scrollbar-thumb: #555;
+  --scrollbar-thumb-hover: #666;
+}
+
 /* Hide number input spinners for Chrome, Safari, Edge, Opera */
 input[type="number"]::-webkit-outer-spin-button,
 input[type="number"]::-webkit-inner-spin-button {
@@ -201,7 +228,7 @@ body {
   left: 50%;
   transform: translate(-50%, -50%);
   background: var(--panel-background, var(--abundance-color-background));
-  border: 3px solid var(--panel-border, #d5d7dc);
+  border: 3px solid #d5d7dc;
   box-shadow: 0 4px 16px rgba(20, 24, 31, 0.16);
   border-radius: 12px;
   padding: 15px;
@@ -277,7 +304,7 @@ body {
   border-top: 1px solid var(--panel-separator, #31343b);
   background: var(--panel-background, var(--abundance-color-background));
   font-size: 14px;
-  color: var(--control-text-muted, #c4a3d5);
+  color: var(--abundance-color-lightPurple);
   border-bottom-left-radius: 8px;
   border-bottom-right-radius: 8px;
   opacity: 0.7;
@@ -938,7 +965,7 @@ Sidebar navigation
   background-color: var(--dialog-background);
   width: 80%;
   max-width: calc(100vw - 40px);
-  border: 1px solid var(rgb(129, 127, 127));
+  border: 1px solid var(--dialog-border);
   border-radius: 10px;
   top: 30%;
   left: 50%;
