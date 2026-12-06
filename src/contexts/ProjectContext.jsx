@@ -29,7 +29,7 @@ import {
   MAX_SAVED_VALUE_LENGTH,
   takeDroppedValues,
 } from "../js/savedValueLimit.js";
-import { withGitHubToken } from "../js/indexApi.js";
+import { githubAuthHeaders, withGitHubToken } from "../js/indexApi.js";
 
 const ProjectContext = createContext();
 
@@ -314,6 +314,7 @@ export function ProjectProvider({ children, cad, loadProject }) {
           // Load fresh from AWS (default for fresh URLs, fallback for localStorage failures)
           const awsNodeResponse = await fetch(
             `https://hg5gsgv9te.execute-api.us-east-2.amazonaws.com/abundance-stage/fetchSingleRepo?owner=${owner}&repoName=${repoName}`,
+            { headers: await githubAuthHeaders() },
           );
 
           if (!awsNodeResponse.ok) {

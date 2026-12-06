@@ -5,6 +5,7 @@ import GlobalVariables from "../../js/globalvariables.js";
 import RegisteredMark from "../secondary/RegisteredMark.jsx";
 
 import { useAuth } from "../../contexts/AuthContext";
+import { githubAuthHeaders } from "../../js/indexApi.js";
 
 const Callback = ({ setRedirectType }) => {
   const location = useLocation();
@@ -125,12 +126,18 @@ const Callback = ({ setRedirectType }) => {
           }
 
           // Pre-fetch the AWS node to save the destination route a round trip
-          fetch(
-            `https://hg5gsgv9te.execute-api.us-east-2.amazonaws.com/abundance-stage/fetchSingleRepo?owner=${owner}&repoName=${repoName}`,
-          )
+          githubAuthHeaders(authorizedUser)
+            .then((headers) =>
+              fetch(
+                `https://hg5gsgv9te.execute-api.us-east-2.amazonaws.com/abundance-stage/fetchSingleRepo?owner=${owner}&repoName=${repoName}`,
+                { headers },
+              ),
+            )
             .then((res) => res.json())
             .then((data) => {
-              if (data && data.item) {
+              // A restricted node (private project this token can't see) is
+              // only owner/name; let the destination route fetch it itself.
+              if (data && data.item && !data.item.restricted) {
                 GlobalVariables.currentAWSnode = data.item;
               }
               navigate(state.returnTo);

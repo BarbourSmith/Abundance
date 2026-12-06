@@ -37,6 +37,7 @@ import FeaturedShowcase, {
   ProjectThumbnail,
 } from "./FeaturedShowcase.jsx";
 import { displayName } from "../../js/featuredShelves.js";
+import { githubAuthHeaders } from "../../js/indexApi.js";
 import {
   getThumbnailUrl,
   markImageFailed,
@@ -1091,7 +1092,7 @@ const ShowProjects = ({
         GlobalVariables.currentUser +
         "&mode=user" +
         lastKeyQuery,
-      { signal },
+      { signal, headers: await githubAuthHeaders() },
     ).then((res) => res.json());
   };
   // Fetches featured projects from the feature endpoint which returns projects with high user (likes+forks) ratings.
@@ -1111,7 +1112,7 @@ const ShowProjects = ({
     return fetch(
       "https://hg5gsgv9te.execute-api.us-east-2.amazonaws.com/abundance-stage/queryLikedProjects?user=" +
         user,
-      { signal },
+      { signal, headers: await githubAuthHeaders() },
     )
       .then((res) => res.json())
       .then((data) => {
@@ -1236,6 +1237,7 @@ const ShowProjects = ({
     try {
       const response = await fetch(
         `https://hg5gsgv9te.execute-api.us-east-2.amazonaws.com/abundance-stage/fetchSingleRepo?owner=${owner}&repoName=${repoName}`,
+        { headers: await githubAuthHeaders() },
       );
       setLoadingTutorialBar(10);
       const data = await response.json();

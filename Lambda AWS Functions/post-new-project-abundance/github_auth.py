@@ -1,15 +1,18 @@
-"""Check who is calling an index-write Lambda, using their GitHub token.
+"""Check who is calling an index Lambda, using their GitHub token.
 
-The browser sends the signed-in user's GitHub token in the request body as
-``githubToken``. These helpers ask GitHub who the token belongs to and
-whether it can push to a repository, so a Lambda can refuse writes the
-caller isn't allowed to make.
+For writes, the browser sends the signed-in user's GitHub token in the
+request body as ``githubToken``; for reads (GET routes, Lambda proxy
+integration) in an ``Authorization: Bearer`` header. These helpers ask
+GitHub who the token belongs to and what it can see or push to, so a Lambda
+can refuse writes, or hide private projects from, callers who aren't
+allowed.
 
 AUTH_MODE (Lambda environment variable) controls what happens on failure:
 
-- ``log`` (default): log the problem and allow the write. Use this while
-  the updated site rolls out, then check the logs for "AUTH" lines.
-- ``enforce``: refuse the write.
+- ``log`` (default): log the problem and allow the write, or return the
+  private data anyway. Use this while the updated site rolls out, then
+  check the logs for "AUTH" lines.
+- ``enforce``: refuse the write, or leave the private data out.
 - ``off``: skip the checks entirely.
 
 Deploying: each function makes up to two GitHub calls (3 s timeout each),
@@ -52,6 +55,19 @@ def pop_token(event):
         return None
     token = event.pop("githubToken", None)
     return token if isinstance(token, str) and token.strip() else None
+
+
+def token_from_headers(event):
+    """The caller's token from an ``Authorization: Bearer`` header, or None."""
+    headers = event.get("headers") if isinstance(event, dict) else None
+    if not isinstance(headers, dict):
+        return None
+    for key, value in headers.items():
+        if isinstance(key, str) and key.lower() == "authorization" and isinstance(value, str):
+            parts = value.strip().split(None, 1)
+            if len(parts) == 2 and parts[0].lower() in ("bearer", "token"):
+                return parts[1].strip() or None
+    return None
 
 
 def _github_get(path, token):
@@ -110,6 +126,20 @@ def require_push(owner, repo, token):
     return login
 
 
+def require_login(user, token):
+    """Return the caller's login if the token belongs to ``user``."""
+    login = caller_login(token)
+    if not same_login(login, user):
+        raise AuthError(f"{login} is not {user}")
+    return login
+
+
+def require_visible(owner, repo, token):
+    """Raise AuthError unless the caller can see owner/repo on GitHub."""
+    if repo_info(owner, repo, token) is None:
+        raise AuthError(f"the caller cannot see {owner}/{repo}")
+
+
 def same_login(a, b):
     return isinstance(a, str) and isinstance(b, str) and a.lower() == b.lower()
 
@@ -133,6 +163,16 @@ def check(description, test):
     except Exception:  # GitHub down or unexpected data: don't block in log mode
         logger.exception("AUTH check failed: %s", description)
         return "could not verify the caller" if mode == "enforce" else None
+
+
+def may_see_private(description, test):
+    """For reads: whether to include private data for this caller.
+
+    ``test()`` raises AuthError when the caller may not see it. ``off`` and
+    ``log`` always return True (``log`` also logs what ``enforce`` would
+    hide); ``enforce`` returns whether the test passed.
+    """
+    return check(description, test) is None
 
 
 def _is_name(value):

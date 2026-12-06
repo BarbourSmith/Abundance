@@ -7,6 +7,8 @@ import decimal
 import logging
 from botocore.exceptions import ClientError
 
+from github_auth import may_see_private, require_login, token_from_headers
+
 
 logger = logging.getLogger(__name__)
 
@@ -57,6 +59,17 @@ def lambda_handler(event: any, context: any):
                 KeyConditionExpression=key_condition_expression,
                 ConsistentRead=True)
             item_array.extend(response.get('Items', []))
+
+            # Likes can name private repositories, so they only go to the
+            # user themself.
+            if any(item.get('likedProjects') for item in item_array):
+                token = token_from_headers(event)
+                if not may_see_private(
+                    f"likes of {user}",
+                    lambda: require_login(user, token),
+                ):
+                    for item in item_array:
+                        item.pop('likedProjects', None)
 
             if (queryLiked):
                 liked_repos = {

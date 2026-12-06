@@ -133,6 +133,10 @@ class CopiesMatch(unittest.TestCase):
             "post-new-project-abundance",
             "updateUser",
             "update-project-keys",
+            "scanAbundanceTable",
+            "queryProjectByOwnerRepo",
+            "queryReturnLikedProjects",
+            "queryAbundanceUser",
         ):
             copy = os.path.join(ROOT, d, "github_auth.py")
             self.assertTrue(
