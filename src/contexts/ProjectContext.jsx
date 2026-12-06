@@ -29,6 +29,7 @@ import {
   MAX_SAVED_VALUE_LENGTH,
   takeDroppedValues,
 } from "../js/savedValueLimit.js";
+import { withGitHubToken } from "../js/indexApi.js";
 
 const ProjectContext = createContext();
 
@@ -528,7 +529,7 @@ export function ProjectProvider({ children, cad, loadProject }) {
     try {
       const postProjectResponse = await fetch(apiUrl, {
         method: "POST",
-        body: JSON.stringify(newProjectBody),
+        body: JSON.stringify(await withGitHubToken(newProjectBody)),
         headers: {
           "Content-type": "application/json; charset=UTF-8",
         },
@@ -537,7 +538,7 @@ export function ProjectProvider({ children, cad, loadProject }) {
         // HTTP error — retry once before giving up
         const retryResponse = await fetch(apiUrl, {
           method: "POST",
-          body: JSON.stringify(newProjectBody),
+          body: JSON.stringify(await withGitHubToken(newProjectBody)),
           headers: {
             "Content-type": "application/json; charset=UTF-8",
           },
@@ -557,11 +558,11 @@ export function ProjectProvider({ children, cad, loadProject }) {
       "https://hg5gsgv9te.execute-api.us-east-2.amazonaws.com/abundance-stage/USER-TABLE";
     await fetch(apiUpdateUserUrl, {
       method: "POST",
-      body: JSON.stringify({
+      body: JSON.stringify(await withGitHubToken({
         user: GlobalVariables.currentUser,
         attributeUpdates: { numProjectsOwned: 1 },
         updateType: "SET",
-      }),
+      })),
       headers: {
         "Content-type": "application/json; charset=UTF-8",
       },
@@ -793,7 +794,7 @@ export function ProjectProvider({ children, cad, loadProject }) {
         "https://hg5gsgv9te.execute-api.us-east-2.amazonaws.com/abundance-stage//post-new-project";
       await fetch(apiUrl, {
         method: "POST",
-        body: JSON.stringify(forkedNodeBody),
+        body: JSON.stringify(await withGitHubToken(forkedNodeBody)),
         headers: {
           "Content-type": "application/json; charset=UTF-8",
         },
@@ -1130,7 +1131,7 @@ export function ProjectProvider({ children, cad, loadProject }) {
         "https://hg5gsgv9te.execute-api.us-east-2.amazonaws.com/abundance-stage/post-new-project";
       const postProjectResponse = await fetch(apiUrl, {
         method: "POST",
-        body: JSON.stringify(newProjectBody),
+        body: JSON.stringify(await withGitHubToken(newProjectBody)),
         headers: {
           "Content-type": "application/json; charset=UTF-8",
         },
@@ -1146,11 +1147,11 @@ export function ProjectProvider({ children, cad, loadProject }) {
         "https://hg5gsgv9te.execute-api.us-east-2.amazonaws.com/abundance-stage/USER-TABLE";
       const updateUserResponse = await fetch(apiUpdateUserUrl, {
         method: "POST",
-        body: JSON.stringify({
+        body: JSON.stringify(await withGitHubToken({
           user: currentUser,
           attributeUpdates: { numProjectsOwned: 1 },
           updateType: "SET",
-        }),
+        })),
         headers: {
           "Content-type": "application/json; charset=UTF-8",
         },
@@ -1621,11 +1622,11 @@ export function ProjectProvider({ children, cad, loadProject }) {
 
         const updateResponse = await fetch(apiUpdateUrl, {
           method: "POST",
-          body: JSON.stringify({
+          body: JSON.stringify(await withGitHubToken({
             owner: owner,
             repoName: repo,
             attributeUpdates: attributeUpdates,
-          }),
+          })),
           headers: {
             "Content-type": "application/json; charset=UTF-8",
           },

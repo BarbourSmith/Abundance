@@ -25,6 +25,7 @@ import {
   NO_CACHE,
 } from "../../js/pullRequestSync.js";
 import { describeConflictValue, mergeProjects } from "../../js/projectMerge.js";
+import { withGitHubToken } from "../../js/indexApi.js";
 
 function useWindowSize() {
   const [windowSize, setWindowSize] = useState({
@@ -982,13 +983,13 @@ function PullMode({ setProcessing }) {
         // Then update with the fresh list
         await fetch(apiUpdateUrl, {
           method: "POST",
-          body: JSON.stringify({
+          body: JSON.stringify(await withGitHubToken({
             owner: baseOwner,
             repoName: baseRepo,
             attributeUpdates: {
               pullRequests: pullRequests,
             },
-          }),
+          })),
         });
       } catch (updateError) {
         console.error("Error updating project PR list:", updateError);

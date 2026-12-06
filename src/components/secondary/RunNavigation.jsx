@@ -7,6 +7,7 @@ import { useProgressBar } from "./ProgressBarManager.jsx";
 import { useProject } from "../../contexts/ProjectContext.jsx";
 import { AgentButton } from "./AgentBridge.jsx";
 import { useAppState } from "../../contexts/AppStateContext.jsx";
+import { withGitHubToken } from "../../js/indexApi.js";
 
 const SPARK_COUNT = 8;
 
@@ -196,11 +197,11 @@ function RunNavigation({
     try {
       const response = await fetch(apiUpdateUserUrl, {
         method: "POST",
-        body: JSON.stringify({
+        body: JSON.stringify(await withGitHubToken({
           user: GlobalVariables.currentUser,
           attributeUpdates: { likedProjects: [{ owner, repoName }] },
           updateType: shouldLike ? "SET" : "REMOVE",
-        }),
+        })),
         headers: {
           "Content-type": "application/json; charset=UTF-8",
         },

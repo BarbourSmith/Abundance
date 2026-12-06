@@ -3,6 +3,8 @@ import os
 import json
 from datetime import datetime
 
+from github_auth import check, pop_token, require_push
+
 
 def lambda_handler(event: any, context: any):
 
@@ -14,7 +16,21 @@ def lambda_handler(event: any, context: any):
     table_name = os.environ["TABLE_NAME"]
     table = dynamodb.Table(table_name)
 
+    # Take the token out first so it is never stored or logged.
+    token = pop_token(event)
     print("Received event:", event)
+
+    owner, repoName = event.get("owner"), event.get("repoName")
+    refused = check(
+        f"post-new-project {owner}/{repoName}",
+        lambda: require_push(owner, repoName, token),
+    )
+    if refused:
+        return {
+            "statusCode": 403,
+            "headers": {"Content-Type": "application/json"},
+            "body": json.dumps(refused),
+        }
     print("Using DynamoDB table:", table_name)
     newDate = str(datetime.now().toordinal())
 
