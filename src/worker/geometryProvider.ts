@@ -25,7 +25,7 @@ import {
 import { isReferenceId, scaleReferenceId, storedKey } from "./references";
 import { reportBooleanInflight, reportCadProgress } from "./progress";
 import { BooleanOpCache } from "./booleanOpCache";
-import { runBooleanMany } from "./occtWorkarounds";
+import { releaseHandle, releaseShape, runBooleanMany } from "./occtWorkarounds";
 import {
   RigidTransform,
   parseTransformedId,
@@ -85,6 +85,11 @@ class GeometryProvider {
   // tolerance under which a boolean result is considered to be equivalent to
   // an input. Ie, indicator of a boolean no-op.
   private static BOOLEAN_TOLERANCE = 1e-5;
+  // loadEach reads about this much stored text from IndexedDB at a time:
+  // a few shapes first, then as many as their size so far suggests.
+  private static LOAD_READ_BYTES = 8 * 1024 * 1024;
+  private static LOAD_FIRST_READ = 8;
+  private static LOAD_MAX_READ = 256;
 
   // Set of `toCut\u0000cutter` keys for boolean cuts that previously hung the
   // worker (>watchdog). `recursiveCut` consults `isBadCut` and, rather than
@@ -492,7 +497,15 @@ class GeometryProvider {
     } catch (e) {
       // Not a Drawing, try Shape3D
       try {
-        const result = replicad.deserializeShape(serialized) as ReplicadObject;
+        // As replicad.deserializeShape, which leaves the handle the reader
+        // returns holding the shape for good (see releaseHandle).
+        const read = replicad.getOC().BRepToolsWrapper.Read(serialized);
+        let result: ReplicadObject;
+        try {
+          result = replicad.cast(read) as ReplicadObject;
+        } finally {
+          releaseHandle(read);
+        }
         this.cacheMiss("deserialize");
         return result;
       } catch (e2) {
@@ -502,21 +515,28 @@ class GeometryProvider {
   }
 
   /**
-   * Loads many shapes at once, for callers outside an operation such as the
-   * mesh worker. All the stored shapes are read in one transaction, and
-   * moved or rotated copies of one stored shape share a single parse of it
-   * (and, being OpenCascade locations of it, its geometry).
+   * Loads many shapes, for callers outside an operation such as the mesh
+   * worker, and hands them over one stored shape at a time: each step gives
+   * the requested ids built from one stored shape, which is that shape and
+   * its moved or rotated copies. The copies are OpenCascade locations of the
+   * one parse, so they share its geometry.
    *
-   * The result maps each id that loaded to its shape and `bytes`, the length
-   * of the stored shape it came from, as a rough measure of its size. Ids
-   * that are missing or can't be loaded are left out; get() on one of those
-   * gives the reason. The caller owns the shapes.
+   * The caller owns the shapes. One that releases each step's shapes before
+   * asking for the next never has more than one stored shape in memory,
+   * however many it asks for. Stored shapes are read from IndexedDB several
+   * to a transaction, which is far quicker than a read for each, and no more
+   * than about `LOAD_READ_BYTES` of their text is held at a time.
+   *
+   * Each id maps to its shape and `bytes`, the length of the stored shape it
+   * came from, as a rough measure of its size. An id that is missing or
+   * can't be loaded maps to null; get() on it gives the reason.
    */
-  async getMany(
+  async *loadEach(
     ids: string[],
     context: RequestContext,
-  ): Promise<Map<string, { shape: ReplicadObject; bytes: number }>> {
-    const loaded = new Map<string, { shape: ReplicadObject; bytes: number }>();
+  ): AsyncGenerator<
+    Map<string, { shape: ReplicadObject; bytes: number } | null>
+  > {
     // Stored id -> the requested ids built from it
     const uses = new Map<string, { id: string; transform?: RigidTransform }[]>();
     for (const id of new Set(ids)) {
@@ -526,31 +546,86 @@ class GeometryProvider {
       if (!uses.has(base)) uses.set(base, []);
       uses.get(base)!.push({ id, transform: transformed?.transform });
     }
-    const records = await getShapes(context.project, [...uses.keys()]);
-    for (const [baseId, baseUses] of uses) {
-      const serialized = records.get(baseId)?.serialized;
-      if (typeof serialized !== "string") continue;
-      let base: ReplicadObject;
-      try {
-        base = this.deserialize(serialized);
-      } catch {
-        continue;
-      }
-      const bytes = serialized.length;
-      let baseReturned = false;
-      for (const { id, transform } of baseUses) {
-        try {
-          const shape = transform ? this.applyTransform(base, transform) : base;
-          if (shape === base) baseReturned = true;
-          loaded.set(id, { shape, bytes });
-        } catch {
-          // Left out; get() reports why
+    const baseIds = [...uses.keys()];
+    let readCount = GeometryProvider.LOAD_FIRST_READ;
+    let seenCount = 0;
+    let seenBytes = 0;
+    let next = 0;
+    while (next < baseIds.length) {
+      const batch = baseIds.slice(next, next + readCount);
+      next += batch.length;
+      const records = await getShapes(context.project, batch);
+      for (const baseId of batch) {
+        const baseUses = uses.get(baseId)!;
+        const group = new Map<
+          string,
+          { shape: ReplicadObject; bytes: number } | null
+        >(baseUses.map(({ id }) => [id, null]));
+        const serialized = records.get(baseId)?.serialized;
+        // Let go of the text once it is parsed
+        records.delete(baseId);
+        let base: ReplicadObject | undefined;
+        if (typeof serialized === "string") {
+          seenCount++;
+          seenBytes += serialized.length;
+          try {
+            base = this.deserialize(serialized);
+          } catch {
+            // Left as null; get() reports why
+          }
         }
+        if (base !== undefined) {
+          const bytes = (serialized as string).length;
+          let baseReturned = false;
+          for (const { id, transform } of baseUses) {
+            try {
+              const shape: ReplicadObject = transform
+                ? this.applyTransform(base, transform)
+                : base;
+              if (shape === base) baseReturned = true;
+              group.set(id, { shape, bytes });
+            } catch {
+              // Left as null; get() reports why
+            }
+          }
+          // A 3D copy keeps the geometry alive by itself, so a base nobody
+          // asked for is released. A sketch's copies may share its curves,
+          // so it stays.
+          if (!baseReturned && !(base instanceof replicad.Drawing)) {
+            releaseShape(base);
+          }
+        }
+        yield group;
       }
-      // A 3D copy keeps the geometry alive by itself, so a base nobody asked
-      // for is released. A sketch's copies may share its curves, so it stays.
-      if (!baseReturned && !(base instanceof replicad.Drawing)) {
-        (base as { delete?: () => void }).delete?.();
+      // Size the next read by what the shapes have weighed so far
+      const average = seenCount > 0 ? seenBytes / seenCount : 0;
+      readCount = Math.max(
+        1,
+        Math.min(
+          GeometryProvider.LOAD_MAX_READ,
+          Math.floor(GeometryProvider.LOAD_READ_BYTES / Math.max(1, average)),
+        ),
+      );
+    }
+  }
+
+  /**
+   * Loads many shapes at once (see loadEach, which a caller that can work
+   * through them one at a time should use instead).
+   *
+   * The result maps each id that loaded to its shape and `bytes`, the length
+   * of the stored shape it came from. Ids that are missing or can't be
+   * loaded are left out; get() on one of those gives the reason. The caller
+   * owns the shapes.
+   */
+  async getMany(
+    ids: string[],
+    context: RequestContext,
+  ): Promise<Map<string, { shape: ReplicadObject; bytes: number }>> {
+    const loaded = new Map<string, { shape: ReplicadObject; bytes: number }>();
+    for await (const group of this.loadEach(ids, context)) {
+      for (const [id, entry] of group) {
+        if (entry) loaded.set(id, entry);
       }
     }
     return loaded;
@@ -599,11 +674,13 @@ class GeometryProvider {
     const offset = new oc.gp_Vec(tx, ty, tz);
     trsf.SetTranslationPart(offset);
     const location = new oc.TopLoc_Location(trsf);
+    let moved: any;
     try {
-      return replicad.cast(
-        shape.wrapped.Moved(location, false),
-      ) as ReplicadObject;
+      moved = shape.wrapped.Moved(location, false);
+      return replicad.cast(moved) as ReplicadObject;
     } finally {
+      // The copy replicad wraps is a handle of its own
+      releaseHandle(moved);
       location.delete();
       offset.delete();
       trsf.delete();
