@@ -594,7 +594,6 @@
   margin-bottom: 5px;
   font-family: "Roboto", sans-serif;
 }
-.submit-button,
 .submit-btn {
   height: 40px;
   font-family: "Roboto", sans-serif;
@@ -612,9 +611,13 @@
   transition: all 0.3 ease;
   cursor: pointer;
 }
-.form button:hover,
-.form button:active,
-.form button:focus,
+.form .submit-button {
+  width: 100%;
+  margin-top: 3px;
+}
+.form button:not(.submit-button):hover,
+.form button:not(.submit-button):active,
+.form button:not(.submit-button):focus,
 .submit-btn:hover {
   background: var(--settingsPopup-text);
   border: 2px solid var(--loginPopup-border);
@@ -662,26 +665,8 @@
 }
 
 /* Buttons styled like the landing page's (landing.css) */
-.login-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  padding: 10px 16px;
-  border-radius: 8px;
-  font-family: "Work Sans", system-ui, sans-serif;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.2;
-  cursor: pointer;
-}
-
-.login-button-primary {
-  border: 1.5px solid var(--abundance-color-primary);
-  background: var(--abundance-color-primary);
-  color: #ffffff;
-}
-
+/* .login-button and .login-button-primary come from the shared button set
+   in maslowCreate.css; these are the login page's own variants. */
 .login-button-dark {
   border: 1.5px solid var(--abundance-color-darkGrey);
   background: var(--abundance-color-darkGrey);
@@ -694,21 +679,12 @@
   color: var(--abundance-color-primaryDeep);
 }
 
-.login-button:hover {
-  filter: brightness(1.08);
-}
-
 .login-button-outline:hover {
   background: color-mix(
     in srgb,
     var(--abundance-color-primary) 8%,
     transparent
   );
-}
-
-.login-button:focus-visible {
-  outline: 2px solid var(--abundance-color-primary);
-  outline-offset: 2px;
 }
 
 .page_back_button,
@@ -1575,6 +1551,7 @@
 .popup-content {
   background-color: var(--dialog-background);
   border: 1px solid var(--dialog-border);
+  color: var(--dialog-text);
   border-radius: 8px;
   padding: 24px;
   max-width: 500px;
@@ -1601,40 +1578,6 @@
   margin: 12px 0;
   line-height: 1.5;
   color: var(--dialog-text);
-}
-
-.popup-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-}
-
-.popup-button {
-  padding: 8px 16px;
-  border: none;
-  border-radius: 4px;
-  font-size: 14px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: background-color 0.2s;
-}
-
-.popup-button-primary {
-  background-color: var(--abundance-color-primaryDeep);
-  color: white;
-}
-
-.popup-button-primary:hover {
-  background-color: #7a0882;
-}
-
-.popup-button-secondary {
-  background-color: #e0e0e0;
-  color: #333;
-}
-
-.popup-button-secondary:hover {
-  background-color: #d0d0d0;
 }
 
 /* Style for not-found projects */

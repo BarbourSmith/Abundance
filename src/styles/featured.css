@@ -86,33 +86,12 @@
   margin-top: 18px;
 }
 
-.featured-button {
-  padding: 10px 16px;
-  border-radius: 8px;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.featured-button-primary {
-  border: 1.5px solid var(--abundance-color-primary);
-  background: var(--abundance-color-primary);
-  color: #ffffff;
-}
-
-.featured-button-outline {
-  border: 1.5px solid var(--abundance-color-lightPurple);
-  background: transparent;
-  color: #ffffff;
-}
-
-.featured-button:hover,
+/* .featured-button and its variants come from the shared button set in
+   maslowCreate.css */
 .featured-card:hover {
   filter: brightness(1.06);
 }
 
-.featured-button:focus-visible,
 .featured-card:focus-visible {
   outline: 2px solid var(--abundance-color-primary);
   outline-offset: 2px;

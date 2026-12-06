@@ -23,15 +23,15 @@ function ProjectNotFoundDialog({ isOpen, onClose, onRetry, projectName }) {
           </p>
           <p>Would you like to try loading it again?</p>
         </div>
-        <div className="popup-footer">
+        <div className="dialog-actions">
           <button
-            className="popup-button popup-button-secondary"
+            className="abundance-button abundance-button-secondary"
             onClick={onClose}
           >
             Cancel
           </button>
           <button
-            className="popup-button popup-button-primary"
+            className="abundance-button abundance-button-primary"
             onClick={() => {
               onRetry();
               onClose();

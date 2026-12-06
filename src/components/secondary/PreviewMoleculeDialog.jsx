@@ -46,23 +46,16 @@ function PreviewMoleculeDialog({
   return (
     <dialog
       open={isOpen}
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "stretch",
-        padding: "20px",
-        minWidth: "400px",
-      }}
-      className="share-dialog"
+      className="share-dialog dialog-shell"
     >
-      <h3 style={{ margin: "0 0 15px 0" }}>Preview Project?</h3>
+      <h3>Preview Project?</h3>
 
-      <p style={{ margin: "0 0 20px 0" }}>
+      <p>
         View the project <strong>{moleculeName || repoName}</strong> in preview
         mode.
       </p>
 
-      <p style={{ margin: "0 0 20px 0", fontSize: "14px" }}>
+      <p className="dialog-note">
         This will take you to a read-only preview of{" "}
         <strong>
           {owner}/{repoName}
@@ -71,34 +64,17 @@ function PreviewMoleculeDialog({
         you like to continue?
       </p>
 
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          gap: "10px",
-          marginTop: "10px",
-        }}
-      >
+      <div className="dialog-actions">
         <button
           onClick={handleClose}
           autoFocus
-          style={{
-            padding: "8px 16px",
-            cursor: "pointer",
-          }}
+          className="abundance-button abundance-button-secondary"
         >
           Cancel
         </button>
         <button
           onClick={handlePreview}
-          style={{
-            padding: "8px 16px",
-            cursor: "pointer",
-            backgroundColor: "#2196F3",
-            color: "white",
-            border: "none",
-            borderRadius: "4px",
-          }}
+          className="abundance-button abundance-button-primary"
         >
           Preview Project
         </button>
@@ -107,7 +83,6 @@ function PreviewMoleculeDialog({
       <a
         className="closeButton"
         onClick={handleClose}
-        style={{ cursor: "pointer" }}
       >
         {"\u00D7"}
       </a>

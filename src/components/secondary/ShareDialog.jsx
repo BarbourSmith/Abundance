@@ -142,16 +142,23 @@ function ShareDialog({
             }}
           >
             <p style={{ margin: "0", flexBasis: "40%" }}>Export as:</p>
-            <button autoFocus onClick={() => handleExport("STEP")}>
-              {" "}
+            <button
+              className="abundance-button abundance-button-secondary"
+              autoFocus
+              onClick={() => handleExport("STEP")}
+            >
               STEP
             </button>
-            <button autoFocus onClick={() => handleExport("STL")}>
-              {" "}
+            <button
+              className="abundance-button abundance-button-secondary"
+              onClick={() => handleExport("STL")}
+            >
               STL
             </button>
-            <button autoFocus onClick={() => handleExport("SVG")}>
-              {" "}
+            <button
+              className="abundance-button abundance-button-secondary"
+              onClick={() => handleExport("SVG")}
+            >
               SVG
             </button>
           </div>

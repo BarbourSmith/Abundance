@@ -25,53 +25,29 @@ function DuplicateCompleteDialog({
   return (
     <dialog
       open={isOpen}
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "stretch",
-        padding: "20px",
-        minWidth: "400px",
-      }}
-      className="share-dialog"
+      className="share-dialog dialog-shell"
     >
-      <h3 style={{ margin: "0 0 15px 0" }}>Project Duplicated Successfully!</h3>
+      <h3>Project Duplicated Successfully!</h3>
       
-      <p style={{ margin: "0 0 20px 0" }}>
+      <p>
         Your project has been duplicated as <strong>{newProjectName}</strong>.
       </p>
       
-      <p style={{ margin: "0 0 20px 0", fontSize: "14px" }}>
+      <p className="dialog-note">
         Would you like to open the new project or stay in the current one?
       </p>
       
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          gap: "10px",
-          marginTop: "10px",
-        }}
-      >
+      <div className="dialog-actions">
         <button
           onClick={handleStay}
-          style={{
-            padding: "8px 16px",
-            cursor: "pointer",
-          }}
+          className="abundance-button abundance-button-secondary"
         >
           Stay Here
         </button>
         <button
           onClick={handleNavigateToNew}
           autoFocus
-          style={{
-            padding: "8px 16px",
-            cursor: "pointer",
-            backgroundColor: "#4CAF50",
-            color: "white",
-            border: "none",
-            borderRadius: "4px",
-          }}
+          className="abundance-button abundance-button-primary"
         >
           Open New Project
         </button>
@@ -80,7 +56,6 @@ function DuplicateCompleteDialog({
       <a
         className="closeButton"
         onClick={handleStay}
-        style={{ cursor: "pointer" }}
       >
         {"\u00D7"}
       </a>

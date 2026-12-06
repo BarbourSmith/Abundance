@@ -84,43 +84,25 @@
   text-decoration: underline;
 }
 
-.landing-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 16px;
-  border-radius: 8px;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.2;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.landing-button-outline {
+/* .landing-button builds on the shared button set in maslowCreate.css.
+   landing.css loads before it, so the variants here are scoped to .landing
+   to win over the shared base. */
+.landing .landing-button-outline {
   border: 1.5px solid var(--landing-ink);
   background: transparent;
   color: #ffffff;
 }
 
-.landing-button-login {
+.landing .landing-button-login {
   border: 1.5px solid var(--landing-purple);
   background: var(--landing-purple);
   color: #1d1a22;
 }
 
-.landing-button-primary {
+/* The landing page's main call to action is deliberately larger */
+.landing .landing-button-primary {
   padding: 13px 24px;
-  border: none;
-  border-radius: 10px;
-  background: var(--abundance-color-primary);
-  color: #ffffff;
   font-size: 16px;
-}
-
-.landing-button:hover {
-  filter: brightness(1.08);
 }
 
 .landing a:focus-visible,

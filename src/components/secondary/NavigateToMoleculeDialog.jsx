@@ -33,23 +33,16 @@ function NavigateToMoleculeDialog({
   return (
     <dialog
       open={isOpen}
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "stretch",
-        padding: "20px",
-        minWidth: "400px",
-      }}
-      className="share-dialog"
+      className="share-dialog dialog-shell"
     >
-      <h3 style={{ margin: "0 0 15px 0" }}>Navigate to Another Project?</h3>
+      <h3>Navigate to Another Project?</h3>
 
-      <p style={{ margin: "0 0 20px 0" }}>
+      <p>
         You are about to navigate to the project{" "}
         <strong>{moleculeName || repoName}</strong>.
       </p>
 
-      <p style={{ margin: "0 0 20px 0", fontSize: "14px" }}>
+      <p className="dialog-note">
         This will leave your current project and take you to{" "}
         <strong>
           {owner}/{repoName}
@@ -57,34 +50,17 @@ function NavigateToMoleculeDialog({
         . Would you like to continue?
       </p>
 
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          gap: "10px",
-          marginTop: "10px",
-        }}
-      >
+      <div className="dialog-actions">
         <button
           onClick={handleStay}
           autoFocus
-          style={{
-            padding: "8px 16px",
-            cursor: "pointer",
-          }}
+          className="abundance-button abundance-button-secondary"
         >
           Cancel
         </button>
         <button
           onClick={handleNavigate}
-          style={{
-            padding: "8px 16px",
-            cursor: "pointer",
-            backgroundColor: "#4CAF50",
-            color: "white",
-            border: "none",
-            borderRadius: "4px",
-          }}
+          className="abundance-button abundance-button-primary"
         >
           Navigate to Project
         </button>
@@ -93,7 +69,6 @@ function NavigateToMoleculeDialog({
       <a
         className="closeButton"
         onClick={handleStay}
-        style={{ cursor: "pointer" }}
       >
         {"\u00D7"}
       </a>
