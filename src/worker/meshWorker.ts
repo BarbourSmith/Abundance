@@ -1357,6 +1357,9 @@ async function findInvalidParts(
       // A part that won't load isn't this check's to report.
     }
     checked.push(id);
+    // Each part is done with once it is checked, and an atom can make
+    // hundreds of them.
+    trimShapeCache();
   }
   return { checked, invalid };
 }
