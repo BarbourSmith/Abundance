@@ -1,7 +1,332 @@
 {
-  "generated": "2026-09-29",
+  "generated": "2026-12-06",
   "source": "Most-used public Abundance molecules; regenerate with scripts/build-molecule-library.mjs",
   "molecules": [
+    {
+      "repo": "alzatin/Linear-Pattern",
+      "owner": "alzatin",
+      "repoName": "Linear-Pattern",
+      "description": "https://raw.githubusercontent.com/alzatin/Linear-Pattern/master/README.md?sanitize=true",
+      "use_for": "Linear pattern. Makes Number copies of Geometry; copy i is moved by i times (distX, distY, distZ).",
+      "inputs": [
+        {
+          "name": "Number",
+          "type": "number",
+          "default": 4
+        },
+        {
+          "name": "Geometry",
+          "type": "geometry",
+          "default": null
+        },
+        {
+          "name": "distX",
+          "type": "number",
+          "default": 11
+        },
+        {
+          "name": "distY",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "name": "distZ",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "usage_tier": 5,
+      "used_in_listed_projects": 143,
+      "topics": [
+        "abundance-tool"
+      ],
+      "dateModified": "2026-06-03T16:57:00Z"
+    },
+    {
+      "repo": "BarbourSmith/Rounded_Rectangle",
+      "owner": "BarbourSmith",
+      "repoName": "Rounded_Rectangle",
+      "description": "Creates a 2D rectangle with rounded corners",
+      "inputs": [
+        {
+          "name": "X_Length",
+          "type": "number",
+          "default": 20
+        },
+        {
+          "name": "Y_Length",
+          "type": "number",
+          "default": 5
+        },
+        {
+          "name": "Radius",
+          "type": "number",
+          "default": 2
+        }
+      ],
+      "usage_tier": 5,
+      "used_in_listed_projects": 88,
+      "topics": [],
+      "dateModified": "739937"
+    },
+    {
+      "repo": "tristan-huber/selected.EdgesByShape",
+      "owner": "tristan-huber",
+      "repoName": "selected.EdgesByShape",
+      "description": "creates a selection of edges based on intersection with a secondary shape / assembly. Any edge which touches the selector geometry is included, even if the egde is not fully enclosed.",
+      "inputs": [
+        {
+          "name": "edgesOf",
+          "type": "geometry",
+          "default": null
+        },
+        {
+          "name": "intersecting",
+          "type": "geometry",
+          "default": null
+        }
+      ],
+      "usage_tier": 5,
+      "used_in_listed_projects": 46,
+      "topics": [
+        "abundance-tool"
+      ],
+      "dateModified": "2026-08-19T17:27:27Z"
+    },
+    {
+      "repo": "BarbourSmith/Wire_Between_Points",
+      "owner": "BarbourSmith",
+      "repoName": "Wire_Between_Points",
+      "description": "Routes a round wire, cable, or tube between two parts: pick a circular edge on each (a hole rim, the end of a pin or terminal) and the wire runs from circle to circle, leaving each straight out along its axis and curving smoothly between. The wire takes the start circle's diameter; Stiffness sets how far it runs straight before bending, and Flip Start / Flip End send it out the other side of a circle.",
+      "inputs": [
+        {
+          "name": "Start Shape",
+          "type": "edgeselect",
+          "default": 10
+        },
+        {
+          "name": "End Shape",
+          "type": "edgeselect",
+          "default": 10
+        },
+        {
+          "name": "Flip End",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "name": "Flip Start",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "name": "Stiffness",
+          "type": "number",
+          "default": 0.5
+        }
+      ],
+      "usage_tier": 4,
+      "used_in_listed_projects": 62,
+      "topics": [],
+      "dateModified": "739938"
+    },
+    {
+      "repo": "BarbourSmith/Rectangle-Rounded",
+      "owner": "BarbourSmith",
+      "repoName": "Rectangle-Rounded",
+      "description": "A rectangle with rounded corners",
+      "inputs": [
+        {
+          "name": "Width",
+          "type": "number",
+          "default": 10
+        },
+        {
+          "name": "Height",
+          "type": "number",
+          "default": 10
+        },
+        {
+          "name": "Radius",
+          "type": "number",
+          "default": 1
+        }
+      ],
+      "usage_tier": 4,
+      "used_in_listed_projects": 53,
+      "topics": [],
+      "dateModified": "2024-12-15T06:44:54Z"
+    },
+    {
+      "repo": "BarbourSmith/RotatePattern",
+      "owner": "BarbourSmith",
+      "repoName": "RotatePattern",
+      "description": "https://raw.githubusercontent.com/BarbourSmith/RotatePattern/master/README.md?sanitize=true",
+      "use_for": "Circular pattern. Makes Number copies of Shape, each rotated a further Angle degrees about the Z axis through the origin. For N copies evenly around a full circle use Number = N and Angle = 360 / N. Move the shape off the origin first to set the pattern radius.",
+      "inputs": [
+        {
+          "name": "Shape",
+          "type": "geometry",
+          "default": null
+        },
+        {
+          "name": "Number",
+          "type": "number",
+          "default": 5
+        },
+        {
+          "name": "Angle",
+          "type": "number",
+          "default": 20
+        }
+      ],
+      "usage_tier": 4,
+      "used_in_listed_projects": 45,
+      "topics": [],
+      "dateModified": "2026-09-11T21:25:18Z"
+    },
+    {
+      "repo": "BarbourSmith/Offset_2D",
+      "owner": "BarbourSmith",
+      "repoName": "Offset_2D",
+      "description": "Takes an input 2D shape and offsets from it to produce a new 2D shape which is larger or smaller",
+      "inputs": [
+        {
+          "name": "2D_Shape",
+          "type": "geometry",
+          "default": null
+        },
+        {
+          "name": "Offset",
+          "type": "number",
+          "default": 10
+        }
+      ],
+      "usage_tier": 4,
+      "used_in_listed_projects": 39,
+      "topics": [],
+      "dateModified": "739888"
+    },
+    {
+      "repo": "BarbourSmith/Concentric_Circles",
+      "owner": "BarbourSmith",
+      "repoName": "Concentric_Circles",
+      "description": "Creates two concentric circles. The result is 2D",
+      "inputs": [
+        {
+          "name": "OD",
+          "type": "number",
+          "default": 30
+        },
+        {
+          "name": "ID",
+          "type": "number",
+          "default": 20
+        }
+      ],
+      "usage_tier": 4,
+      "used_in_listed_projects": 34,
+      "topics": [],
+      "dateModified": "2026-09-11T21:25:46Z"
+    },
+    {
+      "repo": "BarbourSmith/Center_XY",
+      "owner": "BarbourSmith",
+      "repoName": "Center_XY",
+      "description": "This takes an input shape and moves it to be centered on the XY plane",
+      "use_for": "Moves a shape so its bounding box is centered on the origin in X and Y.",
+      "inputs": [
+        {
+          "name": "Geometry",
+          "type": "geometry",
+          "default": null
+        }
+      ],
+      "usage_tier": 3,
+      "used_in_listed_projects": 33,
+      "topics": [],
+      "dateModified": "739887"
+    },
+    {
+      "repo": "tristan-huber/selected.Fillet",
+      "owner": "tristan-huber",
+      "repoName": "selected.Fillet",
+      "description": "Fillet the only the selected edges of an assembly. You can also input face or sub-assembly selections, edges will be filleted if they meet any of the selection criteria, eg on a selected subassembly, on a selected face. Default fillets all edges.",
+      "inputs": [
+        {
+          "name": "shape",
+          "type": "edgeselect",
+          "default": null
+        },
+        {
+          "name": "radius",
+          "type": "number",
+          "default": 1
+        }
+      ],
+      "usage_tier": 3,
+      "used_in_listed_projects": 28,
+      "topics": [
+        "abundance-tool"
+      ],
+      "dateModified": "739901"
+    },
+    {
+      "repo": "BarbourSmith/Cross-Section",
+      "owner": "BarbourSmith",
+      "repoName": "Cross-Section",
+      "description": "Takes a cross section of the input",
+      "inputs": [
+        {
+          "name": "Geometry",
+          "type": "number",
+          "default": 10
+        },
+        {
+          "name": "Offset",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "name": "Angle X",
+          "type": "number",
+          "default": 90
+        },
+        {
+          "name": "Angle Z",
+          "type": "number",
+          "default": 0
+        },
+        {
+          "name": "Angle Y",
+          "type": "number",
+          "default": 0
+        }
+      ],
+      "usage_tier": 3,
+      "used_in_listed_projects": 27,
+      "topics": [],
+      "dateModified": "2026-01-23T18:20:41Z"
+    },
+    {
+      "repo": "tristan-huber/util.Mirror",
+      "owner": "tristan-huber",
+      "repoName": "util.Mirror",
+      "description": "Mirror an assembly across the XZ plane.",
+      "inputs": [
+        {
+          "name": "assembly",
+          "type": "number",
+          "default": 10
+        }
+      ],
+      "usage_tier": 3,
+      "used_in_listed_projects": 22,
+      "topics": [
+        "abundance-tool"
+      ],
+      "dateModified": "2026-07-17T19:50:12Z"
+    },
     {
       "repo": "tristan-huber/ExtractFaces",
       "owner": "tristan-huber",
@@ -15,7 +340,7 @@
         }
       ],
       "usage_tier": 3,
-      "used_in_listed_projects": 18,
+      "used_in_listed_projects": 21,
       "topics": [
         "abundance-tool"
       ],
@@ -58,11 +383,97 @@
         }
       ],
       "usage_tier": 3,
-      "used_in_listed_projects": 13,
+      "used_in_listed_projects": 20,
       "topics": [
         "abundance-tool"
       ],
       "dateModified": "2026-09-03T20:47:11Z"
+    },
+    {
+      "repo": "tristan-huber/crv.MeshUnroll",
+      "owner": "tristan-huber",
+      "repoName": "crv.MeshUnroll",
+      "description": "Unroll a face or group of faces onto the xy plane. Selected faces can be unrolled together or individually. Related terms: develop, developable, face",
+      "inputs": [
+        {
+          "name": "toUnroll",
+          "type": "faceselect",
+          "default": null
+        },
+        {
+          "name": "unrollTogether",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "name": "meshTolerance",
+          "type": "number",
+          "default": 0.01
+        },
+        {
+          "name": "compressiveFraction",
+          "type": "number",
+          "default": 0.02
+        },
+        {
+          "name": "tensileFraction",
+          "type": "number",
+          "default": 0.05
+        }
+      ],
+      "usage_tier": 3,
+      "used_in_listed_projects": 19,
+      "topics": [
+        "abundance-tool"
+      ],
+      "dateModified": "739899"
+    },
+    {
+      "repo": "alzatin/Mirror",
+      "owner": "alzatin",
+      "repoName": "Mirror",
+      "description": "Tool to mirror a part along an axis",
+      "inputs": [
+        {
+          "name": "Shape",
+          "type": "geometry",
+          "default": null
+        },
+        {
+          "name": "Pivot",
+          "type": "number",
+          "default": 90
+        },
+        {
+          "name": "Plane",
+          "type": "string",
+          "default": "X"
+        }
+      ],
+      "usage_tier": 3,
+      "used_in_listed_projects": 18,
+      "topics": [
+        "abundance-tool"
+      ],
+      "dateModified": "2026-01-17T18:13:56Z"
+    },
+    {
+      "repo": "BarbourSmith/Width",
+      "owner": "BarbourSmith",
+      "repoName": "Width",
+      "description": "Takes a shape and returns the width as measurred by the shapes bounding box",
+      "use_for": "Measures a shape: returns its width as a number, for driving other parameters.",
+      "inputs": [
+        {
+          "name": "Shape",
+          "type": "geometry",
+          "default": null
+        }
+      ],
+      "usage_tier": 3,
+      "used_in_listed_projects": 18,
+      "topics": [],
+      "dateModified": "2025-12-04T21:53:36Z"
     },
     {
       "repo": "tristan-huber/crv.Point",
@@ -87,191 +498,44 @@
         }
       ],
       "usage_tier": 3,
-      "used_in_listed_projects": 12,
+      "used_in_listed_projects": 15,
       "topics": [
         "abundance-tool"
       ],
       "dateModified": "2026-08-19T18:19:17Z"
     },
     {
-      "repo": "BarbourSmith/Width",
+      "repo": "BarbourSmith/Scale",
       "owner": "BarbourSmith",
-      "repoName": "Width",
-      "description": "Takes a shape and returns the width as measurred by the shapes bounding box",
-      "use_for": "Measures a shape: returns its width as a number, for driving other parameters.",
+      "repoName": "Scale",
+      "description": "Scales the input 2D or 3D geometry by the scale factor",
+      "inputs": [
+        {
+          "name": "Geometry",
+          "type": "geometry",
+          "default": null
+        },
+        {
+          "name": "Scale Factor",
+          "type": "number",
+          "default": 10
+        }
+      ],
+      "usage_tier": 3,
+      "used_in_listed_projects": 13,
+      "topics": [],
+      "dateModified": "2026-08-11T01:08:13Z"
+    },
+    {
+      "repo": "BarbourSmith/Fillet-",
+      "owner": "BarbourSmith",
+      "repoName": "Fillet-",
+      "description": "Fillets every edge of an input shape",
       "inputs": [
         {
           "name": "Shape",
           "type": "geometry",
           "default": null
-        }
-      ],
-      "usage_tier": 3,
-      "used_in_listed_projects": 9,
-      "topics": [],
-      "dateModified": "2025-12-04T21:53:36Z"
-    },
-    {
-      "repo": "BarbourSmith/Rectangle-Rounded",
-      "owner": "BarbourSmith",
-      "repoName": "Rectangle-Rounded",
-      "description": "A rectangle with rounded corners",
-      "inputs": [
-        {
-          "name": "Width",
-          "type": "number",
-          "default": 10
-        },
-        {
-          "name": "Height",
-          "type": "number",
-          "default": 10
-        },
-        {
-          "name": "Radius",
-          "type": "number",
-          "default": 1
-        }
-      ],
-      "usage_tier": 3,
-      "used_in_listed_projects": 6,
-      "topics": [],
-      "dateModified": "2024-12-15T06:44:54Z"
-    },
-    {
-      "repo": "tristan-huber/selected.Fillet",
-      "owner": "tristan-huber",
-      "repoName": "selected.Fillet",
-      "description": "Fillet the only the selected edges of an assembly. You can also input face or sub-assembly selections, edges will be filleted if they meet any of the selection criteria, eg on a selected subassembly, on a selected face. Default fillets all edges.",
-      "inputs": [
-        {
-          "name": "shape",
-          "type": "edgeselect",
-          "default": null
-        },
-        {
-          "name": "radius",
-          "type": "number",
-          "default": 1
-        }
-      ],
-      "usage_tier": 3,
-      "used_in_listed_projects": 6,
-      "topics": [
-        "abundance-tool"
-      ],
-      "dateModified": "2026-07-21T21:34:22Z"
-    },
-    {
-      "repo": "BarbourSmith/Center_XY",
-      "owner": "BarbourSmith",
-      "repoName": "Center_XY",
-      "description": "This takes an input shape and moves it to be centered on the XY plane",
-      "use_for": "Moves a shape so its bounding box is centered on the origin in X and Y.",
-      "inputs": [
-        {
-          "name": "Geometry",
-          "type": "geometry",
-          "default": null
-        }
-      ],
-      "usage_tier": 3,
-      "used_in_listed_projects": 6,
-      "topics": [],
-      "dateModified": "739887"
-    },
-    {
-      "repo": "BarbourSmith/Cross-Section",
-      "owner": "BarbourSmith",
-      "repoName": "Cross-Section",
-      "description": "Takes a cross section of the input",
-      "inputs": [
-        {
-          "name": "Geometry",
-          "type": "number",
-          "default": 10
-        },
-        {
-          "name": "Offset",
-          "type": "number",
-          "default": 0
-        },
-        {
-          "name": "Angle X",
-          "type": "number",
-          "default": 90
-        },
-        {
-          "name": "Angle Z",
-          "type": "number",
-          "default": 0
-        },
-        {
-          "name": "Angle Y",
-          "type": "number",
-          "default": 0
-        }
-      ],
-      "usage_tier": 3,
-      "used_in_listed_projects": 6,
-      "topics": [],
-      "dateModified": "2026-01-23T18:20:41Z"
-    },
-    {
-      "repo": "alzatin/Linear-Pattern",
-      "owner": "alzatin",
-      "repoName": "Linear-Pattern",
-      "description": "https://raw.githubusercontent.com/alzatin/Linear-Pattern/master/README.md?sanitize=true",
-      "use_for": "Linear pattern. Makes Number copies of Geometry; copy i is moved by i times (distX, distY, distZ).",
-      "inputs": [
-        {
-          "name": "Number",
-          "type": "number",
-          "default": 4
-        },
-        {
-          "name": "Geometry",
-          "type": "geometry",
-          "default": null
-        },
-        {
-          "name": "distX",
-          "type": "number",
-          "default": 11
-        },
-        {
-          "name": "distY",
-          "type": "number",
-          "default": 0
-        },
-        {
-          "name": "distZ",
-          "type": "number",
-          "default": 0
-        }
-      ],
-      "usage_tier": 3,
-      "used_in_listed_projects": 3,
-      "topics": [
-        "abundance-tool"
-      ],
-      "dateModified": "2026-06-03T16:57:00Z"
-    },
-    {
-      "repo": "BarbourSmith/Rounded_Rectangle",
-      "owner": "BarbourSmith",
-      "repoName": "Rounded_Rectangle",
-      "description": "Creates a 2D rectangle with rounded corners",
-      "inputs": [
-        {
-          "name": "X_Length",
-          "type": "number",
-          "default": 20
-        },
-        {
-          "name": "Y_Length",
-          "type": "number",
-          "default": 5
         },
         {
           "name": "Radius",
@@ -280,238 +544,9 @@
         }
       ],
       "usage_tier": 3,
-      "used_in_listed_projects": 3,
+      "used_in_listed_projects": 13,
       "topics": [],
-      "dateModified": "2026-06-24T22:04:58Z"
-    },
-    {
-      "repo": "BarbourSmith/Round_End_Arc",
-      "owner": "BarbourSmith",
-      "repoName": "Round_End_Arc",
-      "description": "Creates an arc with rounded ends. The input angle is the arc not including the rounded ends",
-      "inputs": [
-        {
-          "name": "Angle",
-          "type": "number",
-          "default": 60
-        },
-        {
-          "name": "ID",
-          "type": "number",
-          "default": 30
-        },
-        {
-          "name": "OD",
-          "type": "number",
-          "default": 40
-        },
-        {
-          "name": "Thickness",
-          "type": "number",
-          "default": 1
-        }
-      ],
-      "usage_tier": 3,
-      "used_in_listed_projects": 1,
-      "topics": [],
-      "dateModified": "2026-04-22T03:57:13Z"
-    },
-    {
-      "repo": "BarbourSmith/RotatePattern",
-      "owner": "BarbourSmith",
-      "repoName": "RotatePattern",
-      "description": "https://raw.githubusercontent.com/BarbourSmith/RotatePattern/master/README.md?sanitize=true",
-      "use_for": "Circular pattern. Makes Number copies of Shape, each rotated a further Angle degrees about the Z axis through the origin. For N copies evenly around a full circle use Number = N and Angle = 360 / N. Move the shape off the origin first to set the pattern radius.",
-      "inputs": [
-        {
-          "name": "Shape",
-          "type": "geometry",
-          "default": null
-        },
-        {
-          "name": "Number",
-          "type": "number",
-          "default": 5
-        },
-        {
-          "name": "Angle",
-          "type": "number",
-          "default": 20
-        }
-      ],
-      "usage_tier": 3,
-      "used_in_listed_projects": 0,
-      "topics": [],
-      "dateModified": "2026-09-11T21:25:18Z"
-    },
-    {
-      "repo": "BarbourSmith/Twist_Extrude",
-      "owner": "BarbourSmith",
-      "repoName": "Twist_Extrude",
-      "description": "Takes an input shape and exrudes it to the specified height with the specified twist in degrees applied",
-      "inputs": [
-        {
-          "name": "Input",
-          "type": "geometry",
-          "default": null
-        },
-        {
-          "name": "Height",
-          "type": "number",
-          "default": 20
-        },
-        {
-          "name": "Angle",
-          "type": "number",
-          "default": 180
-        }
-      ],
-      "usage_tier": 3,
-      "used_in_listed_projects": 0,
-      "topics": [],
-      "dateModified": "2026-06-18T21:53:00Z"
-    },
-    {
-      "repo": "BarbourSmith/Offset_2D",
-      "owner": "BarbourSmith",
-      "repoName": "Offset_2D",
-      "description": "Takes an input 2D shape and offsets from it to produce a new 2D shape which is larger or smaller",
-      "inputs": [
-        {
-          "name": "2D_Shape",
-          "type": "geometry",
-          "default": null
-        },
-        {
-          "name": "Offset",
-          "type": "number",
-          "default": 10
-        }
-      ],
-      "usage_tier": 3,
-      "used_in_listed_projects": 0,
-      "topics": [],
-      "dateModified": "739888"
-    },
-    {
-      "repo": "BarbourSmith/2D_Slice",
-      "owner": "BarbourSmith",
-      "repoName": "2D_Slice",
-      "description": "Takes an input shape and generates a 2D slice of it where it meets the XY axis",
-      "inputs": [
-        {
-          "name": "Input",
-          "type": "geometry",
-          "default": null
-        }
-      ],
-      "usage_tier": 3,
-      "used_in_listed_projects": 0,
-      "topics": [],
-      "dateModified": "2026-06-26T18:02:14Z"
-    },
-    {
-      "repo": "BarbourSmith/Concentric_Circles",
-      "owner": "BarbourSmith",
-      "repoName": "Concentric_Circles",
-      "description": "Creates two concentric circles. The result is 2D",
-      "inputs": [
-        {
-          "name": "OD",
-          "type": "number",
-          "default": 30
-        },
-        {
-          "name": "ID",
-          "type": "number",
-          "default": 20
-        }
-      ],
-      "usage_tier": 3,
-      "used_in_listed_projects": 0,
-      "topics": [],
-      "dateModified": "2026-09-11T21:25:46Z"
-    },
-    {
-      "repo": "tristan-huber/select.EdgesOnFace",
-      "owner": "tristan-huber",
-      "repoName": "select.EdgesOnFace",
-      "description": "Translates a selection of faces into a selection of edges. The edges which are on a selected face become selected themselves.",
-      "inputs": [
-        {
-          "name": "faceSelection",
-          "type": "geometry",
-          "default": null
-        }
-      ],
-      "usage_tier": 2,
-      "used_in_listed_projects": 6,
-      "topics": [
-        "abundance-tool"
-      ],
-      "dateModified": "2026-08-20T19:59:49Z"
-    },
-    {
-      "repo": "tristan-huber/ExtractEdges",
-      "owner": "tristan-huber",
-      "repoName": "ExtractEdges",
-      "description": "Select edges from an assembly by clicking on them. Returns a new assembly of just those edges as wires. Selection is saved as index of each edge in it's leaf.",
-      "inputs": [
-        {
-          "name": "Input",
-          "type": "edgeselect",
-          "default": null
-        }
-      ],
-      "usage_tier": 2,
-      "used_in_listed_projects": 6,
-      "topics": [
-        "abundance-tool"
-      ],
-      "dateModified": "2026-07-27T20:58:07Z"
-    },
-    {
-      "repo": "tristan-huber/util.FuseWire",
-      "owner": "tristan-huber",
-      "repoName": "util.FuseWire",
-      "description": "Fuse a collection of wires into one wire object. Also called join wire, assemble wire, or concatenate wire. This is a thin wrapper of assembleWire and can return a branching wire.",
-      "inputs": [
-        {
-          "name": "wires",
-          "type": "geometry",
-          "default": null
-        }
-      ],
-      "usage_tier": 2,
-      "used_in_listed_projects": 6,
-      "topics": [
-        "abundance-tool"
-      ],
-      "dateModified": "2026-08-31T20:46:28Z"
-    },
-    {
-      "repo": "tristan-huber/util.Offset",
-      "owner": "tristan-huber",
-      "repoName": "util.Offset",
-      "description": "Offset an assembly of solids by some constant distance. Positive value corresponds to a larger result, negative offsets correspond to a smaller result.",
-      "inputs": [
-        {
-          "name": "Shape",
-          "type": "geometry",
-          "default": null
-        },
-        {
-          "name": "Offset",
-          "type": "number",
-          "default": 10
-        }
-      ],
-      "usage_tier": 2,
-      "used_in_listed_projects": 6,
-      "topics": [
-        "abundance-tool"
-      ],
-      "dateModified": "2026-09-03T21:11:22Z"
+      "dateModified": "2026-06-03T18:32:00Z"
     }
   ]
 }
