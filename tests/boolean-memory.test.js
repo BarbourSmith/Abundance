@@ -1,9 +1,11 @@
-// OpenCascade 8 boolean builders keep their intersection data after delete()
-// unless Clear() is called first, and replicad never calls it. Each boolean
-// leaked a few hundred KB of WASM memory, so large projects ran the CAD worker
-// out of memory in one build ("index out of bounds" in Firefox). The boolean
-// workaround in src/worker/occtWorkarounds.ts frees them. Deleting a
-// BRepCheck_Analyzer leaked the same way, so validity checks share one.
+// A boolean's builder holds the whole intersection of its inputs, a few
+// hundred KB even for simple shapes. replicad left its builders to the
+// garbage collector, and with replicad-opencascadejs 1.0.0, whose delete()
+// freed nothing, they were never freed at all: large projects ran the CAD
+// worker out of memory in one build ("index out of bounds" in Firefox). The
+// booleans in src/worker/occtWorkarounds.ts delete their builders at once.
+// Validity checks left their analyzers behind the same way, and share one.
+// tests/shape-release.test.js covers the shapes themselves.
 //
 // Run: npx vitest run --config=vitest.headless.config.ts tests/boolean-memory.test.js
 

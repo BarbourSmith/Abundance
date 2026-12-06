@@ -18,13 +18,14 @@ import * as replicad from "replicad";
  * (the tubes in #1934), so a fillet or chamfer that fails or comes out invalid
  * is tried again on a merged copy of its shape.
  *
- * The booleans are built here rather than by replicad because deleting an
- * OpenCascade 8 boolean builder from JS doesn't free its intersection data
- * unless `Clear()` is called first. replicad never calls it, and leaves the
- * builder for the garbage collector, so every boolean leaked a few hundred KB
- * of WASM memory. Large projects ran the worker out of its 4 GB of memory in
- * one build, then failed with "index out of bounds" (Firefox) or "memory
- * access out of bounds" (Chrome).
+ * The booleans are built here rather than by replicad so that the merge can
+ * be left out, and so that nothing of a boolean outlives it: the builder is
+ * deleted as soon as its result is read, and so is the handle the result
+ * came in (see installDroppedHandleCleanup). A builder holds the whole
+ * intersection of its inputs, a few hundred KB even for simple shapes. Left
+ * behind, they ran the worker out of its 4 GB of memory in one build of a
+ * large project, which then failed with "index out of bounds" (Firefox) or
+ * "memory access out of bounds" (Chrome).
  */
 
 type BooleanOptions = {
@@ -40,8 +41,7 @@ const BOOLEAN_BUILDERS = {
 
 let installed = false;
 
-// Deleting a BRepCheck_Analyzer from JS doesn't free its results either, so
-// one analyzer is kept and re-initialised for each check.
+// One analyzer is kept and re-initialised for each check.
 let analyzer: any;
 let emptyShape: any;
 
@@ -69,22 +69,16 @@ export function checkShapeValid(shape: replicad.AnyShape): boolean {
 }
 
 /**
- * Empties an OpenCascade shape handle, then deletes it.
+ * Deletes an OpenCascade handle, which frees the C++ object it owns. For a
+ * shape that is the handle's hold on the geometry: a shape's geometry, and
+ * any triangulation made for it, are freed once every handle to the shape is
+ * gone. Calls such as `Moved()`, `explorer.Current()` and `builder.Shape()`
+ * each return a handle of their own.
  *
- * Deleting a shape handle from JS doesn't run its C++ destructor in this
- * build of OpenCascade, so the handle goes on holding the shape: its
- * geometry, and any triangulation made for it, stay in WASM memory for as
- * long as the worker lives. `Nullify()` makes the handle let go. A shape is
- * only freed once every handle to it has let go, including the ones calls
- * such as `Moved()` and `explorer.Current()` return.
+ * Does nothing for a handle that is missing or already deleted.
  */
 export function releaseHandle(handle: any): void {
   if (!handle) return;
-  try {
-    handle.Nullify?.();
-  } catch {
-    // Already deleted
-  }
   try {
     handle.delete?.();
   } catch {
@@ -93,21 +87,27 @@ export function releaseHandle(handle: any): void {
 }
 
 /**
- * Deletes a replicad shape so that its memory is freed (see releaseHandle).
- * Sketches and anything else with a delete() are deleted as before.
+ * Deletes a replicad shape, or anything else with a delete(), unless it is
+ * already deleted. Sketches (replicad's Drawing) have no delete() and are
+ * left to the garbage collector.
  */
 export function releaseShape(shape: unknown): void {
-  const target = shape as { wrapped?: any; delete?: () => void } | undefined;
-  if (!target) return;
+  releaseHandle(shape);
+}
+
+/**
+ * Makes an explorer let go of the shape it was started on. `Clear()` doesn't:
+ * it ends the exploration but keeps the shape, and with it every face and
+ * edge, until the explorer is started on another shape or deleted.
+ */
+export function resetExplorer(explorer: any): void {
+  const oc = replicad.getOC() as any;
+  const none = new oc.TopoDS_Shape();
   try {
-    target.wrapped?.Nullify?.();
-  } catch {
-    // Already deleted, or not an OpenCascade shape
-  }
-  try {
-    target.delete?.();
-  } catch {
-    // Already deleted
+    const { TopAbs_SHAPE } = oc.TopAbs_ShapeEnum;
+    explorer.Init(none, TopAbs_SHAPE, TopAbs_SHAPE);
+  } finally {
+    none.delete();
   }
 }
 
@@ -131,10 +131,21 @@ function runBoolean(
       builder.SetGlue(oc.BOPAlgo_GlueEnum.BOPAlgo_GlueFull);
     }
     builder.Build();
-    return replicad.cast(builder.Shape());
+    return castAndRelease(builder.Shape());
   } finally {
-    builder.Clear();
     builder.delete();
+  }
+}
+
+/**
+ * Wraps a shape handle as replicad's cast() does, then deletes the handle:
+ * cast() wraps a copy of the handle it is given.
+ */
+function castAndRelease(handle: any): replicad.AnyShape {
+  try {
+    return replicad.cast(handle);
+  } finally {
+    releaseHandle(handle);
   }
 }
 
@@ -156,16 +167,16 @@ export function runBooleanMany(
   const argumentList = new oc.NCollection_List_TopoDS_Shape();
   const toolList = new oc.NCollection_List_TopoDS_Shape();
   try {
-    argumentList.Append(shape.wrapped);
+    // Append returns a handle to the shape as the list holds it
+    releaseHandle(argumentList.Append(shape.wrapped));
     for (const tool of tools) {
-      toolList.Append(tool.wrapped);
+      releaseHandle(toolList.Append(tool.wrapped));
     }
     builder.SetArguments(argumentList);
     builder.SetTools(toolList);
     builder.Build();
-    return replicad.cast(builder.Shape());
+    return castAndRelease(builder.Shape());
   } finally {
-    builder.Clear();
     builder.delete();
     argumentList.delete();
     toolList.delete();
@@ -192,7 +203,7 @@ function mergedCopy(shape: replicad.Shape3D): replicad.AnyShape {
   try {
     unify.SetAngularTolerance(0.001);
     unify.Build();
-    return replicad.cast(unify.Shape());
+    return castAndRelease(unify.Shape());
   } finally {
     unify.delete();
     copy.delete();
@@ -254,13 +265,140 @@ function withMergedRetry(
   }
 }
 
+/** The OpenCascade module whose dropped shape handles are being cleaned up. */
+let cleanedUpModule: unknown;
+
+/**
+ * Has the garbage collector destroy shape handles that are dropped without
+ * delete().
+ *
+ * Every call that returns a shape (`builder.Shape()`, `explorer.Current()`,
+ * `TopoDS.Face(x)`, ...) makes a JS handle that owns a C++ shape object, and
+ * that object keeps the shape's geometry alive. The bindings only free it on
+ * `delete()`: a handle that is simply dropped stays for the life of the
+ * worker, and so does all the geometry it refers to. replicad drops one in
+ * every `cast()`, which wraps a copy of the handle it is given and forgets
+ * the original: that is the result of every extrude, fillet, loft, boolean
+ * and loaded shape. It drops another for each face or edge that `iterTopo`
+ * visits, which is behind `shape.faces`, `shape.edges` and fillets. On a
+ * first load of a 1,650-part assembly, dropped handles kept about 440 MB.
+ *
+ * All of those handles pass through the conversions between shape kinds
+ * (`TopoDS.Face(x)` and its siblings) or come from `explorer.Current()`.
+ * Those calls are wrapped here to register the handles they are given and
+ * the ones they return, so that a handle the collector finds unreachable is
+ * deleted, as the bindings already do for OpenCascade's reference-counted
+ * objects. A handle that was deleted by its owner in the meantime is left
+ * alone. Code that makes handles of its own should still delete them: the
+ * collector doesn't see WebAssembly memory fill up, so it may take its time.
+ *
+ * The bindings keep a handle's pointer and reference count in a record that
+ * is the handle's one own property. A second handle object made around the
+ * same record stands in for the dropped one: deleting it frees the C++
+ * object exactly as deleting the original would have. That arrangement is
+ * checked first, and nothing is wrapped if it doesn't hold.
+ */
+function installDroppedHandleCleanup(): void {
+  let oc: any;
+  try {
+    oc = replicad.getOC();
+  } catch {
+    // OpenCascade isn't loaded yet
+    return;
+  }
+  if (cleanedUpModule === oc) return;
+  cleanedUpModule = oc;
+
+  // Not the counting registry replicadInstrument.ts puts in its place, which
+  // is there to count replicad's own wrappers
+  const Registry =
+    (globalThis as any).FinalizationRegistry?.native ??
+    (globalThis as any).FinalizationRegistry;
+  if (!Registry || !oc?.TopoDS_Shape) return;
+
+  let recordKey: string | undefined;
+  const standIn = (handle: any) =>
+    Object.create(Object.getPrototypeOf(handle), {
+      [recordKey as string]: {
+        value: handle[recordKey as string],
+        writable: true,
+      },
+    });
+  try {
+    const probe = new oc.TopoDS_Shape();
+    const own = Object.getOwnPropertyNames(probe);
+    if (own.length === 1 && typeof probe[own[0]] === "object") {
+      recordKey = own[0];
+      standIn(probe).delete();
+      if (!probe.isDeleted()) recordKey = undefined;
+    }
+    if (!probe.isDeleted()) probe.delete();
+  } catch {
+    recordKey = undefined;
+  }
+  if (!recordKey) {
+    console.warn(
+      "[occt] Shape handles have an unexpected layout: handles that are dropped without delete() will not be freed.",
+    );
+    return;
+  }
+
+  const registered = new WeakSet<object>();
+  const registry = new Registry((handle: any) => {
+    try {
+      if (!handle.isDeleted()) handle.delete();
+    } catch {
+      // Deleted by its owner in the meantime
+    }
+  });
+  const register = (handle: any) => {
+    if (
+      handle !== null &&
+      typeof handle === "object" &&
+      !registered.has(handle) &&
+      Object.prototype.hasOwnProperty.call(handle, recordKey as string)
+    ) {
+      registered.add(handle);
+      registry.register(handle, standIn(handle));
+    }
+    return handle;
+  };
+
+  const wrap = (owner: any, name: string, registerArgument: boolean) => {
+    const original = owner?.[name];
+    if (typeof original !== "function") return;
+    const wrapped = function (this: unknown, ...args: unknown[]) {
+      if (registerArgument) register(args[0]);
+      return register(original.apply(this, args));
+    };
+    // What the bindings keep on the function itself (its overloads)
+    Object.assign(wrapped, original);
+    owner[name] = wrapped;
+  };
+  for (const kind of [
+    "Vertex",
+    "Edge",
+    "Wire",
+    "Face",
+    "Shell",
+    "Solid",
+    "Compound",
+  ]) {
+    wrap(oc.TopoDS, kind, true);
+  }
+  wrap(oc.ReplicadShapeCaster, "CompSolid", true);
+  wrap(oc.TopExp_Explorer?.prototype, "Current", false);
+}
+
 /**
  * Patches replicad's 3D shapes so fuse, cut and intersect default to
  * `simplify: false` and free their builders, and fillet and chamfer retry on
  * a merged copy. Covers Abundance's own atoms and Code atoms, which call these
- * methods directly. Safe to call more than once.
+ * methods directly. Also has shape handles that replicad drops freed (see
+ * installDroppedHandleCleanup). Safe to call more than once.
  */
 export function installOcctWorkarounds(): void {
+  installDroppedHandleCleanup();
   if (installed) return;
   installed = true;
   const proto = replicad._3DShape.prototype as any;

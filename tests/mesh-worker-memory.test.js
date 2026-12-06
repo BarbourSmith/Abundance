@@ -2,9 +2,9 @@
 // assembly was shown, and WebAssembly memory never shrinks. Three things made
 // it so:
 //
-// - Deleting a shape from JS freed nothing: in this build of OpenCascade the
-//   C++ destructor doesn't run, so every shape the worker had ever loaded
-//   stayed in memory. releaseShape empties the handle first.
+// - Deleting a shape from JS freed nothing: replicad-opencascadejs 1.0.0 was
+//   built with empty destructors, so every shape the worker had ever loaded
+//   stayed in memory. 1.2.1 frees them (see shape-release.test.js).
 // - All of a request's shapes were loaded before any was meshed. They are now
 //   loaded and meshed one stored shape at a time.
 // - The mesher's working memory grows with the number of faces it is given at

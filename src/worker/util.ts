@@ -7,7 +7,7 @@ import {
   ReplicadObject,
   RequestContext,
 } from "./geometryProvider";
-import { installOcctWorkarounds } from "./occtWorkarounds";
+import { installOcctWorkarounds, releaseShape } from "./occtWorkarounds";
 import { reportWasmCrash } from "./progress";
 import {
   ReferenceGeometryType,
@@ -396,37 +396,48 @@ async function getBounds(
         maxZ = Math.max(maxZ, box.max[2]);
         return leaf;
       }
-      const replicadbox = (await geometryProvider!.get(leaf.geometry, context))
-        .boundingBox;
-      let bbox = undefined;
+      // Loaded to be measured, and deleted once it has been: this runs for
+      // every part of an assembly whose box isn't known yet.
+      const shape = await geometryProvider!.get(leaf.geometry, context);
+      let replicadbox: typeof shape.boundingBox | undefined = undefined;
       try {
-        bbox = replicadbox.bounds;
-      } catch (error) {
-        console.error(
-          "Failed to get bounds for geometry ID " + leaf.geometry,
-          error,
-        );
-        return {
-          min: [minX, minY, minZ],
-          max: [maxX, maxY, maxZ],
-        };
-      }
-      minX = Math.min(minX, bbox[0][0]);
-      minY = Math.min(minY, bbox[0][1]);
-      maxX = Math.max(maxX, bbox[1][0]);
-      maxY = Math.max(maxY, bbox[1][1]);
+        replicadbox = shape.boundingBox;
+        let bbox = undefined;
+        try {
+          bbox = replicadbox.bounds;
+        } catch (error) {
+          console.error(
+            "Failed to get bounds for geometry ID " + leaf.geometry,
+            error,
+          );
+          return {
+            min: [minX, minY, minZ],
+            max: [maxX, maxY, maxZ],
+          };
+        }
+        minX = Math.min(minX, bbox[0][0]);
+        minY = Math.min(minY, bbox[0][1]);
+        maxX = Math.max(maxX, bbox[1][0]);
+        maxY = Math.max(maxY, bbox[1][1]);
 
-      if (replicadbox instanceof replicad.BoundingBox) {
-        // BoundingBox is 3D
-        bbox = replicadbox.bounds;
-        minZ = Math.min(minZ, bbox[0][2]);
-        maxZ = Math.max(maxZ, bbox[1][2]);
-      } else {
-        // For 2D geometries, set Z bounds to 0 (assuming they lie on the XY plane)
-        minZ = Math.min(minZ, 0);
-        maxZ = Math.max(maxZ, 0);
+        if (replicadbox instanceof replicad.BoundingBox) {
+          // BoundingBox is 3D
+          bbox = replicadbox.bounds;
+          minZ = Math.min(minZ, bbox[0][2]);
+          maxZ = Math.max(maxZ, bbox[1][2]);
+        } else {
+          // For 2D geometries, set Z bounds to 0 (assuming they lie on the XY plane)
+          minZ = Math.min(minZ, 0);
+          maxZ = Math.max(maxZ, 0);
+        }
+        return leaf;
+      } finally {
+        // A 3D shape makes a new box for each reading; a sketch keeps its own
+        if (replicadbox instanceof replicad.BoundingBox) {
+          releaseShape(replicadbox);
+        }
+        releaseShape(shape);
       }
-      return leaf;
     });
 
     return {
