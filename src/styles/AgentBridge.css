@@ -45,7 +45,7 @@
   right: 4px;
   width: 8px;
   height: 8px;
-  box-shadow: 0 0 0 2px var(--abundance-color-background, #fff);
+  box-shadow: 0 0 0 2px var(--abundance-color-background);
 }
 
 .agent-button-details {
@@ -55,9 +55,9 @@
   transform: translateY(-50%);
   padding: 6px 8px 6px 12px;
   border-radius: 999px;
-  border: 1px solid var(--dialog-border, #c5a3d5);
-  background: var(--dialog-background, #232832);
-  color: var(--dialog-text, #e0e0e0);
+  border: 1px solid var(--dialog-border);
+  background: var(--dialog-background);
+  color: var(--dialog-text);
   font-family: "Roboto", sans-serif;
   font-size: 13px;
   white-space: nowrap;
@@ -94,7 +94,7 @@
 }
 
 .agent-chip-button {
-  border: 1px solid var(--dialog-border, #c5a3d5);
+  border: 1px solid var(--dialog-border);
   background: transparent;
   color: inherit;
   border-radius: 999px;
@@ -104,7 +104,11 @@
 }
 
 .agent-chip-button:hover {
-  background: rgba(197, 163, 213, 0.18);
+  background: color-mix(
+    in srgb,
+    var(--abundance-color-lightPurple) 18%,
+    transparent
+  );
 }
 
 .agent-settings-row {
@@ -112,7 +116,7 @@
   align-items: center;
   gap: 10px;
   margin: 8px 0;
-  color: #e0e0e0;
+  color: var(--panel-foreground);
 }
 
 .agent-settings-row label {
@@ -124,9 +128,9 @@
 .agent-settings-row input[type="number"] {
   flex: 1;
   min-width: 0;
-  background: #111;
-  color: #e0e0e0;
-  border: 1px solid #444;
+  background: var(--abundance-color-surfaceWell);
+  color: var(--panel-foreground);
+  border: 1px solid var(--abundance-color-darkGrey);
   border-radius: 4px;
   padding: 6px 8px;
   font-family: monospace;
@@ -163,10 +167,10 @@
   margin-top: 5px;
   padding: 8px 10px;
   overflow-wrap: anywhere;
-  border: 1px solid #444;
+  border: 1px solid var(--abundance-color-darkGrey);
   border-radius: 4px;
-  background: #111;
-  color: #e0e0e0;
+  background: var(--abundance-color-surfaceWell);
+  color: var(--panel-foreground);
   font-family: monospace;
   line-height: 1.4;
 }
@@ -198,7 +202,7 @@
 }
 
 .agent-settings-help code {
-  background: #111;
+  background: var(--abundance-color-surfaceWell);
   padding: 1px 4px;
   border-radius: 3px;
 }

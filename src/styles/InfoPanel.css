@@ -18,8 +18,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background-color: var(--panel-background, #2a2a2a);
-  border-left: 1px solid var(--border-color, #444);
+  background-color: var(--panel-background);
+  border-left: 1px solid var(--abundance-color-darkGrey);
   cursor: pointer;
   padding: 10px 5px;
   height: 100%;
@@ -29,12 +29,12 @@
 }
 
 .info-panel-tab:hover {
-  background-color: var(--panel-background-hover, #333);
+  background-color: var(--panel-background-hover);
 }
 
 .tab-arrow {
   font-size: 14px;
-  color: var(--control-text-muted, #b262b7);
+  color: var(--control-text-muted);
   margin-bottom: 8px;
   writing-mode: horizontal-tb;
   transform: rotate(0deg);
@@ -43,7 +43,7 @@
 .tab-label {
   font-size: 12px;
   font-weight: 600;
-  color: var(--control-text, #e0e0e0);
+  color: var(--control-text);
   letter-spacing: 1px;
   text-transform: uppercase;
 }
@@ -52,8 +52,8 @@
   display: flex;
   flex-direction: column;
   height: 100%;
-  background-color: var(--panel-background, #2a2a2a);
-  border-left: 1px solid var(--border-color, #444);
+  background-color: var(--panel-background);
+  border-left: 1px solid var(--abundance-color-darkGrey);
 }
 
 .info-panel-header {
@@ -61,15 +61,15 @@
   justify-content: space-between;
   align-items: center;
   padding: 12px 16px;
-  background-color: var(--panel-header-background, #1e1e1e);
-  border-bottom: 1px solid var(--border-color, #444);
+  background-color: var(--panel-header-background);
+  border-bottom: 1px solid var(--abundance-color-darkGrey);
 }
 
 .info-panel-header h3 {
   margin: 0;
   font-size: 14px;
   font-weight: 600;
-  color: var(--control-text, #e0e0e0);
+  color: var(--control-text);
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }
@@ -77,7 +77,7 @@
 .collapse-btn {
   background: none;
   border: none;
-  color: var(--control-text-muted, #888);
+  color: var(--control-text-muted);
   font-size: 16px;
   cursor: pointer;
   padding: 4px 8px;
@@ -85,22 +85,22 @@
 }
 
 .collapse-btn:hover {
-  color: var(--control-text, #e0e0e0);
+  color: var(--control-text);
 }
 
 .info-panel-search {
   padding: 8px 12px;
-  background-color: var(--panel-header-background, #1e1e1e);
-  border-bottom: 1px solid var(--border-color, #444);
+  background-color: var(--panel-header-background);
+  border-bottom: 1px solid var(--abundance-color-darkGrey);
 }
 
 .search-input {
   width: 100%;
   padding: 8px 12px;
-  background-color: var(--panel-background, #2a2a2a);
-  border: 1px solid var(--border-color, #444);
+  background-color: var(--panel-background);
+  border: 1px solid var(--abundance-color-darkGrey);
   border-radius: 4px;
-  color: var(--control-text, #e0e0e0);
+  color: var(--control-text);
   font-size: 13px;
   font-family: inherit;
   outline: none;
@@ -108,12 +108,12 @@
 }
 
 .search-input::placeholder {
-  color: var(--control-text-muted, #888);
+  color: var(--control-text-muted);
 }
 
 .search-input:focus {
-  border-color: var(--method-name-color, #e39ef1);
-  box-shadow: 0 0 0 1px var(--method-name-color, #e39ef1);
+  border-color: var(--method-name-color);
+  box-shadow: 0 0 0 1px var(--method-name-color);
 }
 
 .info-panel-body {
@@ -130,16 +130,16 @@
 
 .method-item {
   padding: 12px;
-  background-color: var(--method-item-background, #252525);
+  background-color: var(--method-item-background);
   border-radius: 4px;
-  border: 1px solid var(--border-color, #3a3a3a);
+  border: 1px solid var(--abundance-color-darkGrey);
 }
 
 .method-name {
   font-family: "Courier New", monospace;
   font-size: 13px;
   font-weight: 700;
-  color: var(--method-name-color, #e39ef1);
+  color: var(--method-name-color);
   margin-bottom: 8px;
 }
 
@@ -149,26 +149,26 @@
 .method-detail {
   font-size: 12px;
   line-height: 1.5;
-  color: var(--control-text-muted, #aaa);
+  color: var(--control-text-muted);
   margin-top: 4px;
 }
 
 .method-usage strong,
 .method-params strong,
 .method-returns strong {
-  color: var(--control-text, #e0e0e0);
+  color: var(--control-text);
   font-weight: 600;
 }
 
 .method-detail {
   margin-top: 8px;
   font-style: italic;
-  color: var(--control-text-muted, #999);
+  color: var(--control-text-muted);
 }
 
 .no-methods {
   text-align: center;
-  color: var(--control-text-muted, #888);
+  color: var(--control-text-muted);
   padding: 20px;
   font-style: italic;
 }
@@ -179,16 +179,16 @@
 }
 
 .info-panel-body::-webkit-scrollbar-track {
-  background: var(--panel-background, #2a2a2a);
+  background: var(--panel-background);
 }
 
 .info-panel-body::-webkit-scrollbar-thumb {
-  background: var(--scrollbar-thumb, #555);
+  background: var(--scrollbar-thumb);
   border-radius: 4px;
 }
 
 .info-panel-body::-webkit-scrollbar-thumb:hover {
-  background: var(--scrollbar-thumb-hover, #666);
+  background: var(--scrollbar-thumb-hover);
 }
 
 /* Console panel styles */
@@ -200,8 +200,8 @@
 
 .console-clear-btn {
   background: none;
-  border: 1px solid var(--border-color, #555);
-  color: var(--control-text-muted, #888);
+  border: 1px solid var(--abundance-color-darkGrey);
+  color: var(--control-text-muted);
   font-size: 11px;
   cursor: pointer;
   padding: 2px 8px;
@@ -210,8 +210,8 @@
 }
 
 .console-clear-btn:hover {
-  color: var(--control-text, #e0e0e0);
-  border-color: var(--control-text-muted, #888);
+  color: var(--control-text);
+  border-color: var(--control-text-muted);
 }
 
 .console-body {
@@ -238,7 +238,7 @@
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 12px;
   line-height: 1.35;
-  color: var(--control-text, #e0e0e0);
+  color: var(--control-text);
 }
 
 .console-error-item.console-level-error {
@@ -267,7 +267,7 @@
   align-items: baseline;
   gap: 6px;
   flex-shrink: 0;
-  color: var(--control-text-muted, #888);
+  color: var(--control-text-muted);
   font-size: 11px;
 }
 
@@ -312,7 +312,7 @@
 .console-error-stack {
   margin: 4px 0 0;
   font-size: 11px;
-  color: var(--control-text-muted, #b0b0b0);
+  color: var(--control-text-muted);
   white-space: pre-wrap;
   background: rgba(255, 255, 255, 0.04);
   padding: 4px 6px;
@@ -324,7 +324,7 @@
   align-items: center;
   gap: 8px;
   margin: 6px 0 2px;
-  color: var(--control-text-muted, #888);
+  color: var(--control-text-muted);
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 10px;
   text-transform: uppercase;
@@ -336,7 +336,7 @@
   content: "";
   flex: 1 1 auto;
   height: 1px;
-  background: var(--control-border, rgba(0, 0, 0, 0.15));
+  background: var(--control-border);
 }
 
 .console-divider-label {

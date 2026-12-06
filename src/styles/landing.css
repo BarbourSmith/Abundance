@@ -5,18 +5,18 @@
    Output into the rotating featured model. The user guide's recordings sit
    below the fold, behind the "See it working" cue. */
 .landing {
-  --landing-canvas: #2b2e33;
-  --landing-ink: #eae6e6;
-  --landing-muted: #aaa4b2;
+  --landing-canvas: var(--abundance-color-surfaceRaised);
+  --landing-ink: var(--abundance-color-fontWhite);
+  --landing-muted: var(--abundance-color-mutedOnDark);
   --landing-wire: #8f8a97;
-  --landing-purple: #c4a3d5;
+  --landing-purple: var(--abundance-color-lightPurple);
   /* The graph row fills what's left of the first screen */
   --landing-graph-height: clamp(380px, calc(100vh - 390px), 560px);
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  background: #f3eff6;
-  color: #26232b;
+  background: var(--abundance-color-paper);
+  color: var(--abundance-color-ink);
   font-family: "Work Sans", system-ui, sans-serif;
   font-size: 16px;
   line-height: 1.5;
@@ -114,7 +114,7 @@
   padding: 13px 24px;
   border: none;
   border-radius: 10px;
-  background: #8d4bb0;
+  background: var(--abundance-color-primary);
   color: #ffffff;
   font-size: 16px;
 }
@@ -215,7 +215,7 @@
   height: 56px;
   border-radius: 50%;
   background: #ffffff;
-  color: #3f4243;
+  color: var(--abundance-color-darkGrey);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -367,7 +367,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  color: #26232b;
+  color: var(--abundance-color-ink);
   font-weight: 600;
   text-decoration: none;
 }
@@ -406,7 +406,7 @@
   font-family: "Roboto Flex", "Roboto", sans-serif;
   font-weight: 700;
   font-size: 22px;
-  color: #6e3d8c;
+  color: var(--abundance-color-primaryDeep);
 }
 
 .landing-footer-about p:not(.landing-footer-name) {
@@ -438,7 +438,7 @@
   border: none;
   background: none;
   font: inherit;
-  color: #6e3d8c;
+  color: var(--abundance-color-primaryDeep);
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;

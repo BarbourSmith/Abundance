@@ -130,7 +130,7 @@
   flex-direction: column;
   align-items: flex-end;
   justify-content: space-between;
-  color: #5a0562;
+  color: var(--abundance-color-primaryDeep);
   height: 20px;
   margin: -40px 0px 0 20px;
   /* width: 100%; */
@@ -257,7 +257,7 @@
     padding: 0.5em 0;
     width: 100%;
     color: white;
-    background-color: #222;
+    background-color: var(--abundance-color-surfaceWell);
   }
   .menu > div:not(:last-child) {
     border-bottom: 1px solid #444;
@@ -365,13 +365,13 @@
   align-items: center;
   gap: 6px;
   padding: 4px 8px;
-  background: #1e1e1e;
-  border-bottom: 1px solid #333;
+  background: var(--abundance-color-surfaceWell);
+  border-bottom: 1px solid var(--panel-separator);
   flex-shrink: 0;
 }
 
 .code-editor-toolbar-label {
-  color: #888;
+  color: var(--control-text-muted);
   font-size: 0.75rem;
   font-family: "Roboto", sans-serif;
   margin-right: 2px;
@@ -381,7 +381,7 @@
   padding: 2px 10px;
   border-radius: 3px;
   border: 1px solid #555;
-  background: #2d2d2d;
+  background: var(--abundance-color-surfaceRaised);
   color: #ccc;
   font-size: 0.75rem;
   cursor: pointer;
@@ -392,14 +392,14 @@
 }
 
 .code-version-btn:hover {
-  background: #3a3a3a;
+  background: var(--panel-background-hover);
   border-color: #888;
   color: #fff;
 }
 
 .code-version-btn.active {
-  background: #0e639c;
-  border-color: #1177bb;
+  background: var(--abundance-color-primary);
+  border-color: var(--abundance-color-lightPurple);
   color: #fff;
 }
 
@@ -677,8 +677,8 @@
 }
 
 .login-button-primary {
-  border: 1.5px solid #8d4bb0;
-  background: #8d4bb0;
+  border: 1.5px solid var(--abundance-color-primary);
+  background: var(--abundance-color-primary);
   color: #ffffff;
 }
 
@@ -689,9 +689,9 @@
 }
 
 .login-button-outline {
-  border: 1.5px solid #8d4bb0;
+  border: 1.5px solid var(--abundance-color-primary);
   background: transparent;
-  color: #6e3d8c;
+  color: var(--abundance-color-primaryDeep);
 }
 
 .login-button:hover {
@@ -699,11 +699,15 @@
 }
 
 .login-button-outline:hover {
-  background: rgba(141, 75, 176, 0.08);
+  background: color-mix(
+    in srgb,
+    var(--abundance-color-primary) 8%,
+    transparent
+  );
 }
 
 .login-button:focus-visible {
-  outline: 2px solid #8d4bb0;
+  outline: 2px solid var(--abundance-color-primary);
   outline-offset: 2px;
 }
 
@@ -1362,7 +1366,7 @@
   padding: 10px;
   display: flex;
   background-color: var(--gitsearch-Panel-background);
-  border: 2px solid #c4a3d5;
+  border: 2px solid var(--abundance-color-lightPurple);
   color: rgb(10, 9, 10);
   width: 300px;
   min-height: 200px;
@@ -1616,7 +1620,7 @@
 }
 
 .popup-button-primary {
-  background-color: #5a0562;
+  background-color: var(--abundance-color-primaryDeep);
   color: white;
 }
 
@@ -1704,7 +1708,7 @@
 }
 /* Only Roboto 300 is loaded, so mark labels with colour rather than weight */
 .landing-intro strong {
-  color: #5a0562;
+  color: var(--abundance-color-primaryDeep);
   font-weight: inherit;
 }
 .login-page > .logoButtonBlock {
