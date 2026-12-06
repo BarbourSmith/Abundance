@@ -69,6 +69,49 @@ export function checkShapeValid(shape: replicad.AnyShape): boolean {
 }
 
 /**
+ * Empties an OpenCascade shape handle, then deletes it.
+ *
+ * Deleting a shape handle from JS doesn't run its C++ destructor in this
+ * build of OpenCascade, so the handle goes on holding the shape: its
+ * geometry, and any triangulation made for it, stay in WASM memory for as
+ * long as the worker lives. `Nullify()` makes the handle let go. A shape is
+ * only freed once every handle to it has let go, including the ones calls
+ * such as `Moved()` and `explorer.Current()` return.
+ */
+export function releaseHandle(handle: any): void {
+  if (!handle) return;
+  try {
+    handle.Nullify?.();
+  } catch {
+    // Already deleted
+  }
+  try {
+    handle.delete?.();
+  } catch {
+    // Already deleted
+  }
+}
+
+/**
+ * Deletes a replicad shape so that its memory is freed (see releaseHandle).
+ * Sketches and anything else with a delete() are deleted as before.
+ */
+export function releaseShape(shape: unknown): void {
+  const target = shape as { wrapped?: any; delete?: () => void } | undefined;
+  if (!target) return;
+  try {
+    target.wrapped?.Nullify?.();
+  } catch {
+    // Already deleted, or not an OpenCascade shape
+  }
+  try {
+    target.delete?.();
+  } catch {
+    // Already deleted
+  }
+}
+
+/**
  * Runs a boolean the way replicad does, without its face merge, then frees its
  * builder.
  */

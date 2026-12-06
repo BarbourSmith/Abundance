@@ -1,4 +1,5 @@
 import GlobalVariables from "./globalvariables.js";
+import { storedId } from "../worker/lazyTransform";
 
 /**
  * Flags atoms whose output contains geometry OpenCascade reports as invalid,
@@ -7,6 +8,12 @@ import GlobalVariables from "./globalvariables.js";
  * passed through from its inputs, and isn't flagged when an input is already
  * broken (moving or cutting a broken part makes another broken part). Checks
  * run in the mesh workers, one at a time, and are remembered per part.
+ *
+ * A part that was only moved or rotated is the stored shape it was moved
+ * from, placed somewhere else, and is as valid as that shape. So parts are
+ * checked and remembered by their stored shape: a Move makes nothing new to
+ * check, and the mesh worker doesn't load a shape again for every place it
+ * has been moved to.
  */
 
 const EMPTY_SHAPE = "emptyshape";
@@ -66,17 +73,20 @@ export function checkAtomGeometry(atom, value) {
   if (!made.size) return;
   const inherited = new Set();
   atom.inputs.forEach((input) => partIds(input.getState?.().value, inherited));
-  const fresh = [...made].filter((id) => !inherited.has(id));
+  const inheritedShapes = new Set([...inherited].map(storedId));
+  const fresh = [...made].filter((id) => !inheritedShapes.has(storedId(id)));
   if (!fresh.length) return;
 
   const context = atom.getContext();
-  const key = (id) => `${context?.project ?? ""}|${id}`;
+  const key = (id) => `${context?.project ?? ""}|${storedId(id)}`;
   const isCurrent = () => atom.value === value;
 
   queue = queue
     .then(async () => {
       if (!isCurrent()) return;
-      const unknown = fresh.filter((id) => !validity.has(key(id)));
+      const unknown = [...new Set(fresh.map(storedId))].filter(
+        (id) => !validity.has(key(id)),
+      );
       if (unknown.length) {
         const worker = await GlobalVariables.pool.proxy();
         const { checked, invalid } = await worker.findInvalidParts(

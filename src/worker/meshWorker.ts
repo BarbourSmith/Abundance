@@ -6,6 +6,8 @@ import { ReplicadObject, RequestContext } from "./geometryProvider";
 import { text } from "./shapes";
 import type { AbundanceLeaf, AbundanceObject } from "./util";
 import * as util from "./util";
+import { meshFaces } from "./boundedMesh";
+import { releaseShape } from "./occtWorkarounds";
 import { calculateZoom } from "../js/cameraZoom.js";
 import {
   ReferenceInfo,
@@ -80,8 +82,9 @@ void started.then(() => util.startHeapMonitor("meshWorker"));
  * its parts on every request, and too large for a few very detailed ones.
  *
  * workerpool runs one task at a time per worker, and eviction only happens
- * between tasks (see withShapeCache), so a shape is never deleted while a task
- * is still using it.
+ * between tasks (see withShapeCache) or, while a display mesh is made, between
+ * the shapes it works through (see eachShapes), so a shape is never deleted
+ * while a task is still using it.
  */
 const SHAPE_CACHE_MAX_BYTES = 32 * 1024 * 1024;
 const shapeCache = new Map<string, { shape: ReplicadObject; bytes: number }>();
@@ -148,16 +151,71 @@ async function getShapeCached(
   return util.geometryProvider!.get(id, context);
 }
 
+/**
+ * Calls `use` with the shapes of `ids` a few at a time: first those already
+ * in the cache, then the others one stored shape, with its moved and rotated
+ * copies, at a time, trimming the cache after each. However many shapes are
+ * asked for, about a cache's worth is in memory at once, where loading them
+ * all first took memory in proportion to the size of the assembly. `use` must
+ * not keep a shape once it has returned.
+ *
+ * An id that can't be loaded fails as getShapeCached fails for it.
+ */
+async function eachShapes(
+  ids: string[],
+  context: RequestContext,
+  use: (shapes: Map<string, ReplicadObject>) => void,
+): Promise<void> {
+  const cached = new Map<string, ReplicadObject>();
+  const missing: string[] = [];
+  for (const id of new Set(ids)) {
+    if (typeof id !== "string" || isReferenceId(id)) continue;
+    const key = shapeCacheKey(id, context);
+    const hit = shapeCache.get(key);
+    if (hit) {
+      // Refresh recency.
+      shapeCache.delete(key);
+      shapeCache.set(key, hit);
+      cached.set(id, hit.shape);
+    } else {
+      missing.push(id);
+    }
+  }
+  if (cached.size > 0) use(cached);
+
+  const loading = util.geometryProvider!.loadEach(missing, context);
+  for await (const group of loading) {
+    const shapes = new Map<string, ReplicadObject>();
+    // Shapes only get() could give; they aren't cached
+    const loose: ReplicadObject[] = [];
+    try {
+      for (const [id, entry] of group) {
+        if (entry) {
+          shapeCache.set(shapeCacheKey(id, context), entry);
+          shapeCacheBytes += entry.bytes;
+          shapes.set(id, entry.shape);
+        } else {
+          // The empty shape, or a missing or broken one: get() returns it
+          // or throws the reason.
+          const shape = await util.geometryProvider!.get(id, context);
+          loose.push(shape);
+          shapes.set(id, shape);
+        }
+      }
+      use(shapes);
+    } finally {
+      loose.forEach(releaseShape);
+      trimShapeCache();
+    }
+  }
+}
+
 function evictShape(key: string): void {
   const entry = shapeCache.get(key);
   if (!entry) return;
   shapeCache.delete(key);
   shapeCacheBytes -= entry.bytes;
-  try {
-    (entry.shape as { delete?: () => void } | undefined)?.delete?.();
-  } catch {
-    // Already freed; nothing to do.
-  }
+  releaseShape(entry.shape);
 }
 
 function trimShapeCache(): void {
@@ -386,6 +444,84 @@ function drawingMeshes(
   return meshes;
 }
 
+const SHAPE_MESH_OPTIONS = { tolerance: 0.1, angularTolerance: 0.5 };
+
+/** The display meshes of one part: one, or several for some drawings. */
+function meshPart(
+  part: AbundanceLeaf,
+  geometry: ReplicadObject,
+  cameraZoom: number,
+): DisplayMesh[] {
+  // Generic atom-supplied mesh: short-circuits all tessellation. The
+  // atom owns the full render contract (faces, edges, optional vertex
+  // colours); meshWorker stays domain-agnostic.
+  const override = part.metadata?.meshOverride;
+  if (override && override.faces && override.id == part.geometry) {
+    return [
+      {
+        cameraZoom: cameraZoom,
+        faces: override.faces,
+        edges: override.edges,
+        color: part.color,
+        ...(override.vertexColors
+          ? { vertexColors: override.vertexColors }
+          : {}),
+      },
+    ];
+  }
+  if (geometry instanceof replicad.Vertex) {
+    // Point3D — emit a point coordinate, no mesh geometry
+    return [
+      {
+        cameraZoom: cameraZoom,
+        point: (geometry as replicad.Vertex).asTuple(),
+        color: part.color,
+      },
+    ];
+  }
+  if (geometry instanceof replicad.Wire) {
+    // Wire — edges only, no faces
+    return [
+      {
+        cameraZoom: cameraZoom,
+        edges: geometry.meshEdges({
+          tolerance: 0.03,
+          angularTolerance: 0.1,
+        }),
+        color: part.color,
+      },
+    ];
+  }
+  if (geometry instanceof replicad.Drawing) {
+    return drawingMeshes(
+      geometry,
+      util.asReplicadPlane(part.plane),
+      cameraZoom,
+      part.color,
+    );
+  }
+  // Shape3D — mesh normally
+  try {
+    return [
+      {
+        cameraZoom: cameraZoom,
+        faces: meshFaces(geometry, SHAPE_MESH_OPTIONS),
+        edges: geometry.meshEdges(SHAPE_MESH_OPTIONS),
+        color: part.color,
+      },
+    ];
+  } finally {
+    // OpenCascade keeps the triangles on the shape. Nothing reads them
+    // there again (every mesh() starts by discarding them), so a shape that
+    // stays in the cache shouldn't carry them.
+    try {
+      replicad.getOC().BRepTools.Clean(geometry.wrapped, false);
+    } catch {
+      // Left as it is
+    }
+  }
+}
+
 async function generateDisplayMesh(
   id: AbundanceObject,
   context: RequestContext,
@@ -423,22 +559,14 @@ async function generateDisplayMesh(
     if (flattened.length === 0) {
       return fallback();
     }
-    await preloadShapes(
-      flattened.map((part) => part.geometry),
-      context,
-    );
+    // Set on every entry once the parts are meshed (see zoomToFit)
+    const cameraZoom = 1;
 
-    const meshArray: {
-      part: number;
-      sourceId: string;
-      color: string;
-      geometry: ReplicadObject;
-      metadata?: Record<string, any>;
-      plane: typeof geom.plane;
-    }[] = [];
-    // References aren't meshed; the main thread draws their files.
+    // The parts that are shapes, by geometry id. References aren't meshed;
+    // the main thread draws their files.
+    const partsWith = new Map<string, number[]>();
     const references: { part: number; reference: DisplayReference }[] = [];
-
+    let shapeCount = 0;
     for (let i = 0; i < flattened.length; i++) {
       const displayObject = flattened[i];
       if (isReferenceLeaf(displayObject)) {
@@ -452,92 +580,41 @@ async function generateDisplayMesh(
         }
         continue;
       }
-      const geom = await getShapeCached(displayObject.geometry, context);
-      meshArray.push({
-        part: i,
-        sourceId: displayObject.geometry,
-        color: displayObject.color,
-        geometry: geom,
-        metadata: displayObject.metadata,
-        plane: displayObject.plane,
-      });
+      shapeCount++;
+      const sharing = partsWith.get(displayObject.geometry);
+      if (sharing) sharing.push(i);
+      else partsWith.set(displayObject.geometry, [i]);
     }
 
-    // Set on every entry once the parts are meshed (see zoomToFit)
-    const cameraZoom = 1;
+    // Each part is meshed as its shape is loaded, so the shapes are never
+    // all in memory together (see eachShapes).
+    const meshesOf: DisplayMesh[][] = [];
+    await eachShapes([...partsWith.keys()], context, (shapes) => {
+      for (const [geometryId, shape] of shapes) {
+        for (const part of partsWith.get(geometryId) ?? []) {
+          try {
+            meshesOf[part] = meshPart(flattened[part], shape, cameraZoom);
+          } catch (e) {
+            const msg = e instanceof Error ? e.message : String(e);
+            console.error(
+              `Error meshing geometry part ${part} (color: ${flattened[part].color}): ${msg}`,
+              e,
+            );
+            // Skip this part and continue so other parts still display
+          }
+        }
+      }
+    });
 
+    // The parts in order, then the references
     const finalMeshes: DisplayMesh[] = [];
     // The part each entry of finalMeshes shows
     const parts: number[] = [];
-    // Iterate through the meshArray and create final meshes with faces, edges and color to pass to display
-    for (const [index, meshObj] of meshArray.entries()) {
-      try {
-        // Generic atom-supplied mesh: short-circuits all tessellation. The
-        // atom owns the full render contract (faces, edges, optional vertex
-        // colours); meshWorker stays domain-agnostic.
-        const override = meshObj.metadata?.meshOverride;
-        if (override && override.faces && override.id == meshObj.sourceId) {
-          finalMeshes.push({
-            cameraZoom: cameraZoom,
-            faces: override.faces,
-            edges: override.edges,
-            color: meshObj.color,
-            ...(override.vertexColors
-              ? { vertexColors: override.vertexColors }
-              : {}),
-          });
-          continue;
-        }
-        if (meshObj.geometry instanceof replicad.Vertex) {
-          // Point3D — emit a point coordinate, no mesh geometry
-          finalMeshes.push({
-            cameraZoom: cameraZoom,
-            point: (meshObj.geometry as replicad.Vertex).asTuple(),
-            color: meshObj.color,
-          });
-        } else if (meshObj.geometry instanceof replicad.Wire) {
-          // Wire — edges only, no faces
-          finalMeshes.push({
-            cameraZoom: cameraZoom,
-            edges: meshObj.geometry.meshEdges({
-              tolerance: 0.03,
-              angularTolerance: 0.1,
-            }),
-            color: meshObj.color,
-          });
-        } else if (meshObj.geometry instanceof replicad.Drawing) {
-          finalMeshes.push(
-            ...drawingMeshes(
-              meshObj.geometry,
-              util.asReplicadPlane(meshObj.plane),
-              cameraZoom,
-              meshObj.color,
-            ),
-          );
-        } else {
-          // Shape3D — mesh normally
-          finalMeshes.push({
-            cameraZoom: cameraZoom,
-            faces: meshObj.geometry.mesh({
-              tolerance: 0.1,
-              angularTolerance: 0.5,
-            }),
-            edges: meshObj.geometry.meshEdges({
-              tolerance: 0.1,
-              angularTolerance: 0.5,
-            }),
-            color: meshObj.color,
-          });
-        }
-      } catch (e) {
-        const msg = e instanceof Error ? e.message : String(e);
-        console.error(
-          `Error meshing geometry part ${index} (color: ${meshObj.color}): ${msg}`,
-          e,
-        );
-        // Skip this part and continue so other parts still display
+    for (let part = 0; part < flattened.length; part++) {
+      for (const mesh of meshesOf[part] ?? []) {
+        finalMeshes.push(mesh);
+        parts.push(part);
       }
-      while (parts.length < finalMeshes.length) parts.push(meshObj.part);
     }
     for (const { part, reference } of references) {
       finalMeshes.push({
@@ -547,7 +624,7 @@ async function generateDisplayMesh(
       });
       parts.push(part);
     }
-    if (finalMeshes.length === 0 && meshArray.length > 0) {
+    if (finalMeshes.length === 0 && shapeCount > 0) {
       console.error(
         "All geometry parts failed to mesh — falling back to default mesh",
       );
@@ -1280,6 +1357,9 @@ async function findInvalidParts(
       // A part that won't load isn't this check's to report.
     }
     checked.push(id);
+    // Each part is done with once it is checked, and an atom can make
+    // hundreds of them.
+    trimShapeCache();
   }
   return { checked, invalid };
 }
@@ -1408,4 +1488,6 @@ workerpool.worker({
     opts: { minVolume: number; budgetMs: number },
   ) => withShapeCache(() => checkInterference(groups, context, opts)),
   forgetProject,
+  /** The size of this worker's OpenCascade memory, which only grows. */
+  wasmHeapBytes: () => started.then(() => util.wasmHeapBytes()),
 });
