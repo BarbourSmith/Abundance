@@ -229,7 +229,7 @@ class GeometryProvider {
   ): Promise<BooleanResult> {
     // check shape cache
     if (
-      this.getFromWarmCache(resultId, context) ||
+      this.keptInWarmCache(resultId, context) ||
       (await shapeExists(context.project, resultId))
     ) {
       this.cacheHit(resultId);
@@ -250,7 +250,33 @@ class GeometryProvider {
         performance.now() - start
       }`,
     );
+    try {
+      return await this.runOp(resultId, args, geoms, context, operation, {
+        resultCanBeArg,
+        start,
+      });
+    } finally {
+      // The inputs were loaded for this operation alone. Freed now, their
+      // memory is there for the next one; left to the garbage collector,
+      // which doesn't see WebAssembly memory fill up, they pile up.
+      geoms.forEach(releaseShape);
+    }
+  }
 
+  /** The part of maybeOp that runs once its inputs are loaded. */
+  private async runOp(
+    resultId: string,
+    args: string[],
+    geoms: ReplicadObject[],
+    context: RequestContext,
+    operation: (
+      inputs: replicad.Shape3D[] | replicad.Drawing[],
+    ) => replicad.Shape3D | replicad.Drawing,
+    {
+      resultCanBeArg,
+      start,
+    }: { resultCanBeArg: (index: number) => boolean; start: number },
+  ): Promise<BooleanResult> {
     // case 2D
     if (this.areAllDrawings(geoms)) {
       // Skip all no-op style optimizations here. Boolean operations on drawings are faster and
@@ -294,37 +320,44 @@ class GeometryProvider {
         }`,
       );
 
-      // use volume measurements to identify possible no-op conditions.
-      const resVol = replicad.measureVolume(result);
       let toReturn = undefined;
-      if (resVol < GeometryProvider.BOOLEAN_TOLERANCE) {
-        toReturn = {
-          outcome: BooleanOutcome.EmptyShape,
-          resultId: this.EMPTY_SHAPE_SENTINEL,
-        };
-      } else {
-        const volumeMatchIndex = volumes.findIndex(
-          (inputVol, index) =>
-            resultCanBeArg(index) &&
-            Math.abs(resVol - inputVol) < GeometryProvider.BOOLEAN_TOLERANCE,
-        );
-        if (volumeMatchIndex >= 0) {
+      try {
+        // use volume measurements to identify possible no-op conditions.
+        const resVol = replicad.measureVolume(result);
+        if (resVol < GeometryProvider.BOOLEAN_TOLERANCE) {
           toReturn = {
-            outcome: BooleanOutcome.InputShape,
-            inputIndexAsResult: volumeMatchIndex,
-            resultId: args[volumeMatchIndex],
+            outcome: BooleanOutcome.EmptyShape,
+            resultId: this.EMPTY_SHAPE_SENTINEL,
           };
         } else {
-          await putShape(context.project, resultId, result.serialize());
-          console.warn(
-            `[boolean] ${resultId.split("-")[0]} new shape serialized at: ${
-              performance.now() - start
-            }`,
+          const volumeMatchIndex = volumes.findIndex(
+            (inputVol, index) =>
+              resultCanBeArg(index) &&
+              Math.abs(resVol - inputVol) < GeometryProvider.BOOLEAN_TOLERANCE,
           );
-          toReturn = {
-            outcome: BooleanOutcome.NewShape,
-            resultId: resultId,
-          };
+          if (volumeMatchIndex >= 0) {
+            toReturn = {
+              outcome: BooleanOutcome.InputShape,
+              inputIndexAsResult: volumeMatchIndex,
+              resultId: args[volumeMatchIndex],
+            };
+          } else {
+            await putShape(context.project, resultId, result.serialize());
+            console.warn(
+              `[boolean] ${resultId.split("-")[0]} new shape serialized at: ${
+                performance.now() - start
+              }`,
+            );
+            toReturn = {
+              outcome: BooleanOutcome.NewShape,
+              resultId: resultId,
+            };
+          }
+        }
+      } finally {
+        // Stored, or the same as an input, or nothing: not needed either way
+        if (!(geoms as ReplicadObject[]).includes(result)) {
+          releaseShape(result);
         }
       }
       this.cacheMiss(resultId, performance.now() - start);
@@ -343,14 +376,20 @@ class GeometryProvider {
 
   // Returns the id of the geometry once it's been added to the cache.
   // Or undefined if builder results in an empty object.
+  //
+  // The shape the builder returns is this method's to keep or delete: inside
+  // a batch it is kept for the rest of the batch, otherwise it is deleted
+  // once it is stored. `resultIsCallers` leaves a stored shape alone, for a
+  // builder that hands over a shape its caller made.
   private async createIfAbsent(
     id: string,
     context: RequestContext,
     builder: () => Promise<ReplicadObject | undefined>,
+    resultIsCallers: boolean = false,
   ): Promise<string | undefined> {
     this.updateLRU(context.project);
     if (
-      this.getFromWarmCache(id, context) ||
+      this.keptInWarmCache(id, context) ||
       (await shapeExists(context.project, id))
     ) {
       this.cacheHit(id);
@@ -392,6 +431,7 @@ class GeometryProvider {
         if (serializeMs > 1000) {
           console.warn(`[op] ${id} serialize+persist took ${serializeMs}ms`);
         }
+        if (!resultIsCallers) releaseShape(geometry);
       }
       const duration = performance.now() - start;
       this.cacheMiss(id, duration);
@@ -399,7 +439,12 @@ class GeometryProvider {
     return id;
   }
 
-  private getFromWarmCache(
+  /**
+   * The batch's own copy of a shape, or undefined outside a batch or if the
+   * batch hasn't loaded or made it. Not to be deleted or handed out: see
+   * getFromWarmCache for a copy the caller may keep.
+   */
+  private keptInWarmCache(
     id: string,
     context: RequestContext,
   ): ReplicadObject | undefined {
@@ -417,7 +462,15 @@ class GeometryProvider {
     } else {
       this.batchMetrics[1]++;
     }
-    return result?.clone();
+    return result;
+  }
+
+  /** A copy, owned by the caller, of a shape the batch has loaded or made. */
+  private getFromWarmCache(
+    id: string,
+    context: RequestContext,
+  ): ReplicadObject | undefined {
+    return this.keptInWarmCache(id, context)?.clone();
   }
 
   private putInWarmCache(
@@ -437,6 +490,11 @@ class GeometryProvider {
    * the caller needs to perform operations which aren't supported by this class,
    * or wants to perform a series of operations whose intervening values won't
    * be cached (this is atypical).
+   *
+   * The caller owns the shape it gets, inside a batch too, and should
+   * delete() it when done if it is large: the memory is then free for the
+   * next operation instead of waiting for the garbage collector. (A sketch
+   * has nothing to delete.)
    *
    * @param id - ID of the geometry to retrieve
    * @returns The geometry object itself (ie ReplicadObject)
@@ -458,7 +516,10 @@ class GeometryProvider {
     const transformed = parseTransformedId(id);
     if (transformed) {
       const base = await this.get(transformed.base, context);
-      return this.applyTransform(base, transformed.transform);
+      const moved = this.applyTransform(base, transformed.transform);
+      // A moved 3D shape keeps the geometry alive by itself
+      if (moved !== base) releaseShape(base);
+      return moved;
     }
 
     const warmCached = this.getFromWarmCache(id, context);
@@ -480,10 +541,16 @@ class GeometryProvider {
     }
     const result = this.deserialize(shape.serialized);
 
-    if (context.operationId) {
-      // stash in warm cache to avoid repeated deserialization
+    if (
+      context.operationId &&
+      !this.warmCache.get(context.operationId)?.has(id)
+    ) {
+      // stash in warm cache to avoid repeated deserialization. The batch
+      // keeps this one, so the caller gets a copy as on later calls.
       this.putInWarmCache(id, context.operationId, result);
+      return Promise.resolve(result.clone());
     }
+    // Outside a batch, or loaded twice at once and the first is the one kept
     return Promise.resolve(result);
   }
 
@@ -497,8 +564,8 @@ class GeometryProvider {
     } catch (e) {
       // Not a Drawing, try Shape3D
       try {
-        // As replicad.deserializeShape, which leaves the handle the reader
-        // returns holding the shape for good (see releaseHandle).
+        // As replicad.deserializeShape, but the handle the reader returns
+        // is deleted here rather than left for the garbage collector.
         const read = replicad.getOC().BRepToolsWrapper.Read(serialized);
         let result: ReplicadObject;
         try {
@@ -899,18 +966,56 @@ class GeometryProvider {
       );
     }
     const compound = await this.get(id, context);
-    if (!(compound instanceof replicad.Compound)) {
-      return [id];
+    let solids: any[] = [];
+    try {
+      if (!(compound instanceof replicad.Compound)) {
+        return [id];
+      }
+      solids = this.solidHandles(compound);
+      const ids = [];
+      for (let i = 0; i < solids.length; i++) {
+        const partId = this._makeId("expand", ids.length, id);
+        await this.createIfAbsent(partId, context, async () => {
+          const solid = solids[i];
+          // The wrapper owns the handle from here on
+          solids[i] = undefined;
+          return this.as3dShapeOrThrow(new replicad.Solid(solid));
+        });
+        ids.push(partId);
+      }
+      return ids;
+    } finally {
+      // Parts that were already stored were never wrapped
+      solids.forEach(releaseHandle);
+      releaseShape(compound);
     }
-    const ids = [];
-    for (const solid of replicad.iterTopo(compound.wrapped, "solid")) {
-      const partId = this._makeId("expand", ids.length, id);
-      await this.createIfAbsent(partId, context, async () => {
-        return this.as3dShapeOrThrow(new replicad.Solid(solid));
-      });
-      ids.push(partId);
+  }
+
+  /**
+   * A handle, for the caller to delete, to each distinct solid of a compound
+   * in the order replicad's iterTopo gives them.
+   */
+  private solidHandles(compound: replicad.Compound): any[] {
+    const oc = replicad.getOC() as any;
+    const { TopAbs_SOLID, TopAbs_SHAPE } = oc.TopAbs_ShapeEnum;
+    const explorer = new oc.TopExp_Explorer(
+      compound.wrapped,
+      TopAbs_SOLID,
+      TopAbs_SHAPE,
+    );
+    const solids: any[] = [];
+    try {
+      for (; explorer.More(); explorer.Next()) {
+        const current = explorer.Current();
+        if (!solids.some((solid) => solid.IsSame(current))) {
+          solids.push(oc.TopoDS.Solid(current));
+        }
+        releaseHandle(current);
+      }
+    } finally {
+      explorer.delete();
     }
-    return ids;
+    return solids;
   }
 
   /**
@@ -958,16 +1063,20 @@ class GeometryProvider {
     const extrudedId = this._makeId("extrudeFace", inputId, height);
     await this.createIfAbsent(extrudedId, context, async () => {
       const geometry = (await this.get(inputId, context)) as replicad.Face;
-      const midpoint = [
-        geometry.UVBounds.uMin + geometry.UVBounds.uMax,
-        geometry.UVBounds.vMin + geometry.UVBounds.vMax,
-      ].map((v) => v / 2) as [number, number];
-      const extVec = geometry.normalAt(midpoint).normalize().multiply(height);
-      const result = replicad.basicFaceExtrusion(geometry, extVec);
-      if (!replicad.isShape3D(result)) {
-        throw new Error("Face Extrude did not produce a Shape3D");
+      try {
+        const midpoint = [
+          geometry.UVBounds.uMin + geometry.UVBounds.uMax,
+          geometry.UVBounds.vMin + geometry.UVBounds.vMax,
+        ].map((v) => v / 2) as [number, number];
+        const extVec = geometry.normalAt(midpoint).normalize().multiply(height);
+        const result = replicad.basicFaceExtrusion(geometry, extVec);
+        if (!replicad.isShape3D(result)) {
+          throw new Error("Face Extrude did not produce a Shape3D");
+        }
+        return result;
+      } finally {
+        releaseShape(geometry);
       }
-      return result;
     });
     return extrudedId;
   }
@@ -1041,13 +1150,17 @@ class GeometryProvider {
     const filletId = this._makeId("fillet", id, radius);
     await this.createIfAbsent(filletId, context, async () => {
       const geometry = await this.get(id, context);
-      if (
-        geometry instanceof replicad.Wire ||
-        geometry instanceof replicad.Vertex
-      ) {
-        throw new Error("Cannot fillet a wire or Point3D");
+      try {
+        if (
+          geometry instanceof replicad.Wire ||
+          geometry instanceof replicad.Vertex
+        ) {
+          throw new Error("Cannot fillet a wire or Point3D");
+        }
+        return (geometry as replicad.Shape3D | replicad.Drawing).fillet(radius);
+      } finally {
+        releaseShape(geometry);
       }
-      return (geometry as replicad.Shape3D | replicad.Drawing).fillet(radius);
     });
     return filletId;
   }
@@ -1063,13 +1176,17 @@ class GeometryProvider {
     const chamferId = this._makeId("chamfer", id, size);
     await this.createIfAbsent(chamferId, context, async () => {
       const geometry = await this.get(id, context);
-      if (
-        geometry instanceof replicad.Wire ||
-        geometry instanceof replicad.Vertex
-      ) {
-        throw new Error("Cannot chamfer a wire or Point3D");
+      try {
+        if (
+          geometry instanceof replicad.Wire ||
+          geometry instanceof replicad.Vertex
+        ) {
+          throw new Error("Cannot chamfer a wire or Point3D");
+        }
+        return (geometry as replicad.Shape3D | replicad.Drawing).chamfer(size);
+      } finally {
+        releaseShape(geometry);
       }
-      return (geometry as replicad.Shape3D | replicad.Drawing).chamfer(size);
     });
     return chamferId;
   }
@@ -1083,13 +1200,19 @@ class GeometryProvider {
       return this.EMPTY_SHAPE_SENTINEL;
     }
     const geometry = await this.get(id, context);
-    if (!this.isShape3D(geometry)) {
+    const is3D = this.isShape3D(geometry);
+    releaseShape(geometry);
+    if (!is3D) {
       return id;
     }
     const simplifyId = this._makeId("simplify", id);
     await this.createIfAbsent(simplifyId, context, async () => {
       const shape = await this.get(id, context);
-      return (shape as replicad.Shape3D).simplify();
+      try {
+        return (shape as replicad.Shape3D).simplify();
+      } finally {
+        releaseShape(shape);
+      }
     });
     return simplifyId;
   }
@@ -1268,27 +1391,34 @@ class GeometryProvider {
       const shapes = await Promise.all(
         partIds.map((partId) => this.get(partId, context)),
       );
-
-      // Fusing a wire is a no-op.
-      const fusable = shapes.filter(
-        (shape) => !(shape instanceof replicad.Wire),
-      );
-      if (fusable.length > 1 && this.areAll3DShapes(fusable)) {
-        // No glue option: the parts of an assembly can overlap (Make Disjoint
-        // off), and glue then gives a solid with the wrong volume.
-        return this.as3dShapeOrThrow(
-          runBooleanMany("fuse", fusable[0], fusable.slice(1)),
-        );
-      }
       let result = undefined;
-      for (const shape of fusable) {
-        //@ts-expect-error both drawings
-        result = result ? result.fuse(shape) : shape;
+      try {
+        // Fusing a wire is a no-op.
+        const fusable = shapes.filter(
+          (shape) => !(shape instanceof replicad.Wire),
+        );
+        if (fusable.length > 1 && this.areAll3DShapes(fusable)) {
+          // No glue option: the parts of an assembly can overlap (Make
+          // Disjoint off), and glue then gives a solid with the wrong volume.
+          result = this.as3dShapeOrThrow(
+            runBooleanMany("fuse", fusable[0], fusable.slice(1)),
+          );
+          return result;
+        }
+        for (const shape of fusable) {
+          //@ts-expect-error both drawings
+          result = result ? result.fuse(shape) : shape;
+        }
+        if (!result) {
+          throw new Error("assembly was all wires. Cannot be fused");
+        }
+        return result;
+      } finally {
+        // The parts were loaded for this fuse alone
+        for (const shape of shapes) {
+          if (shape !== result) releaseShape(shape);
+        }
       }
-      if (!result) {
-        throw new Error("assembly was all wires. Cannot be fused");
-      }
-      return result;
     });
     return id;
   }
@@ -1550,18 +1680,15 @@ class GeometryProvider {
    * unboundedly between collections. Calling .delete() here synchronously
    * releases the WASM-side allocation before the JS wrapper becomes unreachable.
    *
-   * Cloned copies handed out by getFromWarmCache() are owned by the callers;
-   * we only delete the canonical copy stored here.
+   * Cloned copies handed out by get() are owned by the callers; we only
+   * delete the canonical copy stored here. (Sketches have no delete() and
+   * are left to the garbage collector.)
    */
   private deleteWarmCacheEntries(operationId: string): void {
     const bucket = this.warmCache.get(operationId);
     if (!bucket) return;
     for (const geom of bucket.values()) {
-      try {
-        geom.delete();
-      } catch (e) {
-        // Ignore double-delete or already-freed handles.
-      }
+      releaseShape(geom);
     }
   }
 
@@ -1603,7 +1730,7 @@ class GeometryProvider {
           if (await shapeExists(context.project, id)) {
             continue;
           }
-          const geom = this.getFromWarmCache(id, context);
+          const geom = this.keptInWarmCache(id, context);
           if (!geom) {
             throw new Error(
               "Batch operation references unknown geometry: " + id,
@@ -1773,7 +1900,13 @@ class GeometryProvider {
       return this.EMPTY_SHAPE_SENTINEL;
     }
     const id: string = this._makeId(operationName, ...operationArgs);
-    await this.createIfAbsent(id, context, () => Promise.resolve(geometry));
+    await this.createIfAbsent(
+      id,
+      context,
+      () => Promise.resolve(geometry),
+      // Outside a batch the shape stays the caller's
+      true,
+    );
     return id;
   }
 

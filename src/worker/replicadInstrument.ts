@@ -110,6 +110,8 @@ if (OriginalFR) {
     }
   }
 
+  // For code that wants a registry of its own left out of the counts
+  (CountingFinalizationRegistry as any).native = OriginalFR;
   (globalThis as any).FinalizationRegistry = CountingFinalizationRegistry;
 }
 

@@ -28,7 +28,7 @@
 
 import * as replicad from "replicad";
 import type { ShapeMesh } from "replicad";
-import { releaseHandle } from "./occtWorkarounds";
+import { releaseHandle, resetExplorer } from "./occtWorkarounds";
 
 type MeshOptions = { tolerance: number; angularTolerance: number };
 
@@ -38,9 +38,8 @@ export const MAX_FACES_AT_ONCE = 64;
 export const EDGES_PER_RUN = 400;
 
 /**
- * OpenCascade objects this file works with. They are made once and kept:
- * deleting such an object from JS frees nothing (see releaseHandle), so
- * making them for every shape would leak a little each time.
+ * OpenCascade objects this file works with, made once and kept rather than
+ * for every shape.
  */
 type Tools = {
   oc: any;
@@ -88,8 +87,8 @@ function hasMoreFacesThan(shape: any, limit: number): boolean {
     faceExplorer.Init(shape, TopAbs_FACE, TopAbs_SHAPE);
     for (; count <= limit && faceExplorer.More(); faceExplorer.Next()) count++;
   } finally {
-    // An explorer keeps the shape it explored until it is cleared
-    faceExplorer.Clear();
+    // An explorer keeps the shape it explored until it is given another
+    resetExplorer(faceExplorer);
   }
   return count > limit;
 }
@@ -133,8 +132,8 @@ function describeFaces(shape: any): FaceInfo[] {
       }
     }
   } finally {
-    faceExplorer.Clear();
-    edgeExplorer.Clear();
+    resetExplorer(faceExplorer);
+    resetExplorer(edgeExplorer);
   }
   return faces;
 }
