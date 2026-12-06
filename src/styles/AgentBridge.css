@@ -208,3 +208,28 @@
     display: none;
   }
 }
+
+/* Question before the agent uploads a file or opens a pull request. Sits
+   above the settings dialogs so it is never hidden behind one. */
+.agent-confirm-overlay {
+  z-index: 2100;
+}
+
+.agent-confirm-modal {
+  max-width: 460px;
+}
+
+.agent-confirm-modal .dev-settings-header h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1.2em;
+}
+
+.agent-confirm-message {
+  margin: 0;
+  color: #e0e0e0;
+  line-height: 1.5;
+  font-family: "Roboto", sans-serif;
+  overflow-wrap: anywhere;
+}

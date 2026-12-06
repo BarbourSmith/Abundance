@@ -250,4 +250,50 @@ describe("AgentBridgeClient against a real bridge", () => {
     expect(client.getState().status).toBe("off");
     await waitFor(() => hub.listSessions().length === 0);
   });
+
+  it("asks the user and passes on their answer", async () => {
+    runtimeImpl = async () => {
+      if (!(await client.askUser({ title: "Upload?", message: "m" }))) {
+        throw new ToolError(ERROR_CODES.PERMISSION_DENIED, "declined");
+      }
+      return { uploaded: true };
+    };
+    client.start();
+    client.updateSettings({ enabled: true, port, token: TOKEN });
+    await waitFor(() => client.getState().status === "connected");
+
+    const allowed = hub.call(undefined, "import_file", { file_base64: "" });
+    await waitFor(() => client.getState().confirmation !== null);
+    const { id, title, allowLabel } = client.getState().confirmation;
+    expect({ title, allowLabel }).toEqual({ title: "Upload?", allowLabel: "Allow" });
+    client.answerConfirmation(id, true);
+    expect(await allowed).toEqual({ uploaded: true });
+    expect(client.getState().confirmation).toBeNull();
+
+    const declined = hub.call(undefined, "import_file", { file_base64: "" });
+    await waitFor(() => client.getState().confirmation !== null);
+    client.answerConfirmation(client.getState().confirmation.id, false);
+    await expect(declined).rejects.toMatchObject({
+      code: ERROR_CODES.PERMISSION_DENIED,
+    });
+  });
+
+  it("says no to a second question and when the connection ends", async () => {
+    const first = client.askUser({ title: "a", message: "a" });
+    expect(await client.askUser({ title: "b", message: "b" })).toBe(false);
+    expect(client.getState().confirmation.title).toBe("a");
+    client.answerConfirmation(client.getState().confirmation.id + 1, true);
+    expect(client.getState().confirmation).not.toBeNull();
+
+    client.start();
+    client.updateSettings({ enabled: true, port, token: TOKEN });
+    // Changing the settings drops the old (unopened) connection
+    expect(await first).toBe(false);
+    expect(client.getState().confirmation).toBeNull();
+
+    await waitFor(() => client.getState().status === "connected");
+    const pending = client.askUser({ title: "c", message: "c" });
+    client.updateSettings({ enabled: false });
+    expect(await pending).toBe(false);
+  });
 });

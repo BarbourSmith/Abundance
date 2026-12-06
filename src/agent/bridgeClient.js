@@ -27,6 +27,11 @@ export const SETTINGS_STORAGE_KEY = "abundance-agent-bridge";
 const CLIENT_ID_KEY = "abundance-agent-bridge-client";
 const MAX_BACKOFF_MS = 30_000;
 const PROJECT_POLL_MS = 2_000;
+/**
+ * How long a question to the user waits before counting as a no. Shorter
+ * than the bridge's 5 minute timeout for import_file, so the agent hears why.
+ */
+const CONFIRM_TIMEOUT_MS = 4 * 60_000;
 
 /** Settings persisted in localStorage. */
 export function loadSettings(storage = safeLocalStorage()) {
@@ -116,7 +121,11 @@ export class AgentBridgeClient {
       error: null,
       activity: null, // { tool, at, ok }
       settings: this.settings,
+      /** A question for the user: { id, title, message, allowLabel } */
+      confirmation: null,
     };
+    this._confirmation = null; // { id, resolve, timer }
+    this._nextConfirmationId = 1;
     this.ws = null;
     this.backoffMs = 1000;
     this.reconnectTimer = null;
@@ -198,6 +207,37 @@ export class AgentBridgeClient {
     if (!changed) return;
     this._disconnect(next.enabled ? "connecting" : "off");
     if (next.enabled) this._connect();
+  }
+
+  /**
+   * Ask the user on the page before an agent action that sends something
+   * outside the project (an upload from their computer, a pull request).
+   * Resolves true only when they choose Allow; a second question while one is
+   * open, a timeout, or the connection ending all count as no.
+   * @param {{ title: string, message: string, allowLabel?: string }} question
+   * @returns {Promise<boolean>}
+   */
+  askUser({ title, message, allowLabel = "Allow" }) {
+    if (this._confirmation) return Promise.resolve(false);
+    const id = this._nextConfirmationId++;
+    return new Promise((resolve) => {
+      const timer = setTimeout(
+        () => this.answerConfirmation(id, false),
+        CONFIRM_TIMEOUT_MS,
+      );
+      this._confirmation = { id, resolve, timer };
+      this._setState({ confirmation: { id, title, message, allowLabel } });
+    });
+  }
+
+  /** The user's answer to the question from askUser. */
+  answerConfirmation(id, allowed) {
+    const pending = this._confirmation;
+    if (!pending || pending.id !== id) return;
+    clearTimeout(pending.timer);
+    this._confirmation = null;
+    this._setState({ confirmation: null });
+    pending.resolve(!!allowed);
   }
 
   /** Retry now instead of waiting for the backoff timer. */
@@ -300,6 +340,8 @@ export class AgentBridgeClient {
     ws.onclose = (event) => {
       if (this.ws !== ws) return; // superseded by a newer socket
       this.ws = null;
+      // The call that asked can't be answered any more
+      if (this._confirmation) this.answerConfirmation(this._confirmation.id, false);
       if (!this.settings.enabled) {
         this._setState({ status: "off", sessionId: null });
         return;
@@ -359,6 +401,7 @@ export class AgentBridgeClient {
     this.waitingToRetry = false;
     const ws = this.ws;
     this.ws = null;
+    if (this._confirmation) this.answerConfirmation(this._confirmation.id, false);
     if (ws) {
       try {
         ws.close(CLOSE_CODES.PAGE_DISCONNECT, "Disconnected by the user");

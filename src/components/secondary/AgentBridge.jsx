@@ -161,9 +161,6 @@ export function AgentBridgeHost() {
     agentBridge.getProject = currentProject;
     agentBridge.appVersion = appVersion;
     agentBridge.start();
-    // Handy for debugging from the console; holds no secrets beyond the token
-    // the user pasted into this same page.
-    window._agentBridge = agentBridge;
   }, []);
 
   useEffect(() => {
@@ -191,9 +188,82 @@ export function AgentBridgeHost() {
     return () => window.removeEventListener("keydown", onKey);
   }, [openDevSettings]);
 
-  return dialogOpen ? (
-    <AgentBridgeDialog onClose={() => setDialogOpen(false)} />
-  ) : null;
+  return (
+    <>
+      {dialogOpen && <AgentBridgeDialog onClose={() => setDialogOpen(false)} />}
+      <AgentConfirmDialog />
+    </>
+  );
+}
+
+/**
+ * Asks the user before the agent uploads a file from their computer or opens
+ * a pull request (agentBridge.askUser). Escape and the close button say no.
+ */
+function AgentConfirmDialog() {
+  const { confirmation } = useAgentBridgeState();
+  const id = confirmation?.id;
+
+  useEffect(() => {
+    if (id === undefined) return undefined;
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        e.stopPropagation();
+        agentBridge.answerConfirmation(id, false);
+      }
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [id]);
+
+  if (!confirmation) return null;
+  const answer = (allowed) => agentBridge.answerConfirmation(id, allowed);
+
+  return (
+    <div className="dev-settings-overlay agent-confirm-overlay">
+      <div
+        className="dev-settings-modal agent-confirm-modal"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="agent-confirm-title"
+        aria-describedby="agent-confirm-message"
+      >
+        <div className="dev-settings-header">
+          <h2 id="agent-confirm-title">
+            <AgentIcon size={18} /> {confirmation.title}
+          </h2>
+          <button
+            className="dev-settings-close-btn"
+            onClick={() => answer(false)}
+            aria-label="Don't allow"
+          >
+            ✕
+          </button>
+        </div>
+        <div className="dev-settings-content">
+          <p id="agent-confirm-message" className="agent-confirm-message">
+            {confirmation.message}
+          </p>
+        </div>
+        <div className="dev-settings-footer agent-confirm-footer">
+          <button
+            className="dev-settings-reset-btn"
+            onClick={() => answer(false)}
+            autoFocus
+          >
+            Don't allow
+          </button>
+          <button
+            className="dev-settings-close-submit-btn"
+            onClick={() => answer(true)}
+          >
+            {confirmation.allowLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 /** Standalone dialog for pairing, reachable without developer shortcuts. */
@@ -355,7 +425,9 @@ export function AgentBridgeSettings() {
       </div>
       <p className="dev-setting-description">
         Connect an MCP-compatible AI agent running on this computer to the
-        project open in this browser. The connection starts read-only.
+        project open in this browser. A connected agent can change the
+        project, and asks here before it uploads a file from this computer or
+        opens a pull request.
       </p>
       <p className="agent-settings-intro">
         Already set up on this computer? Skip to step 2.
@@ -436,7 +508,7 @@ const INSTALL_PROMPT =
 const TOKEN_PROMPT =
   "Please find my Abundance pairing token. Start the Abundance connection if needed, then tell me the pairing token and port to enter on abundance.maslowcnc.com.";
 const CONNECT_PROMPT =
-  "Connect to the Abundance project open in my browser. Tell me the project name and whether access is read-only.";
+  "Connect to the Abundance project open in my browser. Tell me the project name and what's in it.";
 
 /** Monospace block with a copy button. */
 function CopyBlock({ text }) {
