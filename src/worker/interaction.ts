@@ -356,7 +356,7 @@ async function fusion(
   if (filteredShapes.length === 0) {
     throw new Error("No shapes provided for fusion");
   }
-  const fusedAssembly = await fuseAssembly(filteredShapes[0], context);
+  const fusedAssembly = await fuseAssembly(filteredShapes[0], context, true);
   let fusedGeometry = fusedAssembly.geometry;
   const bomAssembly = filteredShapes[0].bom
     ? filteredShapes[0].bom.slice()
@@ -368,11 +368,12 @@ async function fusion(
     // sees steady progress and only fires on a single fuse that hangs.
     reportCadProgress(`fusing part ${i + 1}/${filteredShapes.length}`);
     geometriesToFuse.push(
-      (await fuseAssembly(filteredShapes[i], context)).geometry,
+      (await fuseAssembly(filteredShapes[i], context, true)).geometry,
     );
     bomAssembly.push(...(filteredShapes[i].bom || []));
   }
-  // The inputs are then fused together in one boolean.
+  // The inputs are then fused together in one boolean, unless the result
+  // falls apart into pieces (see fuseMany). Their order matters then.
   reportCadProgress(`fusing ${filteredShapes.length} parts`);
   fusedGeometry = await util.geometryProvider!.fuseMany(
     geometriesToFuse,
@@ -578,11 +579,13 @@ async function assembly(
 /**
  * Recursively digs through an assembly and fuses all leaf geometries into a single geometry.
  * @param {Object} assembly - The assembly or leaf geometry to process
+ * @param {boolean} keepPieceOrder - For Fusion: see GeometryProvider.assemblyFuse
  * @returns {Object} A single fused geometry combining all leaves in the assembly
  */
 async function fuseAssembly(
   assembly: AbundanceObject,
   context: RequestContext,
+  keepPieceOrder = false,
 ): Promise<AbundanceLeaf> {
   await util.init();
   const flattened = util.flattenAssembly(assembly);
@@ -592,7 +595,11 @@ async function fuseAssembly(
   // TODO: should be union of tags and bom?
   return {
     ...assembly,
-    geometry: await util.geometryProvider!.assemblyFuse(assembly, context),
+    geometry: await util.geometryProvider!.assemblyFuse(
+      assembly,
+      context,
+      keepPieceOrder,
+    ),
     geometryType: flattened[0].geometryType,
   };
 }
