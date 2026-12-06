@@ -84,6 +84,17 @@ def links(owner, repo):
     }
 
 
+def moved_link(url, owner, old_repo, new_repo):
+    """Point a raw.githubusercontent.com link at the renamed repository.
+
+    Keeps the branch, path and query; leaves any other URL as it is.
+    """
+    old = f"https://raw.githubusercontent.com/{owner}/{old_repo}/"
+    if isinstance(url, str) and url.startswith(old):
+        return f"https://raw.githubusercontent.com/{owner}/{new_repo}/" + url[len(old):]
+    return url
+
+
 def search_field(repo, owner, item):
     topics = item.get("topics") or []
     words = [repo, owner, item.get("description") or "", " ".join(map(str, topics))]
@@ -136,6 +147,10 @@ def lambda_handler(event, context):
     item.update(links(owner, new_repo))
     if "readme" in item:  # older records store the README link under this name
         item["readme"] = item["readMe"]
+    # The thumbnail link names the repository too (both the one saves write
+    # and a hand-picked one), so it would point at the old name.
+    if "pngURL" in item:
+        item["pngURL"] = moved_link(item["pngURL"], owner, old_repo, new_repo)
     item["searchField"] = search_field(new_repo, owner, item)
 
     put = {"Item": item}
