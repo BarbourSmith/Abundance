@@ -1240,17 +1240,19 @@ export function ProjectProvider({ children, cad, loadProject }) {
 
       const updateKeysResponse = await fetch(updateKeysUrl, {
         method: "POST",
-        body: JSON.stringify({
-          oldOwner: oldOwner,
-          oldRepoName: oldRepoName,
-          newOwner: currentAWSnode.owner,
-          newRepoName: newName,
-          searchField: updatedSearchField,
-          html_url: `https://github.com/${currentAWSnode.owner}/${newName}`,
-          readMe: `https://raw.githubusercontent.com/${currentAWSnode.owner}/${newName}/master/README.md?sanitize=true`,
-          contentURL: `https://raw.githubusercontent.com/${currentAWSnode.owner}/${newName}/master/project.abundance?sanitize=true`,
-          svgURL: `https://raw.githubusercontent.com/${currentAWSnode.owner}/${newName}/master/project.svg?sanitize=true`,
-        }),
+        body: JSON.stringify(
+          await withGitHubToken({
+            oldOwner: oldOwner,
+            oldRepoName: oldRepoName,
+            newOwner: currentAWSnode.owner,
+            newRepoName: newName,
+            searchField: updatedSearchField,
+            html_url: `https://github.com/${currentAWSnode.owner}/${newName}`,
+            readMe: `https://raw.githubusercontent.com/${currentAWSnode.owner}/${newName}/master/README.md?sanitize=true`,
+            contentURL: `https://raw.githubusercontent.com/${currentAWSnode.owner}/${newName}/master/project.abundance?sanitize=true`,
+            svgURL: `https://raw.githubusercontent.com/${currentAWSnode.owner}/${newName}/master/project.svg?sanitize=true`,
+          }),
+        ),
         headers: {
           "Content-type": "application/json; charset=UTF-8",
         },
