@@ -253,6 +253,8 @@ function visExport(
  * @param {number} svgResolution - The resolution for SVG export
  * @param {string} units - The units for scaling ("Inches", "MM", or other)
  * @param {number} [stlTolerance] - Max chordal deviation, in project units, when meshing for STL export
+ * @param {boolean} [stlBinary] - Write the STL in its binary form instead of as text. The triangles are the same and the file is about a sixth of the size. Kiri:Moto must be given this form (see the Gcode atom).
+ * @param {number} [stlAngularTolerance] - Largest angle, in radians, the mesh may turn through between facets of a curved face when meshing for STL export. On tight curves this, not stlTolerance, decides how many facets there are. replicad's default (0.1) if not given.
  * @returns {Promise<Blob>} A promise that resolves to a Blob containing the exported file data
  */
 async function downExport(
@@ -262,6 +264,8 @@ async function downExport(
   units: string,
   context: RequestContext,
   stlTolerance?: number,
+  stlBinary?: boolean,
+  stlAngularTolerance?: number,
 ): Promise<Blob> {
   await started;
   // TXT export
@@ -330,6 +334,11 @@ async function downExport(
       stlTolerance && stlTolerance > 0 ? stlTolerance * mmScale : undefined;
     return (mmScale === 1 ? stlShape : stlShape.scale(mmScale)).blobSTL({
       tolerance,
+      angularTolerance:
+        stlAngularTolerance && stlAngularTolerance > 0
+          ? stlAngularTolerance
+          : undefined,
+      binary: stlBinary === true,
     });
   } else {
     if ("blobSTEP" in geom == false) {

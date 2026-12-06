@@ -16,6 +16,27 @@ import {
 } from "../js/maslowSender.js";
 
 /**
+ * How far, in mm, the mesh Kiri:Moto is given may stray from the part's true
+ * surface. Parts are scaled to mm before they are meshed, so this is mm in
+ * every project. It is an Export atom's default STL tolerance. Left unset,
+ * replicad meshes to 0.001 mm, far finer than a router cuts: one part came to
+ * 457,450 triangles where this gives 33,044, and Kiri:Moto took about 1 GB
+ * and 26 to 30 s on every load to slice it.
+ */
+const GCODE_MESH_TOLERANCE_MM = 0.05;
+
+/**
+ * The angle limit, in radians, of the mesh Kiri:Moto is given (see the CAD
+ * worker's downExport). It decides how many facets a circle under about
+ * 40 mm across gets: 64 here. Kiri:Moto writes a move for every facet it is
+ * given, unless facets lie within about 0.0025 mm of a straight line, which
+ * it merges. With replicad's default of 0.1 a circle is 126 facets and so
+ * 126 moves, more than the 79 to 122 Kiri:Moto kept from a 0.001 mm mesh for
+ * holes under 13 mm.
+ */
+const GCODE_MESH_ANGLE_RAD = 0.2;
+
+/**
  * This class creates the circle atom.
  */
 export default class Gcode extends Atom {
@@ -281,9 +302,19 @@ export default class Gcode extends Atom {
     GlobalVariables.cad
       .visExport(scaledMesh, "STL", this.getContext())
       .then((visExported) => {
-        // scaledMesh is already in MM, so export without further unit conversion
+        // scaledMesh is already in MM, so export without further unit conversion.
+        // Binary, as in _generatePartsGcode.
         GlobalVariables.cad
-          .downExport(visExported, "STL", null, "MM", this.getContext())
+          .downExport(
+            visExported,
+            "STL",
+            null,
+            "MM",
+            this.getContext(),
+            GCODE_MESH_TOLERANCE_MM,
+            true,
+            GCODE_MESH_ANGLE_RAD,
+          )
           .then((result) => {
             //Delete anything previously stored
             if (this.stlURL) {
@@ -585,13 +616,20 @@ export default class Gcode extends Atom {
           "STL",
           this.getContext(),
         );
-        // scaledMesh is already in MM, so export without further unit conversion
+        // scaledMesh is already in MM, so export without further unit conversion.
+        // The STL is binary because Kiri:Moto reads that form straight into
+        // an array. It builds a text STL into a string one character at a
+        // time on the main thread, which for a large part (a 145 MB file)
+        // took 3 GB and ran the tab out of memory.
         const stlBlob = await GlobalVariables.cad.downExport(
           visExported,
           "STL",
           null,
           "MM",
           this.getContext(),
+          GCODE_MESH_TOLERANCE_MM,
+          true,
+          GCODE_MESH_ANGLE_RAD,
         );
 
         const stlURL = URL.createObjectURL(stlBlob);
