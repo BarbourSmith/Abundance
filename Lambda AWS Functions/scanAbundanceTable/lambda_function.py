@@ -7,6 +7,8 @@ import decimal
 import datetime
 from datetime import datetime
 
+from github_auth import may_see_private, require_login, token_from_headers
+
 
 """
 Scans the Abundance projects table with flexible query modes to retrieve projects.
@@ -20,7 +22,9 @@ Uses the usageRanking index for efficient queries:
   - Partition key: ranking (1-5 tier system based on molecule usage)
   - Sort key: dateCreated (newest first)
 
-Filters out private repos and the tutorial-default project (except in "user" mode),
+Filters out private repos and the tutorial-default project (except in "user" mode,
+which keeps private repos only for the user themself: the caller's GitHub token
+comes in an Authorization header, see github_auth.py),
 and forks from the ranked listings ("all" without a search query, and the default
 mode). Search results keep forks.
 
@@ -111,6 +115,14 @@ def lambda_handler(event: any, context: any):
                 response = table.query(
                     KeyConditionExpression=key_condition_expression)
                 item_array.extend(response.get('Items', []))
+
+            if any(item.get('privateRepo') for item in item_array):
+                token = token_from_headers(event)
+                if not may_see_private(
+                    f"list private projects of {user}",
+                    lambda: require_login(user, token),
+                ):
+                    item_array = [i for i in item_array if not i.get('privateRepo')]
 
         elif mode == "all":
             # Mode: all - return ranked projects

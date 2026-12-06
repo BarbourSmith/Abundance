@@ -5,6 +5,8 @@ from boto3.dynamodb.conditions import Attr
 from boto3.dynamodb.conditions import Key
 import decimal
 
+from github_auth import may_see_private, require_login, token_from_headers
+
 
 def lambda_handler(event: any, context: any):
     """
@@ -24,6 +26,9 @@ def lambda_handler(event: any, context: any):
     2. Extract owner and repoName from each liked project object
     3. Batch fetch all project items from abundance-projects table using the keys
     4. Return fresh project data with current values (names, descriptions, stats, etc)
+
+    Private projects are left out unless the caller is the user (GitHub token
+    in an Authorization header; AUTH_MODE as in github_auth.py).
 
     Output (Response):
     - Status 200 (Success): JSON object { "repos": [array of fresh project items] }
@@ -80,7 +85,9 @@ def lambda_handler(event: any, context: any):
     projects_table = dynamodb.Table(projects_table_name)
 
     # Get user from query parameters
-    user = event["queryStringParameters"]['user']
+    user = (event.get("queryStringParameters") or {}).get('user')
+    if not isinstance(user, str) or not user.strip():
+        return build_response(400, "A user is required")
 
     item_array = []
 
@@ -116,6 +123,16 @@ def lambda_handler(event: any, context: any):
                 projects_table_name, [])
 
             print(len(item_array))
+
+        # Anyone can ask for a user's likes, so private projects are only
+        # included for the user themself.
+        if any(item.get('privateRepo') for item in item_array):
+            token = token_from_headers(event)
+            if not may_see_private(
+                f"liked private projects of {user}",
+                lambda: require_login(user, token),
+            ):
+                item_array = [i for i in item_array if not i.get('privateRepo')]
 
         return build_response(200, {'repos': item_array})
     except Exception as e:

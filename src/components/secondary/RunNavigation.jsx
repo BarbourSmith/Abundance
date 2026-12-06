@@ -7,7 +7,7 @@ import { useProgressBar } from "./ProgressBarManager.jsx";
 import { useProject } from "../../contexts/ProjectContext.jsx";
 import { AgentButton } from "./AgentBridge.jsx";
 import { useAppState } from "../../contexts/AppStateContext.jsx";
-import { withGitHubToken } from "../../js/indexApi.js";
+import { githubAuthHeaders, withGitHubToken } from "../../js/indexApi.js";
 
 const SPARK_COUNT = 8;
 
@@ -168,7 +168,9 @@ function RunNavigation({
       GlobalVariables.currentUser +
       "&liked=true";
 
-    const awsUser = await fetch(queryUserApiUrl);
+    const awsUser = await fetch(queryUserApiUrl, {
+      headers: await githubAuthHeaders(),
+    });
     if (!awsUser.ok) {
       throw new Error("Liked projects request failed: " + awsUser.status);
     }

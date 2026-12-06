@@ -4,6 +4,8 @@ import json
 from boto3.dynamodb.conditions import Key
 import decimal
 
+from github_auth import may_see_private, require_visible, token_from_headers
+
 
 def lambda_handler(event, context):
     # Helper class to convert a DynamoDB item to JSON.
@@ -31,7 +33,7 @@ def lambda_handler(event, context):
     table = dynamodb.Table(table_name)
 
     # Get owner and reponame from query string parameters
-    params = event.get('queryStringParameters', {})
+    params = event.get('queryStringParameters') or {}
     owner = params.get('owner')
     repoName = params.get('repoName')
 
@@ -53,9 +55,20 @@ def lambda_handler(event, context):
                 404, {"error": "No matching item found"})
             print("RESPONSE:", response_to_return)
             return response_to_return
-        # Return only the first matching item
-        response_to_return = build_response(200, {"item": items[0]})
-        print("RESPONSE:", response_to_return)
+        item = items[0]
+        # A private project's details only go to callers who can see the
+        # repository on GitHub. Others get just enough for the site to ask
+        # them to sign in with access to private repositories.
+        if item.get('privateRepo'):
+            token = token_from_headers(event)
+            if not may_see_private(
+                f"read private project {owner}/{repoName}",
+                lambda: require_visible(owner, repoName, token),
+            ):
+                item = {"owner": item["owner"], "repoName": item["repoName"],
+                        "privateRepo": True, "restricted": True}
+        response_to_return = build_response(200, {"item": item})
+        print("RESPONSE:", response_to_return["statusCode"], owner, repoName)
         return response_to_return
     except Exception as e:
         print('Error:', e)
