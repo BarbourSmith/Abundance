@@ -7,6 +7,7 @@ GitHub and DynamoDB are faked; nothing leaves the machine.
 """
 
 import filecmp
+import json
 import importlib.util
 import os
 import sys
@@ -19,19 +20,39 @@ ROOT = os.path.dirname(HERE)
 TOKEN = "gho_dummy_token_for_tests"
 
 
+class ClientError(Exception):
+    def __init__(self, code):
+        super().__init__(code)
+        self.response = {"Error": {"Code": code}}
+
+
+def item_key(item):
+    return (item.get("owner"), item.get("repoName"))
+
+
 class FakeTable:
     def __init__(self):
         self.calls = []
+        self.items = {}
 
     def update_item(self, **kwargs):
         self.calls.append(("update_item", kwargs))
 
     def put_item(self, **kwargs):
         self.calls.append(("put_item", kwargs))
+        item = kwargs["Item"]
+        if kwargs.get("ConditionExpression") and item_key(item) in self.items:
+            raise ClientError("ConditionalCheckFailedException")
+        self.items[item_key(item)] = dict(item)
         return {}
 
     def get_item(self, **kwargs):
-        return {}
+        item = self.items.get(item_key(kwargs["Key"]))
+        return {"Item": dict(item)} if item else {}
+
+    def delete_item(self, **kwargs):
+        self.calls.append(("delete_item", kwargs))
+        self.items.pop(item_key(kwargs["Key"]), None)
 
 
 TABLE = FakeTable()
@@ -40,7 +61,7 @@ sys.modules["boto3"] = types.SimpleNamespace(
 )
 botocore = types.ModuleType("botocore")
 botocore.exceptions = types.ModuleType("botocore.exceptions")
-botocore.exceptions.ClientError = type("ClientError", (Exception,), {})
+botocore.exceptions.ClientError = ClientError
 sys.modules["botocore"] = botocore
 sys.modules["botocore.exceptions"] = botocore.exceptions
 
@@ -61,14 +82,19 @@ def load(function_dir):
         sys.path.pop(0)
 
 
-def fake_github(login="alice", repos=None):
-    """GitHub where TOKEN belongs to `login` and `repos` maps "o/r" to push access."""
-    repos = repos or {}
+def fake_github(login="alice", repos=None, renamed=None):
+    """GitHub where TOKEN belongs to `login` and `repos` maps "o/r" to push access.
+
+    `renamed` maps an old "o/r" to the new one GitHub redirects it to.
+    """
+    repos = dict(repos or {})
+    renamed = renamed or {}
 
     def get(path, token):
         if path == "/user":
             return (200, {"login": login}) if token == TOKEN else (401, None)
         name = path[len("/repos/"):]
+        name = renamed.get(name, name)
         if name in repos:
             return 200, {"full_name": name, "permissions": {"push": repos[name]}}
         return 404, None
@@ -81,6 +107,7 @@ class Base(unittest.TestCase):
 
     def setUp(self):
         TABLE.calls.clear()
+        TABLE.items.clear()
         self.module, self.auth = load(self.function_dir)
         self.auth._cache.clear()
 
@@ -93,7 +120,12 @@ class Base(unittest.TestCase):
 class CopiesMatch(unittest.TestCase):
     def test_each_lambda_has_the_shared_helper(self):
         shared = os.path.join(ROOT, "shared", "github_auth.py")
-        for d in ("update-abundance-item", "post-new-project-abundance", "updateUser"):
+        for d in (
+            "update-abundance-item",
+            "post-new-project-abundance",
+            "updateUser",
+            "update-project-keys",
+        ):
             copy = os.path.join(ROOT, d, "github_auth.py")
             self.assertTrue(
                 filecmp.cmp(shared, copy, shallow=False),
@@ -230,6 +262,106 @@ class UpdateUser(Base):
     def test_off_mode_skips_checks(self):
         r = self.run_with(self.event(user="bob", token=None), "off", fake_github())
         self.assertEqual(r["statusCode"], 200)
+
+
+class UpdateProjectKeys(Base):
+    function_dir = "update-project-keys"
+    RENAMED = {"alice/old": "alice/new"}
+
+    def setUp(self):
+        super().setUp()
+        TABLE.items[("alice", "old")] = {
+            "owner": "alice", "repoName": "old", "description": "A Box",
+            "topics": ["cad"], "readme": "x", "contentURL": "x", "ranking": 3,
+        }
+
+    def event(self, token=TOKEN, old="old", new="new", new_owner="alice", **extra):
+        body = {"oldOwner": "alice", "oldRepoName": old, "newOwner": new_owner, "newRepoName": new}
+        body.update(extra)
+        if token:
+            body["githubToken"] = token
+        return {"body": json.dumps(body)}
+
+    def github(self, push=True, **kw):
+        return fake_github(repos={"alice/new": push}, renamed=self.RENAMED, **kw)
+
+    def test_owner_can_rename(self):
+        r = self.run_with(self.event(), "enforce", self.github())
+        self.assertEqual(r["statusCode"], 200)
+        self.assertNotIn(("alice", "old"), TABLE.items)
+        item = TABLE.items[("alice", "new")]
+        self.assertEqual(item["ranking"], 3)
+        self.assertEqual(item["html_url"], "https://github.com/alice/new")
+        self.assertIn("/alice/new/master/project.abundance", item["contentURL"])
+        self.assertEqual(item["readme"], item["readMe"])
+        self.assertEqual(item["searchField"], "new alice a box cad")
+        self.assertIn("Access-Control-Allow-Origin", r["headers"])
+
+    def test_links_from_request_are_ignored(self):
+        evil = "https://evil.example/project.abundance"
+        self.run_with(self.event(contentURL=evil, html_url=evil, searchField="spam"), "log", self.github())
+        item = TABLE.items[("alice", "new")]
+        self.assertNotIn(evil, json.dumps(item))
+        self.assertNotEqual(item["searchField"], "spam")
+
+    def test_same_name_never_deletes_the_record(self):
+        for mode in ("enforce", "log", "off"):
+            r = self.run_with(self.event(new="old"), mode, self.github())
+            self.assertEqual(r["statusCode"], 400)
+        self.assertIn(("alice", "old"), TABLE.items)
+
+    def test_owner_cannot_change(self):
+        for mode in ("log", "off"):
+            r = self.run_with(self.event(new_owner="mallory"), mode, self.github())
+            self.assertEqual(r["statusCode"], 400)
+        self.assertEqual(set(TABLE.items), {("alice", "old")})
+
+    def test_bad_names_refused(self):
+        r = self.run_with(self.event(new="../x"), "off", self.github())
+        self.assertEqual(r["statusCode"], 400)
+
+    def test_stranger_refused(self):
+        gh = fake_github(login="mallory", repos={"alice/new": False}, renamed=self.RENAMED)
+        r = self.run_with(self.event(), "enforce", gh)
+        self.assertEqual(r["statusCode"], 403)
+        self.assertEqual(TABLE.calls, [])
+
+    def test_missing_token_refused(self):
+        r = self.run_with(self.event(token=None), "enforce", self.github())
+        self.assertEqual(r["statusCode"], 403)
+
+    def test_must_really_be_a_rename(self):
+        # Push on alice/new, but GitHub doesn't redirect alice/old there.
+        gh = fake_github(repos={"alice/new": True, "alice/old": True})
+        r = self.run_with(self.event(), "enforce", gh)
+        self.assertEqual(r["statusCode"], 403)
+        self.assertIn(("alice", "old"), TABLE.items)
+
+    def test_unverified_caller_cannot_replace_a_record(self):
+        TABLE.items[("alice", "new")] = {"owner": "alice", "repoName": "new", "ranking": 9}
+        gh = fake_github(login="mallory", repos={"alice/new": False}, renamed=self.RENAMED)
+        with self.assertLogs(self.auth.logger, "WARNING"):
+            r = self.run_with(self.event(), "log", gh)
+        self.assertEqual(r["statusCode"], 409)
+        self.assertEqual(TABLE.items[("alice", "new")]["ranking"], 9)
+        self.assertIn(("alice", "old"), TABLE.items)
+
+    def test_verified_caller_replaces_stale_record(self):
+        TABLE.items[("alice", "new")] = {"owner": "alice", "repoName": "new", "ranking": 9}
+        r = self.run_with(self.event(), "enforce", self.github())
+        self.assertEqual(r["statusCode"], 200)
+        self.assertEqual(TABLE.items[("alice", "new")]["ranking"], 3)
+
+    def test_log_mode_allows_old_client_without_token(self):
+        r = self.run_with(self.event(token=None), "log", self.github())
+        self.assertEqual(r["statusCode"], 200)
+        self.assertIn(("alice", "new"), TABLE.items)
+
+    def test_token_never_stored_or_logged(self):
+        with mock.patch("builtins.print") as printed:
+            self.run_with(self.event(), "enforce", self.github())
+        self.assertNotIn(TOKEN, repr(printed.call_args_list))
+        self.assertNotIn(TOKEN, repr(TABLE.items))
 
 
 if __name__ == "__main__":
