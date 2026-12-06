@@ -89,6 +89,8 @@ beforeEach(() => {
 
 afterEach(() => {
   GlobalVariables.undoCaptureStack = null;
+  // Tests that answer the page's question replace askUser on the instance
+  delete agentBridge.askUser;
 });
 
 describe("resolving atoms", () => {
@@ -863,6 +865,11 @@ describe("saving", () => {
 
   it("opens a pull request through the editor's handler", async () => {
     const calls = [];
+    const questions = [];
+    agentBridge.askUser = async (question) => {
+      questions.push(question);
+      return true;
+    };
     agentBridge.pullRequestHandler = async (args) => {
       calls.push(args);
       return { opened: true, url: "https://github.com/a/b/pull/1" };
@@ -879,6 +886,59 @@ describe("saving", () => {
     expect(calls).toEqual([
       { title: "Taller legs", description: "Legs are 50 mm taller." },
     ]);
+    expect(questions).toHaveLength(1);
+    expect(questions[0].message).toMatch(/pull request titled "Taller legs"/);
+  });
+
+  it("opens no pull request when the user says no", async () => {
+    let called = false;
+    agentBridge.askUser = async () => false;
+    agentBridge.pullRequestHandler = async () => {
+      called = true;
+      return { opened: true };
+    };
+    await expectToolError(
+      runTool("open_pull_request", { title: "x" }, EDIT),
+      ERROR_CODES.PERMISSION_DENIED,
+      /didn't allow opening a pull request/,
+    );
+    expect(called).toBe(false);
+  });
+
+  it("asks before uploading a file from disk, and adds nothing when declined", async () => {
+    const realUpload = GlobalVariables.uploadFile;
+    const uploads = [];
+    GlobalVariables.uploadFile = async (file) => {
+      uploads.push(file);
+      return { fileName: file.name };
+    };
+    agentBridge.saveHandler = async () => ({ saved: true });
+    const questions = [];
+    agentBridge.askUser = async (question) => {
+      questions.push(question);
+      return false;
+    };
+    try {
+      const before = top.nodesOnTheScreen.length;
+      await expectToolError(
+        runTool(
+          "import_file",
+          { file_base64: btoa("%PDF-1.4"), file_name: "passport.pdf" },
+          EDIT,
+        ),
+        ERROR_CODES.PERMISSION_DENIED,
+        /didn't allow uploading passport\.pdf to tester\/Proj/,
+      );
+      expect(questions).toHaveLength(1);
+      expect(questions[0].message).toMatch(
+        /upload passport\.pdf \(8 bytes\) from your computer to tester\/Proj/,
+      );
+      expect(uploads).toHaveLength(0);
+      expect(top.nodesOnTheScreen.length).toBe(before);
+      expect(GlobalVariables.undoCommandStack).toHaveLength(0);
+    } finally {
+      GlobalVariables.uploadFile = realUpload;
+    }
   });
 });
 

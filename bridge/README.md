@@ -89,6 +89,7 @@ npm run agent:library
 - **Pairing token.** A tab must present the token stored in `~/.abundance-bridge/token`. Regenerate it with `node bridge/index.js --new-token`.
 - **One undo step per agent change.** Every edit, and every batch from `apply_edits`, is a single entry labeled `AI:` in the user's undo history. A failed batch is rolled back. The agent's `undo` refuses to undo the user's own changes.
 - **Saves go to the user's own repository.** Autosave keeps running while the agent edits, and `save_project` commits without asking, since every change is in the repository's history. `open_pull_request` only proposes changes to the original project; merging stays with its owner.
+- **Uploads and pull requests ask first.** Before `import_file` uploads a file from this computer, and before `open_pull_request`, the page asks the user. Declining, closing the question, disconnecting, or waiting four minutes fails the call.
 - **No arbitrary code in the page.** There is no tool that runs JavaScript in the tab. Code atoms run in the CAD worker as they do for users.
 - **The GitHub token never leaves the page.**
 - **Imported GitHub molecules are read-only** to the agent, since they belong to another repository.

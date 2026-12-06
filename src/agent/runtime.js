@@ -3325,6 +3325,20 @@ const handlers = {
         "This tab can't open a pull request: that's only available in the editor for a project the user can write to.",
       );
     }
+    const parent = GlobalVariables.currentRepo?.parent?.full_name;
+    const allowed = await agentBridge.askUser({
+      title: "Open a pull request?",
+      message: `The AI agent wants to save this project and open a pull request${
+        parent ? ` to ${parent}` : ""
+      }${title ? ` titled "${title}"` : ""}. Its owner will see your changes.`,
+      allowLabel: "Open pull request",
+    });
+    if (!allowed) {
+      throw new ToolError(
+        ERROR_CODES.PERMISSION_DENIED,
+        "The user didn't allow opening a pull request. Don't try again unless they ask.",
+      );
+    }
     return agentBridge.pullRequestHandler({ title, description });
   },
 };
@@ -3719,6 +3733,12 @@ export function parsePageList(text) {
  * GitHub repository, as the editor's Load File button does, and load it in a
  * new Import atom. The file then opens with the project wherever it goes.
  */
+function formatBytes(n) {
+  if (n < 1024) return `${n} bytes`;
+  if (n < 1024 * 1024) return `${(n / 1024).toFixed(0)} KB`;
+  return `${(n / 1024 / 1024).toFixed(1)} MB`;
+}
+
 async function importLocalFile({ file_base64, file_name, molecule, x, y }) {
   const name = String(file_name || "")
     .split(/[\\/]/)
@@ -3739,6 +3759,22 @@ async function importLocalFile({ file_base64, file_name, molecule, x, y }) {
   const mol = resolveMolecule(molecule);
   assertEditableContainer(mol);
   const bytes = Uint8Array.from(atob(file_base64), (c) => c.charCodeAt(0));
+  const repo = `${node.owner}/${node.repoName}`;
+  const visibility =
+    GlobalVariables.currentRepo?.private === false
+      ? "The repository is public, so anyone can see the file."
+      : "Anyone who can see the project can see the file.";
+  const allowed = await agentBridge.askUser({
+    title: "Upload a file from this computer?",
+    message: `The AI agent wants to upload ${name} (${formatBytes(bytes.length)}) from your computer to ${repo}. ${visibility}`,
+    allowLabel: "Upload",
+  });
+  if (!allowed) {
+    throw new ToolError(
+      ERROR_CODES.PERMISSION_DENIED,
+      `The user didn't allow uploading ${name} to ${repo}. Don't try again unless they ask.`,
+    );
+  }
   const file = new File([bytes], name, {
     type: REFERENCE_TYPES[type]?.mimeType || "application/octet-stream",
   });
