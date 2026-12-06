@@ -437,11 +437,11 @@ async function importingSTEP(
  *
  * replicad's importSTL expects OpenCascade's StlAPI_Reader to return the
  * triangles sewn into one shell. The OpenCascade build replicad-opencascadejs
- * 1.0 ships returns them as a compound of loose faces instead, so importSTL
- * throws Standard_TypeMismatch on every file. This does the same steps with
- * the sewing replicad's makeSolid does: read the triangles, sew them into a
- * solid (or a shell when the mesh isn't closed), then merge coplanar
- * triangles into single faces.
+ * ships since 1.0 (1.2.1 included) returns them as a compound of loose faces
+ * instead, so importSTL throws Standard_TypeMismatch on every file. This does
+ * the same steps with the sewing replicad's makeSolid does: read the
+ * triangles, sew them into a solid (or a shell when the mesh isn't closed),
+ * then merge coplanar triangles into single faces.
  */
 async function readSTLAsSolid(file: Blob): Promise<AnyShape> {
   const oc = replicad.getOC();
