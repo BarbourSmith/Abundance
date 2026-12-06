@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import GlobalVariables from "../../js/globalvariables.js";
 import { useAuth } from "../../contexts/AuthContext.jsx";
+import { safeGitHubUrl } from "../../js/safeUrl.js";
 
 /**
  * PRNotificationIcon displays pull requests across user's projects
@@ -460,9 +461,9 @@ function PRNotificationIcon({ allProjects = [] }) {
                         {pr.branch}
                       </span>
                     </span>
-                    {pr.url && (
+                    {safeGitHubUrl(pr.url) && (
                       <a
-                        href={pr.url}
+                        href={safeGitHubUrl(pr.url)}
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={(e) => e.stopPropagation()}
