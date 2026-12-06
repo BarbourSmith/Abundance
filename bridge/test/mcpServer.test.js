@@ -71,6 +71,13 @@ describe("MCP server", () => {
     expect(
       tools.find((t) => t.name === "delete_atoms").annotations.destructiveHint,
     ).toBe(true);
+    // Tools that write files to disk must not be auto-approved as read-only
+    for (const name of ["get_reference", "export_geometry", "get_gcode"]) {
+      expect(tools.find((t) => t.name === name).annotations).toEqual({
+        readOnlyHint: false,
+        destructiveHint: false,
+      });
+    }
   });
 
   it("take_over_bridge moves the port from another chat's bridge", async () => {
@@ -237,6 +244,86 @@ describe("MCP server", () => {
     expect(result).toMatchObject({ path: target, lines: 2, bytes: 8 });
     expect(fs.readFileSync(target, "utf8")).toBe("G21\nG90\n");
     expect(page.calls[0].arguments).toEqual({ atom: "Gcode" });
+
+    // A bare file name lands in the output folder and replaces an old export
+    const again = text(
+      await client.callTool({
+        name: "get_gcode",
+        arguments: { atom: "Gcode", output_path: "nested/custom.gcode" },
+      }),
+    );
+    expect(again.path).toBe(target);
+    expect(fs.readdirSync(path.dirname(target))).toEqual(["custom.gcode"]);
+  });
+
+  it("refuses output paths outside the output folder before asking the page", async () => {
+    const page = await connectPage(async () => ({
+      filename: "part.gcode",
+      text: "G21\n",
+    }));
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), "abundance-outside-"));
+    try {
+      const rc = path.join(outside, "existing.txt");
+      fs.writeFileSync(rc, "original\n");
+      for (const output_path of [
+        rc,
+        "../escape.gcode",
+        path.join(outDir, "..", "escape.gcode"),
+        "~/existing.txt",
+        outDir,
+      ]) {
+        const result = await client.callTool({
+          name: "get_gcode",
+          arguments: { atom: "Gcode", output_path },
+        });
+        expect(result.isError).toBe(true);
+        expect(text(result).message).toMatch(/inside the output folder/);
+      }
+      expect(page.calls).toHaveLength(0);
+      expect(fs.readFileSync(rc, "utf8")).toBe("original\n");
+    } finally {
+      fs.rmSync(outside, { recursive: true, force: true });
+    }
+  });
+
+  it("follows no links out of the output folder", async () => {
+    await connectPage(async () => ({
+      filename: "part.gcode",
+      text: "G21\n",
+    }));
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), "abundance-outside-"));
+    try {
+      const rc = path.join(outside, "existing.txt");
+      fs.writeFileSync(rc, "original\n");
+      fs.symlinkSync(rc, path.join(outDir, "linked.gcode"));
+      fs.symlinkSync(outside, path.join(outDir, "linked-dir"));
+      const call = (output_path) =>
+        client.callTool({
+          name: "get_gcode",
+          arguments: { atom: "Gcode", output_path },
+        });
+      const viaFile = await call("linked.gcode");
+      expect(viaFile.isError).toBe(true);
+      expect(text(viaFile).message).toMatch(/isn't a regular file/);
+      const viaDir = await call("linked-dir/existing.txt");
+      expect(viaDir.isError).toBe(true);
+      expect(text(viaDir).message).toMatch(/once links are followed/);
+      expect(fs.readFileSync(rc, "utf8")).toBe("original\n");
+      expect(fs.readdirSync(outside)).toEqual(["existing.txt"]);
+    } finally {
+      fs.rmSync(outside, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps page file names inside the output folder", async () => {
+    await connectPage(async () => ({ filename: "..", text: "x" }));
+    const result = text(
+      await client.callTool({
+        name: "get_gcode",
+        arguments: { atom: "Gcode" },
+      }),
+    );
+    expect(result.path).toBe(path.join(outDir, "output"));
   });
 
   it("returns get_reference previews as image content and writes the file", async () => {
@@ -305,6 +392,16 @@ describe("MCP server", () => {
     const gltf = path.join(outDir, "scan.gltf");
     fs.writeFileSync(gltf, JSON.stringify({ buffers: [{ uri: "scan.bin" }] }));
     expect((await call(gltf)).message).toMatch(/Import the model as a \.glb/);
+    fs.mkdirSync(path.join(outDir, ".ssh"));
+    const hidden = path.join(outDir, ".ssh", "key.png");
+    fs.writeFileSync(hidden, "key");
+    expect((await call(hidden)).message).toMatch(/hidden/);
+    const dotfile = path.join(outDir, ".secret.pdf");
+    fs.writeFileSync(dotfile, "key");
+    expect((await call(dotfile)).message).toMatch(/hidden/);
+    const link = path.join(outDir, "innocent.png");
+    fs.symlinkSync(hidden, link);
+    expect((await call(link)).message).toMatch(/hidden/);
     expect(page.calls).toHaveLength(0);
   });
 

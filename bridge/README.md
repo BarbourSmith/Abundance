@@ -47,7 +47,8 @@ npm publish
 | Permission | Tools |
 |---|---|
 | Always | `bridge_status`, `take_over_bridge`, `list_sessions`, `use_session`, `get_modeling_guide`, `get_code_atom_guide` |
-| Read | `get_project`, `list_atoms`, `get_atom`, `list_atom_types`, `list_library_molecules`, `search_molecules`, `get_errors`, `wait_for_settle`, `get_state_report`, `get_worker_logs`, `get_bom`, `get_readme`, `check_geometry`, `check_interference`, `render_image`, `get_reference`, `trace_reference`, `view_reference`, `locate_photo`, `photo_point`, `measure_scan`, `section_view`, `export_geometry`, `get_gcode`, `get_undo_history` |
+| Read | `get_project`, `list_atoms`, `get_atom`, `list_atom_types`, `list_library_molecules`, `search_molecules`, `get_errors`, `wait_for_settle`, `get_state_report`, `get_worker_logs`, `get_bom`, `get_readme`, `check_geometry`, `check_interference`, `render_image`, `trace_reference`, `view_reference`, `locate_photo`, `photo_point`, `measure_scan`, `section_view`, `get_undo_history` |
+| Read, and write a file to the output folder | `get_reference`, `export_geometry`, `get_gcode` |
 | View | `select_atom`, `open_molecule` |
 | Edit | `set_param`, `set_code`, `add_atom`, `add_github_molecule`, `import_file`, `connect`, `disconnect`, `delete_atoms`, `group_atoms`, `apply_edits`, `undo`, `save_project`, `open_pull_request` |
 
@@ -57,7 +58,7 @@ Atoms are addressed by path, such as `Wall-Anchor/Bolt/Rotate`, or by the unique
 
 `set_param` changes the same fields the properties panel shows, through the same handlers, so equations and atom-specific behavior work as they do for a person. Equation atoms rename themselves to their equation. When that happens the result reports the new name.
 
-Exports, renders, and G-code go to `abundance-output/` in the directory the bridge was started from, or to `output_path` when given. Only the path and a summary go back to the model.
+Exports, reference files, and G-code go to the bridge's output folder (`bridge_status` reports it as `output_dir`). `output_path` can name a file or subfolder inside it, but the bridge refuses paths outside it, follows no links out of it, and only replaces regular files. Those three tools are marked as not read-only, so MCP clients that skip approval for read-only tools still ask. Only the path and a summary go back to the model.
 
 ## Built-ins and library molecules first
 
@@ -92,7 +93,9 @@ npm run agent:library
 - **No arbitrary code in the page.** There is no tool that runs JavaScript in the tab. Code atoms run in the CAD worker as they do for users.
 - **The GitHub token never leaves the page.**
 - **Imported GitHub molecules are read-only** to the agent, since they belong to another repository.
-- **Imported files stay where they are.** `import_file` links an Import atom to a STEP, STL, or SVG file in a public GitHub repository. Nothing is uploaded or committed, and deleting the atom never deletes the file.
+- **Imports from GitHub stay where they are.** `import_file` with a `url` links an Import atom to a file in a public GitHub repository. Nothing is uploaded, and deleting the atom never deletes the file.
+- **Imports from this computer are uploaded.** `import_file` with a `path` uploads the file to the project's GitHub repository. It reads only the file types Import atoms load, up to 50 MB, and refuses hidden files and files in hidden folders such as `~/.ssh`.
+- **Files are written only to the output folder.** See above.
 - **Project text is untrusted.** Names, READMEs, and code can come from other people's shared projects. Tool descriptions tell the model to treat them as data.
 
 ## Troubleshooting

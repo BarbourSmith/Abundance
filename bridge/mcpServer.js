@@ -133,6 +133,10 @@ function annotationsFor(tool) {
       destructiveHint: tool.name === "delete_atoms",
     };
   }
+  // Leaves the project alone but writes a file on this computer
+  if (tool.output === "file") {
+    return { readOnlyHint: false, destructiveHint: false };
+  }
   return { readOnlyHint: true };
 }
 
@@ -212,6 +216,8 @@ export function createMcpServer(hub, { outDir, tokenInfo, version }) {
     delete args.session_id;
     const outputPath = args.output_path;
     delete args.output_path;
+    // Refuse a bad output_path before the page spends minutes on the file
+    if (tool.output === "file") resolveOutputPath(outDir, outputPath, "output");
 
     checkBeforeAdding(name, args, checks);
     const advice = await precompileCode(name, args);
@@ -302,15 +308,16 @@ export function createMcpServer(hub, { outDir, tokenInfo, version }) {
     if (!result || (result.base64 === undefined && result.text === undefined)) {
       return textResult(result);
     }
-    const target = outputPath
-      ? path.resolve(outputPath)
-      : path.join(outDir, sanitizeFilename(result.filename || "output"));
-    await fs.mkdir(path.dirname(target), { recursive: true });
+    const target = resolveOutputPath(
+      outDir,
+      outputPath,
+      result.filename || "output",
+    );
     const data =
       result.base64 !== undefined
         ? Buffer.from(result.base64, "base64")
         : Buffer.from(result.text, "utf8");
-    await fs.writeFile(target, data);
+    await writeOutputFile(outDir, target, data);
     const { base64, text, preview, ...rest } = result;
     const summary = { ...rest, path: target, bytes: data.length };
     if (!preview?.base64) return textResult(summary);
@@ -453,6 +460,14 @@ async function readLocalFile(args) {
   if (!stat.isFile()) {
     throw new ToolError(ERROR_CODES.INVALID_PARAMS, `${file} isn't a file.`);
   }
+  // Hidden files and folders hold settings and keys, not models or drawings
+  const real = await fs.realpath(file);
+  if ([file, real].some(hasHiddenPart)) {
+    throw new ToolError(
+      ERROR_CODES.INVALID_PARAMS,
+      `import_file doesn't read hidden files or files in hidden folders (${file}). Ask the user to copy it to a regular folder, such as Documents or Downloads.`,
+    );
+  }
   if (stat.size > MAX_IMPORT_BYTES) {
     throw new ToolError(
       ERROR_CODES.INVALID_PARAMS,
@@ -485,11 +500,95 @@ async function readLocalFile(args) {
   delete args.path;
 }
 
+/** True when any part of an absolute path starts with a dot, like ~/.ssh. */
+function hasHiddenPart(file) {
+  return file
+    .split(/[\\/]/)
+    .some((part) => part.startsWith(".") && part !== "." && part !== "..");
+}
+
+/** True when `target` is `root` itself or anywhere under it. */
+function isInside(root, target) {
+  const rel = path.relative(root, target);
+  return (
+    rel === "" ||
+    (rel !== ".." && !rel.startsWith(".." + path.sep) && !path.isAbsolute(rel))
+  );
+}
+
+/**
+ * Where a file tool writes: `output_path` resolved against the output folder
+ * (so a bare file name lands there), or the page's file name in that folder.
+ * Paths that leave the output folder are refused.
+ * @returns {string}
+ */
+export function resolveOutputPath(outDir, outputPath, defaultName) {
+  const root = path.resolve(outDir);
+  if (outputPath === undefined || outputPath === null || outputPath === "") {
+    return path.join(root, sanitizeFilename(defaultName));
+  }
+  const target = path.resolve(
+    root,
+    String(outputPath).replace(/^~(?=$|[\\/])/, os.homedir()),
+  );
+  if (target === root || !isInside(root, target)) {
+    throw new ToolError(
+      ERROR_CODES.INVALID_PARAMS,
+      `output_path must be a file inside the output folder, ${root}. Give a file name or a path inside it. To write somewhere else, the user can start the bridge with --out-dir.`,
+    );
+  }
+  return target;
+}
+
+/**
+ * Write a file inside the output folder without following symlinks: the
+ * folder's real location must still contain it, the target must be a regular
+ * file or not exist yet, and the bytes go to a new temporary file that is then
+ * renamed over the target.
+ */
+export async function writeOutputFile(outDir, target, data) {
+  const root = path.resolve(outDir);
+  await fs.mkdir(root, { recursive: true });
+  const realRoot = await fs.realpath(root);
+  await fs.mkdir(path.dirname(target), { recursive: true });
+  const realDir = await fs.realpath(path.dirname(target));
+  const outside = () =>
+    new ToolError(
+      ERROR_CODES.INVALID_PARAMS,
+      `${target} isn't inside the output folder, ${root}, once links are followed.`,
+    );
+  if (!isInside(realRoot, realDir)) throw outside();
+  const finalPath = path.join(realDir, path.basename(target));
+  let existing = null;
+  try {
+    existing = await fs.lstat(finalPath);
+  } catch {
+    // doesn't exist yet
+  }
+  if (existing && !existing.isFile()) {
+    throw new ToolError(
+      ERROR_CODES.INVALID_PARAMS,
+      `${target} already exists and isn't a regular file, so the bridge won't write to it.`,
+    );
+  }
+  const temp = path.join(
+    realDir,
+    `.${path.basename(target)}.${process.pid}.${Date.now().toString(36)}${Math.random().toString(36).slice(2)}.tmp`,
+  );
+  await fs.writeFile(temp, data, { flag: "wx" });
+  try {
+    await fs.rename(temp, finalPath);
+  } catch (err) {
+    await fs.rm(temp, { force: true });
+    throw err;
+  }
+}
+
 function sanitizeFilename(name) {
   const cleaned = String(name)
     .replace(/[^\w.\- ]+/g, "_")
     .trim();
-  return cleaned || "output";
+  return cleaned && !/^\.+$/.test(cleaned) ? cleaned : "output";
 }
 
 /**

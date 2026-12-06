@@ -323,7 +323,7 @@ export const TOOLS = [
         output_path: {
           type: "string",
           description:
-            "Where to write the file. Defaults to the bridge output directory.",
+            "A file name, or a path inside the bridge's output folder (bridge_status shows it as output_dir), to write the file to. Defaults to the file's own name in that folder. Paths outside the output folder are refused.",
         },
       },
     },
@@ -636,7 +636,7 @@ export const TOOLS = [
         output_path: {
           type: "string",
           description:
-            "Where to write the file. Defaults to the bridge output directory.",
+            "A file name, or a path inside the bridge's output folder (bridge_status shows it as output_dir), to write the file to. Defaults to the file's own name in that folder. Paths outside the output folder are refused.",
         },
       },
       required: ["format"],
@@ -661,7 +661,7 @@ export const TOOLS = [
         output_path: {
           type: "string",
           description:
-            "Where to write the file. Defaults to the bridge output directory.",
+            "A file name, or a path inside the bridge's output folder (bridge_status shows it as output_dir), to write the file to. Defaults to the file's own name in that folder. Paths outside the output folder are refused.",
         },
       },
       required: ["atom"],
