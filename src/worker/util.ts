@@ -7,6 +7,7 @@ import {
   ReplicadObject,
   RequestContext,
 } from "./geometryProvider";
+import { installDrawingWorkarounds } from "./drawingWorkarounds";
 import { installOcctWorkarounds, releaseShape } from "./occtWorkarounds";
 import { reportWasmCrash } from "./progress";
 import {
@@ -32,6 +33,7 @@ const init = async (logMetrics: boolean = true): Promise<boolean> => {
   ocModule = OC;
   replicad.setOC(OC);
   installOcctWorkarounds();
+  installDrawingWorkarounds();
   geometryProvider = new GeometryProvider(logMetrics);
 
   return true;

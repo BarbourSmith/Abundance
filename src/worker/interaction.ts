@@ -303,6 +303,7 @@ async function intersect(
       leaf.geometry,
       shapeToIntersectWith.geometry,
       context,
+      util.is2D(leaf),
     );
     return {
       geometry: resultGeom,

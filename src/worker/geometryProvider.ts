@@ -1244,10 +1244,17 @@ class GeometryProvider {
     }
   }
 
+  /**
+   * @param sketches - whether the inputs are sketches. Sketch intersections
+   *     get ids of their own: before drawingWorkarounds.ts they could lose
+   *     holes, and those wrong results may still be cached under "intersect-"
+   *     ids.
+   */
   async intersect(
     inputId1: string,
     inputId2: string,
     context: RequestContext,
+    sketches: boolean = false,
   ): Promise<string> {
     if (
       inputId1 === this.EMPTY_SHAPE_SENTINEL ||
@@ -1256,7 +1263,11 @@ class GeometryProvider {
       return this.EMPTY_SHAPE_SENTINEL;
     }
 
-    const id = this._makeId("intersect", inputId1, inputId2);
+    const id = this._makeId(
+      sketches ? "intersect2D" : "intersect",
+      inputId1,
+      inputId2,
+    );
     if (this.booleanOpCache.isDisjoint(inputId1, inputId2, context.project)) {
       this.cacheHit("disjoint" + id);
       return this.EMPTY_SHAPE_SENTINEL;
