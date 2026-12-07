@@ -575,6 +575,8 @@ export default class Gcode extends Atom {
     }));
     this.gcodeGenerated = true;
     this.parseGcodeString(this.gcodeFiles).then(() => {
+      // Deferred meanwhile (see js/demand.js): it computes again when needed
+      if (!this.isEnabled()) return;
       const geometryValue = this.findIOValue("geometry");
       this.setReady(geometryValue);
     });
@@ -901,6 +903,10 @@ export default class Gcode extends Atom {
   onUpstreamChange() {
     // No-op if this atom isn't enabled
     if (!this.isEnabled()) {
+      return;
+    }
+    this._upstreamChecks = (this._upstreamChecks || 0) + 1;
+    if (this.pullDeferredSources()) {
       return;
     }
 

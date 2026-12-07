@@ -326,6 +326,30 @@ export default class Equation extends Atom {
       );
   }
 
+  /**
+   * Besides its own inputs, the equation reads inputs of the molecules around
+   * it by name. The Input atoms behind those switch on what's wired into
+   * them, and tell this equation when their values change.
+   */
+  demandedDependencies() {
+    const variables = this.extractVariablesFromEquation(this.currentEquation);
+    const used = new Set(
+      this.getInputsFromAncestors().filter((input) =>
+        variables.includes(input.name),
+      ),
+    );
+    const sources = super.demandedDependencies();
+    if (used.size === 0) return sources;
+    for (let molecule = this.parent; molecule; molecule = molecule.parent) {
+      for (const atom of molecule.nodesOnTheScreen ?? []) {
+        if (atom.atomType === "Input" && used.has(atom.parentAP)) {
+          sources.push(atom);
+        }
+      }
+    }
+    return sources;
+  }
+
   compute(_) {
     return new Promise((resolve, reject) => {
       // Use Atom's evaluateEquation method

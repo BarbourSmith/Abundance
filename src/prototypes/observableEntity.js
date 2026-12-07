@@ -1,4 +1,6 @@
 const Status = Object.freeze({
+  // Not computing, and ignoring changes upstream: not switched on yet, or
+  // deferred because nothing needs its result yet (see js/demand.js)
   DISABLED: "disabled",
   WAITING: "waiting",
   PROCESSING: "processing",
@@ -42,6 +44,11 @@ class ObservableEntity {
       }
       this.status = status;
       this.value = value;
+      if (status === Status.READY) {
+        // When this last got a result, to tell whether a deferred atom's
+        // result is older than what it was computed from (see js/demand.js)
+        this.readyEpoch = ObservableEntity.statusEpoch;
+      }
       if (propagate) {
         this.propagateChange();
       }

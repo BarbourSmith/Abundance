@@ -25,7 +25,13 @@ Available statuses:
 3. `WAITING` - light blue - not all inputs are ready yet, either in a PROCESSING or WAITING state.
 4. `ERROR` - red - our inputs are ready but something went wrong in this entity and it could not complete a computation.
 5. `UPSTREAM_ERROR` - yellow - this entity cannot be computed because one or more input is in `ERROR` or `UPSTREAM_ERROR` status.
-6. `DISABLED` - purple - an unresponsive state where updates are ignored. All atoms start in this state during construction, but should be changed to a different state before they become visible to the user.
+6. `DISABLED` - grey - an unresponsive state where updates are ignored. All atoms start in this state during construction. Atoms whose result nothing needs stay in it, deferred, until something does (see below).
+
+## Deferred atoms
+
+An atom is only computed when something needs its result: its molecule's Output (when that molecule's result is needed), an Export, Gcode or Readme atom the project offers (run mode's download list and the README), or the user opening the molecule it's in. The top level counts as open from the start. `enable()` switches on an atom and everything it uses, wired in or by name (`demandedDependencies()`): a molecule switches on its output atom, an Input the source wired into its molecule's input, and an input that names an Input or Constant switches that on.
+
+Everything else stays `DISABLED`, shown as "deferred" to agents. Changes upstream don't recompute it. When the user leaves a molecule, what nothing needs any more is deferred again, keeping its last result (`deferUnneeded()` in `src/js/demand.js`, which also says whether a deferred result is stale). An atom that is computing and gets a deferred source, wired in or used by name later, switches it on (`pullDeferredSources()`).
 
 ## Example
 

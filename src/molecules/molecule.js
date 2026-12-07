@@ -19,6 +19,7 @@ import {
 } from "../js/BOM";
 
 import { ObservableEntity, Status } from "../prototypes/observableEntity.js";
+import { deferUnneeded, offeredSinks } from "../js/demand.js";
 import { saveAs } from "file-saver";
 import { extractBomList, walkAssembly } from "../worker/util";
 import {
@@ -1000,6 +1001,14 @@ export default class Molecule extends Atom {
 
     const outputAtom = this.getOutputAtom();
 
+    // Only the atoms the output needs are computed (see js/demand.js): the
+    // output atom switches on what it uses, wired in or by name, and that in
+    // turn what it uses. The output atom's news comes back here.
+    if (outputAtom?.status === Status.DISABLED) {
+      outputAtom.enable();
+      return;
+    }
+
     // If there's an upstream error in this context (ie the inputs to this molecule have an error),
     // Set upstream error status to indicate that the issue is not within this molecule.
     // An input that the output turned out not to need makes no difference.
@@ -1011,7 +1020,6 @@ export default class Molecule extends Atom {
 
     if (hasErrorInputs && outputAtom?.status !== Status.READY) {
       this.setUpstreamError();
-      this.enableAllChildrenInOrder();
       return;
     }
 
@@ -1021,11 +1029,6 @@ export default class Molecule extends Atom {
         this.nonReplicadGeom = outputAtom.nonReplicadGeom;
         this.onOutputReady(outputState.value);
       } else {
-        // Enable child atoms in dependency order to ensure atoms can subscribe to variable equations.
-        // Do this on EVERY upstream change, not just when all inputs are ready.
-        // This is critical for deep nesting where variables depend on inputs that become ready at different times.
-        this.enableAllChildrenInOrder();
-
         if (
           outputAtom.status == Status.UPSTREAM_ERROR ||
           outputAtom.status == Status.ERROR
@@ -1178,6 +1181,10 @@ export default class Molecule extends Atom {
           this.onUpstreamChange(); // No value: it failed, or is still computing
         }
       }
+
+      // What the molecule left behind has inside that nothing else needs
+      // stops computing until it's opened again (see js/demand.js)
+      deferUnneeded();
 
       this.selected = true;
       this.sendToRender();
@@ -1524,11 +1531,32 @@ export default class Molecule extends Atom {
       return false;
     }
     this.setWaiting();
-    const outputAtom = this.getOutputAtom();
-    if (outputAtom) {
-      outputAtom.enable();
+    this.getOutputAtom()?.enable();
+    this.enableOfferedSinks();
+    // An output atom that was already computing sends no news: catch up now
+    if (this.status === Status.WAITING) {
+      this.onUpstreamChange();
     }
     return true;
+  }
+
+  /**
+   * What this molecule needs computed for its own result: its output atom.
+   * Its inputs aren't on the list; the Input atoms inside that the output
+   * uses switch on what's wired into them.
+   */
+  demandedDependencies() {
+    const outputAtom = this.getOutputAtom();
+    return outputAtom ? [outputAtom] : [];
+  }
+
+  /**
+   * Switch on the Export, Gcode and Readme atoms this molecule offers (see
+   * js/demand.js), so downloads and the README are computed whether or not
+   * this molecule's output is used.
+   */
+  enableOfferedSinks() {
+    offeredSinks(this).forEach((atom) => atom.enable());
   }
 
   disable() {
@@ -1543,26 +1571,31 @@ export default class Molecule extends Atom {
    * Note that only values of "READY" status atoms are included.
    */
   deepGeomList() {
+    // A deferred atom (see js/demand.js) keeps the shape it last computed, and
+    // can compute again or (an Import) reuse it, so its shape is kept too
+    const isShape = (value) =>
+      !!value && typeof value === "object" && "geometry" in value;
     let geomList = [];
     this.nodesOnTheScreen.forEach((atom) => {
-      if (atom.status !== Status.DISABLED) {
-        if (
-          atom.atomType === "Molecule" ||
-          atom.atomType === "GitHubMolecule"
-        ) {
-          // Recursively get geometries from sub-molecules
-          const subGeomList = atom.deepGeomList();
-          geomList = geomList.concat(subGeomList);
-        } else {
-          // exclude null values and string or numeric values (eg: from input or equation atoms)
-          if (atom.value && atom.value instanceof Object) {
-            geomList.push(atom.value);
-          }
+      if (atom.atomType === "Molecule" || atom.atomType === "GitHubMolecule") {
+        // Recursively get geometries from sub-molecules, deferred ones too:
+        // what they offer for download is computed
+        const subGeomList = atom.deepGeomList();
+        geomList = geomList.concat(subGeomList);
+      } else if (atom.status !== Status.DISABLED) {
+        // exclude null values and string or numeric values (eg: from input or equation atoms)
+        if (atom.value && atom.value instanceof Object) {
+          geomList.push(atom.value);
         }
+      } else if (isShape(atom.value)) {
+        geomList.push(atom.value);
       }
     });
-    if (this.status === Status.READY && this.value) {
-      geomList.push(this.value);
+    if (
+      this.status === Status.READY ||
+      (this.status === Status.DISABLED && isShape(this.value))
+    ) {
+      if (this.value) geomList.push(this.value);
     }
     return geomList;
   }

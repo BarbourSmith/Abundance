@@ -125,6 +125,12 @@ export default class GitHubMolecule extends Molecule {
       });
   }
 
+  defer() {
+    // Discard a unit conversion of the output still in flight
+    this.unitScaleRequest++;
+    super.defer();
+  }
+
   /**
    * Redo unit conversion after the scaling setting or the units around this
    * molecule change: geometry wired in, then the output.

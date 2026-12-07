@@ -439,6 +439,10 @@ export default class CutLayout extends Atom {
     if (this.status === Status.DISABLED) {
       return;
     }
+    this._upstreamChecks = (this._upstreamChecks || 0) + 1;
+    if (this.pullDeferredSources()) {
+      return;
+    }
     // No-op if we're currently processing a layout.
     if (this.status === Status.PROCESSING) {
       return;

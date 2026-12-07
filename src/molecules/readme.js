@@ -229,6 +229,10 @@ export default class Readme extends Atom {
     if (!this.isEnabled()) {
       return;
     }
+    this._upstreamChecks = (this._upstreamChecks || 0) + 1;
+    if (this.pullDeferredSources()) {
+      return;
+    }
 
     // Check for errors in inputs first
     if (this.inputsHaveErrors()) {

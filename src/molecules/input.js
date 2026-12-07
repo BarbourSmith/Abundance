@@ -382,26 +382,49 @@ export default class Input extends Atom {
     }
   }
 
+  /**
+   * What this input needs computed: whatever is wired into its molecule's
+   * input, and the inputs and constants that input uses by name.
+   */
+  demandedDependencies() {
+    const sources = [];
+    for (const connector of this.parentAP?.connectors ?? []) {
+      const source = connector.attachmentPoint1?.parentMolecule;
+      if (source && source !== this) sources.push(source);
+    }
+    this.parentAP?._nameSubscribedAtoms?.forEach((named) => {
+      if (named !== this) sources.push(named);
+    });
+    return sources;
+  }
+
+  defer() {
+    // Discard a unit conversion still in flight, as Atom.defer does a compute
+    this.unitScaleRequest++;
+    super.defer();
+  }
+
   enable() {
     // Instead of the usual enable behavior, we want to push the propagation of
     // enable-ment up to our parent's attachment points if any.
     if (this.status !== Status.DISABLED) {
       return false;
     }
+    const sources = this.demandedDependencies();
+    // Waiting first, and only once, so news of the value reaches this input:
+    // switching on one of several names can be what completes the value.
+    if (sources.length) this.setWaiting();
     let didPropagateUpstream = false;
-    if (this.parentAP) {
-      if (this.parentAP.connectors && this.parentAP.connectors.length > 0) {
-        this.parentAP.connectors.forEach((connector) => {
-          const upstreamAtom = connector.attachmentPoint1?.parentMolecule;
-          if (upstreamAtom && upstreamAtom !== this) {
-            // Recursively enable the upstream atom
-            this.setWaiting();
-            didPropagateUpstream = upstreamAtom.enable();
-          }
-        });
-      }
+    for (const source of sources) {
+      if (source.enable()) didPropagateUpstream = true;
     }
-    if (!didPropagateUpstream) {
+    if (didPropagateUpstream && this.status !== Status.WAITING) {
+      // The news already arrived
+      return true;
+    }
+    // A source switched on here may have completed the value without passing
+    // that on (it was the last of several names), so look at it now
+    if (!didPropagateUpstream || this.type !== "import") {
       // For import type inputs with file data
       if (this.type === "import" && this.fileName) {
         // If we already have the geometry value, just set to ready
@@ -452,6 +475,12 @@ export default class Input extends Atom {
   onUpstreamChange() {
     // No-op if this atom is disabled
     if (this.status === Status.DISABLED) {
+      return;
+    }
+    // Something wired into the molecule's input, or used by name, after this
+    // was switched on is switched on too
+    this._upstreamChecks = (this._upstreamChecks || 0) + 1;
+    if (this.pullDeferredSources()) {
       return;
     }
 
@@ -558,7 +587,13 @@ export default class Input extends Atom {
 
       if (this.replaceStaleArrayValue()) return; // re-entered with the array
 
-      this.setStatus(parentState.status, parentState.value);
+      if (parentState.status === Status.DISABLED) {
+        // Its source isn't computed yet. This input is, so it waits for it
+        // rather than switching itself off.
+        this.setWaiting();
+      } else {
+        this.setStatus(parentState.status, parentState.value);
+      }
 
       // Update our internal value if status is READY
       if (parentState.status === Status.READY) {

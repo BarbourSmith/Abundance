@@ -1138,6 +1138,19 @@ class GlobalVariables {
       return stuck;
     };
 
+    // Atoms nothing uses yet aren't computed (see js/demand.js). They're
+    // "disabled", which isn't stuck: count them so they aren't mistaken for it.
+    const countDeferred = (molecule) => {
+      let count = 0;
+      const stack = [...(molecule?.nodesOnTheScreen ?? [])];
+      while (stack.length) {
+        const atom = stack.pop();
+        if (atom.status === "disabled") count++;
+        if (atom.nodesOnTheScreen) stack.push(...atom.nodesOnTheScreen);
+      }
+      return count;
+    };
+
     const currentMol = this.currentMolecule;
     const topMol = this._topLevelMolecule;
 
@@ -1155,6 +1168,7 @@ class GlobalVariables {
         pendingAtomCount: this.numberOfAtomsToLoad,
         loadElapsedMs: this.startTime ? Date.now() - this.startTime : null,
         topLevelMoleculeStatus: (topMol ?? currentMol)?.status ?? null,
+        deferredAtomCount: countDeferred(topMol ?? currentMol),
         completion: (() => {
           const mol = topMol ?? currentMol;
           if (!mol || typeof mol.getCompletionTuple !== "function") {
