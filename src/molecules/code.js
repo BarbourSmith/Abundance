@@ -9,6 +9,9 @@ import { proxy } from "comlink";
  *  entries are dropped from the head of the list when the cap is hit. */
 const MAX_CONSOLE_ENTRIES = 500;
 
+/** What a save stores for every geometry input, in place of its value. */
+const GEOMETRY_PLACEHOLDER = "__GEOMETRY_INPUT__";
+
 /**
  * Monaco instance captured by the code editor component once it mounts.
  * Used by `Code#updateCode()` to transpile TypeScript atom source to
@@ -329,11 +332,36 @@ return assembly;
     }
     this.setValues({ ...values, interpreterVersion: this.interpreterVersion });
     this.inputs.forEach((input) => {
-      if (input.value) {
+      if (this.holdsOnlyPlaceholder(input)) {
+        input.value = null; // Waits for a shape, as it did before the save
+      } else if (input.value) {
         input.setReady(input.value); // mark ready if applicable now that values are loaded from save.
       }
     });
     this._subscribeToInputs();
+  }
+
+  /**
+   * True when a required input was loaded with only the placeholder a save
+   * stores for geometry inputs. That isn't a value: the input waits for a
+   * shape to be wired in, as before the save, instead of the code running on
+   * nothing. Kept as a value, as before, when:
+   * - the input is optional. It doesn't hold the atom back, and the value is
+   *   part of the key its cached result is stored under.
+   * - the code checks for the placeholder by name, so it was written to run
+   *   without the shape.
+   * - the atom has the oldest //Inputs:[a, b] header. That gives no types, so
+   *   every input counts as geometry, and a number typed into one may have
+   *   been lost by an older save.
+   * @param {object} input - The input attachment point
+   */
+  holdsOnlyPlaceholder(input) {
+    return (
+      input.value === GEOMETRY_PLACEHOLDER &&
+      !input.isOptional &&
+      !this.untypedInputs &&
+      !this.code.includes(GEOMETRY_PLACEHOLDER)
+    );
   }
 
   /**
@@ -587,6 +615,8 @@ return assembly;
    * This function reads the string of inputs the user specifies and adds them to the atom.
    */
   parseInputs() {
+    // Set below if the header is the oldest //Inputs:[a, b] form
+    this.untypedInputs = false;
     if ((this.interpreterVersion ?? 0) >= 1) {
       this.parseTsRunSignature();
       return;
@@ -719,6 +749,7 @@ return assembly;
     const legacyPattern = /(?:\/\/\s*)?Inputs\s*:\s*\[\s*([^\]]+?)\s*\]/;
     const variables = legacyPattern.exec(this.code);
     if (variables) {
+      this.untypedInputs = true;
       const variableNames = [];
       const parsedVariables =
         variables[1]?.split(/\s*,\s*/).map((v) => v.split(/\s*=\s*/)) || [];
