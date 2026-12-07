@@ -30,12 +30,12 @@
     <div id="comparison-container" class="container"></div>
 
     <script type="module">
-      //import projects_to_test from "./projects_to_test.js";
-      const projects_to_test = [
-        "Wall-Anchor",
-        "Test-Everything-Fully",
-        "Testing-gcode",
-      ];
+      // index.js passes the projects from projects_to_test.js, which a page
+      // opened from a file: URL can't import.
+      const projects_to_test = (
+        new URLSearchParams(location.search).get("projects") ||
+        "Wall-Anchor,Test-Everything-Fully,Trailer_Bench"
+      ).split(",");
       const container = document.getElementById("comparison-container");
 
       // Get current date and time
