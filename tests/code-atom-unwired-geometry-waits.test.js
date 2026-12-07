@@ -175,7 +175,10 @@ describe("A Code atom whose geometry input has nothing wired in", () => {
           ],
         },
       ],
-      [wire("circle", "pattern", "Geometry"), wire("pattern", "project-output")],
+      [
+        wire("circle", "pattern", "Geometry"),
+        wire("pattern", "project-output"),
+      ],
     );
 
     const settled = await settle();
@@ -230,7 +233,10 @@ describe("A Code atom whose geometry input has nothing wired in", () => {
 
     expect(find("optional").status).toBe(Status.READY);
     // As before, so its cached result is found again
-    expect(runsOf("optional")[0].args).toEqual({ count: 2, extra: PLACEHOLDER });
+    expect(runsOf("optional")[0].args).toEqual({
+      count: 2,
+      extra: PLACEHOLDER,
+    });
   });
 
   it("still runs the oldest untyped inputs, which may stand for a lost number", async () => {
@@ -268,7 +274,10 @@ return library[shape];
     await open(
       [
         circle("circle"),
-        code("fillet", filletInBox, { shape: PLACEHOLDER, region: PLACEHOLDER }),
+        code("fillet", filletInBox, {
+          shape: PLACEHOLDER,
+          region: PLACEHOLDER,
+        }),
       ],
       [wire("circle", "fillet", "shape")],
     );
