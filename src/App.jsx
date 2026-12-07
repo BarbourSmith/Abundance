@@ -34,6 +34,7 @@ import UserGuidePage from "./components/main-routes/UserGuidePage.jsx";
 import cadWorker from "./worker/worker.ts?worker";
 import RenderURL from "./worker/meshWorker.ts?url&worker";
 import * as workerpool from "workerpool";
+import { MeshWorkers } from "./js/parallelMesh.js";
 import { PartMeshes } from "./js/partMeshCache.js";
 
 import { QueryClient, QueryClientProvider } from "react-query";
@@ -76,13 +77,18 @@ const queryClient = new QueryClient();
  * @type {object}
  */
 
-const pool = workerpool.pool(RenderURL, {
-  maxWorkers: 1,
-  workerOpts: {
-    // By default, Vite uses a module worker in dev mode, which can cause your application to fail. Therefore, we need to use a module worker in dev mode and a classic worker in prod mode.
-    type: import.meta.env.PROD ? undefined : "module",
-  },
-});
+const makeMeshPool = () =>
+  workerpool.pool(RenderURL, {
+    maxWorkers: 1,
+    workerOpts: {
+      // By default, Vite uses a module worker in dev mode, which can cause your application to fail. Therefore, we need to use a module worker in dev mode and a classic worker in prod mode.
+      type: import.meta.env.PROD ? undefined : "module",
+    },
+  });
+const pool = makeMeshPool();
+// Large assemblies are meshed on several workers at once. `pool` is the
+// first of them and still runs everything else.
+const meshWorkers = new MeshWorkers(pool, makeMeshPool);
 
 // CadWorkerManager wraps the comlink worker with a 90-second inactivity timeout.
 // The watchdog is reset whenever the worker reports mid-computation progress, so
@@ -97,9 +103,11 @@ window._debugWorkerHandle = cad;
 // request per display slot, runs one task at a time in priority order, and
 // caches finished meshes, so bursts of clicks collapse to the latest request
 // and stale results can never overwrite newer ones.
-// Display meshes are cached one per part, so the worker is only asked for
+// Display meshes are cached one per part, so the workers are only asked for
 // parts that haven't been meshed yet (see partMeshCache.js).
-const partMeshes = new PartMeshes((method, args) => pool.exec(method, args));
+const partMeshes = new PartMeshes((method, args) =>
+  meshWorkers.exec(method, args),
+);
 const displayScheduler = new DisplayScheduler(
   (method, args) => partMeshes.exec(method, args),
   { now: (method, args) => partMeshes.now(method, args) },
@@ -719,6 +727,7 @@ function AppContent() {
 
     GlobalVariables.cad = cad;
     GlobalVariables.pool = pool;
+    GlobalVariables.meshWorkers = meshWorkers;
     GlobalVariables.partMeshes = partMeshes;
     GlobalVariables.displayScheduler = displayScheduler;
 
@@ -759,7 +768,10 @@ function AppContent() {
     // Only filter if we're viewing the top-level molecule AND not in export/gcode preview mode
     if (activeAtom === GlobalVariables.topLevelMolecule && activeAtom?.value) {
       const context = activeAtom.getContext();
-      const filteredGeometry = filterGeometryByTags(activeAtom.value, activeTags);
+      const filteredGeometry = filterGeometryByTags(
+        activeAtom.value,
+        activeTags,
+      );
       // The foreground target this filter applies to. If the user displays
       // something else before the filtered mesh is ready, it is discarded.
       const baseKey = targetKeyRef.current;
@@ -1010,8 +1022,7 @@ function AppContent() {
       {errorNotification && (
         <div className={errorClass}>{errorNotification}</div>
       )}{" "}
-      <DevSettingsModal />{" "}
-      <AgentBridgeHost />
+      <DevSettingsModal /> <AgentBridgeHost />
       <GitHubRateLimitBanner />
       <Routes>
         <Route
