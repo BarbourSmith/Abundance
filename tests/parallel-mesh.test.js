@@ -223,6 +223,63 @@ describe("MeshWorkers", () => {
     expect(result.fallback).toBe(false);
   });
 
+  it("sends small requests to the parts' own workers once the workers are running", async () => {
+    const { asked, make } = fakePools();
+    const workers = new MeshWorkers(make(), make, 4);
+    const context = { project: "p" };
+    const big = assembly(
+      Array.from({ length: MIN_PARTS_TO_SPLIT * 2 }, (_, i) =>
+        leaf(`big-${i}`),
+      ),
+    );
+    await workers.exec("generateDisplayMesh", [big, context, { parts: true }]);
+    // Which pool each part went to, by the order the pools were made
+    const poolOf = new Map();
+    asked.forEach((calls, pool) =>
+      calls.forEach((call) =>
+        call.args[0].geometry.forEach((part) =>
+          poolOf.set(part.geometry, pool),
+        ),
+      ),
+    );
+    expect(poolOf.size).toBe(MIN_PARTS_TO_SPLIT * 2);
+    const away = big.geometry.filter((part) => poolOf.get(part.geometry) !== 0);
+    expect(away.length).toBeGreaterThan(0);
+
+    // A few of those parts on their own go back to the same workers
+    asked.forEach((calls) => (calls.length = 0));
+    const few = assembly([away[0], big.geometry[0], away[away.length - 1]]);
+    const result = await workers.exec("generateDisplayMesh", [
+      few,
+      context,
+      { parts: true },
+    ]);
+    asked.forEach((calls, pool) =>
+      calls.forEach((call) =>
+        call.args[0].geometry.forEach((part) =>
+          expect(poolOf.get(part.geometry)).toBe(pool),
+        ),
+      ),
+    );
+    expect(asked.flat().flatMap((call) => call.args[0].geometry)).toHaveLength(
+      3,
+    );
+    expect([...result.parts].sort()).toEqual([0, 1, 2]);
+    result.mesh.forEach((entry, i) =>
+      expect(entry.name).toBe(few.geometry[result.parts[i]].geometry),
+    );
+
+    // A request with no parts still gets the primary's "No output" text
+    asked.forEach((calls) => (calls.length = 0));
+    await workers.exec("generateDisplayMesh", [
+      assembly([]),
+      context,
+      { parts: true },
+    ]);
+    expect(asked[0]).toHaveLength(1);
+    expect(asked.flat()).toHaveLength(1);
+  });
+
   it("runs small requests and other methods on the primary", async () => {
     const { asked, make } = fakePools();
     const workers = new MeshWorkers(make(), make, 4);

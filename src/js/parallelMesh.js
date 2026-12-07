@@ -14,12 +14,14 @@
  * shape in that worker's cache from one request to the next. The first pool
  * is the app's ordinary mesh worker and runs everything that isn't split.
  * The others are only started when enough parts to split are first asked
- * for.
+ * for, so a small project never pays for them. Once they are running, every
+ * request for parts is dealt out, however few parts it has, so that each
+ * part is meshed where its shape already is.
  */
 
 import { hashString } from "./displayScheduler.js";
 
-/** Assemblies with fewer parts than this aren't worth splitting. */
+/** Fewer parts than this aren't worth starting the other workers for. */
 export const MIN_PARTS_TO_SPLIT = 64;
 
 // The id GeometryProvider gives a shape with nothing in it; the mesh worker
@@ -55,17 +57,18 @@ function partsOf(value, parts = []) {
 
 /**
  * Deals an assembly's parts out to `count` workers. Returns null if the
- * value isn't an assembly worth splitting. Each share lists the indexes of
- * its parts among all the assembly's parts.
+ * value isn't an assembly with at least `minParts` parts. Each share lists
+ * the indexes of its parts among all the assembly's parts.
  * @param {unknown} value
  * @param {number} count
+ * @param {number} [minParts]
  * @returns {{worker: number, indexes: number[], value: object}[] | null}
  */
-export function splitForWorkers(value, count) {
+export function splitForWorkers(value, count, minParts = MIN_PARTS_TO_SPLIT) {
   if (count < 2 || !value || typeof value !== "object") return null;
   if (!Array.isArray(value.geometry)) return null;
   const parts = partsOf(value);
-  if (parts.length < MIN_PARTS_TO_SPLIT) return null;
+  if (parts.length < Math.max(1, minParts)) return null;
   const shares = Array.from({ length: count }, (_, worker) => ({
     worker,
     indexes: [],
@@ -140,18 +143,20 @@ export class MeshWorkers {
 
   /**
    * Runs a mesh worker method. A request from the part mesh cache for many
-   * parts is split between the workers; everything else runs on the primary
-   * worker. Parts that all fall to one worker still go to that worker, which
-   * is the one that keeps their shapes.
+   * parts is split between the workers, and once that has started the other
+   * workers, so is every later request for parts. Everything else runs on
+   * the primary worker. Parts that all fall to one worker still go to that
+   * worker, which is the one that keeps their shapes.
    * @param {string} method
    * @param {unknown[]} args
    * @returns {Promise<unknown>}
    */
   async exec(method, args) {
     const [value, context, options] = args;
+    const started = this._pools.length > 1;
     const shares =
       method === "generateDisplayMesh" && options?.parts
-        ? splitForWorkers(value, this.count)
+        ? splitForWorkers(value, this.count, started ? 1 : MIN_PARTS_TO_SPLIT)
         : null;
     if (!shares) return this._pools[0].exec(method, args);
     const results = await Promise.all(
