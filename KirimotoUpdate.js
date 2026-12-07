@@ -61,7 +61,7 @@ const runGcodeJob = (
       z: -0.01,
     };
     const plunge = speed;
-    const spindleSpeed = 12000; // rpm, sent as M3 S12000 at the start of each op
+    const spindleSpeed = 20000; // rpm, sent as M3 S20000 at the start of each op
 
     if (!passes || passes <= 0) {
       reject(new Error("'passes' must be greater than 0."));
