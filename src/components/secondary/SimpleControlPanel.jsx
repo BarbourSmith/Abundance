@@ -720,6 +720,28 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
     }
   }, [focusedIndex, controlKeys.length, shouldFocus, focusedAxis]);
 
+  // A list can have its highlighted item chosen for it (config.activeIndex),
+  // as the molecule search does from the arrow keys in its text box. Keep
+  // that item in view as it moves.
+  const activeListItems = controlKeys
+    .map((key) =>
+      controls[key]?.type === "list" ? (controls[key].activeIndex ?? -1) : "",
+    )
+    .join(",");
+  React.useEffect(() => {
+    const box = contentRef.current;
+    const item = box?.querySelector('li[data-active="true"]');
+    if (!item) return;
+    const visible = box.getBoundingClientRect();
+    const row = item.getBoundingClientRect();
+    // 3px of room for the item's outline
+    if (row.top - 3 < visible.top) {
+      box.scrollTop -= visible.top - row.top + 3;
+    } else if (row.bottom + 3 > visible.bottom) {
+      box.scrollTop += row.bottom - visible.bottom + 3;
+    }
+  }, [activeListItems]);
+
   // Listen for keyboard events on the panel to trigger focus
   const handlePanelKeyDown = (e) => {
     // If the user is already typing inside a form control (input, textarea,
@@ -1349,13 +1371,26 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                                 <li
                                   key={itemIdx}
                                   tabIndex={-1}
+                                  data-active={
+                                    config.activeIndex === itemIdx
+                                      ? "true"
+                                      : undefined
+                                  }
                                   style={{
+                                    // An item the list's owner has picked
+                                    // out (activeIndex) is the only one
+                                    // highlighted: the one under the pointer
+                                    // may just have scrolled there.
                                     background:
-                                      focusedListItem[key] === itemIdx
+                                      (config.activeIndex >= 0
+                                        ? config.activeIndex
+                                        : focusedListItem[key]) === itemIdx
                                         ? "#292e3b"
                                         : undefined,
                                     outline:
-                                      focusedListItem[key] === itemIdx
+                                      (config.activeIndex >= 0
+                                        ? config.activeIndex
+                                        : focusedListItem[key]) === itemIdx
                                         ? "2px solid var(--abundance-color-brightPurple)"
                                         : undefined,
                                     padding: "6px 10px",
@@ -1691,11 +1726,27 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                               type="text"
                               value={currentValue ?? ""}
                               placeholder={config.placeholder}
-                              onChange={(e) => handleChange(e.target.value)}
+                              onChange={(e) => {
+                                handleChange(e.target.value);
+                                // onChange waits for Enter or for focus to
+                                // leave. A control that needs every
+                                // keystroke, as a search box does, gives
+                                // onInput as well.
+                                if (typeof config.onInput === "function") {
+                                  config.onInput(e.target.value, key);
+                                }
+                              }}
                               onBlur={(e) =>
                                 commitChange(key, e.target.value, config)
                               }
                               onKeyDown={(e) => {
+                                // A control can take keys for itself first,
+                                // as the search box does to pick from its
+                                // results, by calling preventDefault.
+                                if (typeof config.onKeyDown === "function") {
+                                  config.onKeyDown(e, key);
+                                  if (e.defaultPrevented) return;
+                                }
                                 if (e.key === "Enter") {
                                   commitChange(key, e.target.value, config);
                                   e.preventDefault();

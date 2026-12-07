@@ -33,6 +33,18 @@ export default defineConfig({
       "three/examples/jsm/libs/meshopt_decoder.module.js",
       "three/examples/jsm/exporters/GLTFExporter.js",
       "workerpool",
+      // What the component tests (tests/*.test.jsx) load on top of those
+      "@monaco-editor/react",
+      "@react-three/drei",
+      "@react-three/fiber",
+      "@testing-library/react",
+      "react-dom",
+      "react-dom/client",
+      "react-markdown",
+      "react-query",
+      "react-router-dom",
+      "react-select/creatable",
+      "rehype-raw",
     ],
   },
   test: {
