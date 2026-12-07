@@ -68,7 +68,10 @@ function getTools(): Tools {
 export type FaceOutline = {
   /** True for a plane, which adds no points to its edges. */
   flat: boolean;
-  /** A label for each of the face's edges, as the face lists them. */
+  /**
+   * A number for each of the face's edges, as the face lists them. An edge
+   * has the same number on every face it is on, and no other edge has it.
+   */
   edgeIds: number[];
 };
 
@@ -94,6 +97,30 @@ function hasMoreFacesThan(shape: any, limit: number): boolean {
 }
 
 /**
+ * Numbers edges so that an edge has the same number on every face it is on,
+ * and no other edge has it. Edges are told apart with IsSame. Their hash codes
+ * only narrow the search: two different edges sometimes share one. The edge
+ * handles given must stay alive while the numbering is in use.
+ *
+ * OpenCascade's indexed map of shapes would do this, but can't be made in
+ * this build: its base class, NCollection_BaseMap, isn't bound.
+ */
+function edgeNumbering(): (edge: any) => number {
+  const { oc } = getTools();
+  const byHashCode = new Map<number, { edge: any; id: number }[]>();
+  let count = 0;
+  return (edge) => {
+    const code = oc.ReplicadShapeHasher.HashCode(edge, replicad.HASH_CODE_MAX);
+    let sameCode = byHashCode.get(code);
+    if (!sameCode) byHashCode.set(code, (sameCode = []));
+    const known = sameCode.find((other) => other.edge.IsSame(edge));
+    if (known) return known.id;
+    sameCode.push({ edge, id: ++count });
+    return count;
+  };
+}
+
+/**
  * The faces of a shape in the order replicad's mesh() reports them, repeats
  * included, with their edges.
  */
@@ -101,6 +128,7 @@ function describeFaces(shape: any): FaceInfo[] {
   const { oc, faceExplorer, edgeExplorer, location } = getTools();
   const { TopAbs_FACE, TopAbs_EDGE, TopAbs_SHAPE } = oc.TopAbs_ShapeEnum;
   const faces: FaceInfo[] = [];
+  const numberOf = edgeNumbering();
   try {
     faceExplorer.Init(shape, TopAbs_FACE, TopAbs_SHAPE);
     for (; faceExplorer.More(); faceExplorer.Next()) {
@@ -124,11 +152,10 @@ function describeFaces(shape: any): FaceInfo[] {
       edgeExplorer.Init(info.face, TopAbs_EDGE, TopAbs_SHAPE);
       for (; edgeExplorer.More(); edgeExplorer.Next()) {
         const found = edgeExplorer.Current();
-        info.edges.push(oc.TopoDS.Edge(found));
-        info.edgeIds.push(
-          oc.ReplicadShapeHasher.HashCode(found, replicad.HASH_CODE_MAX),
-        );
+        const edge = oc.TopoDS.Edge(found);
         releaseHandle(found);
+        info.edges.push(edge);
+        info.edgeIds.push(numberOf(edge));
       }
     }
   } finally {

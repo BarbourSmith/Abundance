@@ -19,13 +19,18 @@ import {
 
 const OPTIONS = { tolerance: 0.1, angularTolerance: 0.5 };
 
-/** Counts the calls to the mesher while `work` runs. */
-function countingMesherCalls(work) {
+/**
+ * Counts the calls to the mesher while `work` runs, and those given the
+ * whole of `shape` rather than a run of its faces.
+ */
+function countingMesherCalls(work, shape) {
   const extractor = replicad.getOC().ReplicadMeshExtractor;
   const real = extractor.extract;
   let calls = 0;
+  let wholeCalls = 0;
   const counted = function (...args) {
     calls++;
+    if (shape && args[0].IsSame(shape.wrapped)) wholeCalls++;
     return real.apply(this, args);
   };
   // embind keeps a method's overloads on the function itself
@@ -34,7 +39,11 @@ function countingMesherCalls(work) {
   }
   extractor.extract = counted;
   try {
-    return { result: work(), calls: () => calls };
+    return {
+      result: work(),
+      calls: () => calls,
+      wholeCalls: () => wholeCalls,
+    };
   } finally {
     extractor.extract = real;
   }
@@ -151,12 +160,34 @@ describe("meshFaces", () => {
     const wholeEdges = shape.meshEdges(OPTIONS);
     expect(whole.faceGroups.length).toBeGreaterThan(100);
 
-    const { result, calls } = countingMesherCalls(() =>
-      meshFaces(shape, OPTIONS),
+    const { result, calls, wholeCalls } = countingMesherCalls(
+      () => meshFaces(shape, OPTIONS),
+      shape,
     );
     expect(calls()).toBeGreaterThan(1);
+    expect(wholeCalls()).toBe(0);
     expect(result).toEqual(whole);
     expect(shape.meshEdges(OPTIONS)).toEqual(wholeEdges);
+  }, 120000);
+
+  it("tells apart edges that share a hash code", () => {
+    // Two different edges sometimes get the same hash code; here every edge
+    // does. Taken for one edge, they would tie faces into one run or be found
+    // to have different points along them, and the shape meshed in one go.
+    const shape = plateWithHoles(16, 8);
+    const whole = shape.mesh(OPTIONS);
+    const hasher = replicad.getOC().ReplicadShapeHasher;
+    const hashCode = hasher.HashCode;
+    hasher.HashCode = () => 1;
+    let counted;
+    try {
+      counted = countingMesherCalls(() => meshFaces(shape, OPTIONS), shape);
+    } finally {
+      hasher.HashCode = hashCode;
+    }
+    expect(counted.wholeCalls()).toBe(0);
+    expect(counted.calls()).toBeGreaterThan(1);
+    expect(counted.result).toEqual(whole);
   }, 120000);
 
   it("meshes in one go when the runs don't agree along an edge", () => {
