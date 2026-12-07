@@ -255,7 +255,9 @@ describe("a project with an atom that fails", () => {
       project({ type: "number", inside: { atoms: [circle()], wires: [] } }),
     );
     await vi.waitFor(() => expect(top.status).toBe("ready"));
-    expect(find("source").status).toBe("error");
+    // Nothing needs the failing atom, so it isn't even computed until its
+    // molecule is opened (see src/js/demand.js)
+    expect(find("source").status).toBe("disabled");
   });
 
   it("shows no error while the failed atom is computing again", async () => {

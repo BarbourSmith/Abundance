@@ -85,7 +85,7 @@ export const TOOLS = [
     name: "get_project",
     permission: "read",
     description:
-      "Summarize the open Abundance project: owner/repo, units, top-level status and progress, the molecule open in the editor, the selected atom, error count, how many Code atoms and built-in atoms it has (with advice when code has taken the place of built-ins), and whether the page can save." +
+      "Summarize the open Abundance project: owner/repo, units, top-level status and progress, the molecule open in the editor, the selected atom, error count, how many atoms are deferred (nothing uses them yet, so they aren't computed or checked for errors), how many Code atoms and built-in atoms it has (with advice when code has taken the place of built-ins), and whether the page can save." +
       UNTRUSTED_NOTE,
     inputSchema: { type: "object", properties: {} },
   },
@@ -93,7 +93,7 @@ export const TOOLS = [
     name: "list_atoms",
     permission: "read",
     description:
-      "List the atoms inside a molecule with their IDs, types, status, error text, and wiring. Use depth to include nested molecules.",
+      "List the atoms inside a molecule with their IDs, types, status, error text, and wiring. Use depth to include nested molecules. Status deferred means nothing uses the atom's result (no Output, Export, Gcode, or Readme it reaches, and its molecule isn't open), so it isn't computed yet; stale means its last result is from before something it uses changed.",
     inputSchema: {
       type: "object",
       properties: {
@@ -111,7 +111,7 @@ export const TOOLS = [
     name: "get_atom",
     permission: "read",
     description:
-      "Everything about one atom: status and error, inputs and what feeds them (an input that acts on picked edges, faces, or parts says so in selects, with its picks), what its output feeds, its editable parameters (the same fields the user sees in the properties panel, used with set_param), code and console output for Code atoms, and a summary of its computed value (geometry type, bounding box, part count, tags, and the reference files it carries: images, PDF pages, and 3D models, each with its bounding box in project units). geometry_warnings lists parts with broken geometry: invalid shapes, faces that fail to mesh (they render see-through), and sliver faces; it checks for a few seconds, and check_geometry covers the rest. For a GitHub molecule made in other units than the project, units gives the units its number inputs take, the scale applied to geometry wired into it, and the scale applied to its output to convert it to the project's units. With part, it also describes that one part." +
+      "Everything about one atom: status and error (a deferred atom, which nothing uses yet, is computed first, for up to 30 seconds), inputs and what feeds them (an input that acts on picked edges, faces, or parts says so in selects, with its picks), what its output feeds, its editable parameters (the same fields the user sees in the properties panel, used with set_param), code and console output for Code atoms, and a summary of its computed value (geometry type, bounding box, part count, tags, and the reference files it carries: images, PDF pages, and 3D models, each with its bounding box in project units). geometry_warnings lists parts with broken geometry: invalid shapes, faces that fail to mesh (they render see-through), and sliver faces; it checks for a few seconds, and check_geometry covers the rest. For a GitHub molecule made in other units than the project, units gives the units its number inputs take, the scale applied to geometry wired into it, and the scale applied to its output to convert it to the project's units. With part, it also describes that one part." +
       UNTRUSTED_NOTE,
     inputSchema: {
       type: "object",
@@ -171,14 +171,14 @@ export const TOOLS = [
     name: "get_errors",
     permission: "read",
     description:
-      "Every atom in the project that is in an error state, with its path and message. Atoms that are only blocked by an upstream error are counted separately. Broken geometry that still computes isn't an error: check_geometry finds it.",
+      "Every atom in the project that is in an error state, with its path and message. Atoms that are only blocked by an upstream error are counted separately. Deferred atoms, which nothing uses and which aren't computed until their molecule is opened, can't be in error yet: deferred counts them. Broken geometry that still computes isn't an error: check_geometry finds it.",
     inputSchema: { type: "object", properties: {} },
   },
   {
     name: "check_geometry",
     permission: "read",
     description:
-      "Check every part in an atom's output (defaults to the open molecule) for geometry that computes without an error but is broken: shapes OpenCascade reports invalid, inside-out shapes, faces that produce no triangles (the part renders see-through from one side), and sliver faces narrower than min_feature. Slivers usually mean two parts overlap by a tiny amount and the Assembly cut a hairline groove; check_interference on that Assembly names the parts. Returns only the parts with problems, numbered for the part argument of get_atom and render_image.",
+      "Check every part in an atom's output (defaults to the open molecule; a deferred atom is computed first) for geometry that computes without an error but is broken: shapes OpenCascade reports invalid, inside-out shapes, faces that produce no triangles (the part renders see-through from one side), and sliver faces narrower than min_feature. Slivers usually mean two parts overlap by a tiny amount and the Assembly cut a hairline groove; check_interference on that Assembly names the parts. Returns only the parts with problems, numbered for the part argument of get_atom and render_image.",
     inputSchema: {
       type: "object",
       properties: {
@@ -205,7 +205,7 @@ export const TOOLS = [
     name: "wait_for_settle",
     permission: "read",
     description:
-      "Wait until the project stops computing, then report progress, errors, and anything still processing. Call this after edits before inspecting results.",
+      "Wait until the project stops computing, then report progress, errors, and anything still processing. Call this after edits before inspecting results. It doesn't wait for deferred atoms, which nothing uses and which aren't computed until their molecule is opened; deferred counts them.",
     inputSchema: {
       type: "object",
       properties: {
@@ -264,7 +264,7 @@ export const TOOLS = [
     name: "render_image",
     permission: "read",
     description:
-      "Render an atom's 3D output to a PNG so you can look at it. Views: iso (default, from above the front right), iso_below (from below the front right), top, bottom, front, back, left, right. Reference files the output carries (images, PDF pages, 3D models such as scans) are drawn with the geometry, so you can check a part against a plan or scan; set references to false to leave them out. Use part to render one part on its own, such as one flagged by check_geometry.",
+      "Render an atom's 3D output to a PNG so you can look at it. Views: iso (default, from above the front right), iso_below (from below the front right), top, bottom, front, back, left, right. Reference files the output carries (images, PDF pages, 3D models such as scans) are drawn with the geometry, so you can check a part against a plan or scan; set references to false to leave them out. Use part to render one part on its own, such as one flagged by check_geometry. A deferred atom is computed first.",
     output: "image",
     inputSchema: {
       type: "object",
@@ -626,7 +626,7 @@ export const TOOLS = [
     name: "export_geometry",
     permission: "read",
     description:
-      "Export an atom's output to STL, STEP, GLB, or SVG. GLB keeps each part as its own colored mesh, in meters. The bridge writes the file to disk and returns its path.",
+      "Export an atom's output to STL, STEP, GLB, or SVG. GLB keeps each part as its own colored mesh, in meters. A deferred atom is computed first. The bridge writes the file to disk and returns its path.",
     output: "file",
     inputSchema: {
       type: "object",
@@ -646,7 +646,7 @@ export const TOOLS = [
     name: "get_gcode",
     permission: "read",
     description:
-      "The G-code generated by a Gcode atom. The bridge writes it to disk and returns the path plus a short preview. When a Cut Layout put the parts on several sheets, the atom makes one file per sheet, each with its sheet's centre as X/Y 0,0: sheets lists them, and sheet picks one (default the first).",
+      "The G-code generated by a Gcode atom. The bridge writes it to disk and returns the path plus a short preview. When a Cut Layout put the parts on several sheets, the atom makes one file per sheet, each with its sheet's centre as X/Y 0,0: sheets lists them, and sheet picks one (default the first). A Gcode atom the project doesn't offer for download (one inside a GitHub molecule) is deferred until asked for, and generates its G-code first.",
     output: "file",
     inputSchema: {
       type: "object",

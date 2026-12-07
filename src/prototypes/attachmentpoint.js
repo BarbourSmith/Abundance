@@ -876,6 +876,8 @@ export default class AttachmentPoint extends ObservableEntity {
             state.value !== undefined
           ) {
             this.setStatus(Status.READY, state.value);
+          } else if (state.status === Status.DISABLED) {
+            this.setDisabledKeepingValue();
           } else {
             this.setStatus(state.status);
           }
@@ -888,6 +890,7 @@ export default class AttachmentPoint extends ObservableEntity {
       let substitutedEquation = this._currentEquation;
       let allReady = true;
       let anyFailed = false;
+      let anyOff = false;
 
       for (const [varName, inputAtom] of this._nameSubscribedAtoms) {
         const state = inputAtom.getState();
@@ -906,13 +909,17 @@ export default class AttachmentPoint extends ObservableEntity {
           anyFailed ||=
             state.status === Status.ERROR ||
             state.status === Status.UPSTREAM_ERROR;
+          anyOff ||= state.status === Status.DISABLED;
         }
       }
 
       if (!allReady) {
         // Some variables are not ready yet. One that failed won't become
-        // ready, so pass that on instead of waiting for it.
-        this.setStatus(anyFailed ? Status.UPSTREAM_ERROR : Status.WAITING);
+        // ready, so pass that on instead of waiting for it. One that isn't
+        // computed only will be when this input's atom needs it.
+        if (anyFailed) this.setStatus(Status.UPSTREAM_ERROR);
+        else if (anyOff) this.setDisabledKeepingValue();
+        else this.setStatus(Status.WAITING);
         return;
       }
 
@@ -1017,9 +1024,25 @@ export default class AttachmentPoint extends ObservableEntity {
     const state = upstreamMolecule.getState();
     if (state.status === Status.READY) {
       this.setStatus(Status.READY, state.value);
+    } else if (state.status === Status.DISABLED) {
+      this.setDisabledKeepingValue();
     } else {
       this.setStatus(upstreamMolecule.status); // No values for non-ready states
     }
+  }
+
+  /**
+   * The source isn't computed: not switched on yet, or deferred because
+   * nothing needs it (see js/demand.js). A number or text keeps its value,
+   * which is saved with the project, rather than losing it until the source
+   * computes. Geometry doesn't: it's never saved, and what an input holds
+   * before its source computes is the placeholder a save leaves, not a shape.
+   */
+  setDisabledKeepingValue() {
+    this.setStatus(
+      Status.DISABLED,
+      this.valueType === "geometry" ? null : (this.value ?? null),
+    );
   }
 
   /**

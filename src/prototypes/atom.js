@@ -630,49 +630,79 @@ export default class Atom extends ObservableEntity {
   }
 
   /**
-   * Enable this atom and all it's upstream connections.
+   * The atoms this atom needs computed before it can compute: the sources
+   * wired into its inputs, and the Inputs and Constants its inputs use by name
+   * (which can be in any molecule around this one). Atoms that use more than
+   * that, such as molecules, add to this. See js/demand.js.
+   * @returns {object[]}
+   */
+  demandedDependencies() {
+    const sources = [];
+    for (const input of this.inputs) {
+      for (const connector of input.connectors ?? []) {
+        // attachmentPoint1 is the output (upstream), attachmentPoint2 is the input (this atom)
+        const source = connector.attachmentPoint1?.parentMolecule;
+        if (source && source !== this) sources.push(source);
+      }
+      input._nameSubscribedAtoms?.forEach((named) => {
+        if (named !== this) sources.push(named);
+      });
+    }
+    return sources;
+  }
+
+  /**
+   * Enable this atom and everything it needs (demandedDependencies), which
+   * enable what they need in turn.
    *
    * Returns a boolean indicating if the atom became enabled (true) or was already enabled (false).
    */
   enable() {
-    // Case 1: This atom is already enabled - this call is therefore a no-op. Return false.
+    // This atom is already enabled - this call is therefore a no-op. Return false.
     if (this.isEnabled()) {
       return false;
     }
-
-    // Check if this atom has input connections
-    const hasUpstreamConnections = this.inputs.some(
-      (input) => input.connectors && input.connectors.length > 0,
-    );
-
-    if (hasUpstreamConnections) {
-      // Case 2: This atom has input connections - switch to waiting then enable upstream atoms.
-      this.setWaiting();
-      const upstreamEnableResults = [];
-      this.inputs.forEach((input) => {
-        if (input.connectors && input.connectors.length > 0) {
-          input.connectors.forEach((connector) => {
-            // Find the upstream atom through the connector
-            // attachmentPoint1 is the output (upstream), attachmentPoint2 is the input (this atom)
-            const upstreamAtom = connector.attachmentPoint1?.parentMolecule;
-            if (upstreamAtom && upstreamAtom !== this) {
-              // Recursively enable the upstream atom
-              upstreamEnableResults.push(upstreamAtom.enable());
-            }
-          });
-        }
-      });
-
-      // Special case where all our inputs were already enabled.
-      // Kick off propagation from here without delay
-      if (upstreamEnableResults.every((res) => res === false)) {
-        this.onUpstreamChange();
-      }
-    } else {
-      this.setWaiting(); // transition out of disabled.
-      this.onUpstreamChange(); // prompt atom to compute it's value and callback its subscribers.
+    // Out of disabled first, so news from the sources switched on below reaches this atom
+    this.setWaiting();
+    for (const source of this.demandedDependencies()) {
+      source.enable();
+    }
+    // A source that was already computed, or one that settled while it was
+    // switched on without passing that on here, sends no news. Check the
+    // inputs now, unless news that arrived already started a compute.
+    if (this.status === Status.WAITING) {
+      this.onUpstreamChange();
     }
     return true;
+  }
+
+  /**
+   * Before checking the inputs, switch on anything this atom needs that is
+   * deferred: a source wired in or used by name after this atom was switched
+   * on. Returns true if a source that settled at once already ran
+   * onUpstreamChange again, leaving the caller nothing to do.
+   */
+  pullDeferredSources() {
+    const checks = this._upstreamChecks;
+    let pulled = false;
+    for (const source of this.demandedDependencies()) {
+      if (source.status === Status.DISABLED && source.enable()) {
+        pulled = true;
+      }
+    }
+    return pulled && this._upstreamChecks !== checks;
+  }
+
+  /**
+   * Stop computing this atom until something needs it again (see
+   * js/demand.js). It keeps its last result but stops following changes
+   * upstream; enable() computes it afresh.
+   */
+  defer() {
+    if (!this.isEnabled()) return;
+    // Discard any compute still in flight, so it can't make this atom READY
+    this._computeGeneration = (this._computeGeneration || 0) + 1;
+    this.setStatus(Status.DISABLED, this.value);
   }
 
   disable() {
@@ -1498,6 +1528,10 @@ export default class Atom extends ObservableEntity {
   onUpstreamChange() {
     // No-op if this atom isn't enabled
     if (!this.isEnabled()) {
+      return;
+    }
+    this._upstreamChecks = (this._upstreamChecks || 0) + 1;
+    if (this.pullDeferredSources()) {
       return;
     }
 

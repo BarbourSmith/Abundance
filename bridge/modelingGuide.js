@@ -11,6 +11,7 @@ export const MODELING_GUIDE = `Understand before changing:
 - list_atoms to see the graph and wiring; use depth 2 or more to see nested molecules.
 - get_atom for one atom's params, inputs, output summary (bounding box, part count, tags), and code.
 - get_errors lists atoms in an error state; get_worker_logs shows CAD-worker failures.
+- Only what something uses is computed: atoms whose result reaches their molecule's Output, an Export, Gcode, or Readme atom, and every atom in the molecule open in the editor and the ones around it (the top level is always open). The rest have status deferred: they aren't computed, and get_errors and wait_for_settle don't check them, until their molecule is opened. A part nothing is wired to yet is deferred once you leave its molecule, so check it with get_atom, render_image, or check_geometry, which compute a deferred atom first, or open_molecule, which computes the whole molecule.
 - render_image shows any atom's output, or one part of it, from iso, iso_below, top, bottom, front, back, left, or right. Look at undersides (bottom, iso_below) too: a broken face often shows from one side only.
 - Broken geometry usually computes without an error. get_atom's geometry_warnings and check_geometry report invalid shapes, faces that fail to mesh (the part looks see-through), and sliver faces; check_interference on an Assembly finds the parts whose overlap caused them.
 - Use the project's units and design at the real size of the part. Projects are often in millimeters with parts meters long; test at that scale.

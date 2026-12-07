@@ -240,6 +240,10 @@ export default class ExtractTag extends Atom {
     if (this.status === Status.DISABLED) {
       return;
     }
+    this._upstreamChecks = (this._upstreamChecks || 0) + 1;
+    if (this.pullDeferredSources()) {
+      return;
+    }
 
     // Check for errors in inputs first
     if (this.inputsHaveErrors()) {

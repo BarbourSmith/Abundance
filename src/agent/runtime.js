@@ -25,6 +25,7 @@ import {
 } from "../js/meshPNGGenerator.js";
 import AttachmentPoint from "../prototypes/attachmentpoint.js";
 import { ObservableEntity, Status } from "../prototypes/observableEntity.js";
+import { isDeferred, isStale, pin, unpin } from "../js/demand.js";
 import { extractBomList, flattenAssembly } from "../worker/util";
 import { parseTransformedId } from "../worker/lazyTransform";
 import {
@@ -674,6 +675,17 @@ function atomRef(atom) {
   return { id: String(atom.uniqueID), path: atomPath(atom) };
 }
 
+/**
+ * An atom's status as agents see it. One nothing needs yet isn't computed
+ * (see js/demand.js): "deferred" rather than the internal "disabled".
+ */
+function statusOf(atom) {
+  return isDeferred(atom) ? "deferred" : atom.status;
+}
+
+const DEFERRED_NOTE =
+  "atoms are deferred: nothing uses their results (no Output, Export, Gcode or README reaches them), so they aren't computed until their molecule is opened, and nothing here checked them. get_atom, render_image and check_geometry compute one on demand; open_molecule computes a whole molecule.";
+
 function alertText(atom) {
   if (atom.alert && atom.alert.type && atom.alert.type !== "none") {
     return atom.alert.message || null;
@@ -782,8 +794,10 @@ function describeAtomBrief(atom, depth) {
     id: String(atom.uniqueID),
     name: atom.name,
     type: atom.atomType,
-    status: atom.status,
+    status: statusOf(atom),
   };
+  // Computed before it was deferred, from what has changed since
+  if (isStale(atom)) entry.stale = true;
   const alert = alertText(atom);
   if (alert) entry.error = alert;
   const inputs = describeInputs(atom);
@@ -1157,10 +1171,82 @@ function requireValue(atom) {
     const alert = alertText(atom);
     throw new ToolError(
       ERROR_CODES.CONFLICT,
-      `${atomPath(atom)} has no result yet (status: ${atom.status}${alert ? `, error: ${alert}` : ""}). Call wait_for_settle first.`,
+      isDeferred(atom)
+        ? `${atomPath(atom)} is deferred: nothing uses its result, so it isn't computed. get_atom computes it.`
+        : `${atomPath(atom)} has no result yet (status: ${atom.status}${alert ? `, error: ${alert}` : ""}). Call wait_for_settle first.`,
     );
   }
   return atom.value;
+}
+
+/** Whether any atom in the project is computing, or a CAD call is running. */
+function projectBusy() {
+  if ((GlobalVariables.cad?._pendingCalls?.length ?? 0) > 0) return true;
+  let busy = false;
+  walk(topLevel(), (atom) => {
+    busy ||= atom.status === Status.PROCESSING;
+  });
+  return busy;
+}
+
+/**
+ * Compute a deferred atom (one nothing needed yet, see js/demand.js) before
+ * a tool reads its result: switch it on with everything it uses and wait
+ * until it has a result, fails, or can't go further (an input nothing is
+ * connected to). It stays computed until the user next leaves a molecule.
+ * Atoms that aren't deferred are left alone: wait_for_settle waits for them.
+ */
+async function computeIfDeferred(atom, ctx, timeoutMs = 120000) {
+  if (!isDeferred(atom)) return;
+  pin(atom);
+  try {
+    atom.enable();
+    const started = Date.now();
+    const QUIET_MS = 500;
+    let lastEpoch = -1;
+    let quietSince = null;
+    let lastNotice = 0;
+    while (
+      atom.status === Status.WAITING ||
+      atom.status === Status.PROCESSING
+    ) {
+      const now = Date.now();
+      if (now - started >= timeoutMs) break;
+      // Waiting with nothing left computing: it can't go further
+      const epoch = ObservableEntity.statusEpoch;
+      if (atom.status === Status.PROCESSING || epoch !== lastEpoch) {
+        lastEpoch = epoch;
+        quietSince = null;
+      } else if (projectBusy()) {
+        quietSince = null;
+      } else if (quietSince === null) {
+        quietSince = now;
+      } else if (now - quietSince >= QUIET_MS) {
+        break;
+      }
+      if (now - lastNotice > 1000) {
+        lastNotice = now;
+        ctx?.progress?.({
+          message: `Computing ${atomPath(atom)}, which was deferred`,
+        });
+      }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  } finally {
+    unpin(atom);
+  }
+}
+
+/** requireValue, computing the atom first if it was deferred. */
+async function requireComputedValue(atom, ctx) {
+  await computeIfDeferred(atom, ctx);
+  return requireValue(atom);
+}
+
+/** requireGeometry, computing the atom first if it was deferred. */
+async function requireComputedGeometry(atom, ctx) {
+  await computeIfDeferred(atom, ctx);
+  return requireGeometry(atom);
 }
 
 function requireGeometry(atom) {
@@ -1310,6 +1396,7 @@ function collectErrors() {
   const errors = [];
   let upstream = 0;
   let processing = 0;
+  let deferred = 0;
   walk(topLevel(), (atom) => {
     if (atom.status === Status.ERROR) {
       errors.push({
@@ -1321,9 +1408,23 @@ function collectErrors() {
       upstream += 1;
     } else if (atom.status === Status.PROCESSING) {
       processing += 1;
+    } else if (isDeferred(atom)) {
+      deferred += 1;
     }
   });
-  return { errors, blocked_by_upstream_error: upstream, processing };
+  return {
+    errors,
+    blocked_by_upstream_error: upstream,
+    processing,
+    ...deferredReport(deferred),
+  };
+}
+
+/** Says that deferred atoms weren't checked, so no errors isn't read as all fine. */
+function deferredReport(count) {
+  return count > 0
+    ? { deferred: count, deferred_note: `${count} ${DEFERRED_NOTE}` }
+    : {};
 }
 
 const handlers = {
@@ -1334,7 +1435,7 @@ const handlers = {
     const selected = children(current)
       .filter((a) => a.selected)
       .map(atomRef);
-    const { errors } = collectErrors();
+    const { errors, deferred, deferred_note } = collectErrors();
     const atoms = countAtomKinds(top);
     return {
       project: projectInfo(),
@@ -1342,7 +1443,7 @@ const handlers = {
       top_level: {
         id: String(top.uniqueID),
         name: top.name,
-        status: top.status,
+        status: statusOf(top),
       },
       units: top.unitsKey || null,
       loading: !!GlobalVariables.projectIsLoading,
@@ -1350,6 +1451,7 @@ const handlers = {
       open_molecule: atomRef(current),
       selected,
       error_count: errors.length,
+      ...(deferred ? { deferred, deferred_note } : {}),
       atoms,
       ...(codeAtomAdvice(atoms) ? { advice: codeAtomAdvice(atoms) } : {}),
       can_save: canSave(),
@@ -1365,16 +1467,25 @@ const handlers = {
     };
   },
 
-  async get_atom({ atom: ref, part }) {
+  async get_atom({ atom: ref, part }, ctx) {
     const atom = resolveAtom(ref, { allowEmpty: false });
+    // One nothing used yet is computed now, so its result can be described
+    const wasDeferred = isDeferred(atom);
+    await computeIfDeferred(atom, ctx, 30000);
     if (part !== undefined) requireGeometry(atom);
     const detail = {
       id: String(atom.uniqueID),
       name: atom.name,
       type: atom.atomType,
       path: atomPath(atom),
-      status: atom.status,
+      status: statusOf(atom),
     };
+    if (wasDeferred) {
+      detail.computed_on_demand =
+        atom.status === Status.WAITING || atom.status === Status.PROCESSING
+          ? "Nothing used this atom, so it wasn't computed. It's computing now: call wait_for_settle, then get_atom again."
+          : "Nothing uses this atom, so it wasn't computed until now. It's deferred again the next time the editor leaves a molecule.";
+    }
     const alert = alertText(atom);
     if (alert) detail.error = alert;
     if (atom.description && atom.description !== "none") {
@@ -1536,11 +1647,11 @@ const handlers = {
     return collectErrors();
   },
 
-  async check_geometry({ atom: ref, part, min_feature }) {
+  async check_geometry({ atom: ref, part, min_feature }, ctx) {
     const atom = ref
       ? resolveAtom(ref)
       : GlobalVariables.currentMolecule || topLevel();
-    const value = requireGeometry(atom);
+    const value = await requireComputedGeometry(atom, ctx);
     const minFeature = minFeatureFor(min_feature);
     if (part !== undefined) partOf(atom, value, part);
     const report = await inspectParts(atom, value, {
@@ -1568,10 +1679,12 @@ const handlers = {
     return result;
   },
 
-  async check_interference({ atom: ref, min_feature }) {
+  async check_interference({ atom: ref, min_feature }, ctx) {
     const atom = ref
       ? resolveAtom(ref)
       : GlobalVariables.currentMolecule || topLevel();
+    // An Assembly's inputs are compared, so it computes them if deferred
+    await computeIfDeferred(atom, ctx);
     const minFeature = minFeatureFor(min_feature);
     const isAssembly = atom.atomType === "Assembly";
     let groups;
@@ -1723,7 +1836,8 @@ const handlers = {
             stillProcessing.push(atomRef(atom));
           }
         });
-        const { errors, blocked_by_upstream_error } = collectErrors();
+        const { errors, blocked_by_upstream_error, deferred, deferred_note } =
+          collectErrors();
         return {
           settled,
           elapsed_ms: now - started,
@@ -1731,6 +1845,7 @@ const handlers = {
           progress: { ready, total },
           errors,
           blocked_by_upstream_error,
+          ...(deferred ? { deferred, deferred_note } : {}),
           ...(stillProcessing.length
             ? { still_processing: stillProcessing }
             : {}),
@@ -1755,9 +1870,9 @@ const handlers = {
     return { logs: logs.slice(-limit) };
   },
 
-  async get_bom({ atom: ref }) {
+  async get_bom({ atom: ref }, ctx) {
     const atom = ref ? resolveAtom(ref) : topLevel();
-    const value = requireGeometry(atom);
+    const value = await requireComputedGeometry(atom, ctx);
     const items = new Map();
     for (const el of extractBomList(value) || []) {
       if (!el?.BOMitemName) continue;
@@ -1798,17 +1913,20 @@ const handlers = {
     return result;
   },
 
-  async render_image({
-    atom: ref,
-    part,
-    view = "iso",
-    size = 800,
-    references: showReferences = true,
-  }) {
+  async render_image(
+    {
+      atom: ref,
+      part,
+      view = "iso",
+      size = 800,
+      references: showReferences = true,
+    },
+    ctx,
+  ) {
     const atom = ref
       ? resolveAtom(ref)
       : GlobalVariables.currentMolecule || topLevel();
-    let value = requireGeometry(atom);
+    let value = await requireComputedGeometry(atom, ctx);
     if (part !== undefined) value = partOf(atom, value, part);
     // Images, PDF pages and 3D models in the output come with the meshes,
     // with their files, and are drawn with them
@@ -2002,15 +2120,10 @@ const handlers = {
     };
   },
 
-  async locate_photo({
-    atom: ref,
-    index = 0,
-    points,
-    focal_px,
-    distance,
-    geometry,
-    size = 1024,
-  }) {
+  async locate_photo(
+    { atom: ref, index = 0, points, focal_px, distance, geometry, size = 1024 },
+    ctx,
+  ) {
     const { atom, item } = await requireReference(ref, index);
     const photo = requirePhoto(item);
     const [width, height] = photo.pixels;
@@ -2027,7 +2140,9 @@ const handlers = {
     // Draw a model through the camera to check it against the photo
     let segments = [];
     if (geometry) {
-      const shapes = withoutReferences(requireGeometry(resolveAtom(geometry)));
+      const shapes = withoutReferences(
+        await requireComputedGeometry(resolveAtom(geometry), ctx),
+      );
       segments = meshEdgeSegments(
         await displayMeshOf(resolveAtom(geometry), shapes),
       );
@@ -2181,20 +2296,23 @@ const handlers = {
     };
   },
 
-  async section_view({
-    atom: ref,
-    axis,
-    at,
-    region,
-    grid,
-    size = 1024,
-    geometry: showGeometry = true,
-    references: showReferences = true,
-  }) {
+  async section_view(
+    {
+      atom: ref,
+      axis,
+      at,
+      region,
+      grid,
+      size = 1024,
+      geometry: showGeometry = true,
+      references: showReferences = true,
+    },
+    ctx,
+  ) {
     const atom = ref
       ? resolveAtom(ref)
       : GlobalVariables.currentMolecule || topLevel();
-    const value = requireGeometry(atom);
+    const value = await requireComputedGeometry(atom, ctx);
     const layers = [];
     const counts = {};
 
@@ -2278,11 +2396,11 @@ const handlers = {
     };
   },
 
-  async export_geometry({ atom: ref, format }) {
+  async export_geometry({ atom: ref, format }, ctx) {
     const atom = ref
       ? resolveAtom(ref)
       : GlobalVariables.currentMolecule || topLevel();
-    const value = requireGeometry(atom);
+    const value = await requireComputedGeometry(atom, ctx);
     if (!hasShapes(value)) {
       throw new ToolError(
         ERROR_CODES.CONFLICT,
@@ -2312,7 +2430,7 @@ const handlers = {
     };
   },
 
-  async get_gcode({ atom: ref, sheet }) {
+  async get_gcode({ atom: ref, sheet }, ctx) {
     const atom = resolveAtom(ref, { allowEmpty: false });
     if (atom.atomType !== "Gcode") {
       throw new ToolError(
@@ -2320,10 +2438,13 @@ const handlers = {
         `${atomPath(atom)} is not a Gcode atom.`,
       );
     }
+    // One the project doesn't offer for download (in a GitHub molecule) is
+    // deferred until something asks for it
+    await computeIfDeferred(atom, ctx);
     if (!atom.gcodeGenerated || !atom.gcodeString) {
       throw new ToolError(
         ERROR_CODES.CONFLICT,
-        `${atomPath(atom)} has not generated G-code yet (status: ${atom.status}).`,
+        `${atomPath(atom)} has not generated G-code yet (status: ${statusOf(atom)}).`,
       );
     }
     // One file per Cut Layout sheet; atoms without gcodeFiles have one file.
@@ -2565,7 +2686,7 @@ const handlers = {
         name: ap.name,
         type: ap.valueType,
       })),
-      status: atom.status,
+      status: statusOf(atom),
       ...(alertText(atom) ? { error: alertText(atom) } : {}),
     };
   },
@@ -2617,6 +2738,8 @@ const handlers = {
         `${atomPath(atom)} is already computing. Call wait_for_settle, then try again.`,
       );
     }
+    // The geometry to lay out may be deferred: nothing needed it until now
+    await computeIfDeferred(atom, ctx);
     if (!atom.inputsAreReady()) {
       throw new ToolError(
         ERROR_CODES.CONFLICT,
@@ -2662,7 +2785,7 @@ const handlers = {
     const sheets = atom.getPlacements() || [];
     const result = {
       atom: atomRef(atom),
-      status: atom.status,
+      status: statusOf(atom),
       sheets: sheets.length,
       parts_placed: sheets.flat().length,
     };
@@ -3485,6 +3608,11 @@ async function selectionGeometry(molecule, ap, ctx, timeoutMs = 120000) {
       `Nothing is connected to "${ap.name}" on ${atomPath(molecule)}. Connect the shape to pick on first (connecting a shape clears the input's picks).`,
     );
   }
+  // The shape to pick on may be deferred: nothing needed it until now
+  for (const connector of ap.connectors) {
+    const source = connector.attachmentPoint1?.parentMolecule;
+    if (source) await computeIfDeferred(source, ctx, timeoutMs);
+  }
   const started = Date.now();
   let lastProgressAt = 0;
   for (;;) {
@@ -3565,7 +3693,7 @@ async function requireReference(ref, index) {
   const atom = ref
     ? resolveAtom(ref)
     : GlobalVariables.currentMolecule || topLevel();
-  const value = requireValue(atom);
+  const value = await requireComputedValue(atom);
   const references = isGeometryValue(value) ? referencesOf(value) : [];
   if (!references.length) {
     throw new ToolError(
