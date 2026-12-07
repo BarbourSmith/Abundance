@@ -141,7 +141,8 @@ export class MeshWorkers {
   /**
    * Runs a mesh worker method. A request from the part mesh cache for many
    * parts is split between the workers; everything else runs on the primary
-   * worker.
+   * worker. Parts that all fall to one worker still go to that worker, which
+   * is the one that keeps their shapes.
    * @param {string} method
    * @param {unknown[]} args
    * @returns {Promise<unknown>}
@@ -152,9 +153,7 @@ export class MeshWorkers {
       method === "generateDisplayMesh" && options?.parts
         ? splitForWorkers(value, this.count)
         : null;
-    if (!shares || shares.length < 2) {
-      return this._pools[0].exec(method, args);
-    }
+    if (!shares) return this._pools[0].exec(method, args);
     const results = await Promise.all(
       shares.map((share) =>
         this._pool(share.worker).exec(method, [share.value, context, options]),

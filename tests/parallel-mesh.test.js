@@ -168,6 +168,72 @@ describe("joinShares", () => {
   });
 });
 
+describe("MeshWorkers", () => {
+  // Pools that record what they were asked and answer one entry per part
+  const fakePools = () => {
+    const asked = [];
+    const make = () => {
+      const number = asked.length;
+      asked.push([]);
+      return {
+        exec: async (method, args) => {
+          asked[number].push({ method, args });
+          const parts = args[0].geometry;
+          return {
+            id: args[0],
+            mesh: parts.map((part) => ({ name: part.geometry })),
+            parts: parts.map((_, i) => i),
+            boxes: parts.map(() => null),
+            fallback: false,
+          };
+        },
+      };
+    };
+    return { asked, make };
+  };
+
+  it("sends parts that all fall to one worker to that worker, not the primary", async () => {
+    // Copies of one shape all go to the same worker. Find a shape whose
+    // worker isn't the primary.
+    const copies = (id) =>
+      assembly(Array.from({ length: MIN_PARTS_TO_SPLIT }, () => leaf(id)));
+    let value;
+    let worker = 0;
+    for (let n = 0; worker === 0; n++) {
+      value = copies(`one-worker-${n}`);
+      const shares = splitForWorkers(value, 4);
+      expect(shares).toHaveLength(1);
+      worker = shares[0].worker;
+    }
+
+    const { asked, make } = fakePools();
+    const workers = new MeshWorkers(make(), make, 4);
+    const result = await workers.exec("generateDisplayMesh", [
+      value,
+      { project: "p" },
+      { parts: true },
+    ]);
+
+    expect(asked[0]).toHaveLength(0);
+    expect(workers._pools[worker]).toBeDefined();
+    expect(asked.flat()).toHaveLength(1);
+    expect(result.parts).toEqual(
+      Array.from({ length: MIN_PARTS_TO_SPLIT }, (_, i) => i),
+    );
+    expect(result.fallback).toBe(false);
+  });
+
+  it("runs small requests and other methods on the primary", async () => {
+    const { asked, make } = fakePools();
+    const workers = new MeshWorkers(make(), make, 4);
+    const small = assembly([leaf("a"), leaf("b")]);
+    await workers.exec("generateDisplayMesh", [small, {}, { parts: true }]);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toHaveLength(1);
+    expect(asked[0][0].args[0]).toBe(small);
+  });
+});
+
 describe("MeshWorkers under the part mesh cache", () => {
   /** Display meshes with plain arrays and without per-load ids. */
   const plain = (mesh) =>
