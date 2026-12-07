@@ -11,6 +11,10 @@ The main Puppeteer test that:
 - Tests both local and deployed versions
 - Runs on every pull request
 
+Each load gets a fresh browser profile. A load that fails is tried once more, and a project fails only if both tries do; a second try that passes shows as a warning on the run. A failed load logs the requests that failed or never got an answer and the errors the page reported, and its screenshot shows the page as it was.
+
+Set `GITHUB_TOKEN` to add a token to the page's api.github.com requests (CI uses the workflow's read-only token). Signed out, the app's GitHub requests count against a limit of 60 an hour per IP address, which CI runners share and often find already used up. See `githubAuth.js`.
+
 **Usage:**
 ```bash
 npm test
@@ -47,9 +51,10 @@ node Puppet/compareMetrics.js metrics.json
 - Posts the report as a PR comment and in the job summary; raw samples are in the `performance-metrics` artifact
 
 ### projects_to_test.js
-Configuration file listing which projects to test. Currently includes:
+Configuration file listing which projects to test, all under `moatmaslow/`. Currently includes:
 - Wall-Anchor
 - Test-Everything-Fully
+- Trailer_Bench
 
 ## CI/CD Integration
 
@@ -68,10 +73,11 @@ Both tests run automatically in GitHub Actions on pull requests:
 
 To run tests locally:
 
-1. Start the development server:
+1. Serve the app on port 4444. CI serves the production build, as the live site does:
    ```bash
-   npm start
+   npm run build && npx vite preview --port 4444
    ```
+   `npm start` (the dev server) works too, but on its first page load after starting it can re-bundle dependencies and reload the page.
 
 2. In a separate terminal, run tests:
    ```bash

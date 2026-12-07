@@ -141,7 +141,13 @@ async function projectFileDiff(project, baseJson, prJson) {
 
 export async function buildReport(metrics, options) {
   const { base, pr } = options;
-  const runs = metrics.meta.runs;
+  const { meta } = metrics;
+  // metrics.js saves after every round, so a job that ran out of time leaves
+  // the rounds that finished, without finishedAt.
+  const stoppedEarly = !meta.finishedAt;
+  const runs = stoppedEarly
+    ? Math.max(0, (meta.completedRounds ?? 0) - (meta.warmupRuns ?? 0))
+    : meta.runs;
   const projects = Object.entries(metrics.projects);
   const valid = (target) =>
     (target?.samples || []).filter((sample) => !sample.error);
@@ -238,6 +244,9 @@ export async function buildReport(metrics, options) {
   }
   if (!slower.length && !faster.length) {
     markdown += "**No significant timing changes.**\n\n";
+  }
+  if (stoppedEarly) {
+    markdown += `**⚠️ Stopped early:** the job ran out of time after ${runs} of ${meta.runs} runs, so these results are from fewer runs than usual.\n\n`;
   }
   if (failures.length) {
     markdown += `**⚠️ Failed runs:**\n${failures.map((f) => `- ${f}`).join("\n")}\n\n`;

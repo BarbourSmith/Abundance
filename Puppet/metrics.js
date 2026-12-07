@@ -1,6 +1,7 @@
 import puppeteer from "puppeteer";
 import fs from "fs";
 import projects_to_test from "./projects_to_test.js";
+import { GITHUB_API, withGitHubAuth } from "./githubAuth.js";
 
 /**
  * Abundance Performance Metrics Test
@@ -19,6 +20,8 @@ import projects_to_test from "./projects_to_test.js";
  *
  * To keep the timings about the code and not the network, each GitHub
  * response is fetched once and replayed from memory for every later load.
+ * Set GITHUB_TOKEN to keep those fetches off GitHub's unauthenticated rate
+ * limit (see githubAuth.js).
  * A load ends when nothing has computed for SETTLE_QUIET_MS; the time recorded
  * is when the last computation finished, not when the quiet period ended.
  *
@@ -422,6 +425,7 @@ async function replayRemoteRequests(page, cache) {
           await client.send("Fetch.continueRequest", {
             requestId,
             interceptResponse: request.method === "GET",
+            headers: withGitHubAuth(request),
           });
         }
         return;
@@ -458,8 +462,20 @@ async function replayRemoteRequests(page, cache) {
 async function measureProject(browser, baseUrl, projectName, replayCache) {
   const sample = { error: null };
   const context = await browser.createBrowserContext();
+  // Requests that failed, so a load that never finishes says why.
+  const failedRequests = [];
   try {
     const page = await context.newPage();
+    page.on("response", (response) => {
+      if (response.status() < 400) return;
+      const rateLimited =
+        response.url().startsWith(GITHUB_API) &&
+        response.headers()["x-ratelimit-remaining"] === "0";
+      failedRequests.push(
+        `${response.status()} ${response.url()}` +
+          (rateLimited ? " (GitHub rate limit used up)" : ""),
+      );
+    });
     await page.setViewport({ width: 1080, height: 1024 });
     await page.evaluateOnNewDocument(
       installSettleTracker,
@@ -507,7 +523,9 @@ async function measureProject(browser, baseUrl, projectName, replayCache) {
       };
     }
   } catch (error) {
-    sample.error = error.message;
+    sample.error = failedRequests.length
+      ? `${error.message} (failed requests: ${failedRequests.slice(0, 3).join(", ")})`
+      : error.message;
   } finally {
     await context.close();
   }
@@ -621,6 +639,12 @@ const formatGcode = (g) => {
           entry.samples.push(sample);
           if (sample.error) hasErrors = true;
         }
+      }
+      // Save as we go: if the job runs out of time, the rounds that finished
+      // still make a report.
+      results.meta.completedRounds = round + 1;
+      if (options.out) {
+        fs.writeFileSync(options.out, JSON.stringify(results, null, 2));
       }
     }
   } catch (error) {

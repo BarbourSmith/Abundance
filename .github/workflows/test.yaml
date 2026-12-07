@@ -14,10 +14,13 @@ on:
 permissions:
   contents: read
 
-# Allow one concurrent deployment
+# One run per pull request: a new push, or closing the PR, cancels the run in
+# progress, whose results no longer matter. Runs for different PRs don't wait
+# for each other. (One group for every PR let GitHub keep only one run
+# waiting, so a push or merge on one PR cancelled another PR's waiting run.)
 concurrency:
-  group: "puppeteer-screenshot-tests"
-  cancel-in-progress: false # Do not cancel in-progress tests if a new one is triggered
+  group: puppeteer-tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   cleanup:
@@ -52,24 +55,19 @@ jobs:
         run: |
           echo "PR #${{ github.event.number }} closed - cleanup completed"
 
+  # Loads each test project from the PR's build and from the live site, which
+  # shows main for comparison, and screenshots both.
   test:
     runs-on: ubuntu-latest
     if: github.event.action != 'closed'
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - branch_name: base
-            ref: ${{ github.event.pull_request.base.ref }}
-          - branch_name: pr
-            ref: ${{ github.event.pull_request.head.sha }}
+    timeout-minutes: 30
     steps:
-      - name: Checkout ${{ matrix.branch_name }} branch
+      - name: Checkout the PR
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           # A fork's branch only exists in the fork.
-          repository: ${{ matrix.branch_name == 'pr' && github.event.pull_request.head.repo.full_name || github.repository }}
-          ref: ${{ matrix.ref }}
+          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - name: Configure Git Safe Directory
         run: |
@@ -85,19 +83,27 @@ jobs:
         run: npx puppeteer install
       - name: build
         run: npm run build
-      - name: Start server
-        run: npm start &
+      # The production build, as the live site serves it. The dev server
+      # re-bundles dependencies it finds partway through the first page load
+      # and reloads the page, and a project loaded after another in the same
+      # tab could hang; both made loads time out.
+      - name: Serve the build
+        run: npx vite preview --port 4444 --strictPort > preview.log 2>&1 &
       - name: Wait for server
         run: |
           echo "Waiting for server to start..."
-          timeout 30 bash -c 'until curl -s http://localhost:4444 > /dev/null; do sleep 1; done'
+          timeout 60 bash -c 'until curl -sf http://localhost:4444 > /dev/null; do sleep 1; done'
       - name: Run Tests
+        env:
+          # Keeps the page's GitHub requests off the runner's shared
+          # unauthenticated rate limit. See Puppet/githubAuth.js.
+          GITHUB_TOKEN: ${{ github.token }}
         run: npm test
       - name: Upload screenshots
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
-          name: puppeteer-screenshots-${{ matrix.branch_name }}
+          name: puppeteer-screenshots-pr
           path: Puppet/images/*.png
 
   # Uploads the PR's screenshots to S3 and comments with them. It holds the
@@ -305,6 +311,9 @@ jobs:
           timeout 60 bash -c 'until curl -sf http://localhost:4445 > /dev/null && curl -sf http://localhost:4446 > /dev/null; do sleep 1; done'
       - name: Run performance metrics
         working-directory: pr
+        env:
+          # See Puppet/githubAuth.js.
+          GITHUB_TOKEN: ${{ github.token }}
         run: >
           node Puppet/metrics.js
           --target base=http://localhost:4445
