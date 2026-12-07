@@ -40,10 +40,15 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Runtime tests (headless browser)
         run: npx vitest run --config=vitest.headless.config.ts tests/agent-runtime.test.js
-      - name: Start dev server
-        run: npm start &
-      - name: Wait for dev server
-        run: timeout 60 bash -c 'until curl -s http://localhost:4444 > /dev/null; do sleep 1; done'
+      - name: Build
+        run: npm run build
+      # The production build, as the live site serves it. The dev server
+      # re-bundles dependencies it finds partway through the first page load
+      # and reloads the page, which broke the checks that ran right after.
+      - name: Serve the build
+        run: npx vite preview --port 4444 --strictPort > preview.log 2>&1 &
+      - name: Wait for server
+        run: timeout 60 bash -c 'until curl -sf http://localhost:4444 > /dev/null; do sleep 1; done'
       - name: End-to-end bridge test against a public project
         # The read-only workflow token keeps the page's GitHub requests off the
         # shared runner's unauthenticated rate limit.

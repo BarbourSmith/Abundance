@@ -213,7 +213,9 @@ describe("AgentBridgeClient against a real bridge", () => {
     hub = other;
     await old.stop();
     await waitFor(() => other.listSessions().length === 1, 5000);
-    expect(client.getState().status).toBe("connected");
+    // The hub lists the session when the hello arrives; the client counts as
+    // connected only when the hub's answer gets back to it.
+    await waitFor(() => client.getState().status === "connected");
   });
 
   it("retries at once when the tab regains focus instead of waiting out the backoff", async () => {
