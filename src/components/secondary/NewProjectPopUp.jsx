@@ -239,7 +239,7 @@ const NewProjectPopUp = ({ setExportPopUp, authorizedUserOcto, exporting }) => {
               textAlign: "left",
               color: "var( --abundance-color-fontWhite)",
               margin: "10px 0 30px 0",
-              fontFamily: "Roboto, sans-serif",
+              fontFamily: "var(--abundance-font-ui)",
               textTransform: "none",
             }}
           >

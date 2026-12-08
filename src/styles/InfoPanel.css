@@ -33,7 +33,7 @@
 }
 
 .tab-arrow {
-  font-size: 14px;
+  font-size: var(--abundance-text-md);
   color: var(--control-text-muted);
   margin-bottom: 8px;
   writing-mode: horizontal-tb;
@@ -41,7 +41,7 @@
 }
 
 .tab-label {
-  font-size: 12px;
+  font-size: var(--abundance-text-xs);
   font-weight: 600;
   color: var(--control-text);
   letter-spacing: 1px;
@@ -67,7 +67,7 @@
 
 .info-panel-header h3 {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--abundance-text-md);
   font-weight: 600;
   color: var(--control-text);
   text-transform: uppercase;
@@ -78,7 +78,7 @@
   background: none;
   border: none;
   color: var(--control-text-muted);
-  font-size: 16px;
+  font-size: var(--abundance-text-base);
   cursor: pointer;
   padding: 4px 8px;
   transition: color 0.2s ease;
@@ -99,9 +99,9 @@
   padding: 8px 12px;
   background-color: var(--panel-background);
   border: 1px solid var(--abundance-color-darkGrey);
-  border-radius: 4px;
+  border-radius: var(--abundance-radius-sm);
   color: var(--control-text);
-  font-size: 13px;
+  font-size: var(--abundance-text-sm);
   font-family: inherit;
   outline: none;
   transition: border-color 0.2s ease;
@@ -131,13 +131,13 @@
 .method-item {
   padding: 12px;
   background-color: var(--method-item-background);
-  border-radius: 4px;
+  border-radius: var(--abundance-radius-sm);
   border: 1px solid var(--abundance-color-darkGrey);
 }
 
 .method-name {
-  font-family: "Courier New", monospace;
-  font-size: 13px;
+  font-family: var(--abundance-font-mono);
+  font-size: var(--abundance-text-sm);
   font-weight: 700;
   color: var(--method-name-color);
   margin-bottom: 8px;
@@ -147,7 +147,7 @@
 .method-params,
 .method-returns,
 .method-detail {
-  font-size: 12px;
+  font-size: var(--abundance-text-xs);
   line-height: 1.5;
   color: var(--control-text-muted);
   margin-top: 4px;
@@ -184,7 +184,7 @@
 
 .info-panel-body::-webkit-scrollbar-thumb {
   background: var(--scrollbar-thumb);
-  border-radius: 4px;
+  border-radius: var(--abundance-radius-sm);
 }
 
 .info-panel-body::-webkit-scrollbar-thumb:hover {
@@ -202,10 +202,10 @@
   background: none;
   border: 1px solid var(--abundance-color-darkGrey);
   color: var(--control-text-muted);
-  font-size: 11px;
+  font-size: var(--abundance-text-2xs);
   cursor: pointer;
   padding: 2px 8px;
-  border-radius: 3px;
+  border-radius: var(--abundance-radius-sm);
   transition: color 0.2s ease, border-color 0.2s ease;
 }
 
@@ -215,8 +215,8 @@
 }
 
 .console-body {
-  font-family: "Courier New", monospace;
-  font-size: 12px;
+  font-family: var(--abundance-font-mono);
+  font-size: var(--abundance-text-xs);
 }
 
 .console-error-list {
@@ -233,10 +233,10 @@
   padding: 4px 8px;
   background-color: rgba(120, 120, 120, 0.10);
   border-left: 3px solid #888;
-  border-radius: 3px;
+  border-radius: var(--abundance-radius-sm);
   word-break: break-word;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 12px;
+  font-family: var(--abundance-font-mono);
+  font-size: var(--abundance-text-xs);
   line-height: 1.35;
   color: var(--control-text);
 }
@@ -268,7 +268,7 @@
   gap: 6px;
   flex-shrink: 0;
   color: var(--control-text-muted);
-  font-size: 11px;
+  font-size: var(--abundance-text-2xs);
 }
 
 .console-error-time {
@@ -311,12 +311,12 @@
 
 .console-error-stack {
   margin: 4px 0 0;
-  font-size: 11px;
+  font-size: var(--abundance-text-2xs);
   color: var(--control-text-muted);
   white-space: pre-wrap;
   background: rgba(255, 255, 255, 0.04);
   padding: 4px 6px;
-  border-radius: 2px;
+  border-radius: var(--abundance-radius-sm);
 }
 
 .console-divider {
@@ -325,8 +325,8 @@
   gap: 8px;
   margin: 6px 0 2px;
   color: var(--control-text-muted);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 10px;
+  font-family: var(--abundance-font-mono);
+  font-size: var(--abundance-text-2xs);
   text-transform: uppercase;
   letter-spacing: 0.5px;
 }

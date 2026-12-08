@@ -107,7 +107,7 @@ const getPanelStyle = (minWidth) => ({
   minWidth,
   padding: 0,
   zIndex: 10,
-  fontFamily: "JetBrains Mono, monospace",
+  fontFamily: "var(--abundance-font-mono)",
   color: "var(--panel-foreground)",
   userSelect: "none",
   transition: "box-shadow 0.2s",
@@ -360,7 +360,7 @@ function ArrayInputControl({
   const textareaStyle = {
     ...baseInputStyle,
     width: "100%",
-    fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, monospace",
+    fontFamily: "var(--abundance-font-mono)",
     lineHeight: "20px",
     resize: "vertical",
     whiteSpace: "pre",
@@ -374,7 +374,7 @@ function ArrayInputControl({
     boxSizing: "border-box",
     padding: "4px 6px 4px 8px",
     fontSize: inputStyle.fontSize ?? 14,
-    fontFamily: "ui-monospace, SFMono-Regular, Menlo, Monaco, monospace",
+    fontFamily: "var(--abundance-font-mono)",
     lineHeight: "20px",
     color: "var(--control-text-muted)",
     background: "#1e222c",
@@ -2614,7 +2614,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                 </strong>
                 <pre
                   style={{
-                    fontFamily: "Fira Mono, Menlo, monospace",
+                    fontFamily: "var(--abundance-font-mono)",
                     margin: 0,
                   }}
                 >

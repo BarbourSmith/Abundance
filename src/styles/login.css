@@ -1,13 +1,8 @@
-@import url(https://fonts.googleapis.com/css?family=Roboto:300);
-/* Separate family so the bold landing-page title doesn't change Roboto's weight matching elsewhere */
-@import url("https://fonts.googleapis.com/css2?family=Roboto+Flex:wght@600&display=swap");
-@import url("https://fonts.googleapis.com/css?family=Montserrat&display=swap");
-
 #welcome {
   display: block;
   margin: 5px;
-  font-size: 24px;
-  font-family: Helvetica;
+  font-size: var(--abundance-text-2xl);
+  font-family: var(--abundance-font-ui);
   width: 100%;
 }
 #welcome-logo {
@@ -56,10 +51,10 @@
 .login-nav-item {
   padding: 5px;
   overflow: visible;
-  border-radius: 5px;
+  border-radius: var(--abundance-radius-sm);
 }
 .login-nav-item p {
-  font-family: "Roboto", sans-serif;
+  font-family: var(--abundance-font-ui);
 }
 .login-nav-item:hover {
   background-color: var(--loginPopup-projectColorHover);
@@ -89,14 +84,14 @@
 }
 .home-section {
   float: right;
-  font-family: "Roboto", sans-serif;
+  font-family: var(--abundance-font-ui);
   padding: 0 0;
 }
 
 .dropdown-section-value {
   background-color: #f8effd;
   margin: 10px;
-  font-size: 16px;
+  font-size: var(--abundance-text-base);
 }
 
 .logo {
@@ -117,7 +112,7 @@
   background-color: var(--loginPopup-background);
   overflow: hidden;
   padding: 20px;
-  border-radius: 4px;
+  border-radius: var(--abundance-radius-sm);
 }
 
 .logoButtonBlock {
@@ -179,7 +174,7 @@
   height: 4px;
   width: 30px;
   transition: transform 400ms cubic-bezier(0.23, 1, 0.32, 1);
-  border-radius: 2px;
+  border-radius: var(--abundance-radius-sm);
 }
 
 .menu-button::before {
@@ -226,7 +221,7 @@
   .menu {
     position: absolute;
     /* Above the search bar and project cards, below dialogs (1000) */
-    z-index: 100;
+    z-index: var(--abundance-z-panel);
     top: 70px;
     margin-top: 50px;
     left: 0;
@@ -270,7 +265,7 @@
     width: 100%;
     height: 100%;
     background-color: rgba(0, 0, 0, 0.8);
-    z-index: 1000;
+    z-index: var(--abundance-z-overlay);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -284,7 +279,7 @@
     background-color: var(--settingsPopup-background);
     border: 5px solid #c5c2c2;
     padding: 20px;
-    border-radius: 10px;
+    border-radius: var(--abundance-radius-md);
     position: relative;
   }
 
@@ -336,7 +331,7 @@
   right: 0;
   height: 46dvh;
   width: 100%;
-  z-index: 1000;
+  z-index: var(--abundance-z-overlay);
   margin: 0;
 }
 
@@ -372,18 +367,18 @@
 
 .code-editor-toolbar-label {
   color: var(--control-text-muted);
-  font-size: 0.75rem;
-  font-family: "Roboto", sans-serif;
+  font-size: var(--abundance-text-xs);
+  font-family: var(--abundance-font-ui);
   margin-right: 2px;
 }
 
 .code-version-btn {
   padding: 2px 10px;
-  border-radius: 3px;
+  border-radius: var(--abundance-radius-sm);
   border: 1px solid #555;
   background: var(--abundance-color-surfaceRaised);
   color: #ccc;
-  font-size: 0.75rem;
+  font-size: var(--abundance-text-xs);
   cursor: pointer;
   transition:
     background 0.15s,
@@ -432,7 +427,7 @@
   align-items: center;
   position: relative;
   z-index: 1;
-  border-radius: 4px;
+  border-radius: var(--abundance-radius-sm);
   width: 80%;
   text-align: center;
   box-shadow:
@@ -449,7 +444,7 @@
   flex-direction: column;
   position: relative;
   z-index: 1;
-  border-radius: 4px;
+  border-radius: var(--abundance-radius-sm);
   width: 60%;
   margin: 0 50px;
   padding: 5px;
@@ -518,13 +513,13 @@
 
 .new-project-form input {
   width: 100%;
-  border-radius: 5px;
+  border-radius: var(--abundance-radius-sm);
 }
 
 .validation-errors {
   background-color: #fff3cd;
   border: 1px solid #ffc107;
-  border-radius: 4px;
+  border-radius: var(--abundance-radius-sm);
   padding: 10px;
   margin: 10px 0;
   color: #856404;
@@ -544,7 +539,7 @@
 
 .validation-errors li {
   margin: 3px 0;
-  font-size: 13px;
+  font-size: var(--abundance-text-sm);
 }
 
 #project-info div {
@@ -558,26 +553,26 @@
 }
 .form input {
   width: 100%;
-  font-family: "Roboto", sans-serif;
+  font-family: var(--abundance-font-ui);
   outline: 0;
   background: var(--newProject-form-input);
   border: 1px solid var(--abundance-color-fontLightGrey);
   padding: 9px;
   box-sizing: border-box;
-  font-size: 14px;
+  font-size: var(--abundance-text-md);
   color: var(--settingsPopup-text);
 }
 .form label {
   color: var(--settingsPopup-text);
-  font-size: 15px;
+  font-size: var(--abundance-text-md);
   margin-top: 10px;
-  font-family: "Roboto", sans-serif;
+  font-family: var(--abundance-font-ui);
   /* text-transform: uppercase; */
   display: inline-block;
 }
 
 .form select {
-  font-family: "Roboto", sans-serif;
+  font-family: var(--abundance-font-ui);
   outline: 0;
   background: var(--newProject-form-input);
   border: 1px solid var(--abundance-color-fontLightGrey);
@@ -585,28 +580,28 @@
   width: 100%;
   padding: 9px;
   box-sizing: border-box;
-  font-size: 14px;
-  border-radius: 5px;
+  font-size: var(--abundance-text-md);
+  border-radius: var(--abundance-radius-sm);
 }
 .form h2 {
   color: var(--settingsPopup-text);
-  font-size: 17px;
+  font-size: var(--abundance-text-lg);
   margin-bottom: 5px;
-  font-family: "Roboto", sans-serif;
+  font-family: var(--abundance-font-ui);
 }
 .submit-btn {
   height: 40px;
-  font-family: "Roboto", sans-serif;
+  font-family: var(--abundance-font-ui);
   text-transform: uppercase;
   margin-top: 3px;
   outline: 0;
   background: var(--submit-button-background);
   width: 100%;
   border: 1;
-  border-radius: 2px;
+  border-radius: var(--abundance-radius-sm);
   border-color: var(--settingsPopup-text);
   color: var(--submit-button-text);
-  font-size: 14px;
+  font-size: var(--abundance-text-md);
   -webkit-transition: all 0.3 ease;
   transition: all 0.3 ease;
   cursor: pointer;
@@ -638,7 +633,7 @@
   margin: 0;
   padding: 0;
   color: var(--settingsPopup-text);
-  font-size: 1.2em;
+  font-size: var(--abundance-text-xl);
   font-weight: 300;
   line-height: 2em;
   cursor: pointer;
@@ -691,7 +686,7 @@
 .page_forward_button {
   min-width: 44px;
   margin: 0 4px;
-  font-size: 18px;
+  font-size: var(--abundance-text-lg);
 }
 
 .container {
@@ -713,13 +708,13 @@
 .container .info h1 {
   margin: 0 0 15px;
   padding: 0;
-  font-size: 36px;
+  font-size: var(--abundance-text-display-sm);
   font-weight: 300;
   color: #1a1a1a;
 }
 .container .info span {
   color: #4d4d4d;
-  font-size: 12px;
+  font-size: var(--abundance-text-xs);
 }
 .container .info span a {
   color: #000000;
@@ -739,7 +734,7 @@
   color: var(--loginPopup-text);
   border: 1px solid #aaa;
   box-shadow: 2px 2px 2px #999;
-  border-radius: 0.2rem;
+  border-radius: var(--abundance-radius-sm);
   list-style: none;
   position: fixed;
   -webkit-touch-callout: none;
@@ -791,7 +786,7 @@
   width: 30%;
   margin-right: 10px;
   border: 1px solid var(--loginPopup-input);
-  border-radius: 5px 5px;
+  border-radius: var(--abundance-radius-sm) var(--abundance-radius-sm);
   color: var(--newProject-form-input-text);
   outline: none;
   background-color: var(--abundance-color-hightlightOffWhite);
@@ -806,7 +801,7 @@
   border: 1px solid var(--loginPopup-input);
   color: var(--newProject-form-input-text);
   background-color: var(--abundance-color-hightlightOffWhite);
-  border-radius: 5px 5px;
+  border-radius: var(--abundance-radius-sm) var(--abundance-radius-sm);
   outline: none;
 }
 .project-item-div {
@@ -836,8 +831,8 @@
 }
 
 .project_name {
-  /*font-size: 1.2em;*/
-  font-family: "Roboto", sans-serif;
+  /*font-size: var(--abundance-text-xl);*/
+  font-family: var(--abundance-font-ui);
   color: var(--loginPopup-text);
   text-overflow: ellipsis;
   display: block;
@@ -845,7 +840,7 @@
 }
 
 .project_name_list {
-  font-family: "Roboto", sans-serif;
+  font-family: var(--abundance-font-ui);
   color: var(--loginPopup-text);
   width: 23%;
   text-decoration: none;
@@ -859,10 +854,10 @@
   background: #f1f8ff;
   color: #0366d6;
   border: 1px solid #c8e1ff;
-  border-radius: 2em;
+  border-radius: 999px;
   padding: 2px 12px;
   margin-right: 6px;
-  font-size: 0.85em;
+  font-size: var(--abundance-text-md);
   font-weight: 500;
   line-height: 1.8;
   white-space: nowrap;
@@ -908,13 +903,13 @@
 }
 
 .searchButton {
-  font-family: "Roboto", sans-serif;
+  font-family: var(--abundance-font-ui);
   outline: 0;
   background: var(--loginPopup-input);
   width: 100%;
   border: 0;
   color: var(--loginPopup-button);
-  font-size: 14px;
+  font-size: var(--abundance-text-md);
   -webkit-transition: all 0.3 ease;
   transition: all 0.3 ease;
   cursor: pointer;
@@ -964,7 +959,7 @@
   border-radius: 8%;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   padding: 10px;
-  font-size: 13px;
+  font-size: var(--abundance-text-sm);
   justify-content: flex-start;
 }
 
@@ -979,7 +974,7 @@
   display: flex;
   background-color: var(--loginPopup-projectColor);
   margin: 10px;
-  font-size: 13px;
+  font-size: var(--abundance-text-sm);
   justify-content: space-evenly;
   align-items: center;
 }
@@ -1002,7 +997,7 @@
   width: 400px;
   height: 100px;
   display: inline-flex;
-  font-size: 13px;
+  font-size: var(--abundance-text-sm);
   justify-content: flex-start;
 }
 
@@ -1033,21 +1028,21 @@
 
 /*Save bar styling*/
 .save-bar {
-  font-family: "Montserrat", sans-serif;
-  font-size: 10px;
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-2xs);
   padding: 5px;
   display: flex;
   align-items: center;
   position: absolute;
   right: 0.2%;
   top: 38%;
-  border-radius: 5px;
+  border-radius: var(--abundance-radius-sm);
   width: 200px;
   z-index: 5;
 }
 .save-bar-run {
-  font-family: "Montserrat", sans-serif;
-  font-size: 14px;
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-md);
   padding: 10px;
   display: flex;
   align-items: center;
@@ -1055,14 +1050,14 @@
   left: 50%;
   top: 45%;
   transform: translateX(-50%);
-  border-radius: 5px;
+  border-radius: var(--abundance-radius-sm);
   width: 400px;
   max-width: 90%;
   z-index: 5;
 }
 .save-bar-label {
   color: white;
-  font-size: 12px;
+  font-size: var(--abundance-text-xs);
   font-weight: 600;
   position: absolute;
   top: -10px;
@@ -1071,7 +1066,7 @@
 }
 .progress {
   background-color: var(--saveBar-background);
-  border-radius: 20px;
+  border-radius: 999px;
   position: relative;
   margin: 5px 15px;
   height: 20px;
@@ -1083,7 +1078,7 @@
   box-shadow:
     0 3px 3px -5px #e15e8a,
     0 2px 5px #d42ab5;
-  border-radius: 20px;
+  border-radius: 999px;
   color: var(--saveBar-text);
   display: flex;
   align-items: center;
@@ -1098,14 +1093,14 @@
 
 /*Save bar styling*/
 .rename-bar {
-  font-family: "Montserrat", sans-serif;
-  font-size: 10px;
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-2xs);
   padding: 5px;
   display: flex;
   align-items: center;
   position: absolute;
   top: 5%;
-  border-radius: 5px;
+  border-radius: var(--abundance-radius-sm);
   width: 200px;
   z-index: 5;
 }
@@ -1123,7 +1118,7 @@
   .save-bar-run {
     width: 90%;
     max-width: 350px;
-    font-size: 12px;
+    font-size: var(--abundance-text-xs);
     padding: 8px;
   }
   .save-bar-run .progress {
@@ -1282,11 +1277,11 @@
   position: fixed;
   background: var(--loginPopup-background);
   border: 2px solid var(--loginPopup-border);
-  border-radius: 5px;
-  z-index: 1000;
+  border-radius: var(--abundance-radius-sm);
+  z-index: var(--abundance-z-overlay);
   box-shadow: 0 4px 16px rgba(62, 61, 61, 0.15);
   min-width: 150px;
-  font-family: "Roboto", "Work Sans", Arial, sans-serif;
+  font-family: var(--abundance-font-ui);
   color: var(--loginPopup-text);
   padding: 4px 0;
   user-select: none;
@@ -1298,7 +1293,7 @@
   text-align: left;
   cursor: pointer;
   width: 100%;
-  font-size: 0.9em;
+  font-size: var(--abundance-text-md);
   transition:
     background 0.2s,
     color 0.2s;
@@ -1309,17 +1304,17 @@
 
 .exit-tutorial-button {
   height: 20px;
-  font-family: "Roboto", sans-serif;
+  font-family: var(--abundance-font-ui);
   text-transform: uppercase;
   margin-top: 2px;
   outline: 0;
   background: var(--submit-button-background);
   width: 50%;
   border: 1;
-  border-radius: 2px;
+  border-radius: var(--abundance-radius-sm);
   border-color: var(--settingsPopup-text);
   color: var(--submit-button-text);
-  font-size: 12px;
+  font-size: var(--abundance-text-xs);
   -webkit-transition: all 0.3 ease;
   transition: all 0.3 ease;
   cursor: pointer;
@@ -1346,7 +1341,7 @@
   color: rgb(10, 9, 10);
   width: 300px;
   min-height: 200px;
-  border-radius: 5px;
+  border-radius: var(--abundance-radius-sm);
   box-shadow: 0 4px 16px rgba(62, 61, 61, 0.3);
   left: 110%;
   top: 0;
@@ -1380,14 +1375,14 @@
   width: 80px;
   height: 80px;
   border: 1px solid #ddd;
-  border-radius: 4px;
+  border-radius: var(--abundance-radius-sm);
 }
 
 .thumb-quick-view-panel .GitInfo {
   display: flex;
   gap: 8px;
   flex-direction: column;
-  font-size: 12px;
+  font-size: var(--abundance-text-xs);
 }
 
 .thumb-quick-view-panel .GitInfo div {
@@ -1406,13 +1401,13 @@
 /* Filter Panel Styles */
 .filter-panel {
   background-color: var(--loginPopup-background);
-  border-radius: 5px;
+  border-radius: var(--abundance-radius-sm);
   padding: 20px;
   margin-left: 5px;
   width: 175px;
   max-height: 400px;
   overflow-y: auto;
-  font-family: "Roboto", sans-serif;
+  font-family: var(--abundance-font-ui);
   flex-shrink: 0;
   overflow: scroll;
   scrollbar-color: rgb(80, 79, 79) rgb(212, 157, 250);
@@ -1431,7 +1426,7 @@
 
 .filter-panel-header h3 {
   margin: 0;
-  font-size: 1em;
+  font-size: var(--abundance-text-base);
   color: var(--loginPopup-text);
   font-weight: 600;
 }
@@ -1441,7 +1436,7 @@
   border: none;
   color: var(--abundance-color-brightPurple);
   cursor: pointer;
-  font-size: 0.75em;
+  font-size: var(--abundance-text-xs);
   text-decoration: underline;
   padding: 0;
 }
@@ -1468,13 +1463,13 @@
 }
 
 .filter-section-title {
-  font-size: 0.9em;
+  font-size: var(--abundance-text-md);
   font-weight: 500;
   color: var(--loginPopup-text);
 }
 
 .filter-toggle {
-  font-size: 0.7em;
+  font-size: var(--abundance-text-2xs);
   color: var(--loginPopup-text);
 }
 
@@ -1490,7 +1485,7 @@
   align-items: center;
   padding: 3px 0;
   cursor: pointer;
-  font-size: 0.85em;
+  font-size: var(--abundance-text-md);
   color: var(--loginPopup-text);
 }
 
@@ -1545,14 +1540,14 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 1000;
+  z-index: var(--abundance-z-overlay);
 }
 
 .popup-content {
   background-color: var(--dialog-background);
   border: 1px solid var(--dialog-border);
   color: var(--dialog-text);
-  border-radius: 8px;
+  border-radius: var(--abundance-radius-md);
   padding: 24px;
   max-width: 500px;
   width: 90%;
@@ -1565,7 +1560,7 @@
 
 .popup-header h3 {
   margin: 0;
-  font-size: 20px;
+  font-size: var(--abundance-text-xl);
   font-weight: 600;
   color: var(--dialog-text);
 }
@@ -1596,8 +1591,8 @@
   background-color: rgba(0, 0, 0, 0.7);
   color: white;
   padding: 4px 8px;
-  border-radius: 4px;
-  font-size: 12px;
+  border-radius: var(--abundance-radius-sm);
+  font-size: var(--abundance-text-xs);
   font-weight: bold;
   pointer-events: none;
 }
@@ -1614,8 +1609,8 @@
   background-color: #d32f2f;
   color: white;
   padding: 2px 8px;
-  border-radius: 4px;
-  font-size: 11px;
+  border-radius: var(--abundance-radius-sm);
+  font-size: var(--abundance-text-2xs);
   font-weight: bold;
   margin-left: 8px;
 }
@@ -1623,12 +1618,12 @@
 /* What-is-Abundance blurb on the logged-out landing page */
 .landing-intro {
   padding: 0 18px;
-  font-family: Roboto, sans-serif;
+  font-family: var(--abundance-font-ui);
   color: #3c3a3a;
 }
 .landing-intro h2 {
-  font-family: "Roboto Flex", Roboto, sans-serif;
-  font-size: 30px;
+  font-family: var(--abundance-font-display);
+  font-size: var(--abundance-text-display-sm);
   font-weight: 600;
   line-height: 1.2;
   text-wrap: balance;
@@ -1636,12 +1631,12 @@
   margin: 0 0 12px;
 }
 .landing-intro p {
-  font-size: 14px;
+  font-size: var(--abundance-text-md);
   line-height: 1.45;
   margin: 0 0 8px;
 }
 .landing-intro ul {
-  font-size: 13px;
+  font-size: var(--abundance-text-sm);
   line-height: 1.4;
   margin: 0 0 12px;
   padding-left: 18px;
@@ -1707,7 +1702,7 @@
   color: #999;
 }
 .featured-caption {
-  font-size: 13px;
+  font-size: var(--abundance-text-sm);
   margin: 6px 0 0;
   text-align: right;
 }

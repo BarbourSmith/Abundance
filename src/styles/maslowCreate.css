@@ -1,3 +1,50 @@
+/* Shared scales. Fonts load once in index.html. Work Sans is the UI face,
+   Roboto Flex is only for large display headings (landing, featured,
+   welcome), JetBrains Mono for code, ids and numbers. */
+:root {
+  --abundance-font-ui:
+    "Work Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --abundance-font-display: "Roboto Flex", "Work Sans", system-ui, sans-serif;
+  --abundance-font-mono:
+    "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  /* Type scale (px so nested text doesn't compound). Use em only where an
+     element must scale with its parent, such as rendered markdown. */
+  --abundance-text-2xs: 11px;
+  --abundance-text-xs: 12px;
+  --abundance-text-sm: 13px;
+  --abundance-text-md: 14px;
+  --abundance-text-base: 16px;
+  --abundance-text-lg: 18px;
+  --abundance-text-xl: 20px;
+  --abundance-text-2xl: 24px;
+  --abundance-text-display-sm: 32px;
+  --abundance-text-display-md: 44px;
+  --abundance-text-display-lg: 60px;
+
+  /* Radius: sm for inputs, chips and small controls; md for buttons and
+     cards; lg for dialogs and large panels. Circles use 50%, pills 999px. */
+  --abundance-radius-sm: 4px;
+  --abundance-radius-md: 8px;
+  --abundance-radius-lg: 12px;
+
+  --abundance-space-1: 4px;
+  --abundance-space-2: 8px;
+  --abundance-space-3: 12px;
+  --abundance-space-4: 16px;
+  --abundance-space-5: 20px;
+  --abundance-space-6: 24px;
+
+  /* Stacking layers for app-level surfaces. Values under 100 are local
+     stacking inside a component and stay as numbers. */
+  --abundance-z-panel: 100;
+  --abundance-z-overlay: 1000;
+  --abundance-z-menu: 1040;
+  --abundance-z-modal: 2000;
+  --abundance-z-top: 9999;
+  --abundance-z-tutorial: 10000;
+}
+
 /* Set global color styles  */
 
 :root {
@@ -183,9 +230,9 @@
   gap: 8px;
   padding: 10px 16px;
   border: 1.5px solid transparent;
-  border-radius: 8px;
-  font-family: "Work Sans", system-ui, sans-serif;
-  font-size: 15px;
+  border-radius: var(--abundance-radius-md);
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-md);
   font-weight: 600;
   line-height: 1.2;
   text-decoration: none;
@@ -266,7 +313,7 @@
   line-height: 1.5;
 }
 .dialog-shell .dialog-note {
-  font-size: 14px;
+  font-size: var(--abundance-text-md);
   opacity: 0.85;
 }
 .dialog-shell label {
@@ -278,11 +325,11 @@
   margin-bottom: 10px;
   padding: 8px;
   border: 1px solid var(--abundance-color-lightPurple);
-  border-radius: 4px;
+  border-radius: var(--abundance-radius-sm);
   background: var(--dialog-background);
   color: var(--dialog-text);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--abundance-text-md);
 }
 .dialog-shell textarea {
   resize: vertical;
@@ -296,7 +343,7 @@
 .dialog-error {
   margin-bottom: 10px;
   color: var(--abundance-color-danger);
-  font-size: 13px;
+  font-size: var(--abundance-text-sm);
 }
 .dialog-actions {
   display: flex;
@@ -325,7 +372,7 @@ input[type="number"] {
 body {
   margin: 0px;
   padding: 0px;
-  font-family: "Work Sans", sans-serif;
+  font-family: var(--abundance-font-ui);
   background: var(--flowCanvas-background);
   overflow: hidden;
   height: 100dvh;
@@ -336,7 +383,7 @@ body {
   padding: 0px; /* not inherited */
   color: Black;
   font-weight: bold;
-  font-family: Helvetica, Arial, Sans;
+  font-family: var(--abundance-font-ui);
 }
 
 .row-flex {
@@ -348,19 +395,19 @@ body {
   position: absolute;
   top: 15px;
   left: 15px;
-  z-index: 1000;
+  z-index: var(--abundance-z-overlay);
 }
 #headerBarRun {
   position: absolute;
   bottom: 15px;
   left: 15px;
-  z-index: 1000;
+  z-index: var(--abundance-z-overlay);
 }
 
 #headerBar p {
   align-items: center;
   display: inline-block;
-  font-size: 0.8em;
+  font-size: var(--abundance-text-sm);
   width: 100%;
   margin-top: 3px;
   margin-right: 5px;
@@ -393,12 +440,10 @@ body {
   background: var(--panel-background, var(--abundance-color-background));
   border: 3px solid #d5d7dc;
   box-shadow: 0 4px 16px rgba(20, 24, 31, 0.16);
-  border-radius: 12px;
+  border-radius: var(--abundance-radius-lg);
   padding: 15px;
-  z-index: 100;
-  font-family:
-    JetBrains Mono,
-    monospace;
+  z-index: var(--abundance-z-panel);
+  font-family: var(--abundance-font-mono);
   color: var(--panel-foreground);
   user-select: none;
   transition: box-shadow 0.2s;
@@ -428,11 +473,11 @@ body {
   border: none;
   border-bottom: 2.5px solid transparent;
   font-weight: 600;
-  font-size: 15px;
+  font-size: var(--abundance-text-md);
   padding: 10px 18px;
   cursor: pointer;
   outline: none;
-  border-radius: 8px 8px 0 0;
+  border-radius: var(--abundance-radius-md) var(--abundance-radius-md) 0 0;
   margin-top: 10px;
   margin-right: 2px;
   transition:
@@ -449,7 +494,7 @@ body {
   padding: 24px;
   background: var(--panel-background, var(--abundance-color-background));
   color: var(--panel-foreground);
-  font-size: 15px;
+  font-size: var(--abundance-text-md);
   min-height: 180px;
   overflow-y: auto;
 }
@@ -466,7 +511,7 @@ body {
   padding: 14px 24px;
   border-top: 1px solid var(--panel-separator);
   background: var(--panel-background, var(--abundance-color-background));
-  font-size: 14px;
+  font-size: var(--abundance-text-md);
   color: var(--abundance-color-lightPurple);
   border-bottom-left-radius: 8px;
   border-bottom-right-radius: 8px;
@@ -491,11 +536,9 @@ body {
   background: var(--abundance-color-mainPurple);
   color: var(--abundance-color-background);
   border: none;
-  border-radius: 6px;
-  font-family:
-    JetBrains Mono,
-    monospace;
-  font-size: 15px;
+  border-radius: var(--abundance-radius-md);
+  font-family: var(--abundance-font-mono);
+  font-size: var(--abundance-text-md);
   font-weight: 600;
   padding: 10px 24px;
   margin: 0;
@@ -521,9 +564,9 @@ body {
   background: var(--abundance-color-background);
   color: var(--panel-foreground);
   border: 1.5px solid var(--abundance-color-lightPurple);
-  border-radius: 6px;
+  border-radius: var(--abundance-radius-md);
   font-family: inherit;
-  font-size: 15px;
+  font-size: var(--abundance-text-md);
   padding: 8px 12px;
   min-width: 180px;
   margin-top: 2px;
@@ -551,7 +594,7 @@ body {
   text-decoration: underline;
   color: #dec9e0;
   letter-spacing: 0.02em;
-  font-size: 1.05em;
+  font-size: var(--abundance-text-lg);
 }
 
 /* Shortcut button */
@@ -565,7 +608,7 @@ body {
   padding: 10px;
 }
 #shortcutDiv li {
-  font-size: 14px;
+  font-size: var(--abundance-text-md);
   list-style: none;
   letter-spacing: 2px;
   padding: 0px;
@@ -637,7 +680,7 @@ canvas {
   background-color: var(--gitSearch-background);
   border: 1px solid var(--gitSearch-border);
   scrollbar-width: thin;
-  border-radius: 5px;
+  border-radius: var(--abundance-radius-sm);
   color: var(--gitSearch-text);
   width: 210px;
   padding: 10px;
@@ -651,7 +694,7 @@ canvas {
 }
 
 #git_search input {
-  border-radius: 5px;
+  border-radius: var(--abundance-radius-sm);
   margin-bottom: 10px;
   background-color: var(--gitSearch-text);
   color: var(--gitSearch-background);
@@ -664,7 +707,7 @@ canvas {
 #git_search li {
   padding: 5px;
   margin: 2px 0;
-  border-radius: 3px;
+  border-radius: var(--abundance-radius-sm);
   cursor: pointer;
 }
 
@@ -688,7 +731,7 @@ canvas {
 }
 
 #git_search li.local-atom .atom-category {
-  font-size: 0.8em;
+  font-size: var(--abundance-text-sm);
   color: var(--abundance-color-brightPurple);
   font-style: italic;
 }
@@ -747,10 +790,8 @@ canvas {
 }
 
 .circular-menu {
-  font-family:
-    "Helvetica Neue", Helvetica, "Hiragino Sans GB", "STHeitiSC-Light",
-    "Microsoft YaHei", Arial, sans-serif;
-  z-index: 1040;
+  font-family: var(--abundance-font-ui);
+  z-index: var(--abundance-z-menu);
   border-radius: 50%;
   background: transparent;
   opacity: 0;
@@ -876,10 +917,10 @@ canvas {
   pointer-events: none;
   background-color: rgb(40, 39, 39);
   margin: auto;
-  font-size: 0.9em;
-  font-family: "Roboto", sans-serif;
+  font-size: var(--abundance-text-md);
+  font-family: var(--abundance-font-ui);
   color: var(--abundance-color-veryLightPurpleHighlight);
-  z-index: 1041;
+  z-index: calc(var(--abundance-z-menu) + 1);
   position: absolute;
   top: 100;
   right: 100;
@@ -956,11 +997,9 @@ Sidebar navigation
 
 .nav-text {
   display: inline;
-  font-family:
-    ui-monospace, "SFMono-Regular", "Menlo", "Monaco", "Consolas",
-    "Liberation Mono", "Courier New", monospace;
+  font-family: var(--abundance-font-mono);
   font-weight: 500;
-  font-size: 16px;
+  font-size: var(--abundance-text-base);
   align-self: center;
 }
 
@@ -990,15 +1029,15 @@ Sidebar navigation
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 4px;
+  border-radius: var(--abundance-radius-sm);
   background: var(--abundance-color-background);
   border: 1px solid var(--panel-border);
   box-shadow: 0 4px 16px rgba(20, 24, 31, 0.16);
-  font-family: "JetBrains Mono", monospace;
+  font-family: var(--abundance-font-mono);
   color: var(--abundance-color-mainPurple);
   cursor: pointer;
   transition: box-shadow 0.2s;
-  font-size: 15px;
+  font-size: var(--abundance-text-md);
   font-weight: 700;
   letter-spacing: 0.5px;
 }
@@ -1023,11 +1062,11 @@ Sidebar navigation
 .back_to_runmode button {
   width: 100px;
   background-color: var(--abundance-color-background);
-  border-radius: 5px;
+  border-radius: var(--abundance-radius-sm);
   display: flex;
-  font-family: "JetBrains Mono, monospace";
+  font-family: var(--abundance-font-mono);
   font-weight: 550;
-  font-size: 15px;
+  font-size: var(--abundance-text-md);
   letter-spacing: 1px;
 }
 
@@ -1049,11 +1088,11 @@ Sidebar navigation
 .switch_run button {
   width: 100px;
   background-color: var(--abundance-color-background);
-  border-radius: 5px;
+  border-radius: var(--abundance-radius-sm);
   display: flex;
-  font-family: "JetBrains Mono, monospace";
+  font-family: var(--abundance-font-mono);
   font-weight: 550;
-  font-size: 15px;
+  font-size: var(--abundance-text-md);
   letter-spacing: 1px;
 }
 
@@ -1069,8 +1108,8 @@ Sidebar navigation
   background: none;
   color: var(--abundance-color-lightPurple);
   opacity: 0.35;
-  font-size: 15px;
-  font-family: "JetBrains Mono", monospace;
+  font-size: var(--abundance-text-md);
+  font-family: var(--abundance-font-mono);
   pointer-events: none;
   white-space: nowrap;
   z-index: 10;
@@ -1122,14 +1161,14 @@ Sidebar navigation
 /* Share Dialog Mobile */
 
 .share-dialog {
-  font-size: 16px;
+  font-size: var(--abundance-text-base);
   position: fixed;
   color: var(--abundance-color-mainPurple);
   background-color: var(--dialog-background);
   width: 80%;
   max-width: calc(100vw - 40px);
   border: 1px solid var(--dialog-border);
-  border-radius: 10px;
+  border-radius: var(--abundance-radius-md);
   top: 30%;
   left: 50%;
   transform: translateX(-50%);
@@ -1168,7 +1207,7 @@ Sidebar navigation
   padding: 5px;
   background-color: var(--abundance-color-hightlightOffWhite);
   width: 50px;
-  border-radius: 1px;
+  border-radius: var(--abundance-radius-sm);
 }
 .share-dialog button:not(.abundance-button):not(.closeButton):hover {
   background-color: var(--dialog-border);
@@ -1183,14 +1222,14 @@ Sidebar navigation
   z-index: 4;
   color: var(--run-project-info);
   line-height: 5px;
-  font-size: 11px;
+  font-size: var(--abundance-text-2xs);
 }
 
 /* Loading Lower canvas dots , NOT IN USE LEAVING FOR FUTURE IMPLEMENTATIONS*/
 
 .centered-text {
   position: absolute;
-  font-size: 18px;
+  font-size: var(--abundance-text-lg);
   top: 75%;
   left: 50%;
   transform: translate(-50%, -50%);
@@ -1308,16 +1347,14 @@ Sidebar navigation
     pointer-events: auto;
     background-color: var(--abundance-color-hightlightOffWhite);
     border: 3px solid var(--abundance-color-darkGrey);
-    z-index: 1000;
+    z-index: var(--abundance-z-overlay);
   }
 
   .nav-text {
     display: inline;
-    font-family:
-      ui-monospace, "SFMono-Regular", "Menlo", "Monaco", "Consolas",
-      "Liberation Mono", "Courier New", monospace;
+    font-family: var(--abundance-font-mono);
     font-weight: 500;
-    font-size: 16px;
+    font-size: var(--abundance-text-base);
     align-self: center;
   }
 }
@@ -1334,7 +1371,7 @@ Sidebar navigation
     overflow: hidden;
     height: auto;
     z-index: 9;
-    border-radius: 5px;
+    border-radius: var(--abundance-radius-sm);
     -webkit-user-select: none; /* Safari */
     -khtml-user-select: none; /* Konqueror HTML */
     -moz-user-select: none; /* Old versions of Firefox */
@@ -1374,11 +1411,9 @@ Sidebar navigation
 
   .nav-text {
     display: inline;
-    font-family:
-      ui-monospace, "SFMono-Regular", "Menlo", "Monaco", "Consolas",
-      "Liberation Mono", "Courier New", monospace;
+    font-family: var(--abundance-font-mono);
     font-weight: 500;
-    font-size: 16px;
+    font-size: var(--abundance-text-base);
     align-self: center;
   }
 
@@ -1388,7 +1423,7 @@ Sidebar navigation
     top: 48%;
     right: 1vw;
     z-index: 2;
-    font-size: 11px;
+    font-size: var(--abundance-text-2xs);
   }
 
   /* Top Nav Menu */
@@ -1464,7 +1499,7 @@ Sidebar navigation
 
   .info_run_div {
     line-height: 15px;
-    font-size: 18px;
+    font-size: var(--abundance-text-lg);
     left: 30vh;
     bottom: 10vh;
   }
@@ -1498,11 +1533,9 @@ Sidebar navigation
   }
   .nav-text {
     display: inline;
-    font-family:
-      ui-monospace, "SFMono-Regular", "Menlo", "Monaco", "Consolas",
-      "Liberation Mono", "Courier New", monospace;
+    font-family: var(--abundance-font-mono);
     font-weight: 500;
-    font-size: 14px;
+    font-size: var(--abundance-text-md);
     align-self: center;
   }
   /* Share Dialog */
@@ -1562,7 +1595,7 @@ Sidebar navigation
 
   .info_run_div {
     line-height: 10px;
-    font-size: 15px;
+    font-size: var(--abundance-text-md);
     left: 10vh;
     bottom: 1vh;
   }
@@ -1601,11 +1634,9 @@ Sidebar navigation
   }
   .nav-text {
     display: inline;
-    font-family:
-      ui-monospace, "SFMono-Regular", "Menlo", "Monaco", "Consolas",
-      "Liberation Mono", "Courier New", monospace;
+    font-family: var(--abundance-font-mono);
     font-weight: 500;
-    font-size: 14px;
+    font-size: var(--abundance-text-md);
     align-self: center;
   }
   /* Share Dialog */
@@ -1646,8 +1677,8 @@ Sidebar navigation
   border: 1px solid var(--dialog-border);
   background: var(--dialog-background);
   color: var(--dialog-text);
-  font-family: "Roboto", sans-serif;
-  font-size: 14px;
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-md);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
   pointer-events: none;
   white-space: nowrap;
@@ -1661,12 +1692,12 @@ Sidebar navigation
   background-color: var(--abundance-color-brightPurple);
   color: var(--abundance-color-fontWhite);
   padding: 12px 16px;
-  border-radius: 6px;
+  border-radius: var(--abundance-radius-md);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-  font-family: "Work Sans", sans-serif;
-  font-size: 14px;
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-md);
   font-weight: 500;
-  z-index: 1000;
+  z-index: var(--abundance-z-overlay);
   max-width: 300px;
   word-wrap: break-word;
   animation: undoSlideIn 0.3s ease-out;
@@ -1691,12 +1722,12 @@ Sidebar navigation
   background-color: var(--abundance-color-brightPurple);
   color: var(--abundance-color-fontWhite);
   padding: 12px 16px;
-  border-radius: 6px;
+  border-radius: var(--abundance-radius-md);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-  font-family: "Work Sans", sans-serif;
-  font-size: 14px;
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-md);
   font-weight: 500;
-  z-index: 1000;
+  z-index: var(--abundance-z-overlay);
   max-width: 300px;
   word-wrap: break-word;
   animation: undoSlideIn 0.3s ease-out;
@@ -1710,12 +1741,12 @@ Sidebar navigation
   background-color: rgb(217, 119, 6);
   color: var(--abundance-color-fontWhite);
   padding: 12px 16px;
-  border-radius: 6px;
+  border-radius: var(--abundance-radius-md);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-  font-family: "Work Sans", sans-serif;
-  font-size: 14px;
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-md);
   font-weight: 500;
-  z-index: 1000;
+  z-index: var(--abundance-z-overlay);
   max-width: 300px;
   word-wrap: break-word;
   animation: undoSlideIn 0.3s ease-out;
@@ -1727,12 +1758,12 @@ Sidebar navigation
   background-color: rgb(217, 119, 6);
   color: var(--abundance-color-fontWhite);
   padding: 12px 16px;
-  border-radius: 6px;
+  border-radius: var(--abundance-radius-md);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-  font-family: "Work Sans", sans-serif;
-  font-size: 14px;
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-md);
   font-weight: 500;
-  z-index: 1000;
+  z-index: var(--abundance-z-overlay);
   max-width: 300px;
   word-wrap: break-word;
   animation: undoSlideIn 0.3s ease-out;
@@ -1746,12 +1777,12 @@ Sidebar navigation
   background-color: var(--abundance-color-brightPurple);
   color: var(--abundance-color-fontWhite);
   padding: 12px 16px;
-  border-radius: 6px;
+  border-radius: var(--abundance-radius-md);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-  font-family: "Work Sans", sans-serif;
-  font-size: 14px;
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-md);
   font-weight: 500;
-  z-index: 1000;
+  z-index: var(--abundance-z-overlay);
   max-width: 300px;
   word-wrap: break-word;
   animation: undoSlideIn 0.3s ease-out;
@@ -1763,12 +1794,12 @@ Sidebar navigation
   background-color: var(--abundance-color-brightPurple);
   color: var(--abundance-color-fontWhite);
   padding: 12px 16px;
-  border-radius: 6px;
+  border-radius: var(--abundance-radius-md);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-  font-family: "Work Sans", sans-serif;
-  font-size: 14px;
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-md);
   font-weight: 500;
-  z-index: 1000;
+  z-index: var(--abundance-z-overlay);
   max-width: 300px;
   word-wrap: break-word;
   animation: undoSlideIn 0.3s ease-out;
@@ -1782,12 +1813,12 @@ Sidebar navigation
   background-color: rgb(223, 7, 7);
   color: var(--abundance-color-fontWhite);
   padding: 12px 16px;
-  border-radius: 6px;
+  border-radius: var(--abundance-radius-md);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-  font-family: "Work Sans", sans-serif;
-  font-size: 14px;
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-md);
   font-weight: 500;
-  z-index: 1000;
+  z-index: var(--abundance-z-overlay);
   max-width: 300px;
   word-wrap: break-word;
   animation: undoSlideIn 0.3s ease-out;
@@ -1800,12 +1831,12 @@ Sidebar navigation
   background-color: rgb(223, 7, 7);
   color: var(--abundance-color-fontWhite);
   padding: 12px 16px;
-  border-radius: 6px;
+  border-radius: var(--abundance-radius-md);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
-  font-family: "Work Sans", sans-serif;
-  font-size: 14px;
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-md);
   font-weight: 500;
-  z-index: 1000;
+  z-index: var(--abundance-z-overlay);
   max-width: 300px;
   word-wrap: break-word;
   animation: undoSlideIn 0.3s ease-out;
@@ -1821,8 +1852,8 @@ Sidebar navigation
   opacity: 0.8;
   padding: 6px 12px;
   white-space: nowrap;
-  z-index: 1000;
-  font-size: 0.95em;
+  z-index: var(--abundance-z-overlay);
+  font-size: var(--abundance-text-md);
   border: none;
   box-shadow: none;
 }
@@ -1842,14 +1873,14 @@ Sidebar navigation
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 9999;
+  z-index: var(--abundance-z-top);
 }
 
 .gcode-high-edges-dialog-box {
   background: var(--dialog-background);
   color: var(--dialog-text);
   padding: 32px;
-  border-radius: 8px;
+  border-radius: var(--abundance-radius-md);
   box-shadow: 0 2px 16px rgba(0, 0, 0, 0.2);
   max-width: 400px;
   text-align: center;
@@ -1872,13 +1903,13 @@ Sidebar navigation
   box-sizing: border-box;
   padding: 3px 3px 3px 8px;
   border: 1px solid var(--panel-separator);
-  border-radius: 6px;
+  border-radius: var(--abundance-radius-md);
   background: var(--abundance-color-background);
 }
 .file-row-name {
   flex: 1 1 auto;
   min-width: 0;
-  font-size: 13px;
+  font-size: var(--abundance-text-sm);
   line-height: 1.3;
   /* Long names wrap rather than hide the sheet number */
   overflow-wrap: anywhere;
@@ -1899,7 +1930,7 @@ Sidebar navigation
 .file-row-select:focus-visible {
   outline: 2px solid var(--control-accent);
   outline-offset: 2px;
-  border-radius: 2px;
+  border-radius: var(--abundance-radius-sm);
 }
 .file-row-select:disabled {
   cursor: not-allowed;
@@ -1930,7 +1961,7 @@ Sidebar navigation
   align-items: center;
   justify-content: center;
   border: 1px solid transparent;
-  border-radius: 4px;
+  border-radius: var(--abundance-radius-sm);
   background: transparent;
   color: var(--control-accent);
   cursor: pointer;
@@ -1964,7 +1995,7 @@ Sidebar navigation
 }
 .send-to-maslow-title {
   margin: 0 0 12px;
-  font-size: 20px;
+  font-size: var(--abundance-text-xl);
   font-weight: 600;
 }
 .send-to-maslow-message {
@@ -1983,7 +2014,7 @@ Sidebar navigation
   padding: 8px;
   font: inherit;
   border: 1px solid var(--abundance-color-mainPurple);
-  border-radius: 4px;
+  border-radius: var(--abundance-radius-sm);
   background: var(--dialog-background);
   color: var(--dialog-text);
 }
@@ -1997,7 +2028,7 @@ Sidebar navigation
 .send-to-maslow-error {
   margin-top: 6px;
   color: var(--abundance-color-danger);
-  font-size: 14px;
+  font-size: var(--abundance-text-md);
 }
 .send-to-maslow-buttons {
   margin-top: 24px;

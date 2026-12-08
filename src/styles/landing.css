@@ -1,5 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Roboto+Flex:opsz,wght@8..144,600..800&family=Work+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap");
-
 /* Landing page (InitialLog). The first screen is a dark hero drawn like an
    Abundance flow: each feature is an atom wired through an Assembly and an
    Output into the rotating featured model. The user guide's recordings sit
@@ -17,8 +15,8 @@
   overflow-y: auto;
   background: var(--abundance-color-paper);
   color: var(--abundance-color-ink);
-  font-family: "Work Sans", system-ui, sans-serif;
-  font-size: 16px;
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-base);
   line-height: 1.5;
   user-select: text;
   -webkit-user-select: text;
@@ -59,9 +57,9 @@
 }
 
 .landing-brand span {
-  font-family: "Roboto Flex", "Roboto", sans-serif;
+  font-family: var(--abundance-font-display);
   font-weight: 700;
-  font-size: 30px;
+  font-size: var(--abundance-text-display-sm);
   color: var(--landing-purple);
 }
 
@@ -102,7 +100,7 @@
 /* The landing page's main call to action is deliberately larger */
 .landing .landing-button-primary {
   padding: 13px 24px;
-  font-size: 16px;
+  font-size: var(--abundance-text-base);
 }
 
 .landing a:focus-visible,
@@ -137,9 +135,9 @@
   align-self: start;
   margin: 0;
   max-width: 10em;
-  font-family: "Roboto Flex", "Roboto", sans-serif;
+  font-family: var(--abundance-font-display);
   font-weight: 750;
-  font-size: 60px;
+  font-size: var(--abundance-text-display-lg);
   line-height: 1.02;
   letter-spacing: -0.02em;
   color: #ffffff;
@@ -157,7 +155,7 @@
 .landing-intro p {
   margin: 0;
   max-width: 34em;
-  font-size: 18px;
+  font-size: var(--abundance-text-lg);
   color: #cfcad5;
 }
 
@@ -187,7 +185,7 @@
 
 .landing-atom span:not(.landing-node) {
   display: block;
-  font-size: 14px;
+  font-size: var(--abundance-text-md);
   color: var(--landing-muted);
 }
 
@@ -244,8 +242,8 @@
 
 .landing-wire-label {
   position: absolute;
-  font-family: "JetBrains Mono", monospace;
-  font-size: 12px;
+  font-family: var(--abundance-font-mono);
+  font-size: var(--abundance-text-xs);
   color: #cfcad5;
 }
 
@@ -297,7 +295,7 @@
   background: none;
   color: var(--landing-muted);
   font: inherit;
-  font-size: 13px;
+  font-size: var(--abundance-text-sm);
   cursor: pointer;
 }
 
@@ -334,9 +332,9 @@
 
 .landing-clips h2 {
   margin: 0 0 24px;
-  font-family: "Roboto Flex", "Roboto", sans-serif;
+  font-family: var(--abundance-font-display);
   font-weight: 700;
-  font-size: 30px;
+  font-size: var(--abundance-text-display-sm);
 }
 
 .landing-clip-grid {
@@ -359,7 +357,7 @@
   width: 100%;
   aspect-ratio: 4 / 3;
   object-fit: cover;
-  border-radius: 12px;
+  border-radius: var(--abundance-radius-lg);
   background: #e4e2e7;
 }
 
@@ -370,7 +368,7 @@
 .landing-footer {
   background: #e7deee;
   color: #3a3440;
-  font-size: 15px;
+  font-size: var(--abundance-text-md);
 }
 
 .landing-footer-inner {
@@ -385,9 +383,9 @@
 
 .landing-footer-name {
   margin: 0 0 6px;
-  font-family: "Roboto Flex", "Roboto", sans-serif;
+  font-family: var(--abundance-font-display);
   font-weight: 700;
-  font-size: 22px;
+  font-size: var(--abundance-text-2xl);
   color: var(--abundance-color-primaryDeep);
 }
 
@@ -398,7 +396,7 @@
 
 .landing-footer-group h2 {
   margin: 0 0 10px;
-  font-size: 13px;
+  font-size: var(--abundance-text-sm);
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -437,7 +435,7 @@
   margin: 0 auto;
   padding: 16px 32px 28px;
   border-top: 1px solid #d3c6dd;
-  font-size: 14px;
+  font-size: var(--abundance-text-md);
 }
 
 /* Text for screen readers only */
@@ -518,11 +516,11 @@
   }
 
   .landing-brand span {
-    font-size: 24px;
+    font-size: var(--abundance-text-2xl);
   }
 
   .landing-title {
-    font-size: 44px;
+    font-size: var(--abundance-text-display-md);
   }
 
   .landing-model-view {

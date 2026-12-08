@@ -299,7 +299,7 @@ export default function CodeWindow(props) {
                     whiteSpace: "pre-line",
                     padding: "10px 18px",
                     color: "#a8a5a5ff",
-                    fontFamily: "Courier New, monospace",
+                    fontFamily: "var(--abundance-font-mono)",
                     fontWeight: 700,
                   }}
                 >

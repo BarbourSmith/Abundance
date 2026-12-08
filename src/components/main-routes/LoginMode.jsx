@@ -554,7 +554,7 @@ export const ProjectDiv = ({
                   </svg>
                   <p
                     style={{
-                      fontFamily: "Roboto, sans-serif",
+                      fontFamily: "var(--abundance-font-ui)",
                       fontSize: ".7em",
                       display: "inline",
                       alignSelf: "center",
@@ -580,7 +580,7 @@ export const ProjectDiv = ({
                   </svg>
                   <p
                     style={{
-                      fontFamily: "Roboto, sans-serif",
+                      fontFamily: "var(--abundance-font-ui)",
                       fontSize: ".7em",
                       display: "inline",
                       alignSelf: "center",
@@ -804,7 +804,7 @@ export const ProjectDiv = ({
           </svg>
           <p
             style={{
-              fontFamily: "Roboto, sans-serif",
+              fontFamily: "var(--abundance-font-ui)",
               color: "var(--loginPopup-text)",
               width: "23%",
               marginLeft: "5px",
@@ -839,7 +839,7 @@ export const ProjectDiv = ({
           </svg>
           <p
             style={{
-              fontFamily: "Roboto, sans-serif",
+              fontFamily: "var(--abundance-font-ui)",
               color: "var(--loginPopup-text)",
               width: "30%",
               marginLeft: "5px",
@@ -1615,7 +1615,7 @@ const ShowProjects = ({
         {GlobalVariables.currentUser ? UserNavDiv : noUserNavDiv}
         <div className="right-login-div">
           <div id="project-page-header">
-            <span style={{ fontFamily: "Roboto" }}>
+            <span style={{ fontFamily: "var(--abundance-font-ui)" }}>
               {showDict[projectToShow]["label"]}
             </span>
             <div className="home-section">

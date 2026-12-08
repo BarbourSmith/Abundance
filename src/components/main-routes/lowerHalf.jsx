@@ -72,7 +72,7 @@ const LowerHalf = forwardRef(function LowerHalf({ windowSize }, ref) {
                 zIndex: 10,
                 fontSize: "11px",
                 color: "#666",
-                fontFamily: "monospace",
+                fontFamily: "var(--abundance-font-mono)",
                 pointerEvents: "none",
                 userSelect: "none",
                 maxWidth: "calc(100% - 20px)",

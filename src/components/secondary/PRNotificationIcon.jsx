@@ -289,7 +289,7 @@ function PRNotificationIcon({ allProjects = [] }) {
                       }}
                     >
                       Branch:{" "}
-                      <span style={{ fontFamily: "monospace" }}>
+                      <span style={{ fontFamily: "var(--abundance-font-mono)" }}>
                         {pr.branch}
                       </span>
                     </div>
@@ -457,7 +457,7 @@ function PRNotificationIcon({ allProjects = [] }) {
                   >
                     <span>
                       Branch:{" "}
-                      <span style={{ fontFamily: "monospace" }}>
+                      <span style={{ fontFamily: "var(--abundance-font-mono)" }}>
                         {pr.branch}
                       </span>
                     </span>
