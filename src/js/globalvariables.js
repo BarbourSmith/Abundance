@@ -1,5 +1,10 @@
 import { create, all } from "mathjs";
 import { meshKey } from "./displayScheduler.js";
+import {
+  atomSizeFraction,
+  clampAtomScale,
+  scaleFromLegacyAtomSize,
+} from "./atomSizing.js";
 import Assembly from "../molecules/assembly.js";
 import Circle from "../molecules/circle.js";
 import Color from "../molecules/color.js";
@@ -422,16 +427,24 @@ class GlobalVariables {
     })();
 
     /**
-     * A number to indicate the size of the atoms in the canvas. This is used to scale the atoms to fit on the canvas.
+     * The user's multiplier on the default atom size (the Atom Size setting).
+     * The atom size itself is the atomSize getter, which follows the canvas size.
      * @type {number}
      */
-    this.atomSize = (() => {
-      const storedSize = localStorage.getItem("atomSize");
-      return storedSize
-        ? parseFloat(storedSize)
-        : this.isMobile()
-          ? 1 / 30
-          : 1 / 65;
+    this.atomScale = (() => {
+      const storedScale = localStorage.getItem("atomScale");
+      if (storedScale !== null) {
+        return clampAtomScale(parseFloat(storedScale));
+      }
+      // Older versions saved an absolute size; keep it relative to the old default.
+      const legacySize = localStorage.getItem("atomSize");
+      if (legacySize !== null) {
+        const scale = scaleFromLegacyAtomSize(legacySize, this.isMobile());
+        localStorage.setItem("atomScale", String(scale));
+        localStorage.removeItem("atomSize");
+        return scale;
+      }
+      return 1;
     })();
 
     const math = create(all); //What does this do? I think it is used to evalue strings as math
@@ -523,6 +536,25 @@ class GlobalVariables {
    */
   get canvasElement() {
     return this.canvas?.current ?? null;
+  }
+
+  /**
+   * Atom radius as a fraction of the canvas width. Recomputed from the canvas's
+   * current size on every read, so it follows window resizes; see atomSizing.js.
+   * @type {number}
+   */
+  get atomSize() {
+    const canvas = this.canvasElement;
+    return atomSizeFraction(canvas?.width, canvas?.height, this.atomScale);
+  }
+
+  /**
+   * Sets the user's multiplier on the default atom size and saves it.
+   * @param {number} scale
+   */
+  setAtomScale(scale) {
+    this.atomScale = clampAtomScale(scale);
+    localStorage.setItem("atomScale", String(this.atomScale));
   }
 
   /**
