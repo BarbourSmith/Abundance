@@ -352,6 +352,86 @@
   gap: 10px;
   margin-top: 10px;
 }
+/* Tall dialogs scroll inside the shell instead of running off screen */
+.share-dialog.dialog-scroll {
+  max-height: 80vh;
+  overflow-y: auto;
+}
+.dialog-shell .dialog-title-danger {
+  color: var(--abundance-color-danger);
+}
+.dialog-shell textarea.dialog-textarea-tall {
+  width: 100%;
+  min-height: 100px;
+  margin-bottom: var(--abundance-space-4);
+  box-sizing: border-box;
+}
+/* Raw text from a service, such as a GitHub error message */
+.dialog-code {
+  margin-bottom: var(--abundance-space-4);
+  padding: var(--abundance-space-3);
+  border-radius: var(--abundance-radius-sm);
+  background: var(--abundance-color-primaryWash);
+  font-family: var(--abundance-font-mono);
+  font-size: var(--abundance-text-sm);
+  word-break: break-word;
+}
+/* Status callouts keep their own light fills, so their text is dark */
+.dialog-callout {
+  margin-bottom: var(--abundance-space-4);
+  padding: var(--abundance-space-3);
+  border-left: 4px solid;
+  border-radius: var(--abundance-radius-sm);
+  color: var(--abundance-color-ink);
+}
+.dialog-shell .dialog-callout p {
+  margin: 0;
+}
+.dialog-shell .dialog-callout p.dialog-callout-title {
+  margin-bottom: 10px;
+  font-weight: 700;
+}
+.dialog-callout-warning {
+  border-color: #ffc107;
+  background: #fff3cd;
+}
+.dialog-callout-success {
+  border-color: #28a745;
+  background: #d4edda;
+}
+.dialog-choices {
+  margin: 0 0 var(--abundance-space-3);
+  padding: var(--abundance-space-2) var(--abundance-space-3);
+  border: 1px solid var(--dialog-border);
+  border-radius: var(--abundance-radius-sm);
+}
+.dialog-choices legend {
+  font-weight: 700;
+}
+.dialog-shell .dialog-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--abundance-space-2);
+  margin-bottom: var(--abundance-space-1);
+  font-weight: 400;
+}
+/* Puts a dialog above another one that is still open */
+.share-dialog.dialog-raised {
+  z-index: 11;
+}
+
+/* "Computing…" note in the corner of the 3D view */
+.viewport-status {
+  position: absolute;
+  right: 10px;
+  bottom: var(--abundance-space-2);
+  z-index: 10;
+  color: #666;
+  font-family: var(--abundance-font-mono);
+  font-size: var(--abundance-text-2xs);
+  pointer-events: none;
+  user-select: none;
+}
 
 /* Hide number input spinners for Chrome, Safari, Edge, Opera */
 input[type="number"]::-webkit-outer-spin-button,
