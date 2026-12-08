@@ -1,6 +1,7 @@
 import CMenu from "./circular-menu";
 import GlobalVariables from "./globalvariables.js";
 
+import "../styles/NewMenu.css";
 /**
  * Html element that contains the circular menu
  */

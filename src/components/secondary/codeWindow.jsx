@@ -7,6 +7,7 @@ import ReactCodeEditorWithApiAutocomplete from "./ReactCodeEditorWithApiAutocomp
 import InfoPanel from "./InfoPanel";
 import { setMonacoInstance } from "../../molecules/code.js";
 
+import "../../styles/codeWindow.css";
 /*
  * CodeWindow component is a code editor window that allows the user to edit the code of the active code atom.
  */

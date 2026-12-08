@@ -30,6 +30,7 @@ import {
 import { useDevSettings } from "../../contexts/DevSettingsContext.jsx";
 import { agentBridge } from "../../agent/bridgeClient.js";
 import { openPullRequest } from "../../js/pullRequestSync.js";
+import "../../styles/CreateMode.css";
 /**
  * Create mode component appears displays flow canvas, renderer and sidebar when
  * a user has been authorized access to a project.

@@ -1,0 +1,47 @@
+/* Styles for ProjectNotFoundDialog (src/components/secondary/ProjectNotFoundDialog.jsx). */
+
+/* Project Not Found Dialog */
+.popup-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background-color: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: var(--abundance-z-overlay);
+}
+
+.popup-content {
+  background-color: var(--dialog-background);
+  border: 1px solid var(--dialog-border);
+  color: var(--dialog-text);
+  border-radius: var(--abundance-radius-md);
+  padding: 24px;
+  max-width: 500px;
+  width: 90%;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+}
+
+.popup-header {
+  margin-bottom: 16px;
+}
+
+.popup-header h3 {
+  margin: 0;
+  font-size: var(--abundance-text-xl);
+  font-weight: 600;
+  color: var(--dialog-text);
+}
+
+.popup-body {
+  margin-bottom: 24px;
+}
+
+.popup-body p {
+  margin: 12px 0;
+  line-height: 1.5;
+  color: var(--dialog-text);
+}

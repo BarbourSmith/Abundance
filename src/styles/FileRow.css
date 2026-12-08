@@ -1,0 +1,109 @@
+/* Styles for FileRow (src/components/secondary/FileRow.jsx). */
+
+/* A generated file in the parameters panel: its name, then icon buttons */
+.file-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 3px 3px 3px 8px;
+  border: 1px solid var(--panel-separator);
+  border-radius: var(--abundance-radius-md);
+  background: var(--abundance-color-background);
+}
+
+.file-row-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--abundance-text-sm);
+  line-height: 1.3;
+  /* Long names wrap rather than hide the sheet number */
+  overflow-wrap: anywhere;
+  color: var(--control-text);
+}
+
+.file-row-select {
+  /* The file name as a button that previews this file */
+  padding: 2px 0;
+  border: none;
+  background: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.file-row-select:hover:not(:disabled) {
+  color: var(--abundance-color-brightPurple);
+}
+
+.file-row-select:focus-visible {
+  outline: 2px solid var(--control-accent);
+  outline-offset: 2px;
+  border-radius: var(--abundance-radius-sm);
+}
+
+.file-row-select:disabled {
+  cursor: not-allowed;
+}
+
+.file-row-selected {
+  border-color: var(--abundance-color-brightPurple);
+  background: var(--control-background-hover);
+}
+
+.file-row-selected .file-row-name {
+  font-weight: 600;
+}
+
+.file-row-summary {
+  /* "All N sheets": set apart from the single files above it */
+  border-style: dashed;
+  border-color: var(--abundance-color-mediumGrey);
+  background: transparent;
+}
+
+.file-row-summary .file-row-name {
+  color: var(--control-accent);
+  font-weight: 600;
+}
+
+.file-row-icon {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: var(--abundance-radius-sm);
+  background: transparent;
+  color: var(--control-accent);
+  cursor: pointer;
+  transition:
+    background-color 0.15s,
+    color 0.15s,
+    border-color 0.15s;
+}
+
+.file-row-icon:hover:not(:disabled) {
+  background: var(--control-background-hover);
+  color: var(--abundance-color-brightPurple);
+}
+
+.file-row-icon:focus-visible {
+  outline: 2px solid var(--control-accent);
+  outline-offset: 1px;
+}
+
+.file-row-icon:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.file-row-icon-active {
+  border-color: var(--abundance-color-brightPurple);
+  color: var(--abundance-color-brightPurple);
+}

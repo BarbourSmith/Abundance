@@ -8,6 +8,7 @@ import NavigateToMoleculeDialog from "../secondary/NavigateToMoleculeDialog.jsx"
 import PreviewMoleculeDialog from "../secondary/PreviewMoleculeDialog.jsx";
 import { useRendering } from "../../contexts/index.js";
 
+import "../../styles/flowCanvas.css";
 export default memo(function FlowCanvas({
   setActiveAtom,
   shortCuts,

@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import GlobalVariables from "../js/globalvariables";
 import ReactMarkdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
+import "../styles/TutorialOverlay.css";
 export const TutorialOverlay: React.FC = () => {
   const { currentStep, isActive, next, back, complete } = useTutorial();
 

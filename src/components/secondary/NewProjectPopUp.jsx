@@ -8,6 +8,7 @@ import { useProject } from "../../contexts/index.js";
 import { convertToGithubName } from "../../js/projectNameUtils.js";
 import { MAX_PROJECT_DESCRIPTION_LENGTH } from "../../agent/tools.js";
 
+import "../../styles/NewProjectPopUp.css";
 // Helper function to validate project name
 const validateProjectName = (name) => {
   const errors = [];

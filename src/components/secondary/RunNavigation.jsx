@@ -9,6 +9,7 @@ import { AgentButton } from "./AgentBridge.jsx";
 import { useAppState } from "../../contexts/AppStateContext.jsx";
 import { githubAuthHeaders, withGitHubToken } from "../../js/indexApi.js";
 
+import "../../styles/RunNavigation.css";
 const SPARK_COUNT = 8;
 
 //navigation svg icons - turn into key pairs later

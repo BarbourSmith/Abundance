@@ -1,6 +1,11 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 
+// Global styles load before any component stylesheet, so a component's own
+// rules win over the shared ones at equal specificity.
+import "./styles/global.css";
+import "./styles/menuIcons.css";
+import "./styles/readme.css";
 import App from "./App.jsx";
 import { BrowserRouter } from "react-router-dom";
 

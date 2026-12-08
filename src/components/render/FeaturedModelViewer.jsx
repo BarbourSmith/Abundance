@@ -16,6 +16,7 @@ import {
   Sphere,
 } from "three";
 
+import "../../styles/FeaturedModelViewer.css";
 /** How long auto-rotation waits after the user lets go before resuming. */
 const RESUME_AUTO_ROTATE_MS = 3000;
 /** Camera field of view, in degrees. */

@@ -44,6 +44,7 @@ import {
   resolveThumbnailSrc,
 } from "./thumbnailUrls.js";
 
+import "../../styles/LoginMode.css";
 /**
  * Get color for ranking star based on value
  * 0 = grey, 3 = yellow, 5 = green with gradient between

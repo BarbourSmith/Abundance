@@ -12,6 +12,7 @@ import {
   savedCadTimeoutSeconds,
 } from "../../worker/cadWorkerManager.js";
 
+import "../../styles/SettingsPopUp.css";
 export const DEVELOPER_TAB_INDEX = 4;
 
 const SettingsPopUp = ({

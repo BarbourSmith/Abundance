@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import GlobalVariables from "../../js/globalvariables.js";
 import { useNavigate } from "react-router-dom";
 
+import "../../styles/ChangeMode.css";
 const buttonTextStyle = {
   fontSize: "12px",
   padding: "0 5px 0 5px",

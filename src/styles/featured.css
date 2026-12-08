@@ -87,7 +87,7 @@
 }
 
 /* .featured-button and its variants come from the shared button set in
-   maslowCreate.css */
+   global.css */
 .featured-card:hover {
   filter: brightness(1.06);
 }

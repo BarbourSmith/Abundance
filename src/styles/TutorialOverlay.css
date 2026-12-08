@@ -1,0 +1,210 @@
+/* Styles for TutorialOverlay (src/tutorial/TutorialOverlay.tsx). */
+
+/* ---- Guided tutorial (TutorialOverlay) ----
+   The shade pieces and the card are placed from the highlighted element's
+   rectangle, so their position and size stay inline. */
+.tutorial-shade {
+  position: fixed;
+  z-index: var(--abundance-z-tutorial);
+  background: rgba(0, 0, 0, 0.5);
+  pointer-events: none;
+}
+
+.tutorial-shade.is-blocking {
+  pointer-events: auto;
+}
+
+.tutorial-shade--full {
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+}
+
+.tutorial-highlight {
+  position: fixed;
+  z-index: calc(var(--abundance-z-tutorial) + 1);
+  box-sizing: border-box;
+  border: 2px solid #d368cd;
+  background: transparent;
+  box-shadow:
+    0 0 0 4px rgba(232, 156, 240, 0.5),
+    0 0 0 8px rgba(0, 0, 0, 0.15);
+  pointer-events: none;
+}
+
+.tutorial-card {
+  position: fixed;
+  z-index: calc(var(--abundance-z-tutorial) + 2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  max-width: 420px;
+  padding: 32px var(--abundance-space-6);
+  border-radius: var(--abundance-radius-lg);
+  background: var(--dialog-background);
+  box-shadow: 0 0 0 10px var(--abundance-color-mainPurple) inset;
+  color: var(--dialog-text);
+  text-align: center;
+}
+
+.tutorial-card--fallback {
+  position: relative;
+  flex-direction: column;
+  gap: var(--abundance-space-4);
+  min-width: 320px;
+  padding: 32px 40px;
+  box-shadow:
+    0 0 0 10px var(--abundance-color-mainPurple) inset,
+    0 2px 16px rgba(0, 0, 0, 0.15);
+}
+
+.tutorial-fallback-title {
+  margin-bottom: var(--abundance-space-3);
+  font-size: var(--abundance-text-xl);
+  font-weight: 600;
+}
+
+.tutorial-fallback-text {
+  margin-bottom: var(--abundance-space-5);
+}
+
+.tutorial-fallback-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--abundance-space-6);
+}
+
+.tutorial-nav {
+  display: flex;
+  align-items: center;
+  padding: 0;
+  border: none;
+  background: none;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tutorial-nav--back {
+  margin-right: var(--abundance-space-3);
+}
+
+.tutorial-nav--next {
+  margin-left: 5px;
+}
+
+.tutorial-nav--large {
+  margin: 0;
+  font-size: var(--abundance-text-2xl);
+}
+
+.tutorial-chevron {
+  display: block;
+  align-self: center;
+  transform: rotate(90deg);
+}
+
+.tutorial-chevron--next {
+  transform: rotate(-90deg);
+}
+
+.tutorial-exit-x {
+  margin-left: var(--abundance-space-2);
+  border: none;
+  background: none;
+  color: #d368cd;
+  font-size: 28px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.tutorial-body {
+  flex: 1;
+}
+
+.tutorial-body--with-diagram {
+  margin-right: var(--abundance-space-6);
+}
+
+.tutorial-message {
+  margin-bottom: var(--abundance-space-4);
+}
+
+.tutorial-card .exit-tutorial-button {
+  border: 1px solid var(--abundance-color-lightPurple);
+  background: transparent;
+  color: inherit;
+}
+
+.tutorial-diagram {
+  flex: 0 0 auto;
+  margin-left: var(--abundance-space-2);
+}
+
+.tutorial-diagram img {
+  width: 50px;
+  height: 50px;
+  margin-bottom: var(--abundance-space-4);
+}
+
+/* Speech-bubble pointer on the side of the card nearest the target */
+.tutorial-pointer {
+  position: absolute;
+  z-index: calc(var(--abundance-z-tutorial) + 3);
+  width: 0;
+  height: 0;
+  border: 8px solid transparent;
+}
+
+.tutorial-pointer--top,
+.tutorial-pointer--bottom {
+  left: 50%;
+  transform: translateX(-50%);
+  border-width: 0 8px;
+}
+
+.tutorial-pointer--top {
+  top: -16px;
+  border-bottom: 16px solid var(--abundance-color-mainPurple);
+}
+
+.tutorial-pointer--bottom {
+  bottom: -16px;
+  border-top: 16px solid var(--abundance-color-mainPurple);
+}
+
+.tutorial-pointer--left,
+.tutorial-pointer--right {
+  top: 50%;
+  transform: translateY(-50%);
+  border-width: 8px 0;
+}
+
+.tutorial-pointer--left {
+  left: -16px;
+  border-right: 16px solid var(--abundance-color-mainPurple);
+}
+
+.tutorial-pointer--right {
+  right: -16px;
+  border-left: 16px solid var(--abundance-color-mainPurple);
+}
+
+.exit-tutorial-button {
+  height: 20px;
+  font-family: var(--abundance-font-ui);
+  text-transform: uppercase;
+  margin-top: 2px;
+  outline: 0;
+  background: var(--submit-button-background);
+  width: 50%;
+  border: 1;
+  border-radius: var(--abundance-radius-sm);
+  border-color: var(--settingsPopup-text);
+  color: var(--submit-button-text);
+  font-size: var(--abundance-text-xs);
+  -webkit-transition: all 0.3 ease;
+  transition: all 0.3 ease;
+  cursor: pointer;
+}

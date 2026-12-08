@@ -6,6 +6,7 @@ import { useQuery } from "react-query";
 import useDebounce from "../../hooks/useDebounce.js";
 import { useAuth } from "../../contexts/AuthContext";
 
+import "../../styles/GitSearchMenu.css";
 /**
  * Get color for ranking star based on value
  * 0 = grey, 3 = yellow, 5 = green with gradient between

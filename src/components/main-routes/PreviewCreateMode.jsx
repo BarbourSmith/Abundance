@@ -19,6 +19,7 @@ import {
   useFileImport,
 } from "../../contexts/index.js";
 
+import "../../styles/PreviewCreateMode.css";
 /**
  * Preview Create Mode component - displays the flow canvas and nodes for a project
  * that the current user does not own. The TopMenu and save functionality are hidden

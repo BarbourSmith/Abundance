@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import "./ThumbnailDialog.css";
+import "../../styles/ThumbnailDialog.css";
 
 /**
  * ThumbnailDialog Component

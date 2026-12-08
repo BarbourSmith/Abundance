@@ -82,7 +82,7 @@
   text-decoration: underline;
 }
 
-/* .landing-button builds on the shared button set in maslowCreate.css.
+/* .landing-button builds on the shared button set in global.css.
    landing.css loads before it, so the variants here are scoped to .landing
    to win over the shared base. */
 .landing .landing-button-outline {
@@ -526,4 +526,44 @@
   .landing-model-view {
     display: none;
   }
+}
+
+/* What-is-Abundance blurb on the logged-out landing page */
+.landing-intro {
+  padding: 0 18px;
+  font-family: var(--abundance-font-ui);
+  color: #3c3a3a;
+}
+
+.landing-intro h2 {
+  font-family: var(--abundance-font-display);
+  font-size: var(--abundance-text-display-sm);
+  font-weight: 600;
+  line-height: 1.2;
+  text-wrap: balance;
+  text-align: center;
+  margin: 0 0 12px;
+}
+
+.landing-intro p {
+  font-size: var(--abundance-text-md);
+  line-height: 1.45;
+  margin: 0 0 8px;
+}
+
+.landing-intro ul {
+  font-size: var(--abundance-text-sm);
+  line-height: 1.4;
+  margin: 0 0 12px;
+  padding-left: 18px;
+}
+
+.landing-intro li {
+  margin-bottom: 4px;
+}
+
+/* Only Roboto 300 is loaded, so mark labels with colour rather than weight */
+.landing-intro strong {
+  color: var(--abundance-color-primaryDeep);
+  font-weight: inherit;
 }
