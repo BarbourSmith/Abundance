@@ -1,21 +1,41 @@
 /* Set global color styles  */
 
 :root {
-  --abundance-color-mainPurple: rgb(196, 163, 213);
-  --abundance-color-brightPurple: #be3fe5;
-  --abundance-color-transparentHighlight: #c4a3d565;
+  /* Purples. Light accent for text, outlines and highlights on dark;
+     bright accent for focus rings and progress; primary for filled
+     buttons, with a deeper shade for hover and headings on light pages. */
   --abundance-color-lightPurple: #c4a3d5;
+  --abundance-color-brightPurple: #be3fe5;
+  --abundance-color-primary: #8d4bb0;
+  --abundance-color-primaryDeep: #6e3d8c;
+  --abundance-color-mainPurple: var(--abundance-color-lightPurple);
+  --abundance-color-primaryWash: rgba(141, 75, 176, 0.1);
+  --abundance-color-primaryWashStrong: rgba(141, 75, 176, 0.2);
+  --abundance-color-transparentHighlight: #c4a3d565;
+
+  /* Dark surfaces: app background, raised panels and cards, inset wells
+     (inputs, code, panel headers). */
+  --abundance-color-background: #232832;
+  --abundance-color-surfaceRaised: #2b2e33;
+  --abundance-color-surfaceWell: #1e1e1e;
+
+  /* Light pages (home, featured, landing below the fold) */
+  --abundance-color-paper: #f3eff6;
+  --abundance-color-paperBorder: #e4dfea;
+  --abundance-color-ink: #26232b;
+  --abundance-color-inkMuted: #6b6472;
+  --abundance-color-mutedOnDark: #aaa4b2;
+
   --abundance-color-fontLightGrey: rgba(117, 116, 116, 0.98);
   --abundance-color-fontGrey: #333;
   --abundance-color-fontTransparentGrey: rgba(255, 255, 255, 0.289);
   --abundance-color-fontWhite: #eae6e6;
   --abundance-color-darkGrey: #3f4243;
   --abundance-color-veryLightPurple: rgb(248 243 251);
-  --abundance-color-veryLightPurpleHighlight: rgba(233, 221, 242, 0.961);
   --abundance-color-hightlightOffWhite: #fffffff6;
   --abundance-color-mediumGrey: #545252;
   --abundance-color-veryLightPurpleHighlight: #f9e9fd;
-  --abundance-color-background: #232832;
+  --abundance-color-danger: #d64545;
 }
 
 .dark-theme {
@@ -62,6 +82,7 @@
   --dialog-background: var(--abundance-color-background);
   --dialog-text: var(--abundance-color-hightlightOffWhite);
   --dialog-border: var(--abundance-color-brightPurple);
+  --dialog-title: var(--abundance-color-lightPurple);
 
   --run-project-info: var(--abundance-color-lightPurple);
   --loginPopup-project-border: var(--abundance-color-lightPurple);
@@ -111,9 +132,178 @@
   --dialog-background: var(--abundance-color-hightlightOffWhite);
   --dialog-text: var(--abundance-color-darkGrey);
   --dialog-border: var(--abundance-color-brightPurple);
+  --dialog-title: var(--abundance-color-primaryDeep);
 
   --run-project-info: var(--abundance-color-lightPurple);
   --loginPopup-project-border: var(--abundance-color-lightPurple);
+}
+
+/*
+ * Panel and control tokens, used by the settings panel, InfoPanel, the
+ * control panel and the floating editor buttons. Panels stay dark in both
+ * themes, so both themes share one set. SimpleControlPanel.jsx still sets
+ * its own copies inline on its root.
+ */
+.dark-theme,
+.light-theme {
+  --panel-background: var(--abundance-color-background);
+  --panel-background-hover: var(--abundance-color-surfaceRaised);
+  --panel-header-background: var(--abundance-color-surfaceWell);
+  --panel-foreground: #e0e5ef;
+  --panel-border: #272a31;
+  --panel-separator: #31343b;
+
+  --control-text: var(--panel-foreground);
+  --control-text-muted: #9a9ca3;
+  --control-accent: var(--abundance-color-lightPurple);
+  --control-background-hover: var(--panel-background-hover);
+  --control-border: rgba(0, 0, 0, 0.15);
+
+  --method-item-background: var(--abundance-color-surfaceRaised);
+  --method-name-color: #e39ef1;
+
+  --scrollbar-thumb: #555;
+  --scrollbar-thumb-hover: #666;
+}
+
+/*
+ * Shared buttons. Every primary, secondary and danger action uses one
+ * radius and padding. The older page classes (.landing-button,
+ * .featured-button, .login-button, .submit-button) are aliases here and
+ * keep only what is deliberately different about them.
+ */
+.abundance-button,
+.landing-button,
+.featured-button,
+.login-button,
+.submit-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1.5px solid transparent;
+  border-radius: 8px;
+  font-family: "Work Sans", system-ui, sans-serif;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    filter 0.15s,
+    background-color 0.15s;
+}
+
+.abundance-button:hover:not(:disabled),
+.landing-button:hover,
+.featured-button:hover,
+.login-button:hover,
+.submit-button:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.abundance-button:focus-visible,
+.featured-button:focus-visible,
+.login-button:focus-visible,
+.submit-button:focus-visible {
+  outline: 2px solid var(--abundance-color-brightPurple);
+  outline-offset: 2px;
+}
+
+.abundance-button:disabled,
+.submit-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.abundance-button-primary,
+.landing-button-primary,
+.featured-button-primary,
+.login-button-primary,
+.submit-button {
+  border-color: var(--abundance-color-primary);
+  background: var(--abundance-color-primary);
+  color: #ffffff;
+}
+
+/* Outlined; takes the text colour of the surface it sits on */
+.abundance-button-secondary,
+.featured-button-outline {
+  border-color: var(--abundance-color-lightPurple);
+  background: transparent;
+  color: inherit;
+}
+.abundance-button-secondary:hover:not(:disabled) {
+  background: var(--abundance-color-primaryWash);
+}
+
+.abundance-button-danger {
+  border-color: var(--abundance-color-danger);
+  background: var(--abundance-color-danger);
+  color: #ffffff;
+}
+
+/*
+ * Shared dialog shell for the small confirm/input dialogs that use
+ * .share-dialog: a column with a title, body text and a row of actions.
+ */
+.share-dialog.dialog-shell {
+  color: var(--dialog-text);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 20px;
+  min-width: min(400px, calc(100vw - 40px));
+  box-sizing: border-box;
+}
+.dialog-shell h3 {
+  margin: 0 0 15px;
+  color: var(--dialog-title);
+}
+.dialog-shell p {
+  margin: 0 0 16px;
+  line-height: 1.5;
+}
+.dialog-shell .dialog-note {
+  font-size: 14px;
+  opacity: 0.85;
+}
+.dialog-shell label {
+  margin-bottom: 5px;
+  font-weight: 500;
+}
+.dialog-shell input[type="text"],
+.dialog-shell textarea {
+  margin-bottom: 10px;
+  padding: 8px;
+  border: 1px solid var(--abundance-color-lightPurple);
+  border-radius: 4px;
+  background: var(--dialog-background);
+  color: var(--dialog-text);
+  font: inherit;
+  font-size: 14px;
+}
+.dialog-shell textarea {
+  resize: vertical;
+}
+.dialog-shell-wide {
+  min-width: min(450px, calc(100vw - 40px));
+}
+.dialog-shell input[aria-invalid="true"] {
+  border-color: var(--abundance-color-danger);
+}
+.dialog-error {
+  margin-bottom: 10px;
+  color: var(--abundance-color-danger);
+  font-size: 13px;
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
 }
 
 /* Hide number input spinners for Chrome, Safari, Edge, Opera */
@@ -201,7 +391,7 @@ body {
   left: 50%;
   transform: translate(-50%, -50%);
   background: var(--panel-background, var(--abundance-color-background));
-  border: 3px solid var(--panel-border, #d5d7dc);
+  border: 3px solid #d5d7dc;
   box-shadow: 0 4px 16px rgba(20, 24, 31, 0.16);
   border-radius: 12px;
   padding: 15px;
@@ -209,7 +399,7 @@ body {
   font-family:
     JetBrains Mono,
     monospace;
-  color: var(--panel-foreground, #e0e5ef);
+  color: var(--panel-foreground);
   user-select: none;
   transition: box-shadow 0.2s;
   overflow-y: auto;
@@ -258,7 +448,7 @@ body {
   margin-top: 20px;
   padding: 24px;
   background: var(--panel-background, var(--abundance-color-background));
-  color: var(--panel-foreground, #e0e5ef);
+  color: var(--panel-foreground);
   font-size: 15px;
   min-height: 180px;
   overflow-y: auto;
@@ -274,10 +464,10 @@ body {
 }
 .settings-panel-footer {
   padding: 14px 24px;
-  border-top: 1px solid var(--panel-separator, #31343b);
+  border-top: 1px solid var(--panel-separator);
   background: var(--panel-background, var(--abundance-color-background));
   font-size: 14px;
-  color: var(--control-text-muted, #c4a3d5);
+  color: var(--abundance-color-lightPurple);
   border-bottom-left-radius: 8px;
   border-bottom-right-radius: 8px;
   opacity: 0.7;
@@ -328,9 +518,9 @@ body {
 }
 
 .custom-select {
-  background: #232832;
-  color: #e0e5ef;
-  border: 1.5px solid #c4a3d5;
+  background: var(--abundance-color-background);
+  color: var(--panel-foreground);
+  border: 1.5px solid var(--abundance-color-lightPurple);
   border-radius: 6px;
   font-family: inherit;
   font-size: 15px;
@@ -347,13 +537,13 @@ body {
 }
 
 .custom-select:focus {
-  border: 1.5px solid #be3fe5;
-  box-shadow: 0 0 0 2px #c4a3d565;
+  border: 1.5px solid var(--abundance-color-brightPurple);
+  box-shadow: 0 0 0 2px var(--abundance-color-transparentHighlight);
 }
 
 .custom-select option {
-  background: #232832;
-  color: #e0e5ef;
+  background: var(--abundance-color-background);
+  color: var(--panel-foreground);
 }
 
 .info-label-highlight {
@@ -490,11 +680,11 @@ canvas {
 /* Local atom styling */
 #git_search li.local-atom {
   border-left: 3px solid var(--abundance-color-brightPurple);
-  background-color: rgba(124, 77, 255, 0.1);
+  background-color: var(--abundance-color-primaryWash);
 }
 
 #git_search li.local-atom:hover {
-  background-color: rgba(124, 77, 255, 0.2);
+  background-color: var(--abundance-color-primaryWashStrong);
 }
 
 #git_search li.local-atom .atom-category {
@@ -525,7 +715,7 @@ canvas {
   display: flex;
   position: absolute;
   background-color: var(--gitsearch-Panel-background);
-  border: 2px solid #c4a3d5;
+  border: 2px solid var(--abundance-color-lightPurple);
   color: rgb(10, 9, 10);
   width: 340px;
   right: 360px;
@@ -742,7 +932,7 @@ Sidebar navigation
   width: 90%;
   height: 50px;
   border-left: 3px solid var(--abundance-color-brightPurple);
-  background-color: rgba(124, 77, 255, 0.1);
+  background-color: var(--abundance-color-primaryWash);
 }
 
 .menu-nav-button {
@@ -754,7 +944,7 @@ Sidebar navigation
   padding: 10px;
 }
 .menu-nav button:hover {
-  background-color: rgba(124, 77, 255, 0.2);
+  background-color: var(--abundance-color-primaryWashStrong);
 }
 .menu-nav.show-menu {
   width: calc(100% - 6px);
@@ -802,7 +992,7 @@ Sidebar navigation
   justify-content: center;
   border-radius: 4px;
   background: var(--abundance-color-background);
-  border: 1px solid #272a31;
+  border: 1px solid var(--panel-border);
   box-shadow: 0 4px 16px rgba(20, 24, 31, 0.16);
   font-family: "JetBrains Mono", monospace;
   color: var(--abundance-color-mainPurple);
@@ -877,7 +1067,7 @@ Sidebar navigation
   top: 50%;
   transform: translateY(-50%);
   background: none;
-  color: #c4a3d5;
+  color: var(--abundance-color-lightPurple);
   opacity: 0.35;
   font-size: 15px;
   font-family: "JetBrains Mono", monospace;
@@ -938,7 +1128,7 @@ Sidebar navigation
   background-color: var(--dialog-background);
   width: 80%;
   max-width: calc(100vw - 40px);
-  border: 1px solid var(rgb(129, 127, 127));
+  border: 1px solid var(--dialog-border);
   border-radius: 10px;
   top: 30%;
   left: 50%;
@@ -973,14 +1163,14 @@ Sidebar navigation
   justify-content: center;
   cursor: pointer;
 }
-.share-dialog button {
+.share-dialog button:not(.abundance-button):not(.closeButton) {
   margin: 10px;
   padding: 5px;
   background-color: var(--abundance-color-hightlightOffWhite);
   width: 50px;
   border-radius: 1px;
 }
-.share-dialog button:hover {
+.share-dialog button:not(.abundance-button):not(.closeButton):hover {
   background-color: var(--dialog-border);
 }
 
@@ -1098,7 +1288,7 @@ Sidebar navigation
     width: 90%;
     height: 50px;
     border-left: 3px solid var(--abundance-color-brightPurple);
-    background-color: rgba(124, 77, 255, 0.1);
+    background-color: var(--abundance-color-primaryWash);
   }
 
   .menu-nav-button {
@@ -1110,7 +1300,7 @@ Sidebar navigation
     padding: 10px;
   }
   .menu-nav button:hover {
-    background-color: rgba(124, 77, 255, 0.2);
+    background-color: var(--abundance-color-primaryWashStrong);
   }
   .menu-nav.show-menu {
     width: calc(100% - 6px);
@@ -1160,7 +1350,7 @@ Sidebar navigation
     width: 97%;
     height: 40px;
     border-left: 3px solid var(--abundance-color-brightPurple);
-    background-color: rgba(124, 77, 255, 0.1);
+    background-color: var(--abundance-color-primaryWash);
   }
 
   .menu-nav-button {
@@ -1172,7 +1362,7 @@ Sidebar navigation
     padding: 10px;
   }
   .menu-nav button:hover {
-    background-color: rgba(124, 77, 255, 0.2);
+    background-color: var(--abundance-color-primaryWashStrong);
   }
   .menu-nav.show-menu {
     width: calc(100% - 6px);
@@ -1320,11 +1510,11 @@ Sidebar navigation
   .share-dialog {
     width: 600px;
   }
-  .share-dialog button {
+  .share-dialog button:not(.abundance-button):not(.closeButton) {
     margin: 10px;
     width: 100px;
   }
-  .share-dialog button:hover {
+  .share-dialog button:not(.abundance-button):not(.closeButton):hover {
     background-color: var(--dialog-border);
   }
 }
@@ -1423,11 +1613,11 @@ Sidebar navigation
   .share-dialog {
     width: 600px;
   }
-  .share-dialog button {
+  .share-dialog button:not(.abundance-button):not(.closeButton) {
     margin: 10px;
     width: 100px;
   }
-  .share-dialog button:hover {
+  .share-dialog button:not(.abundance-button):not(.closeButton):hover {
     background-color: var(--dialog-border);
   }
 }
@@ -1453,9 +1643,9 @@ Sidebar navigation
   max-width: calc(100vw - 32px);
   padding: 8px 18px;
   border-radius: 999px;
-  border: 1px solid var(--dialog-border, #c5a3d5);
-  background: var(--dialog-background, #232832);
-  color: var(--dialog-text, #e0e0e0);
+  border: 1px solid var(--dialog-border);
+  background: var(--dialog-background);
+  color: var(--dialog-text);
   font-family: "Roboto", sans-serif;
   font-size: 14px;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
@@ -1656,67 +1846,20 @@ Sidebar navigation
 }
 
 .gcode-high-edges-dialog-box {
-  background: var(--dialog-background, #fff);
-  color: var(--dialog-text, #232832);
+  background: var(--dialog-background);
+  color: var(--dialog-text);
   padding: 32px;
   border-radius: 8px;
   box-shadow: 0 2px 16px rgba(0, 0, 0, 0.2);
   max-width: 400px;
   text-align: center;
-  border: 2px solid var(--dialog-border, #be3fe5);
+  border: 2px solid var(--dialog-border);
 }
 
 .gcode-high-edges-dialog-message {
   white-space: pre-line;
   margin-bottom: 24px;
-  color: var(--dialog-text, #232832);
-}
-
-.gcode-high-edges-dialog-btn {
-  margin: 0 8px 0 0;
-  padding: 8px 16px;
-  border: none;
-  border-radius: 4px;
-  background: var(--abundance-color-mainPurple, #c4a3d5);
-  color: var(--abundance-color-background, #232832);
-  cursor: pointer;
-  font-size: 1rem;
-  font-family: inherit;
-  font-weight: 600;
-  transition:
-    background 0.18s,
-    color 0.18s;
-}
-.gcode-high-edges-dialog-btn:hover {
-  background: var(--abundance-color-brightPurple, #be3fe5);
-  color: var(--abundance-color-fontWhite, #f2f0f0);
-}
-
-.gcode-high-edges-dialog-download {
-  background: var(--abundance-color-mainPurple, #c4a3d5);
-  color: var(--abundance-color-background, #232832);
-}
-.gcode-high-edges-dialog-download:hover {
-  background: var(--abundance-color-brightPurple, #be3fe5);
-  color: var(--abundance-color-fontWhite, #f2f0f0);
-}
-
-.gcode-high-edges-dialog-continue {
-  background: var(--abundance-color-brightPurple, #be3fe5);
-  color: var(--abundance-color-fontWhite, #f2f0f0);
-}
-.gcode-high-edges-dialog-continue:hover {
-  background: var(--abundance-color-mainPurple, #c4a3d5);
-  color: var(--abundance-color-background, #232832);
-}
-
-.gcode-high-edges-dialog-cancel {
-  background: var(--abundance-color-mediumGrey, #545252);
-  color: var(--abundance-color-fontWhite, #f2f0f0);
-}
-.gcode-high-edges-dialog-cancel:hover {
-  background: var(--abundance-color-brightPurple, #be3fe5);
-  color: var(--abundance-color-fontWhite, #f2f0f0);
+  color: var(--dialog-text);
 }
 
 /* A generated file in the parameters panel: its name, then icon buttons */
@@ -1728,9 +1871,9 @@ Sidebar navigation
   min-width: 0;
   box-sizing: border-box;
   padding: 3px 3px 3px 8px;
-  border: 1px solid #333741;
+  border: 1px solid var(--panel-separator);
   border-radius: 6px;
-  background: #242834;
+  background: var(--abundance-color-background);
 }
 .file-row-name {
   flex: 1 1 auto;
@@ -1739,7 +1882,7 @@ Sidebar navigation
   line-height: 1.3;
   /* Long names wrap rather than hide the sheet number */
   overflow-wrap: anywhere;
-  color: var(--control-text, #e0e5ef);
+  color: var(--control-text);
 }
 .file-row-select {
   /* The file name as a button that previews this file */
@@ -1751,10 +1894,10 @@ Sidebar navigation
   cursor: pointer;
 }
 .file-row-select:hover:not(:disabled) {
-  color: var(--abundance-color-brightPurple, #be3fe5);
+  color: var(--abundance-color-brightPurple);
 }
 .file-row-select:focus-visible {
-  outline: 2px solid var(--control-accent, #c4a3d5);
+  outline: 2px solid var(--control-accent);
   outline-offset: 2px;
   border-radius: 2px;
 }
@@ -1762,8 +1905,8 @@ Sidebar navigation
   cursor: not-allowed;
 }
 .file-row-selected {
-  border-color: var(--abundance-color-brightPurple, #be3fe5);
-  background: var(--control-background-hover, #292e3b);
+  border-color: var(--abundance-color-brightPurple);
+  background: var(--control-background-hover);
 }
 .file-row-selected .file-row-name {
   font-weight: 600;
@@ -1771,11 +1914,11 @@ Sidebar navigation
 .file-row-summary {
   /* "All N sheets": set apart from the single files above it */
   border-style: dashed;
-  border-color: var(--abundance-color-mediumGrey, #545252);
+  border-color: var(--abundance-color-mediumGrey);
   background: transparent;
 }
 .file-row-summary .file-row-name {
-  color: var(--control-accent, #c4a3d5);
+  color: var(--control-accent);
   font-weight: 600;
 }
 .file-row-icon {
@@ -1789,7 +1932,7 @@ Sidebar navigation
   border: 1px solid transparent;
   border-radius: 4px;
   background: transparent;
-  color: var(--control-accent, #c4a3d5);
+  color: var(--control-accent);
   cursor: pointer;
   transition:
     background-color 0.15s,
@@ -1797,11 +1940,11 @@ Sidebar navigation
     border-color 0.15s;
 }
 .file-row-icon:hover:not(:disabled) {
-  background: var(--control-background-hover, #292e3b);
-  color: var(--abundance-color-brightPurple, #be3fe5);
+  background: var(--control-background-hover);
+  color: var(--abundance-color-brightPurple);
 }
 .file-row-icon:focus-visible {
-  outline: 2px solid var(--control-accent, #c4a3d5);
+  outline: 2px solid var(--control-accent);
   outline-offset: 1px;
 }
 .file-row-icon:disabled {
@@ -1809,8 +1952,8 @@ Sidebar navigation
   cursor: not-allowed;
 }
 .file-row-icon-active {
-  border-color: var(--abundance-color-brightPurple, #be3fe5);
-  color: var(--abundance-color-brightPurple, #be3fe5);
+  border-color: var(--abundance-color-brightPurple);
+  color: var(--abundance-color-brightPurple);
 }
 
 /* Confirms the Maslow's address before sending G-code to it */
@@ -1839,37 +1982,26 @@ Sidebar navigation
   box-sizing: border-box;
   padding: 8px;
   font: inherit;
-  border: 1px solid var(--abundance-color-mainPurple, #c4a3d5);
+  border: 1px solid var(--abundance-color-mainPurple);
   border-radius: 4px;
-  background: var(--dialog-background, #fff);
-  color: var(--dialog-text, #232832);
+  background: var(--dialog-background);
+  color: var(--dialog-text);
 }
 .send-to-maslow-input:focus-visible {
-  outline: 2px solid var(--abundance-color-brightPurple, #be3fe5);
+  outline: 2px solid var(--abundance-color-brightPurple);
   outline-offset: 1px;
 }
 .send-to-maslow-input[aria-invalid="true"] {
-  border-color: #e74c3c;
+  border-color: var(--abundance-color-danger);
 }
 .send-to-maslow-error {
   margin-top: 6px;
-  color: #e74c3c;
+  color: var(--abundance-color-danger);
   font-size: 14px;
 }
 .send-to-maslow-buttons {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
   margin-top: 24px;
 }
-.send-to-maslow-buttons .gcode-high-edges-dialog-btn {
-  margin: 0;
-}
-.send-to-maslow-buttons .gcode-high-edges-dialog-btn:focus-visible {
-  outline: 2px solid var(--abundance-color-brightPurple, #be3fe5);
-  outline-offset: 2px;
-}
-
 /* Native dialog element styling */
 dialog {
   padding: 0;

@@ -30,54 +30,30 @@ function ForkConfirmDialog({ isOpen, onClose, onConfirm, projectName, projectOwn
   return (
     <dialog
       open={isOpen}
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "stretch",
-        padding: "20px",
-        minWidth: "400px",
-      }}
-      className="share-dialog"
+      className="share-dialog dialog-shell"
     >
-      <h3 style={{ margin: "0 0 15px 0" }}>Fork Project</h3>
+      <h3>Fork Project</h3>
 
-      <p style={{ margin: "10px 0", lineHeight: "1.5" }}>
+      <p>
         Are you sure you want to fork <strong>{projectName}</strong> by{" "}
         <strong>{projectOwner}</strong>?
       </p>
 
-      <p style={{ margin: "10px 0", fontSize: "14px", color: "#666" }}>
+      <p className="dialog-note">
         This will create a copy of the project in your account.
       </p>
 
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          gap: "10px",
-          marginTop: "10px",
-        }}
-      >
+      <div className="dialog-actions">
         <button
           onClick={onClose}
-          style={{
-            padding: "8px 16px",
-            cursor: "pointer",
-          }}
+          className="abundance-button abundance-button-secondary"
         >
           Cancel
         </button>
         <button
           onClick={onConfirm}
           autoFocus
-          style={{
-            padding: "8px 16px",
-            cursor: "pointer",
-            backgroundColor: "var(--abundance-color-brightPurple)",
-            color: "white",
-            border: "none",
-            borderRadius: "4px",
-          }}
+          className="abundance-button abundance-button-primary"
         >
           Fork
         </button>
@@ -86,7 +62,6 @@ function ForkConfirmDialog({ isOpen, onClose, onConfirm, projectName, projectOwn
       <button
         className="closeButton"
         onClick={onClose}
-        style={{ cursor: "pointer" }}
         aria-label="Close dialog"
       >
         {"\u00D7"}

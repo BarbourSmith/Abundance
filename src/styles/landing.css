@@ -5,18 +5,18 @@
    Output into the rotating featured model. The user guide's recordings sit
    below the fold, behind the "See it working" cue. */
 .landing {
-  --landing-canvas: #2b2e33;
-  --landing-ink: #eae6e6;
-  --landing-muted: #aaa4b2;
+  --landing-canvas: var(--abundance-color-surfaceRaised);
+  --landing-ink: var(--abundance-color-fontWhite);
+  --landing-muted: var(--abundance-color-mutedOnDark);
   --landing-wire: #8f8a97;
-  --landing-purple: #c4a3d5;
+  --landing-purple: var(--abundance-color-lightPurple);
   /* The graph row fills what's left of the first screen */
   --landing-graph-height: clamp(380px, calc(100vh - 390px), 560px);
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
-  background: #f3eff6;
-  color: #26232b;
+  background: var(--abundance-color-paper);
+  color: var(--abundance-color-ink);
   font-family: "Work Sans", system-ui, sans-serif;
   font-size: 16px;
   line-height: 1.5;
@@ -84,43 +84,25 @@
   text-decoration: underline;
 }
 
-.landing-button {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 16px;
-  border-radius: 8px;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  line-height: 1.2;
-  text-decoration: none;
-  cursor: pointer;
-}
-
-.landing-button-outline {
+/* .landing-button builds on the shared button set in maslowCreate.css.
+   landing.css loads before it, so the variants here are scoped to .landing
+   to win over the shared base. */
+.landing .landing-button-outline {
   border: 1.5px solid var(--landing-ink);
   background: transparent;
   color: #ffffff;
 }
 
-.landing-button-login {
+.landing .landing-button-login {
   border: 1.5px solid var(--landing-purple);
   background: var(--landing-purple);
   color: #1d1a22;
 }
 
-.landing-button-primary {
+/* The landing page's main call to action is deliberately larger */
+.landing .landing-button-primary {
   padding: 13px 24px;
-  border: none;
-  border-radius: 10px;
-  background: #8d4bb0;
-  color: #ffffff;
   font-size: 16px;
-}
-
-.landing-button:hover {
-  filter: brightness(1.08);
 }
 
 .landing a:focus-visible,
@@ -215,7 +197,7 @@
   height: 56px;
   border-radius: 50%;
   background: #ffffff;
-  color: #3f4243;
+  color: var(--abundance-color-darkGrey);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -367,7 +349,7 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  color: #26232b;
+  color: var(--abundance-color-ink);
   font-weight: 600;
   text-decoration: none;
 }
@@ -406,7 +388,7 @@
   font-family: "Roboto Flex", "Roboto", sans-serif;
   font-weight: 700;
   font-size: 22px;
-  color: #6e3d8c;
+  color: var(--abundance-color-primaryDeep);
 }
 
 .landing-footer-about p:not(.landing-footer-name) {
@@ -438,7 +420,7 @@
   border: none;
   background: none;
   font: inherit;
-  color: #6e3d8c;
+  color: var(--abundance-color-primaryDeep);
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;

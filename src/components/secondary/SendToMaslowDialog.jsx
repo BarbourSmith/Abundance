@@ -102,17 +102,17 @@ function SendToMaslowDialog({ fileName, count = 1, send, onClose }) {
             {error}
           </div>
         )}
-        <div className="send-to-maslow-buttons">
+        <div className="send-to-maslow-buttons dialog-actions">
           <button
             type="button"
-            className="gcode-high-edges-dialog-btn gcode-high-edges-dialog-cancel"
+            className="abundance-button abundance-button-secondary"
             onClick={onClose}
           >
             Cancel
           </button>
           <button
             type="button"
-            className="gcode-high-edges-dialog-btn gcode-high-edges-dialog-continue"
+            className="abundance-button abundance-button-primary"
             onClick={confirm}
           >
             Send

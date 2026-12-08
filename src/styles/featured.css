@@ -6,7 +6,7 @@
   gap: 28px;
   padding: 8px 4px 24px;
   font-family: "Work Sans", system-ui, sans-serif;
-  color: #26232b;
+  color: var(--abundance-color-ink);
 }
 
 .featured-spotlight {
@@ -16,8 +16,8 @@
   align-items: center;
   padding: 20px;
   border-radius: 16px;
-  background: #2b2e33;
-  color: #eae6e6;
+  background: var(--abundance-color-surfaceRaised);
+  color: var(--abundance-color-fontWhite);
 }
 
 .featured-spotlight-model {
@@ -51,7 +51,7 @@
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #c4a3d5;
+  color: var(--abundance-color-lightPurple);
 }
 
 .featured-spotlight-info h2 {
@@ -65,7 +65,7 @@
 
 .featured-owner {
   margin: 6px 0 0;
-  color: #aaa4b2;
+  color: var(--abundance-color-mutedOnDark);
 }
 
 .featured-description {
@@ -76,7 +76,7 @@
 }
 
 .featured-spotlight .featured-stats {
-  color: #aaa4b2;
+  color: var(--abundance-color-mutedOnDark);
 }
 
 .featured-actions {
@@ -86,35 +86,14 @@
   margin-top: 18px;
 }
 
-.featured-button {
-  padding: 10px 16px;
-  border-radius: 8px;
-  font: inherit;
-  font-size: 15px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.featured-button-primary {
-  border: 1.5px solid #8d4bb0;
-  background: #8d4bb0;
-  color: #ffffff;
-}
-
-.featured-button-outline {
-  border: 1.5px solid #c4a3d5;
-  background: transparent;
-  color: #ffffff;
-}
-
-.featured-button:hover,
+/* .featured-button and its variants come from the shared button set in
+   maslowCreate.css */
 .featured-card:hover {
   filter: brightness(1.06);
 }
 
-.featured-button:focus-visible,
 .featured-card:focus-visible {
-  outline: 2px solid #8d4bb0;
+  outline: 2px solid var(--abundance-color-primary);
   outline-offset: 2px;
 }
 
@@ -123,7 +102,7 @@
   font-family: "Roboto Flex", "Roboto", sans-serif;
   font-size: 20px;
   font-weight: 700;
-  color: #6e3d8c;
+  color: var(--abundance-color-primaryDeep);
 }
 
 .featured-shelf-row {
@@ -153,7 +132,7 @@
   height: 100%;
   box-sizing: border-box;
   padding: 10px;
-  border: 1px solid #e4dfea;
+  border: 1px solid var(--abundance-color-paperBorder);
   border-radius: 12px;
   background: #ffffff;
   font: inherit;
@@ -168,7 +147,7 @@
   aspect-ratio: 4 / 3;
   margin-bottom: 8px;
   border-radius: 8px;
-  background: #f3eff6;
+  background: var(--abundance-color-paper);
   object-fit: contain;
 }
 
@@ -181,7 +160,7 @@
 .featured-card .featured-stats,
 .liked-card .featured-stats {
   font-size: 13px;
-  color: #6b6472;
+  color: var(--abundance-color-inkMuted);
 }
 
 .featured-stats {
@@ -193,7 +172,7 @@
 }
 
 .featured-heart {
-  fill: #d64545;
+  fill: var(--abundance-color-danger);
 }
 
 /* Text for screen readers only */
@@ -208,7 +187,7 @@
 
 /* The Liked tab's cards sit in a wrapping grid, not a shelf */
 .project.liked-card {
-  color: #26232b;
+  color: var(--abundance-color-ink);
   text-decoration: none;
   display: inline-flex;
   vertical-align: top;
@@ -221,7 +200,7 @@
 
 .project.liked-card:hover {
   background: #ffffff;
-  box-shadow: 0 0 0 1px #c4a3d5;
+  box-shadow: 0 0 0 1px var(--abundance-color-lightPurple);
 }
 
 @media (max-width: 768px) {

@@ -27,25 +27,16 @@ function BugReportDialog({ onClose, octokit, reason, details }) {
     }
   };
 
-  const buttonStyle = { padding: "8px 16px", cursor: "pointer" };
-
   return (
     <dialog
       open
-      className="share-dialog"
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "stretch",
-        padding: "20px",
-        minWidth: "450px",
-      }}
+      className="share-dialog dialog-shell dialog-shell-wide"
       onKeyDown={(e) => {
         e.stopPropagation();
         if (e.key === "Escape") onClose();
       }}
     >
-      <h3 style={{ margin: "0 0 15px 0" }}>Report a Bug</h3>
+      <h3>Report a Bug</h3>
 
       {issueUrl ? (
         <>
@@ -53,15 +44,15 @@ function BugReportDialog({ onClose, octokit, reason, details }) {
           <a href={issueUrl} target="_blank" rel="noreferrer">
             {issueUrl}
           </a>
-          <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "15px" }}>
-            <button onClick={onClose} style={buttonStyle}>
+          <div className="dialog-actions">
+            <button onClick={onClose} className="abundance-button abundance-button-secondary">
               Close
             </button>
           </div>
         </>
       ) : (
         <>
-          <label style={{ marginBottom: "5px", fontWeight: "500" }}>Title</label>
+          <label>Title</label>
           <input
             type="text"
             value={title}
@@ -69,9 +60,8 @@ function BugReportDialog({ onClose, octokit, reason, details }) {
             placeholder="What went wrong?"
             autoFocus
             disabled={submitting}
-            style={{ padding: "8px", marginBottom: "10px", fontSize: "14px" }}
           />
-          <label style={{ marginBottom: "5px", fontWeight: "500" }}>
+          <label>
             Description
           </label>
           <textarea
@@ -80,33 +70,26 @@ function BugReportDialog({ onClose, octokit, reason, details }) {
             placeholder="What were you doing, and what did you expect to happen?"
             rows={6}
             disabled={submitting}
-            style={{ padding: "8px", fontSize: "14px", resize: "vertical" }}
           />
-          <p style={{ fontSize: "12px", opacity: 0.8 }}>
+          <p className="dialog-note">
             This opens a public issue on BarbourSmith/Abundance under your
             GitHub account. A snapshot of this project and diagnostic logs
             (with credentials and email addresses removed) will be pushed to a
             new <code>bug-report/…</code> branch in this project&apos;s repo.
           </p>
           {error && (
-            <div style={{ color: "#e74c3c", fontSize: "13px", marginBottom: "10px" }}>
+            <div className="dialog-error" role="alert">
               {error}
             </div>
           )}
-          <div style={{ display: "flex", justifyContent: "flex-end", gap: "10px" }}>
-            <button onClick={onClose} disabled={submitting} style={buttonStyle}>
+          <div className="dialog-actions">
+            <button onClick={onClose} disabled={submitting} className="abundance-button abundance-button-secondary">
               Cancel
             </button>
             <button
               onClick={handleSubmit}
               disabled={submitting}
-              style={{
-                ...buttonStyle,
-                backgroundColor: "var( --abundance-color-brightPurple)",
-                color: "white",
-                border: "none",
-                borderRadius: "4px",
-              }}
+              className="abundance-button abundance-button-primary"
             >
               {submitting ? "Submitting…" : "Submit Report"}
             </button>
@@ -114,7 +97,7 @@ function BugReportDialog({ onClose, octokit, reason, details }) {
         </>
       )}
 
-      <a className="closeButton" onClick={onClose} style={{ cursor: "pointer" }}>
+      <a className="closeButton" onClick={onClose}>
         {"\u00D7"}
       </a>
     </dialog>

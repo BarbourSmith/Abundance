@@ -76,18 +76,11 @@ function DuplicateProjectDialog({ isOpen, onClose, onConfirm, defaultName }) {
   return (
     <dialog
       open={isOpen}
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "stretch",
-        padding: "20px",
-        minWidth: "400px",
-      }}
-      className="share-dialog"
+      className="share-dialog dialog-shell"
     >
-      <h3 style={{ margin: "0 0 15px 0" }}>Duplicate Project</h3>
+      <h3>Duplicate Project</h3>
 
-      <label style={{ marginBottom: "5px", fontWeight: "500" }}>
+      <label>
         New project name:
       </label>
 
@@ -101,54 +94,25 @@ function DuplicateProjectDialog({ isOpen, onClose, onConfirm, defaultName }) {
         onKeyDown={handleKeyPress}
         placeholder={defaultName}
         autoFocus
-        style={{
-          padding: "8px",
-          marginBottom: "10px",
-          fontSize: "14px",
-          border: error ? "1px solid #e74c3c" : "1px solid #ccc",
-          borderRadius: "4px",
-        }}
+        aria-invalid={error ? "true" : undefined}
       />
 
       {error && (
-        <div
-          style={{
-            color: "#e74c3c",
-            fontSize: "13px",
-            marginBottom: "10px",
-          }}
-        >
+        <div className="dialog-error" role="alert">
           {error}
         </div>
       )}
 
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          gap: "10px",
-          marginTop: "10px",
-        }}
-      >
+      <div className="dialog-actions">
         <button
           onClick={onClose}
-          style={{
-            padding: "8px 16px",
-            cursor: "pointer",
-          }}
+          className="abundance-button abundance-button-secondary"
         >
           Cancel
         </button>
         <button
           onClick={handleConfirm}
-          style={{
-            padding: "8px 16px",
-            cursor: "pointer",
-            backgroundColor: "var( --abundance-color-brightPurple)",
-            color: "white",
-            border: "none",
-            borderRadius: "4px",
-          }}
+          className="abundance-button abundance-button-primary"
         >
           Duplicate
         </button>
@@ -157,7 +121,6 @@ function DuplicateProjectDialog({ isOpen, onClose, onConfirm, defaultName }) {
       <a
         className="closeButton"
         onClick={onClose}
-        style={{ cursor: "pointer" }}
       >
         {"\u00D7"}
       </a>

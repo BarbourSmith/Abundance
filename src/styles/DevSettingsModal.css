@@ -12,8 +12,8 @@
 }
 
 .dev-settings-modal {
-  background-color: #1e1e1e;
-  border: 2px solid #c5a3d5;
+  background-color: var(--abundance-color-surfaceWell);
+  border: 2px solid var(--abundance-color-lightPurple);
   border-radius: 8px;
   max-width: 680px;
   width: 90%;
@@ -28,12 +28,12 @@
   justify-content: space-between;
   align-items: center;
   padding: 20px;
-  border-bottom: 1px solid #c5a3d5;
+  border-bottom: 1px solid var(--abundance-color-lightPurple);
 }
 
 .dev-settings-header h2 {
   margin: 0;
-  color: #e0e0e0;
+  color: var(--panel-foreground);
   font-size: 1.5em;
   font-family: "Roboto", sans-serif;
 }
@@ -41,7 +41,7 @@
 .dev-settings-close-btn {
   background: none;
   border: none;
-  color: #c5a3d5;
+  color: var(--abundance-color-lightPurple);
   font-size: 1.5em;
   cursor: pointer;
   padding: 0;
@@ -54,7 +54,7 @@
 }
 
 .dev-settings-close-btn:hover {
-  color: #e0e0e0;
+  color: var(--panel-foreground);
 }
 
 .dev-settings-content {
@@ -66,7 +66,7 @@
 .dev-setting-item {
   margin-bottom: 20px;
   padding-bottom: 15px;
-  border-bottom: 1px solid #333;
+  border-bottom: 1px solid var(--panel-separator);
 }
 
 .dev-setting-item:last-child {
@@ -84,11 +84,11 @@
   width: 18px;
   height: 18px;
   cursor: pointer;
-  accent-color: #c5a3d5;
+  accent-color: var(--abundance-color-lightPurple);
 }
 
 .dev-setting-checkbox label {
-  color: #e0e0e0;
+  color: var(--panel-foreground);
   font-weight: 500;
   cursor: pointer;
   font-family: "Roboto", sans-serif;
@@ -96,7 +96,7 @@
 }
 
 .dev-setting-description {
-  color: #888;
+  color: var(--control-text-muted);
   font-size: 0.85em;
   margin: 0;
   margin-left: 30px;
@@ -107,14 +107,14 @@
   display: flex;
   gap: 10px;
   padding: 20px;
-  border-top: 1px solid #c5a3d5;
+  border-top: 1px solid var(--abundance-color-lightPurple);
   justify-content: flex-end;
 }
 
 .dev-settings-reset-btn,
 .dev-settings-close-submit-btn {
   padding: 8px 16px;
-  border: 1px solid #c5a3d5;
+  border: 1px solid var(--abundance-color-lightPurple);
   border-radius: 4px;
   font-family: "Roboto", sans-serif;
   font-size: 0.9em;
@@ -123,22 +123,22 @@
 }
 
 .dev-settings-reset-btn {
-  background-color: #333;
-  color: #e0e0e0;
+  background-color: var(--abundance-color-surfaceRaised);
+  color: var(--panel-foreground);
 }
 
 .dev-settings-reset-btn:hover {
-  background-color: #444;
+  background-color: var(--abundance-color-darkGrey);
 }
 
 .dev-settings-close-submit-btn {
-  background-color: #c5a3d5;
-  color: #1e1e1e;
+  background-color: var(--abundance-color-lightPurple);
+  color: var(--abundance-color-surfaceWell);
   font-weight: 500;
 }
 
 .dev-settings-close-submit-btn:hover {
-  background-color: #d5b3e5;
+  background-color: var(--abundance-color-veryLightPurpleHighlight);
 }
 
 /* Scrollbar styling for the modal content */
@@ -147,16 +147,16 @@
 }
 
 .dev-settings-content::-webkit-scrollbar-track {
-  background: #2a2a2a;
+  background: var(--abundance-color-surfaceWell);
 }
 
 .dev-settings-content::-webkit-scrollbar-thumb {
-  background: #555;
+  background: var(--scrollbar-thumb);
   border-radius: 4px;
 }
 
 .dev-settings-content::-webkit-scrollbar-thumb:hover {
-  background: #777;
+  background: var(--scrollbar-thumb-hover);
 }
 
 /* System State Report section */
@@ -174,7 +174,7 @@
 }
 
 .dev-state-report-title {
-  color: #e0e0e0;
+  color: var(--panel-foreground);
   font-weight: 500;
   font-family: "Roboto", sans-serif;
 }
@@ -186,10 +186,10 @@
 
 .dev-state-report-btn {
   padding: 5px 12px;
-  border: 1px solid #c5a3d5;
+  border: 1px solid var(--abundance-color-lightPurple);
   border-radius: 4px;
-  background-color: #333;
-  color: #e0e0e0;
+  background-color: var(--abundance-color-surfaceRaised);
+  color: var(--panel-foreground);
   font-family: "Roboto", sans-serif;
   font-size: 0.82em;
   cursor: pointer;
@@ -197,7 +197,7 @@
 }
 
 .dev-state-report-btn:hover {
-  background-color: #444;
+  background-color: var(--abundance-color-darkGrey);
 }
 
 .dev-state-report-copy-btn {
@@ -211,8 +211,8 @@
 .dev-state-report-pre {
   margin-top: 10px;
   padding: 10px 12px;
-  background: #121212;
-  border: 1px solid #333;
+  background: var(--abundance-color-surfaceWell);
+  border: 1px solid var(--panel-separator);
   border-radius: 4px;
   color: #b8d0b8;
   font-family: "Fira Mono", "Consolas", monospace;
@@ -229,10 +229,10 @@
 }
 
 .dev-state-report-pre::-webkit-scrollbar-track {
-  background: #1a1a1a;
+  background: var(--abundance-color-surfaceWell);
 }
 
 .dev-state-report-pre::-webkit-scrollbar-thumb {
-  background: #444;
+  background: var(--scrollbar-thumb);
   border-radius: 3px;
 }

@@ -10,12 +10,12 @@
   -webkit-user-select: text;
   --text-color: #333;
   --text-secondary: #545252;
-  --heading-color: #640080;
-  --border-color: #c4a3d5;
-  --link-color: #be3fe5;
-  --link-hover-color: #9c46b4;
+  --heading-color: var(--abundance-color-primaryDeep);
+  --border-color: var(--abundance-color-lightPurple);
+  --link-color: var(--abundance-color-brightPurple);
+  --link-hover-color: var(--abundance-color-primary);
   --code-background: rgba(196, 163, 213, 0.15);
-  --code-text: #640080;
+  --code-text: var(--abundance-color-primaryDeep);
   --table-alt-background: rgba(196, 163, 213, 0.1);
   --table-header-background: #e9ddf2;
   --table-background: #ffffff;
@@ -63,13 +63,13 @@
 .readme-nav a.readme-nav-launch {
   padding: 6px 18px;
   border-radius: 6px;
-  background: var(--button-background, #be3fe5);
+  background: var(--button-background, var(--abundance-color-brightPurple));
   color: var(--button-text, #f2f0f0);
   transition: background 0.2s;
 }
 
 .readme-nav a.readme-nav-launch:hover {
-  background: var(--button-hover-background, #9c46b4);
+  background: var(--button-hover-background, var(--abundance-color-primary));
   color: var(--button-text, #f2f0f0);
 }
 
@@ -167,7 +167,7 @@
 
 .readme-error button {
   margin-top: 1rem;
-  background: var(--button-background, #be3fe5);
+  background: var(--button-background, var(--abundance-color-brightPurple));
   color: var(--button-text, #f2f0f0);
   border: none;
   padding: 0.5rem 1.5rem;
@@ -329,15 +329,15 @@ html.light-theme .readme-page {
   --header-background: #fffffff6;
   --text-color: #333;
   --text-secondary: #545252;
-  --heading-color: #640080;
-  --border-color: #c4a3d5;
-  --link-color: #be3fe5;
-  --link-hover-color: #9c46b4;
-  --button-background: #be3fe5;
-  --button-hover-background: #9c46b4;
+  --heading-color: var(--abundance-color-primaryDeep);
+  --border-color: var(--abundance-color-lightPurple);
+  --link-color: var(--abundance-color-brightPurple);
+  --link-hover-color: var(--abundance-color-primary);
+  --button-background: var(--abundance-color-brightPurple);
+  --button-hover-background: var(--abundance-color-primary);
   --button-text: #f2f0f0;
   --code-background: rgba(196, 163, 213, 0.15);
-  --code-text: #640080;
+  --code-text: var(--abundance-color-primaryDeep);
   --table-alt-background: rgba(196, 163, 213, 0.1);
   --table-header-background: #e9ddf2;
   --table-background: #ffffff;
