@@ -141,10 +141,7 @@ const AddProject = ({
 
   return (
     <>
-      <div
-        id="sorting-button-div"
-        style={{ display: "flex", alignItems: "center" }}
-      >
+      <div id="sorting-button-div">
         <button
           className="list_thumb_button"
           key="list-filter-button"
@@ -153,11 +150,7 @@ const AddProject = ({
           <img
             src={import.meta.env.VITE_APP_PATH_FOR_PICS + "/imgs/list.svg"}
             alt="list_search"
-            style={{
-              width: "20px",
-              marginRight: "5px",
-              opacity: "0.8",
-            }}
+            className="browse-icon"
           />
         </button>
         <button
@@ -168,17 +161,10 @@ const AddProject = ({
           <img
             src={import.meta.env.VITE_APP_PATH_FOR_PICS + "/imgs/thumbnail.svg"}
             alt="thumb_search"
-            style={{
-              width: "20px",
-              marginRight: "5px",
-              opacity: "0.8",
-            }}
+            className="browse-icon"
           />
         </button>
-        <label
-          htmlFor="order-by"
-          style={{ display: "flex", alignItems: "center" }}
-        >
+        <label htmlFor="order-by" className="order-label">
           <select
             className="order_dropdown"
             id="order-by"
@@ -214,12 +200,7 @@ const AddProject = ({
       </div>
       <div className="projects-and-filters-container">
         <div
-          className="project-items-wrapper"
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            ...(projectToShow == "featured" ? { width: "50%" } : null),
-          }}
+          className={`project-items-wrapper${projectToShow == "featured" ? " project-items-wrapper--half" : ""}`}
         >
           {nodes.length > 0 ? (
             <ProjectDiv
@@ -240,27 +221,10 @@ const AddProject = ({
           {projectToShow === "all" &&
             !isLoading &&
             allRepos?.repos?.length > (projectsLoaded?.repos?.length || 0) && (
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "center",
-                  padding: "20px",
-                }}
-              >
+              <div className="load-more-row">
                 <button
                   onClick={() => setAllReposVisibleCount((prev) => prev + 300)}
-                  style={{
-                    fontSize: "16px",
-                    padding: "24px 24px",
-                    fontWeight: "bold",
-                    color: "var(--loginPopup-text)",
-                    border: "none",
-                    backgroundColor: "transparent",
-                    cursor: "pointer",
-                    transition: "opacity 0.2s",
-                  }}
-                  onMouseEnter={(e) => (e.target.style.opacity = "0.8")}
-                  onMouseLeave={(e) => (e.target.style.opacity = "1")}
+                  className="load-more-button"
                 >
                   Load More Projects
                 </button>
@@ -482,15 +446,7 @@ export const ProjectDiv = ({
     return (
       <div
         ref={projectRef}
-        className={`project ${cardStyle ? "liked-card" : ""} ${node.notFound ? "project-not-found" : ""}`}
-        style={
-          node.owner != GlobalVariables.currentUser && !cardStyle
-            ? {
-                backgroundColor: "rgb(233 221 242 / 58%)",
-                position: "relative",
-              }
-            : { position: "relative" }
-        }
+        className={`project ${cardStyle ? "liked-card" : ""} ${node.notFound ? "project-not-found" : ""} ${node.owner != GlobalVariables.currentUser && !cardStyle ? "project--others" : ""}`}
         key={node.owner + node.repoName}
         id={node.repoName}
         onClick={(e) => {
@@ -523,7 +479,7 @@ export const ProjectDiv = ({
               {convertToDisplayName(node.repoName)}
             </p>
 
-            <div style={{ position: "relative" }}>
+            <div className="project-thumb-wrap">
               <img
                 className="project_image"
                 src={getImageSrc(node)}
@@ -540,52 +496,27 @@ export const ProjectDiv = ({
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
                     title={getRankingTooltip(node.ranking)}
-                    style={{
-                      transform: "scale(.7)",
-                      fill: getRankingColor(node.ranking),
-                      alignSelf: "center",
-                      pointerEvents: "auto",
-                      cursor: "pointer",
-                    }}
+                    className="ranking-star"
+                    fill={getRankingColor(node.ranking)}
                     width="16"
                     height="16"
                   >
                     <path d="M8 .2l4.9 15.2L0 6h16L3.1 15.4z" />
                   </svg>
-                  <p
-                    style={{
-                      fontFamily: "var(--abundance-font-ui)",
-                      fontSize: ".7em",
-                      display: "inline",
-                      alignSelf: "center",
-                    }}
-                  >
-                    {node.ranking}
-                  </p>
+                  <p className="ranking-count">{node.ranking}</p>
                 </div>
                 {/* User Ranking (Likes) */}
                 <div className="ranking-icon">
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
-                    style={{
-                      transform: "scale(.7)",
-                      fill: "#d64545",
-                      alignSelf: "center",
-                    }}
+                    className="ranking-heart"
                     width="16"
                     height="16"
                     viewBox="0 0 24 24"
                   >
                     <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
                   </svg>
-                  <p
-                    style={{
-                      fontFamily: "var(--abundance-font-ui)",
-                      fontSize: ".7em",
-                      display: "inline",
-                      alignSelf: "center",
-                    }}
-                  >
+                  <p className="ranking-count">
                     {typeof node.userRanking === "number"
                       ? node.userRanking.toFixed(0)
                       : node.userRanking || "0"}
@@ -596,23 +527,7 @@ export const ProjectDiv = ({
 
             {/* Fork icon as bottom-left corner tab */}
             {node.parentRepo ? (
-              <div
-                style={{
-                  position: "absolute",
-                  bottom: "0",
-                  left: "0",
-                  backgroundColor: "var(--loginPopup-bg, #ffffff)",
-                  border: "1px solid #f3d2ff",
-                  borderRadius: "0 12px 0 12px",
-                  width: "22px",
-                  height: "22px",
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  cursor: "pointer",
-                  transition: "all 0.2s ease",
-                }}
-              >
+              <div className="fork-tab">
                 <svg
                   fill="#99659e"
                   fillOpacity={0.8}
@@ -670,22 +585,18 @@ export const ProjectDiv = ({
                   }}
                   alt={node.repoName}
                 />
-                <div style={{ display: "flex", alignItems: "center" }}>
+                <div className="quick-view-rank">
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
                     title={getRankingTooltip(node.ranking)}
-                    style={{
-                      transform: "scale(.7)",
-                      fill: getRankingColor(node.ranking),
-                      pointerEvents: "auto",
-                      cursor: "pointer",
-                    }}
+                    className="ranking-star"
+                    fill={getRankingColor(node.ranking)}
                     width="16"
                     height="16"
                   >
                     <path d="M8 .2l4.9 15.2L0 6h16L3.1 15.4z" />
                   </svg>
-                  <p style={{ fontSize: "0.5em" }}>{node.ranking}</p>
+                  <p>{node.ranking}</p>
                 </div>
               </div>
               <div className="GitInfo">
@@ -740,7 +651,6 @@ export const ProjectDiv = ({
         className={`project_list ${
           node.node.notFound ? "project-not-found" : ""
         }`}
-        style={{ textDecoration: "none" }}
         key={node.node.id}
         id={node.node.id}
         onClick={(e) => {
@@ -760,17 +670,7 @@ export const ProjectDiv = ({
 
         <p className="project_name_list">{dateCreated}</p>
         <div
-          className="project_name_list"
-          style={{
-            fontSize: "0.9em",
-            width: "30%",
-            display: "flex",
-            gap: "4px",
-            alignItems: "center",
-            flexWrap: "wrap",
-            fontStyle: displayTagsArr.length ? "normal" : "italic",
-            opacity: displayTagsArr.length ? 1 : 0.6,
-          }}
+          className={`project_name_list project-tags${displayTagsArr.length ? "" : " project-tags--empty"}`}
         >
           {displayTagsArr.length > 0 ? (
             displayTagsArr.map((tag, idx) => (
@@ -783,69 +683,34 @@ export const ProjectDiv = ({
           )}
         </div>
 
-        <div
-          style={{
-            width: "15%",
-            display: "flex",
-            flexDirection: "row",
-            alignItems: "center",
-          }}
-        >
+        <div className="list-stat">
           <svg
             xmlns="http://www.w3.org/2000/svg"
-            style={{
-              transform: "scale(.75)",
-              fill: getRankingColor(node.node.ranking),
-            }}
+            className="list-stat-star"
+            fill={getRankingColor(node.node.ranking)}
             width="16"
             height="16"
           >
             <path d="M8 .2l4.9 15.2L0 6h16L3.1 15.4z" />
           </svg>
-          <p
-            style={{
-              fontFamily: "var(--abundance-font-ui)",
-              color: "var(--loginPopup-text)",
-              width: "23%",
-              marginLeft: "5px",
-              textDecoration: "none",
-            }}
-          >
+          <p className="list-stat-value">
             {typeof node.node.ranking === "number"
               ? node.node.ranking.toFixed(2)
               : node.node.ranking}
           </p>
         </div>
 
-        <div
-          style={{
-            width: "12%",
-            display: "flex",
-            flexDirection: "row",
-            alignItems: "center",
-          }}
-        >
+        <div className="list-stat list-stat--likes">
           <svg
             xmlns="http://www.w3.org/2000/svg"
-            style={{
-              transform: "scale(.6)",
-              fill: "#d64545",
-            }}
+            className="list-stat-heart"
             width="16"
             height="16"
             viewBox="0 0 24 24"
           >
             <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
           </svg>
-          <p
-            style={{
-              fontFamily: "var(--abundance-font-ui)",
-              color: "var(--loginPopup-text)",
-              width: "30%",
-              marginLeft: "5px",
-              textDecoration: "none",
-            }}
-          >
+          <p className="list-stat-value">
             {typeof node.node.userRanking === "number"
               ? node.node.userRanking.toFixed(0)
               : node.node.userRanking || "0"}
@@ -964,7 +829,7 @@ export const ProjectDiv = ({
           }}
           onMouseLeave={handleCloseContextMenu}
         >
-          <div style={{ display: "flex", flexDirection: "column" }}>
+          <div className="context-menu-items">
             <button
               className="context-menu-btn"
               onClick={() => handleMenuAction("see")}
@@ -1286,17 +1151,7 @@ const ShowProjects = ({
         <p>
           My Projects
           {hasProjectsWithPRs && (
-            <span
-              style={{
-                marginLeft: "8px",
-                display: "inline-block",
-                width: "8px",
-                height: "8px",
-                borderRadius: "50%",
-                backgroundColor: "#ff4444",
-              }}
-              title="You have pull requests"
-            ></span>
+            <span className="pr-dot" title="You have pull requests"></span>
           )}
         </p>
       </div>
@@ -1374,13 +1229,7 @@ const ShowProjects = ({
   const PageComponent = (
     <>
       {isLoading ? null : (
-        <div
-          style={{
-            display: "flex",
-            flexDirection: "row",
-            margin: "0px 10px 0px 10px",
-          }}
-        >
+        <div className="pager-row">
           {lastKey ? (
             <button
               onClick={() => {
@@ -1615,7 +1464,7 @@ const ShowProjects = ({
         {GlobalVariables.currentUser ? UserNavDiv : noUserNavDiv}
         <div className="right-login-div">
           <div id="project-page-header">
-            <span style={{ fontFamily: "var(--abundance-font-ui)" }}>
+            <span className="project-page-title">
               {showDict[projectToShow]["label"]}
             </span>
             <div className="home-section">
@@ -1646,12 +1495,7 @@ const ShowProjects = ({
                     "/imgs/search_icon.svg"
                   }
                   alt="search"
-                  style={{
-                    width: "20px",
-                    color: "white",
-                    marginRight: "5px",
-                    opacity: "0.5",
-                  }}
+                  className="browse-icon browse-icon--search"
                 />
               </button>
             </div>
@@ -1746,15 +1590,8 @@ function LoginMode() {
   if (isRestoringSession) {
     // Show loading state while checking for cached token
     popUpContent = (
-      <div
-        className="form animate fadeInUp one"
-        style={{ margin: "10px auto" }}
-      >
-        <div
-          id="restoring-popup-inner-div"
-          className="logindiv"
-          style={{ width: "100%" }}
-        >
+      <div className="form animate fadeInUp one restoring-popup">
+        <div id="restoring-popup-inner-div" className="logindiv">
           <img
             className="logo"
             src={
@@ -1774,7 +1611,7 @@ function LoginMode() {
             />
             <RegisteredMark />
           </div>
-          <p style={{ padding: "0 20px" }}>Restoring your session...</p>
+          <p className="restoring-note">Restoring your session...</p>
         </div>
       </div>
     );
@@ -1814,14 +1651,7 @@ function LoginMode() {
     popUpContent = <InitialLog {...{ setNoUserBrowsing }} />;
   }
   return (
-    <div
-      className="login-popup"
-      id="projects-popup"
-      style={{
-        padding: "0",
-        border: "10px solid #3e3d3d",
-      }}
-    >
+    <div className="login-popup" id="projects-popup">
       <div>
         {" "}
         {GlobalVariables.currentRepo &&
@@ -1872,7 +1702,6 @@ function LoginMode() {
             }
             alt="logo"
             id="welcome-logo-lettering"
-            style={{ height: "20px", padding: "10px" }}
           />
           <RegisteredMark
             style={{ alignSelf: "flex-start", margin: "8px 0 0 -8px" }}

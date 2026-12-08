@@ -288,12 +288,15 @@
   }
 } /*mobile style end*/
 
-/* The smallest phones: a smaller wordmark so it clears Log out (its size is
-   set inline in LoginMode, hence !important) */
+#welcome-logo-lettering {
+  height: 20px;
+  padding: 10px;
+}
+/* The smallest phones: a smaller wordmark so it clears Log out */
 @media (max-width: 360px) {
   #welcome-logo-lettering {
-    height: 16px !important;
-    padding: 6px !important;
+    height: 16px;
+    padding: 6px;
   }
 }
 
@@ -793,7 +796,8 @@
 }
 
 #sorting-button-div {
-  display: none;
+  display: flex;
+  align-items: center;
 }
 
 .order_dropdown {
@@ -1730,4 +1734,171 @@
     position: absolute;
     inset: 0;
   }
+}
+
+/* ---- Project browser (LoginMode) ---- */
+.browse-icon {
+  width: 20px;
+  margin-right: 5px;
+  opacity: 0.8;
+}
+.browse-icon--search {
+  opacity: 0.5;
+}
+.order-label {
+  display: flex;
+  align-items: center;
+}
+.project-items-wrapper {
+  display: flex;
+  flex-direction: column;
+}
+.project-items-wrapper--half {
+  width: 50%;
+}
+.load-more-row {
+  display: flex;
+  justify-content: center;
+  padding: var(--abundance-space-5);
+}
+.load-more-button {
+  padding: var(--abundance-space-6);
+  border: none;
+  background-color: transparent;
+  color: var(--loginPopup-text);
+  font-size: var(--abundance-text-base);
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+.load-more-button:hover {
+  opacity: 0.8;
+}
+
+.project {
+  position: relative;
+}
+/* Someone else's project in the grid */
+.project.project--others {
+  background-color: rgb(233 221 242 / 58%);
+}
+.project-thumb-wrap {
+  position: relative;
+}
+.ranking-star,
+.ranking-heart {
+  align-self: center;
+  transform: scale(0.7);
+}
+.ranking-star {
+  pointer-events: auto;
+  cursor: pointer;
+}
+.ranking-heart,
+.list-stat-heart {
+  fill: var(--abundance-color-danger);
+}
+.ranking-count {
+  display: inline;
+  align-self: center;
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-2xs);
+}
+.fork-tab {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid #f3d2ff;
+  border-radius: 0 var(--abundance-radius-lg) 0 var(--abundance-radius-lg);
+  background-color: var(--loginPopup-bg, #ffffff);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+.quick-view-rank {
+  display: flex;
+  align-items: center;
+}
+.quick-view-rank p {
+  font-size: var(--abundance-text-2xs);
+}
+
+/* List view */
+.project_list {
+  text-decoration: none;
+}
+.project_name_list.project-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--abundance-space-1);
+  width: 30%;
+  font-size: var(--abundance-text-xs);
+}
+.project_name_list.project-tags--empty {
+  font-style: italic;
+  opacity: 0.6;
+}
+.list-stat {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 15%;
+}
+.list-stat--likes {
+  width: 12%;
+}
+.list-stat-star {
+  transform: scale(0.75);
+}
+.list-stat-heart {
+  transform: scale(0.6);
+}
+.list-stat-value {
+  width: 23%;
+  margin-left: 5px;
+  color: var(--loginPopup-text);
+  font-family: var(--abundance-font-ui);
+  text-decoration: none;
+}
+.list-stat--likes .list-stat-value {
+  width: 30%;
+}
+
+.context-menu-items {
+  display: flex;
+  flex-direction: column;
+}
+.pr-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: var(--abundance-space-2);
+  border-radius: 50%;
+  background-color: #ff4444;
+}
+.pager-row {
+  display: flex;
+  flex-direction: row;
+  margin: 0 10px;
+}
+.project-page-title {
+  font-family: var(--abundance-font-ui);
+}
+.restoring-popup {
+  margin: 10px auto;
+}
+#restoring-popup-inner-div {
+  width: 100%;
+}
+.restoring-note {
+  padding: 0 var(--abundance-space-5);
+}
+#projects-popup.login-popup {
+  padding: 0;
+  border: 10px solid #3e3d3d;
 }
