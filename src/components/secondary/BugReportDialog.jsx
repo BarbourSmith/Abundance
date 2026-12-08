@@ -97,7 +97,7 @@ function BugReportDialog({ onClose, octokit, reason, details }) {
         </>
       )}
 
-      <a className="closeButton" onClick={onClose}>
+      <a className="close-button" onClick={onClose}>
         {"\u00D7"}
       </a>
     </dialog>

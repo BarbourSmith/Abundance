@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import GlobalVariables from "../js/globalvariables";
 import ReactMarkdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
+import "../styles/TutorialOverlay.css";
 export const TutorialOverlay: React.FC = () => {
   const { currentStep, isActive, next, back, complete } = useTutorial();
 
@@ -106,61 +107,21 @@ export const TutorialOverlay: React.FC = () => {
   const overlayContent = (
     <div>
       {showFallback ? (
-        <div
-          style={{
-            position: "fixed",
-            top: 0,
-            left: 0,
-            width: "100vw",
-            height: "100vh",
-            background: "rgba(0,0,0,0.5)",
-            zIndex: 10000,
-            pointerEvents: "auto",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <div
-            style={{
-              background: "#fff",
-              borderRadius: 12,
-              boxShadow:
-                "0 0 0 10px var(--abundance-color-mainPurple) inset, 0 2px 16px rgba(0,0,0,0.15)",
-              padding: "2rem 2.5rem",
-              textAlign: "center",
-              zIndex: 10002,
-              minWidth: 320,
-              maxWidth: 420,
-              position: "relative",
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              gap: 16,
-            }}
-          >
-            <div style={{ fontWeight: 600, fontSize: 20, marginBottom: 12 }}>
+        <div className="tutorial-shade tutorial-shade--full">
+          <div className="tutorial-card tutorial-card--fallback">
+            <div className="tutorial-fallback-title">
               Oops! Something went wrong.
             </div>
-            <div style={{ marginBottom: 20 }}>
+            <div className="tutorial-fallback-text">
               The tutorial step could not be displayed.
               <br />
               You can go back to the previous step or exit the tutorial.
             </div>
-            <div style={{ display: "flex", gap: 24, alignItems: "center" }}>
+            <div className="tutorial-fallback-actions">
               {/* Back arrow */}
               <button
                 onClick={back}
-                style={{
-                  background: "none",
-                  border: "none",
-                  cursor: "pointer",
-                  padding: 0,
-                  lineHeight: 1,
-                  display: "flex",
-                  alignItems: "center",
-                  fontSize: 24,
-                }}
+                className="tutorial-nav tutorial-nav--large"
                 aria-label="Previous step"
               >
                 <svg
@@ -168,7 +129,7 @@ export const TutorialOverlay: React.FC = () => {
                   height="28"
                   viewBox="0 0 18 18"
                   xmlns="http://www.w3.org/2000/svg"
-                  style={{ transform: "rotate(90deg)" }}
+                  className="tutorial-chevron"
                 >
                   <polyline
                     points="5,7 9,13 13,7"
@@ -183,15 +144,7 @@ export const TutorialOverlay: React.FC = () => {
               {/* Exit (X) button */}
               <button
                 onClick={complete}
-                style={{
-                  background: "none",
-                  border: "none",
-                  cursor: "pointer",
-                  fontSize: 28,
-                  color: "#d368cdff",
-                  fontWeight: 700,
-                  marginLeft: 8,
-                }}
+                className="tutorial-exit-x"
                 aria-label="Exit tutorial"
                 title="Exit tutorial"
               >
@@ -207,84 +160,61 @@ export const TutorialOverlay: React.FC = () => {
             <>
               {/* Top overlay */}
               <div
+                className={`tutorial-shade${currentStep.action === "none" ? " is-blocking" : ""}`}
                 style={{
-                  position: "fixed",
                   top: 0,
                   left: 0,
                   width: "100vw",
                   height: highlightRect.top,
-                  background: "rgba(0,0,0,0.5)",
-                  zIndex: 10000,
-                  pointerEvents:
-                    currentStep.action === "none" ? "auto" : "none",
                 }}
                 onClick={currentStep.action === "click" ? next : undefined}
               />
               {/* Left overlay */}
               <div
+                className={`tutorial-shade${currentStep.action === "none" ? " is-blocking" : ""}`}
                 style={{
-                  position: "fixed",
                   top: highlightRect.top,
                   left: 0,
                   width: highlightRect.left,
                   height: highlightRect.height,
-                  background: "rgba(0,0,0,0.5)",
-                  zIndex: 10000,
-                  pointerEvents:
-                    currentStep.action === "none" ? "auto" : "none",
                 }}
                 onClick={currentStep.action === "click" ? next : undefined}
               />
               {/* Right overlay */}
               <div
+                className={`tutorial-shade${currentStep.action === "none" ? " is-blocking" : ""}`}
                 style={{
-                  position: "fixed",
                   top: highlightRect.top,
                   left: highlightRect.left + highlightRect.width,
                   width: `calc(100vw - ${
                     highlightRect.left + highlightRect.width
                   }px)`,
                   height: highlightRect.height,
-                  background: "rgba(0,0,0,0.5)",
-                  zIndex: 10000,
-                  pointerEvents:
-                    currentStep.action === "none" ? "auto" : "none",
                 }}
                 onClick={currentStep.action === "click" ? next : undefined}
               />
               {/* Bottom overlay */}
               <div
+                className={`tutorial-shade${currentStep.action === "none" ? " is-blocking" : ""}`}
                 style={{
-                  position: "fixed",
                   top: highlightRect.top + highlightRect.height,
                   left: 0,
                   width: "100vw",
                   height: `calc(100vh - ${
                     highlightRect.top + highlightRect.height
                   }px)`,
-                  background: "rgba(0,0,0,0.5)",
-                  zIndex: 10000,
-                  pointerEvents:
-                    currentStep.action === "none" ? "auto" : "none",
                 }}
                 onClick={currentStep.action === "click" ? next : undefined}
               />
               {/* Highlight border */}
               <div
+                className="tutorial-highlight"
                 style={{
-                  position: "fixed",
                   top: highlightRect.top,
                   left: highlightRect.left,
                   width: highlightRect.width,
                   height: highlightRect.height,
-                  border: `2px solid #d368cdff`,
                   borderRadius: highlightRect.borderRadius,
-                  boxSizing: "border-box",
-                  pointerEvents: "none",
-                  zIndex: 10001,
-                  boxShadow:
-                    "0 0 0 4px rgba(232, 156, 240, 0.5), 0 0 0 8px rgba(0, 0, 0, 0.15)",
-                  background: "transparent",
                 }}
               />
             </>
@@ -294,21 +224,9 @@ export const TutorialOverlay: React.FC = () => {
       )}
       {/* Message */}
       <div
+        className="tutorial-card"
         style={{
-          boxShadow:
-            "0 0 0 10px var(--abundance-color-mainPurple) inset" /* Creates a 10px red inner border */,
-          position: "fixed",
-          background: "#fff",
           height: currentStep.messagePosition?.height ?? "auto",
-          borderRadius: 12,
-          padding: "2rem 1.5rem",
-
-          zIndex: 10002,
-          maxWidth: 420,
-          textAlign: "center",
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
           // Position relative to highlight rect if overlay is highlight
           ...(currentStep.overlay === "highlight" && highlightRect
             ? {
@@ -337,59 +255,13 @@ export const TutorialOverlay: React.FC = () => {
         {/* Tooltip arrow */}
         {currentStep.messageArrow && (
           <div
-            style={{
-              position: "absolute",
-              ...(currentStep.messageArrow === "top" && {
-                top: -16,
-                left: "50%",
-                transform: "translateX(-50%)",
-                borderLeft: "8px solid transparent",
-                borderRight: "8px solid transparent",
-                borderBottom: "16px solid var(--abundance-color-mainPurple)",
-              }),
-              ...(currentStep.messageArrow === "bottom" && {
-                bottom: -16,
-                left: "50%",
-                transform: "translateX(-50%)",
-                borderLeft: "8px solid transparent",
-                borderRight: "8px solid transparent",
-                borderTop: "16px solid var(--abundance-color-mainPurple)",
-              }),
-              ...(currentStep.messageArrow === "left" && {
-                left: -16,
-                top: "50%",
-                transform: "translateY(-50%)",
-                borderTop: "8px solid transparent",
-                borderBottom: "8px solid transparent",
-                borderRight: "16px solid var(--abundance-color-mainPurple)",
-              }),
-              ...(currentStep.messageArrow === "right" && {
-                right: -16,
-                top: "50%",
-                transform: "translateY(-50%)",
-                borderTop: "8px solid transparent",
-                borderBottom: "8px solid transparent",
-                borderLeft: "16px solid var(--abundance-color-mainPurple)",
-              }),
-              width: 0,
-              height: 0,
-              zIndex: 10003,
-            }}
+            className={`tutorial-pointer tutorial-pointer--${currentStep.messageArrow}`}
           />
         )}
         {/* Left arrow button for back */}
         <button
           onClick={back}
-          style={{
-            background: "none",
-            border: "none",
-            cursor: "pointer",
-            marginRight: 12,
-            padding: 0,
-            lineHeight: 1,
-            display: "flex",
-            alignItems: "center",
-          }}
+          className="tutorial-nav tutorial-nav--back"
           aria-label="Previous step"
         >
           <svg
@@ -397,11 +269,7 @@ export const TutorialOverlay: React.FC = () => {
             height="18"
             viewBox="0 0 18 18"
             xmlns="http://www.w3.org/2000/svg"
-            style={{
-              transform: "rotate(90deg)",
-              alignSelf: "center",
-              display: "block",
-            }}
+            className="tutorial-chevron"
           >
             <polyline
               points="5,7 9,13 13,7"
@@ -413,43 +281,31 @@ export const TutorialOverlay: React.FC = () => {
             />
           </svg>
         </button>
-        <div style={{ flex: 1, marginRight: currentStep.svgDiagram ? 24 : 0 }}>
-          <div style={{ marginBottom: 16 }}>
+        <div
+          className={`tutorial-body${currentStep.svgDiagram ? " tutorial-body--with-diagram" : ""}`}
+        >
+          <div className="tutorial-message">
             <ReactMarkdown rehypePlugins={[rehypeRaw]}>
               {currentStep.message}
             </ReactMarkdown>
           </div>
 
-          <button
-            onClick={complete}
-            className="exit-tutorial-button"
-            style={{ background: "#eee" }}
-          >
+          <button onClick={complete} className="exit-tutorial-button">
             Exit Tutorial
           </button>
         </div>
         {currentStep.svgDiagram && (
-          <div style={{ flex: "0 0 auto", marginLeft: 8 }}>
+          <div className="tutorial-diagram">
             <img
               src={`/diagrams/${currentStep.svgDiagram}`}
               alt="Tutorial diagram"
-              style={{ width: 50, height: 50, marginBottom: 16 }}
             />
           </div>
         )}
 
         <button
           onClick={next}
-          style={{
-            background: "none",
-            border: "none",
-            cursor: "pointer",
-            marginLeft: 5,
-            padding: 0,
-            lineHeight: 1,
-            display: "flex",
-            alignItems: "center",
-          }}
+          className="tutorial-nav tutorial-nav--next"
           aria-label="Next step"
         >
           <svg
@@ -457,11 +313,7 @@ export const TutorialOverlay: React.FC = () => {
             height="18"
             viewBox="0 0 18 18"
             xmlns="http://www.w3.org/2000/svg"
-            style={{
-              transform: "rotate(-90deg)",
-              alignSelf: "center",
-              display: "block",
-            }}
+            className="tutorial-chevron tutorial-chevron--next"
           >
             <polyline
               points="5,7 9,13 13,7"

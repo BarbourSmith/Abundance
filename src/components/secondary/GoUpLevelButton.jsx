@@ -1,6 +1,7 @@
 import GlobalVariables from "../../js/globalvariables.js";
 import { useAppState } from "../../contexts/index.js";
 
+import "../../styles/GoUpLevelButton.css";
 const GoUpLevelButton = () => {
   const { setActiveAtom } = useAppState();
   return (

@@ -72,7 +72,7 @@ export function AgentButton({ size = 40, style }) {
         justifyContent: "center",
         cursor: "pointer",
         transition: "box-shadow 0.2s",
-        fontFamily: "JetBrains Mono, monospace",
+        fontFamily: "var(--abundance-font-mono)",
         outline: "none",
         zIndex: 2,
         ...(enabled ? {} : style),

@@ -30,6 +30,7 @@ import {
 import { useDevSettings } from "../../contexts/DevSettingsContext.jsx";
 import { agentBridge } from "../../agent/bridgeClient.js";
 import { openPullRequest } from "../../js/pullRequestSync.js";
+import "../../styles/CreateMode.css";
 /**
  * Create mode component appears displays flow canvas, renderer and sidebar when
  * a user has been authorized access to a project.
@@ -630,7 +631,7 @@ function CreateMode() {
             setUserNotification,
           }}
         />
-        <div id="headerBar">
+        <div className="header-bar">
           <img
             className={
               "thumnail-logo" +
@@ -666,7 +667,7 @@ function CreateMode() {
                 <Link
                   to={`/${GlobalVariables.currentAWSnode.owner}/${GlobalVariables.currentAWSnode.repoName}`}
                 >
-                  <button className="closeButton">
+                  <button className="close-button">
                     <img></img>
                   </button>
                 </Link>
@@ -701,7 +702,7 @@ function CreateMode() {
           style={{ right: "calc(1vw + 7px)", top: "calc(49% + 48px)" }}
         />
         {shortCutsOn ? (
-          <div id="shortcutDiv" className="noselect">
+          <div className="shortcut-div noselect">
             <li style={{ fontSize: "14px" }}>(CTRL +)</li>
             {Object.entries(shortCuts).map(([key, value]) => {
               return (

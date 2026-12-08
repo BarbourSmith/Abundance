@@ -1,0 +1,54 @@
+/* Styles for RenderProgressBar (src/components/secondary/RenderProgressBar.jsx). */
+
+/*Save bar styling*/
+.save-bar {
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-2xs);
+  padding: 5px;
+  display: flex;
+  align-items: center;
+  position: absolute;
+  right: 0.2%;
+  top: 38%;
+  border-radius: var(--abundance-radius-sm);
+  width: 200px;
+  z-index: 5;
+}
+
+.save-bar-run {
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-md);
+  padding: 10px;
+  display: flex;
+  align-items: center;
+  position: fixed;
+  left: 50%;
+  top: 45%;
+  transform: translateX(-50%);
+  border-radius: var(--abundance-radius-sm);
+  width: 400px;
+  max-width: 90%;
+  z-index: 5;
+}
+
+.save-bar-label {
+  color: white;
+  font-size: var(--abundance-text-xs);
+  font-weight: 600;
+  position: absolute;
+  top: -10px;
+  left: 20%;
+  z-index: 6;
+}
+
+@media (max-width: 768px) {
+  .save-bar-run {
+    width: 90%;
+    max-width: 350px;
+    font-size: var(--abundance-text-xs);
+    padding: 8px;
+  }
+  .save-bar-run .progress {
+    width: 100%;
+  }
+}

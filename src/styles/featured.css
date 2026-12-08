@@ -5,7 +5,7 @@
   flex-direction: column;
   gap: 28px;
   padding: 8px 4px 24px;
-  font-family: "Work Sans", system-ui, sans-serif;
+  font-family: var(--abundance-font-ui);
   color: var(--abundance-color-ink);
 }
 
@@ -15,7 +15,7 @@
   gap: 24px;
   align-items: center;
   padding: 20px;
-  border-radius: 16px;
+  border-radius: var(--abundance-radius-lg);
   background: var(--abundance-color-surfaceRaised);
   color: var(--abundance-color-fontWhite);
 }
@@ -41,13 +41,13 @@
 .getting-started-clip img {
   max-width: 100%;
   max-height: 100%;
-  border-radius: 10px;
+  border-radius: var(--abundance-radius-md);
   object-fit: contain;
 }
 
 .featured-eyebrow {
   margin: 0 0 4px;
-  font-size: 13px;
+  font-size: var(--abundance-text-sm);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -56,8 +56,8 @@
 
 .featured-spotlight-info h2 {
   margin: 0;
-  font-family: "Roboto Flex", "Roboto", sans-serif;
-  font-size: 32px;
+  font-family: var(--abundance-font-display);
+  font-size: var(--abundance-text-display-sm);
   font-weight: 700;
   line-height: 1.1;
   color: #ffffff;
@@ -87,7 +87,7 @@
 }
 
 /* .featured-button and its variants come from the shared button set in
-   maslowCreate.css */
+   global.css */
 .featured-card:hover {
   filter: brightness(1.06);
 }
@@ -99,8 +99,8 @@
 
 .featured-shelf h3 {
   margin: 0 0 10px;
-  font-family: "Roboto Flex", "Roboto", sans-serif;
-  font-size: 20px;
+  font-family: var(--abundance-font-display);
+  font-size: var(--abundance-text-xl);
   font-weight: 700;
   color: var(--abundance-color-primaryDeep);
 }
@@ -133,7 +133,7 @@
   box-sizing: border-box;
   padding: 10px;
   border: 1px solid var(--abundance-color-paperBorder);
-  border-radius: 12px;
+  border-radius: var(--abundance-radius-lg);
   background: #ffffff;
   font: inherit;
   text-align: left;
@@ -146,7 +146,7 @@
   width: 100%;
   aspect-ratio: 4 / 3;
   margin-bottom: 8px;
-  border-radius: 8px;
+  border-radius: var(--abundance-radius-md);
   background: var(--abundance-color-paper);
   object-fit: contain;
 }
@@ -159,7 +159,7 @@
 .featured-card-owner,
 .featured-card .featured-stats,
 .liked-card .featured-stats {
-  font-size: 13px;
+  font-size: var(--abundance-text-sm);
   color: var(--abundance-color-inkMuted);
 }
 
@@ -168,7 +168,7 @@
   align-items: center;
   gap: 4px;
   margin-top: 6px;
-  font-size: 14px;
+  font-size: var(--abundance-text-md);
 }
 
 .featured-heart {

@@ -8,13 +8,13 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 2000;
+  z-index: var(--abundance-z-modal);
 }
 
 .dev-settings-modal {
   background-color: var(--abundance-color-surfaceWell);
   border: 2px solid var(--abundance-color-lightPurple);
-  border-radius: 8px;
+  border-radius: var(--abundance-radius-md);
   max-width: 680px;
   width: 90%;
   max-height: 80vh;
@@ -34,15 +34,15 @@
 .dev-settings-header h2 {
   margin: 0;
   color: var(--panel-foreground);
-  font-size: 1.5em;
-  font-family: "Roboto", sans-serif;
+  font-size: var(--abundance-text-2xl);
+  font-family: var(--abundance-font-ui);
 }
 
 .dev-settings-close-btn {
   background: none;
   border: none;
   color: var(--abundance-color-lightPurple);
-  font-size: 1.5em;
+  font-size: var(--abundance-text-2xl);
   cursor: pointer;
   padding: 0;
   width: 2em;
@@ -91,16 +91,16 @@
   color: var(--panel-foreground);
   font-weight: 500;
   cursor: pointer;
-  font-family: "Roboto", sans-serif;
+  font-family: var(--abundance-font-ui);
   user-select: none;
 }
 
 .dev-setting-description {
   color: var(--control-text-muted);
-  font-size: 0.85em;
+  font-size: var(--abundance-text-md);
   margin: 0;
   margin-left: 30px;
-  font-family: "Roboto", sans-serif;
+  font-family: var(--abundance-font-ui);
 }
 
 .dev-settings-footer {
@@ -115,9 +115,9 @@
 .dev-settings-close-submit-btn {
   padding: 8px 16px;
   border: 1px solid var(--abundance-color-lightPurple);
-  border-radius: 4px;
-  font-family: "Roboto", sans-serif;
-  font-size: 0.9em;
+  border-radius: var(--abundance-radius-sm);
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-md);
   cursor: pointer;
   transition: all 0.2s;
 }
@@ -152,7 +152,7 @@
 
 .dev-settings-content::-webkit-scrollbar-thumb {
   background: var(--scrollbar-thumb);
-  border-radius: 4px;
+  border-radius: var(--abundance-radius-sm);
 }
 
 .dev-settings-content::-webkit-scrollbar-thumb:hover {
@@ -176,7 +176,7 @@
 .dev-state-report-title {
   color: var(--panel-foreground);
   font-weight: 500;
-  font-family: "Roboto", sans-serif;
+  font-family: var(--abundance-font-ui);
 }
 
 .dev-state-report-actions {
@@ -187,11 +187,11 @@
 .dev-state-report-btn {
   padding: 5px 12px;
   border: 1px solid var(--abundance-color-lightPurple);
-  border-radius: 4px;
+  border-radius: var(--abundance-radius-sm);
   background-color: var(--abundance-color-surfaceRaised);
   color: var(--panel-foreground);
-  font-family: "Roboto", sans-serif;
-  font-size: 0.82em;
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-sm);
   cursor: pointer;
   transition: background-color 0.2s;
 }
@@ -213,10 +213,10 @@
   padding: 10px 12px;
   background: var(--abundance-color-surfaceWell);
   border: 1px solid var(--panel-separator);
-  border-radius: 4px;
+  border-radius: var(--abundance-radius-sm);
   color: #b8d0b8;
-  font-family: "Fira Mono", "Consolas", monospace;
-  font-size: 0.78em;
+  font-family: var(--abundance-font-mono);
+  font-size: var(--abundance-text-xs);
   line-height: 1.5;
   white-space: pre-wrap;
   word-break: break-all;
@@ -234,5 +234,5 @@
 
 .dev-state-report-pre::-webkit-scrollbar-thumb {
   background: var(--scrollbar-thumb);
-  border-radius: 3px;
+  border-radius: var(--abundance-radius-sm);
 }

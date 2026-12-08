@@ -25,6 +25,7 @@ import { useTutorial } from "../../tutorial/TutorialManager";
 import { TutorialOverlay } from "../../tutorial/TutorialOverlay";
 import { useProgressBar } from "../secondary/ProgressBarManager.jsx";
 
+import "../../styles/RunMode.css";
 function useWindowSize() {
   // Initialize state with undefined width/height so server and client renders match
   // Learn more here: https://joshwcomeau.com/react/the-perils-of-rehydration/
@@ -371,7 +372,7 @@ function runMode({ processing, setProcessing }) {
         collapsedOffset={[-315, -135]}
         activeAtom={activeAtom}
       />
-      <div id="headerBarRun">
+      <div className="header-bar-run">
         <img
           className="thumnail-logo"
           src={
@@ -385,11 +386,12 @@ function runMode({ processing, setProcessing }) {
         style={{ display: "none" }}
         ref={canvasRef}
         id="flow-canvas"
+        className="flow-canvas"
         tabIndex={0}
       ></canvas>
       {isActive ? <TutorialOverlay /> : null}
       <ChangeMode
-        containerClassName={isItOwned ? undefined : "switch_run_stack"}
+        containerClassName={isItOwned ? undefined : "switch-run-stack"}
         setIsReturningFromMode={setIsReturningFromMode}
         isReturningFromMode={isReturningFromMode}
         buttons={
@@ -437,7 +439,7 @@ function runMode({ processing, setProcessing }) {
         />
       ) : null}
       {GlobalVariables.currentAWSnode ? (
-        <div className="info_run_div">
+        <div className="info-run-div">
           <p>
             {"Project Name: " +
               GlobalVariables.currentAWSnode.repoName +
@@ -446,7 +448,7 @@ function runMode({ processing, setProcessing }) {
           </p>
         </div>
       ) : null}
-      <div className="runContainer">
+      <div className="run-container">
         <div
           className="jscad-container"
           style={{
@@ -471,7 +473,7 @@ function runMode({ processing, setProcessing }) {
                   zIndex: 10,
                   fontSize: "11px",
                   color: "#666",
-                  fontFamily: "monospace",
+                  fontFamily: "var(--abundance-font-mono)",
                   pointerEvents: "none",
                   userSelect: "none",
                 }}

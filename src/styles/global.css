@@ -1,0 +1,1211 @@
+/* Global styles: tokens, themes, the shared button and dialog set, and rules
+   used by more than one component. Each component's own rules live in
+   src/styles/<Component>.css, imported by that component. */
+
+/* Shared scales. Fonts load once in index.html. Work Sans is the UI face,
+   Roboto Flex is only for large display headings (landing, featured,
+   welcome), JetBrains Mono for code, ids and numbers. */
+:root {
+  --abundance-font-ui:
+    "Work Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --abundance-font-display: "Roboto Flex", "Work Sans", system-ui, sans-serif;
+  --abundance-font-mono:
+    "JetBrains Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+
+  /* Type scale (px so nested text doesn't compound). Use em only where an
+     element must scale with its parent, such as rendered markdown. */
+  --abundance-text-2xs: 11px;
+  --abundance-text-xs: 12px;
+  --abundance-text-sm: 13px;
+  --abundance-text-md: 14px;
+  --abundance-text-base: 16px;
+  --abundance-text-lg: 18px;
+  --abundance-text-xl: 20px;
+  --abundance-text-2xl: 24px;
+  --abundance-text-display-sm: 32px;
+  --abundance-text-display-md: 44px;
+  --abundance-text-display-lg: 60px;
+
+  /* Radius: sm for inputs, chips and small controls; md for buttons and
+     cards; lg for dialogs and large panels. Circles use 50%, pills 999px. */
+  --abundance-radius-sm: 4px;
+  --abundance-radius-md: 8px;
+  --abundance-radius-lg: 12px;
+
+  --abundance-space-1: 4px;
+  --abundance-space-2: 8px;
+  --abundance-space-3: 12px;
+  --abundance-space-4: 16px;
+  --abundance-space-5: 20px;
+  --abundance-space-6: 24px;
+
+  /* Stacking layers for app-level surfaces. Values under 100 are local
+     stacking inside a component and stay as numbers. */
+  --abundance-z-panel: 100;
+  --abundance-z-overlay: 1000;
+  --abundance-z-menu: 1040;
+  --abundance-z-modal: 2000;
+  --abundance-z-top: 9999;
+  --abundance-z-tutorial: 10000;
+}
+
+/* Set global color styles  */
+
+:root {
+  /* Purples. Light accent for text, outlines and highlights on dark;
+     bright accent for focus rings and progress; primary for filled
+     buttons, with a deeper shade for hover and headings on light pages. */
+  --abundance-color-lightPurple: #c4a3d5;
+  --abundance-color-brightPurple: #be3fe5;
+  --abundance-color-primary: #8d4bb0;
+  --abundance-color-primaryDeep: #6e3d8c;
+  --abundance-color-mainPurple: var(--abundance-color-lightPurple);
+  --abundance-color-primaryWash: rgba(141, 75, 176, 0.1);
+  --abundance-color-primaryWashStrong: rgba(141, 75, 176, 0.2);
+  --abundance-color-transparentHighlight: #c4a3d565;
+
+  /* Dark surfaces: app background, raised panels and cards, inset wells
+     (inputs, code, panel headers). */
+  --abundance-color-background: #232832;
+  --abundance-color-surfaceRaised: #2b2e33;
+  --abundance-color-surfaceWell: #1e1e1e;
+
+  /* Light pages (home, featured, landing below the fold) */
+  --abundance-color-paper: #f3eff6;
+  --abundance-color-paperBorder: #e4dfea;
+  --abundance-color-ink: #26232b;
+  --abundance-color-inkMuted: #6b6472;
+  --abundance-color-mutedOnDark: #aaa4b2;
+
+  --abundance-color-fontLightGrey: rgba(117, 116, 116, 0.98);
+  --abundance-color-fontGrey: #333;
+  --abundance-color-fontTransparentGrey: rgba(255, 255, 255, 0.289);
+  --abundance-color-fontWhite: #eae6e6;
+  --abundance-color-darkGrey: #3f4243;
+  --abundance-color-veryLightPurple: rgb(248 243 251);
+  --abundance-color-hightlightOffWhite: #fffffff6;
+  --abundance-color-mediumGrey: #545252;
+  --abundance-color-veryLightPurpleHighlight: #f9e9fd;
+  --abundance-color-danger: #d64545;
+}
+
+.dark-theme {
+  --flowCanvas-background: var(--abundance-color-darkGrey);
+  --flowCanvas-text-hover: var(--abundance-color-fontWhite);
+
+  --settingsPopup-text: var(--abundance-color-hightlightOffWhite);
+  --settingsPopup-closeButton: var(--abundance-color-darkGrey);
+  --settingsPopup-background: var(--abundance-color-mediumGrey);
+
+  --loginPopup-background: var(--abundance-color-veryLightPurple);
+  --loginPopup-text: var(--abundance-color-fontGrey);
+  --loginPopup-border: var(--abundance-color-darkGrey);
+  --loginPopup-input: var(--abundance-color-darkGrey);
+  --loginPopup-button: var(--abundance-color-darkGrey);
+  --loginPopup-projectColor: var(--abundance-color-hightlightOffWhite);
+  --loginPopup-projectColorHover: var(
+    --abundance-color-veryLightPurpleHighlight
+  );
+
+  --submit-button-background: var(--abundance-color-darkGrey);
+  --submit-button-text: var(--abundance-color-fontWhite);
+  --newProject-form-input: var(--abundance-color-darkGrey);
+
+  --newProject-form-input-text: var(--abundance-color-fontGrey);
+
+  --lowerCanvas-menu-background: var(--abundance-color-darkGrey);
+  --lowerCanvas-menu-text: var(--abundance-color-fontWhite);
+  --lowerCanvas-menu-inputs: var(--abundance-color-mainPurple);
+
+  --saveBar-background: var(--abundance-color-fontLightGrey);
+  --saveBar-text: var(--abundance-color-hightlightOffWhite);
+  --saveBar-progressColor: var(--abundance-color-brightPurple);
+
+  --gitSearch-border: var(--abundance-color-brightPurple);
+  --gitSearch-background: var(--abundance-color-darkGrey);
+  --gitSearch-text: var(--abundance-color-fontWhite);
+  --gitsearch-Panel-background: var(--abundance-color-hightlightOffWhite);
+  --gitsearch-Panel-text: var(--abundance-color-darkGrey);
+
+  --run-navigation-button: var(--abundance-color-hightlightOffWhite);
+  --run-navigation-button-hover: var(--abundance-color-transparentHighlight);
+
+  --dialog-background: var(--abundance-color-background);
+  --dialog-text: var(--abundance-color-hightlightOffWhite);
+  --dialog-border: var(--abundance-color-brightPurple);
+  --dialog-title: var(--abundance-color-lightPurple);
+
+  --run-project-info: var(--abundance-color-lightPurple);
+  --loginPopup-project-border: var(--abundance-color-lightPurple);
+  --repo-name-path: var(--abundance-color-hightlightOffWhite);
+}
+
+.light-theme {
+  --flowCanvas-background: var(--abundance-color-fontLightGrey);
+  --flowCanvas-text-hover: var(--abundance-color-darkGrey);
+  --settingsPopup-text: var(--abundance-color-darkGrey);
+  --settingsPopup-closeButton: var(--abundance-color-hightlightOffWhite);
+  --settingsPopup-background: var(--abundance-color-fontWhite);
+  --settingsPopup-hover-text: var(--abundance-color-fontWhite);
+  --newProject-form-input: var(--abundance-color-mediumGrey);
+  --newProject-form-input-text: var(--abundance-color-fontWhite);
+  --repo-name-path: var(--abundance-color-darkGrey);
+
+  --loginPopup-background: var(--abundance-color-veryLightPurple);
+  --loginPopup-text: var(--abundance-color-fontGrey);
+  --loginPopup-border: var(--abundance-color-darkGrey);
+  --loginPopup-input: var(--abundance-color-darkGrey);
+  --loginPopup-button: var(--abundance-color-darkGrey);
+  --loginPopup-projectColor: var(--abundance-color-hightlightOffWhite);
+  --loginPopup-projectColorHover: var(
+    --abundance-color-veryLightPurpleHighlight
+  );
+  --submit-button-text: var(--abundance-color-fontWhite);
+  --submit-button-background: var(--abundance-color-darkGrey);
+
+  --lowerCanvas-menu-background: var(--abundance-color-darkGrey);
+  --lowerCanvas-menu-text: var(--abundance-color-fontWhite);
+  --lowerCanvas-menu-inputs: var(--abundance-color-mainPurple);
+
+  --saveBar-background: var(--abundance-color-fontLightGrey);
+  --saveBar-text: var(--abundance-color-hightlightOffWhite);
+  --saveBar-progressColor: var(--abundance-color-brightPurple);
+
+  --gitSearch-border: var(--abundance-color-brightPurple);
+  --gitSearch-background: var(--abundance-color-darkGrey);
+  --gitSearch-text: var(--abundance-color-fontWhite);
+  --gitsearch-Panel-background: var(--abundance-color-hightlightOffWhite);
+  --gitsearch-Panel-text: var(--abundance-color-darkGrey);
+
+  --run-navigation-button: var(--abundance-color-hightlightOffWhite);
+  --run-navigation-button-hover: var(--abundance-color-transparentHighlight);
+
+  --dialog-background: var(--abundance-color-hightlightOffWhite);
+  --dialog-text: var(--abundance-color-darkGrey);
+  --dialog-border: var(--abundance-color-brightPurple);
+  --dialog-title: var(--abundance-color-primaryDeep);
+
+  --run-project-info: var(--abundance-color-lightPurple);
+  --loginPopup-project-border: var(--abundance-color-lightPurple);
+}
+
+/*
+ * Panel and control tokens, used by the settings panel, InfoPanel, the
+ * control panel and the floating editor buttons. Panels stay dark in both
+ * themes, so both themes share one set. SimpleControlPanel.jsx still sets
+ * its own copies inline on its root.
+ */
+.dark-theme,
+.light-theme {
+  --panel-background: var(--abundance-color-background);
+  --panel-background-hover: var(--abundance-color-surfaceRaised);
+  --panel-header-background: var(--abundance-color-surfaceWell);
+  --panel-foreground: #e0e5ef;
+  --panel-border: #272a31;
+  --panel-separator: #31343b;
+
+  --control-text: var(--panel-foreground);
+  --control-text-muted: #9a9ca3;
+  --control-accent: var(--abundance-color-lightPurple);
+  --control-background-hover: var(--panel-background-hover);
+  --control-border: rgba(0, 0, 0, 0.15);
+
+  --method-item-background: var(--abundance-color-surfaceRaised);
+  --method-name-color: #e39ef1;
+
+  --scrollbar-thumb: #555;
+  --scrollbar-thumb-hover: #666;
+}
+
+/*
+ * Shared buttons. Every primary, secondary and danger action uses one
+ * radius and padding. The older page classes (.landing-button,
+ * .featured-button, .login-button, .submit-button) are aliases here and
+ * keep only what is deliberately different about them.
+ */
+.abundance-button,
+.landing-button,
+.featured-button,
+.login-button,
+.submit-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border: 1.5px solid transparent;
+  border-radius: var(--abundance-radius-md);
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-md);
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+  transition:
+    filter 0.15s,
+    background-color 0.15s;
+}
+
+.abundance-button:hover:not(:disabled),
+.landing-button:hover,
+.featured-button:hover,
+.login-button:hover,
+.submit-button:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+.abundance-button:focus-visible,
+.featured-button:focus-visible,
+.login-button:focus-visible,
+.submit-button:focus-visible {
+  outline: 2px solid var(--abundance-color-brightPurple);
+  outline-offset: 2px;
+}
+
+.abundance-button:disabled,
+.submit-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.abundance-button-primary,
+.landing-button-primary,
+.featured-button-primary,
+.login-button-primary,
+.submit-button {
+  border-color: var(--abundance-color-primary);
+  background: var(--abundance-color-primary);
+  color: #ffffff;
+}
+
+/* Outlined; takes the text colour of the surface it sits on */
+.abundance-button-secondary,
+.featured-button-outline {
+  border-color: var(--abundance-color-lightPurple);
+  background: transparent;
+  color: inherit;
+}
+
+.abundance-button-secondary:hover:not(:disabled) {
+  background: var(--abundance-color-primaryWash);
+}
+
+.abundance-button-danger {
+  border-color: var(--abundance-color-danger);
+  background: var(--abundance-color-danger);
+  color: #ffffff;
+}
+
+/*
+ * Shared dialog shell for the small confirm/input dialogs that use
+ * .share-dialog: a column with a title, body text and a row of actions.
+ */
+.share-dialog.dialog-shell {
+  color: var(--dialog-text);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 20px;
+  min-width: min(400px, calc(100vw - 40px));
+  box-sizing: border-box;
+}
+
+.dialog-shell h3 {
+  margin: 0 0 15px;
+  color: var(--dialog-title);
+}
+
+.dialog-shell p {
+  margin: 0 0 16px;
+  line-height: 1.5;
+}
+
+.dialog-shell .dialog-note {
+  font-size: var(--abundance-text-md);
+  opacity: 0.85;
+}
+
+.dialog-shell label {
+  margin-bottom: 5px;
+  font-weight: 500;
+}
+
+.dialog-shell input[type="text"],
+.dialog-shell textarea {
+  margin-bottom: 10px;
+  padding: 8px;
+  border: 1px solid var(--abundance-color-lightPurple);
+  border-radius: var(--abundance-radius-sm);
+  background: var(--dialog-background);
+  color: var(--dialog-text);
+  font: inherit;
+  font-size: var(--abundance-text-md);
+}
+
+.dialog-shell textarea {
+  resize: vertical;
+}
+
+.dialog-shell-wide {
+  min-width: min(450px, calc(100vw - 40px));
+}
+
+.dialog-shell input[aria-invalid="true"] {
+  border-color: var(--abundance-color-danger);
+}
+
+.dialog-error {
+  margin-bottom: 10px;
+  color: var(--abundance-color-danger);
+  font-size: var(--abundance-text-sm);
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+/* Tall dialogs scroll inside the shell instead of running off screen */
+.share-dialog.dialog-scroll {
+  max-height: 80vh;
+  overflow-y: auto;
+}
+
+.dialog-shell .dialog-title-danger {
+  color: var(--abundance-color-danger);
+}
+
+.dialog-shell textarea.dialog-textarea-tall {
+  width: 100%;
+  min-height: 100px;
+  margin-bottom: var(--abundance-space-4);
+  box-sizing: border-box;
+}
+
+/* Raw text from a service, such as a GitHub error message */
+.dialog-code {
+  margin-bottom: var(--abundance-space-4);
+  padding: var(--abundance-space-3);
+  border-radius: var(--abundance-radius-sm);
+  background: var(--abundance-color-primaryWash);
+  font-family: var(--abundance-font-mono);
+  font-size: var(--abundance-text-sm);
+  word-break: break-word;
+}
+
+/* Status callouts keep their own light fills, so their text is dark */
+.dialog-callout {
+  margin-bottom: var(--abundance-space-4);
+  padding: var(--abundance-space-3);
+  border-left: 4px solid;
+  border-radius: var(--abundance-radius-sm);
+  color: var(--abundance-color-ink);
+}
+
+.dialog-shell .dialog-callout p {
+  margin: 0;
+}
+
+.dialog-shell .dialog-callout p.dialog-callout-title {
+  margin-bottom: 10px;
+  font-weight: 700;
+}
+
+.dialog-callout-warning {
+  border-color: #ffc107;
+  background: #fff3cd;
+}
+
+.dialog-callout-success {
+  border-color: #28a745;
+  background: #d4edda;
+}
+
+.dialog-choices {
+  margin: 0 0 var(--abundance-space-3);
+  padding: var(--abundance-space-2) var(--abundance-space-3);
+  border: 1px solid var(--dialog-border);
+  border-radius: var(--abundance-radius-sm);
+}
+
+.dialog-choices legend {
+  font-weight: 700;
+}
+
+.dialog-shell .dialog-choice {
+  display: flex;
+  align-items: center;
+  gap: var(--abundance-space-2);
+  margin-bottom: var(--abundance-space-1);
+  font-weight: 400;
+}
+
+/* Puts a dialog above another one that is still open */
+.share-dialog.dialog-raised {
+  z-index: 11;
+}
+
+/* "Computing…" note in the corner of the 3D view */
+.viewport-status {
+  position: absolute;
+  right: 10px;
+  bottom: var(--abundance-space-2);
+  z-index: 10;
+  color: #666;
+  font-family: var(--abundance-font-mono);
+  font-size: var(--abundance-text-2xs);
+  pointer-events: none;
+  user-select: none;
+}
+
+/* Hide number input spinners for Chrome, Safari, Edge, Opera */
+input[type="number"]::-webkit-outer-spin-button,
+input[type="number"]::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+/* Hide number input spinners for Firefox */
+input[type="number"] {
+  -moz-appearance: textfield;
+}
+
+/*
+ * min.css for OpenJSCAD.org viewer
+ */
+
+body {
+  margin: 0px;
+  padding: 0px;
+  font-family: var(--abundance-font-ui);
+  background: var(--flowCanvas-background);
+  overflow: hidden;
+  height: 100dvh;
+}
+
+.jscad-container {
+  margin: 0px; /* not inherited */
+  padding: 0px; /* not inherited */
+  color: Black;
+  font-weight: bold;
+  font-family: var(--abundance-font-ui);
+}
+
+.header-bar {
+  position: absolute;
+  top: 15px;
+  left: 15px;
+  z-index: var(--abundance-z-overlay);
+}
+
+.header-bar-run {
+  position: absolute;
+  bottom: 15px;
+  left: 15px;
+  z-index: var(--abundance-z-overlay);
+}
+
+.header-bar p {
+  align-items: center;
+  display: inline-block;
+  font-size: var(--abundance-text-sm);
+  width: 100%;
+  margin-top: 3px;
+  margin-right: 5px;
+}
+
+.thumnail-logo {
+  width: 30px;
+  height: 30px;
+  display: inline;
+  padding: 1px;
+}
+
+.disabled {
+  opacity: 0.2;
+}
+
+.hidden {
+  display: none;
+}
+
+.flex-parent {
+  display: flex;
+}
+
+.run-container {
+  display: flex;
+}
+
+canvas {
+  margin: 0px; /* not inherited */
+  padding: 0px; /* not inherited */
+  display: block;
+}
+
+.git-info-left {
+  align-self: center;
+}
+
+.git-info {
+  display: flex;
+  gap: 10px;
+  flex-direction: column;
+  justify-content: space-evenly;
+  padding: 10px;
+}
+
+.tooltip {
+  display: block;
+  pointer-events: none;
+  background-color: rgb(40, 39, 39);
+  margin: auto;
+  font-size: var(--abundance-text-md);
+  font-family: var(--abundance-font-ui);
+  color: var(--abundance-color-veryLightPurpleHighlight);
+  z-index: calc(var(--abundance-z-menu) + 1);
+  position: absolute;
+  top: 100;
+  right: 100;
+}
+
+.starred {
+  background-color: gold;
+}
+
+/* Share Dialog Mobile */
+
+.share-dialog {
+  font-size: var(--abundance-text-base);
+  position: fixed;
+  color: var(--abundance-color-mainPurple);
+  background-color: var(--dialog-background);
+  width: 80%;
+  max-width: calc(100vw - 40px);
+  border: 1px solid var(--dialog-border);
+  border-radius: var(--abundance-radius-md);
+  top: 30%;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  box-sizing: border-box;
+  padding-right: 50px;
+  overflow: hidden;
+}
+
+.share-dialog > div {
+  overflow: hidden;
+}
+
+.share-dialog a[href] {
+  word-break: break-all;
+  max-width: 100%;
+  display: block;
+  color: var(--dialog-text);
+
+  text-decoration: underline;
+}
+
+.share-dialog .close-button {
+  z-index: 5;
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  background: var(--dialog-background);
+  border-radius: 50%;
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.share-dialog button:not(.abundance-button):not(.close-button) {
+  margin: 10px;
+  padding: 5px;
+  background-color: var(--abundance-color-hightlightOffWhite);
+  width: 50px;
+  border-radius: var(--abundance-radius-sm);
+}
+
+.share-dialog button:not(.abundance-button):not(.close-button):hover {
+  background-color: var(--dialog-border);
+}
+
+@media (min-width: 768px) {
+  .thumnail-logo {
+    width: 25px;
+    height: 25px;
+  }
+  /* Share Dialog */
+
+  .share-dialog {
+    width: 600px;
+  }
+  .share-dialog button:not(.abundance-button):not(.close-button) {
+    margin: 10px;
+    width: 100px;
+  }
+  .share-dialog button:not(.abundance-button):not(.close-button):hover {
+    background-color: var(--dialog-border);
+  }
+}
+
+@media only screen and (min-width: 992px) {
+  .starred {
+    background-color: rgb(255, 230, 89);
+  }
+  .thumnail-logo {
+    width: 25px;
+    height: 25px;
+  }
+  /* Share Dialog */
+
+  .share-dialog {
+    width: 600px;
+  }
+  .share-dialog button:not(.abundance-button):not(.close-button) {
+    margin: 10px;
+    width: 100px;
+  }
+  .share-dialog button:not(.abundance-button):not(.close-button):hover {
+    background-color: var(--dialog-border);
+  }
+}
+
+/* Import notification styles */
+.import-notification {
+  position: fixed;
+  top: 50px;
+  right: 20px;
+  background-color: var(--abundance-color-brightPurple);
+  color: var(--abundance-color-fontWhite);
+  padding: 12px 16px;
+  border-radius: var(--abundance-radius-md);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-md);
+  font-weight: 500;
+  z-index: var(--abundance-z-overlay);
+  max-width: 300px;
+  word-wrap: break-word;
+  animation: undoSlideIn 0.3s ease-out;
+}
+
+/* Warning notification styles */
+.warning-notification {
+  position: fixed;
+  top: 50px;
+  right: 20px;
+  background-color: rgb(217, 119, 6);
+  color: var(--abundance-color-fontWhite);
+  padding: 12px 16px;
+  border-radius: var(--abundance-radius-md);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-md);
+  font-weight: 500;
+  z-index: var(--abundance-z-overlay);
+  max-width: 300px;
+  word-wrap: break-word;
+  animation: undoSlideIn 0.3s ease-out;
+}
+
+.warning-notification-run {
+  position: fixed;
+  top: 50px;
+  right: 500px;
+  background-color: rgb(217, 119, 6);
+  color: var(--abundance-color-fontWhite);
+  padding: 12px 16px;
+  border-radius: var(--abundance-radius-md);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-md);
+  font-weight: 500;
+  z-index: var(--abundance-z-overlay);
+  max-width: 300px;
+  word-wrap: break-word;
+  animation: undoSlideIn 0.3s ease-out;
+}
+
+/* Notice notification styles */
+.notice-notification {
+  position: fixed;
+  top: 50px;
+  right: 20px;
+  background-color: var(--abundance-color-brightPurple);
+  color: var(--abundance-color-fontWhite);
+  padding: 12px 16px;
+  border-radius: var(--abundance-radius-md);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-md);
+  font-weight: 500;
+  z-index: var(--abundance-z-overlay);
+  max-width: 300px;
+  word-wrap: break-word;
+  animation: undoSlideIn 0.3s ease-out;
+}
+
+.notice-notification-run {
+  position: fixed;
+  top: 50px;
+  right: 500px;
+  background-color: var(--abundance-color-brightPurple);
+  color: var(--abundance-color-fontWhite);
+  padding: 12px 16px;
+  border-radius: var(--abundance-radius-md);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-md);
+  font-weight: 500;
+  z-index: var(--abundance-z-overlay);
+  max-width: 300px;
+  word-wrap: break-word;
+  animation: undoSlideIn 0.3s ease-out;
+}
+
+/* Import notification styles */
+.error-notification {
+  position: fixed;
+  top: 50px;
+  right: 20px;
+  background-color: rgb(223, 7, 7);
+  color: var(--abundance-color-fontWhite);
+  padding: 12px 16px;
+  border-radius: var(--abundance-radius-md);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-md);
+  font-weight: 500;
+  z-index: var(--abundance-z-overlay);
+  max-width: 300px;
+  word-wrap: break-word;
+  animation: undoSlideIn 0.3s ease-out;
+}
+
+/* Import notification styles */
+.error-notification-run {
+  position: fixed;
+  top: 50px;
+  right: 500px;
+  background-color: rgb(223, 7, 7);
+  color: var(--abundance-color-fontWhite);
+  padding: 12px 16px;
+  border-radius: var(--abundance-radius-md);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-md);
+  font-weight: 500;
+  z-index: var(--abundance-z-overlay);
+  max-width: 300px;
+  word-wrap: break-word;
+  animation: undoSlideIn 0.3s ease-out;
+}
+
+/* Native dialog element styling */
+dialog {
+  padding: 0;
+  border: none;
+  border-radius: 0;
+}
+
+dialog::backdrop {
+  background-color: rgba(0, 0, 0, 0.5);
+}
+
+.welcome {
+  display: block;
+  margin: 5px;
+  font-size: var(--abundance-text-2xl);
+  font-family: var(--abundance-font-ui);
+  width: 100%;
+}
+
+.welcome-logo {
+  display: flex;
+  align-items: center;
+}
+
+.welcome-logo-img {
+  width: 40px;
+  border-radius: 50%;
+}
+
+.logo {
+  width: 100px;
+  height: 100px;
+  border-radius: 50%;
+  margin: 10% auto;
+}
+
+.logindiv {
+  position: relative;
+  width: auto;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--loginPopup-background);
+  overflow: hidden;
+  padding: 20px;
+  border-radius: var(--abundance-radius-sm);
+}
+
+@media (max-width: 768px) {
+  /* Raise the logo into the Log out row, centered on the button. Only the
+     logo moves: the menu button and the content keep their places. 55px is
+     the distance between the two rows' centers (the Log out row is 61px:
+     .long-button's 41px plus 10px margins, then the banner's 5px margin). */
+  .welcome-logo {
+    transform: translateY(-55px);
+  }
+}
+
+/*mobile style end*/
+
+.welcome-logo-lettering {
+  height: 20px;
+  padding: 10px;
+}
+
+/* The smallest phones: a smaller wordmark so it clears Log out */
+@media (max-width: 360px) {
+  .welcome-logo-lettering {
+    height: 16px;
+    padding: 6px;
+  }
+}
+
+/*Code window instance scrollers*/
+.cm-scroller {
+  scrollbar-width: none; /* for Firefox */
+  overflow-y: scroll;
+}
+
+.cm-scroller::-webkit-scrollbar {
+  display: none; /* for Chrome, Safari, and Opera */
+}
+
+.cm-theme-dark {
+  height: 100%;
+}
+
+.cm-editor {
+  height: inherit;
+}
+
+.form {
+  background-color: var(--loginPopup-border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  z-index: 1;
+  border-radius: var(--abundance-radius-sm);
+  width: 80%;
+  text-align: center;
+  box-shadow:
+    0 0 20px 0 rgba(0, 0, 0, 0.2),
+    0 5px 5px 0 rgba(0, 0, 0, 0.24);
+}
+
+/*=== Trigger  ===*/
+.animate {
+  animation-duration: 1s;
+  animation-fill-mode: both;
+}
+
+/*=== Optional Delays, change values here  ===*/
+.one {
+  animation-delay: 0s;
+}
+
+/*=== Animations start here  ===*/
+/*==== FADE IN UP ===*/
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10%, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.fade-in-up {
+  animation-name: fade-in-up;
+}
+
+.form input {
+  width: 100%;
+  font-family: var(--abundance-font-ui);
+  outline: 0;
+  background: var(--newProject-form-input);
+  border: 1px solid var(--abundance-color-fontLightGrey);
+  padding: 9px;
+  box-sizing: border-box;
+  font-size: var(--abundance-text-md);
+  color: var(--settingsPopup-text);
+}
+
+.form label {
+  color: var(--settingsPopup-text);
+  font-size: var(--abundance-text-md);
+  margin-top: 10px;
+  font-family: var(--abundance-font-ui);
+  /* text-transform: uppercase; */
+  display: inline-block;
+}
+
+.form select {
+  font-family: var(--abundance-font-ui);
+  outline: 0;
+  background: var(--newProject-form-input);
+  border: 1px solid var(--abundance-color-fontLightGrey);
+  color: var(--settingsPopup-text);
+  width: 100%;
+  padding: 9px;
+  box-sizing: border-box;
+  font-size: var(--abundance-text-md);
+  border-radius: var(--abundance-radius-sm);
+}
+
+.form h2 {
+  color: var(--settingsPopup-text);
+  font-size: var(--abundance-text-lg);
+  margin-bottom: 5px;
+  font-family: var(--abundance-font-ui);
+}
+
+.form .submit-button {
+  width: 100%;
+  margin-top: 3px;
+}
+
+.form button:not(.submit-button):hover,
+.form button:not(.submit-button):active,
+.form button:not(.submit-button):focus {
+  background: var(--settingsPopup-text);
+  border: 2px solid var(--loginPopup-border);
+  color: var(--settingsPopup-hover-text);
+}
+
+.close-button {
+  position: absolute;
+  right: 20px;
+  top: 20px;
+  min-width: 2em;
+  min-height: 2em;
+  height: 2em;
+  width: 2em;
+  background: none;
+  border: none;
+  border-radius: 50%;
+  margin: 0;
+  padding: 0;
+  color: var(--settingsPopup-text);
+  font-size: var(--abundance-text-xl);
+  font-weight: 300;
+  line-height: 2em;
+  cursor: pointer;
+  transition:
+    color 0.2s,
+    transform 0.2s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  vertical-align: middle;
+  outline: none;
+}
+
+.close-button:hover,
+.close-button:focus {
+  color: var(--abundance-color-brightPurple);
+  background: none;
+  transform: scale(1.15);
+}
+
+.container {
+  position: relative;
+  z-index: 1;
+  max-width: 300px;
+  margin: 0 auto;
+}
+
+.container:before,
+.container:after {
+  content: "";
+  display: block;
+  clear: both;
+}
+
+.container .info {
+  margin: 50px auto;
+  text-align: center;
+}
+
+.container .info h1 {
+  margin: 0 0 15px;
+  padding: 0;
+  font-size: var(--abundance-text-display-sm);
+  font-weight: 300;
+  color: #1a1a1a;
+}
+
+.container .info span {
+  color: #4d4d4d;
+  font-size: var(--abundance-text-xs);
+}
+
+.container .info span a {
+  color: #000000;
+  text-decoration: none;
+}
+
+.container .info span .fa {
+  color: #ef3b3a;
+}
+
+/* Browse login and open projects styling */
+
+.login-popup {
+  padding: 2% 0;
+  width: 12rem;
+  box-sizing: border-box;
+  background-color: var(--loginPopup-background);
+  color: var(--loginPopup-text);
+  border: 1px solid #aaa;
+  box-shadow: 2px 2px 2px #999;
+  border-radius: var(--abundance-radius-sm);
+  list-style: none;
+  position: fixed;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+  width: 100%;
+  height: 100%;
+  top: 50%;
+  left: 50%;
+  display: flex;
+  flex-flow: column;
+  transform: translate(-50%, -50%);
+  z-index: 10;
+}
+
+.basic-multi-select {
+  margin: 0px;
+  width: 100%;
+}
+
+.project {
+  text-wrap: nowrap;
+  background-color: var(--loginPopup-projectColor);
+  margin: 5px;
+  width: 90%;
+  height: 125px;
+  display: inline-block;
+  border-radius: 8%;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  padding: 10px;
+  font-size: var(--abundance-text-sm);
+  justify-content: flex-start;
+  position: relative;
+}
+
+.project:hover {
+  box-shadow: 0 0 0 1px var(--loginPopup-project-border);
+  cursor: pointer;
+  background-color: var(--loginPopup-projectColorHover);
+}
+
+/* width */
+::-webkit-scrollbar {
+  width: 1em;
+}
+
+/* Track */
+::-webkit-scrollbar-track {
+  box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.3);
+}
+
+/* Handle */
+::-webkit-scrollbar-thumb {
+  background-color: darkgrey;
+  outline: 1px solid slategrey;
+}
+
+/* Handle on hover */
+::-webkit-scrollbar-thumb:hover {
+  background: #555;
+}
+
+.progress {
+  background-color: var(--saveBar-background);
+  border-radius: 999px;
+  position: relative;
+  margin: 5px 15px;
+  height: 20px;
+  width: 200px;
+}
+
+.progress-done {
+  background: linear-gradient(to left, #e388de, var(--saveBar-progressColor));
+  box-shadow:
+    0 3px 3px -5px #e15e8a,
+    0 2px 5px #d42ab5;
+  border-radius: 999px;
+  color: var(--saveBar-text);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  width: 0;
+  opacity: 0;
+  transition:
+    width 0.15s ease,
+    opacity 0.15s ease;
+}
+
+@media (max-width: 768px) {
+  .form {
+    width: 90%;
+    margin: 30px 10px;
+    padding: 30px 10px;
+  }
+}
+
+.login-logo {
+  width: 100px;
+}
+
+@media (min-width: 768px) {
+  .form {
+    width: 50%;
+    margin: 0 auto;
+    padding: 30px;
+  }
+  .login-logo {
+    width: 200px;
+  }
+  .project {
+    margin: 5px;
+    width: 125px;
+  }
+  .welcome-logo-img {
+    width: 40px;
+    border-radius: 50%;
+  }
+  .welcome-logo-lettering {
+    display: flex;
+  }
+}

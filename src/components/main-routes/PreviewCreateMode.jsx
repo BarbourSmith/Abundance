@@ -19,6 +19,7 @@ import {
   useFileImport,
 } from "../../contexts/index.js";
 
+import "../../styles/PreviewCreateMode.css";
 /**
  * Preview Create Mode component - displays the flow canvas and nodes for a project
  * that the current user does not own. The TopMenu and save functionality are hidden
@@ -275,7 +276,7 @@ function PreviewCreateMode() {
         initialCollapsed={true}
         collapsedOffset={[45, 0]}
       />
-      <div id="headerBar">
+      <div className="header-bar">
         <img
           className={
             "thumnail-logo" +
@@ -298,7 +299,7 @@ function PreviewCreateMode() {
             key: "preview-to-run",
             action: "preview-back",
             id: "back-to-run-mode-btn",
-            wrapperClassName: "back_to_runmode",
+            wrapperClassName: "back-to-runmode",
             iconRotation: -90,
           },
         ]}

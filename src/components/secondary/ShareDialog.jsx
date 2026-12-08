@@ -164,7 +164,7 @@ function ShareDialog({
           </div>
         ) : null}
 
-        <a className="closeButton" onClick={() => setShareDialog(false)}>
+        <a className="close-button" onClick={() => setShareDialog(false)}>
           {"\u00D7"}
         </a>
       </dialog>

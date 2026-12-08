@@ -1,0 +1,19 @@
+/* Styles for PreviewCreateMode (src/components/main-routes/PreviewCreateMode.jsx). */
+
+.back-to-runmode {
+  position: fixed;
+  top: 49%;
+  right: 5vh;
+  z-index: 2;
+}
+
+.back-to-runmode button {
+  width: 100px;
+  background-color: var(--abundance-color-background);
+  border-radius: var(--abundance-radius-sm);
+  display: flex;
+  font-family: var(--abundance-font-mono);
+  font-weight: 550;
+  font-size: var(--abundance-text-md);
+  letter-spacing: 1px;
+}

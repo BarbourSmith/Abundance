@@ -1,5 +1,6 @@
 import React from "react";
 
+import "../../styles/ProjectNotFoundDialog.css";
 /**
  * Dialog component that displays when a user tries to open a project that was not found on GitHub
  * @param {boolean} isOpen - Whether the dialog is visible

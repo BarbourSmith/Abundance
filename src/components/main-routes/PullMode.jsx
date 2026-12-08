@@ -541,7 +541,14 @@ function PullMode({ setProcessing }) {
     GlobalVariables.resetView();
     setActiveAtom(null);
     setCameraZoom(1);
-  }, [baseOwner, baseRepo, headOwner, headRepo, authorizedUserOcto, userScopes]);
+  }, [
+    baseOwner,
+    baseRepo,
+    headOwner,
+    headRepo,
+    authorizedUserOcto,
+    userScopes,
+  ]);
 
   useEffect(() => {
     setCameraZoom(1);
@@ -983,13 +990,15 @@ function PullMode({ setProcessing }) {
         // Then update with the fresh list
         await fetch(apiUpdateUrl, {
           method: "POST",
-          body: JSON.stringify(await withGitHubToken({
-            owner: baseOwner,
-            repoName: baseRepo,
-            attributeUpdates: {
-              pullRequests: pullRequests,
-            },
-          })),
+          body: JSON.stringify(
+            await withGitHubToken({
+              owner: baseOwner,
+              repoName: baseRepo,
+              attributeUpdates: {
+                pullRequests: pullRequests,
+              },
+            }),
+          ),
         });
       } catch (updateError) {
         console.error("Error updating project PR list:", updateError);
@@ -1037,21 +1046,12 @@ function PullMode({ setProcessing }) {
       {showMergeConfirm && !conflictPrompt && (
         <dialog
           open={showMergeConfirm}
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "stretch",
-            padding: "20px",
-            minWidth: "400px",
-            maxHeight: "80vh",
-            overflowY: "auto",
-          }}
-          className="share-dialog"
+          className="share-dialog dialog-shell dialog-scroll"
         >
-          <h3 style={{ margin: "0 0 15px 0" }}>Confirm Merge</h3>
+          <h3>Confirm Merge</h3>
 
           {mergeHasConflicts ? (
-            <p style={{ margin: "0 0 20px 0" }}>
+            <p>
               <strong>
                 {headOwner}/{headRepo}
               </strong>{" "}
@@ -1064,7 +1064,7 @@ function PullMode({ setProcessing }) {
               asked which one to keep.
             </p>
           ) : (
-            <p style={{ margin: "0 0 20px 0" }}>
+            <p>
               Are you sure you want to merge the changes from{" "}
               <strong>
                 {headOwner}/{headRepo}
@@ -1077,51 +1077,32 @@ function PullMode({ setProcessing }) {
             </p>
           )}
 
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "flex-end",
-              gap: "10px",
-              marginTop: "10px",
-            }}
-          >
+          <div className="dialog-actions">
             <button
               onClick={() => {
                 setShowMergeConfirm(false);
                 setMergeHasConflicts(false);
               }}
               autoFocus={!mergeHasConflicts}
-              style={{
-                padding: "8px 16px",
-                cursor: "pointer",
-              }}
+              className="abundance-button abundance-button-secondary"
             >
               {mergeHasConflicts ? "Cancel" : "Close"}
             </button>
             <button
               onClick={handleConfirmMerge}
               disabled={isMerging}
-              style={{
-                padding: "8px 16px",
-                cursor: isMerging ? "not-allowed" : "pointer",
-                backgroundColor: "var(--abundance-color-brightPurple)",
-                color: "white",
-                border: "none",
-                borderRadius: "4px",
-                opacity: isMerging ? 0.6 : 1,
-              }}
+              className="abundance-button abundance-button-primary"
             >
               {isMerging ? "Merging..." : "Merge"}
             </button>
           </div>
 
           <a
-            className="closeButton"
+            className="close-button"
             onClick={() => {
               setShowMergeConfirm(false);
               setMergeHasConflicts(false);
             }}
-            style={{ cursor: "pointer" }}
           >
             {"\u00D7"}
           </a>
@@ -1132,57 +1113,24 @@ function PullMode({ setProcessing }) {
       {showMergeErrorDialog && (
         <dialog
           open={showMergeErrorDialog}
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "stretch",
-            padding: "20px",
-            minWidth: "400px",
-          }}
-          className="share-dialog"
+          className="share-dialog dialog-shell"
         >
-          <h3 style={{ margin: "0 0 15px 0", color: "#d32f2f" }}>
-            Merge Error
-          </h3>
+          <h3 className="dialog-title-danger">Merge Error</h3>
 
-          <p style={{ margin: "0 0 15px 0" }}>
-            There was an error merging the pull request:
-          </p>
+          <p>There was an error merging the pull request:</p>
 
-          <div
-            style={{
-              padding: "12px",
-              backgroundColor: "#f5f5f5",
-              borderRadius: "4px",
-              marginBottom: "15px",
-              fontFamily: "monospace",
-              fontSize: "0.85em",
-              color: "#333",
-              wordBreak: "break-word",
-            }}
-          >
-            {mergeErrorMessage}
-          </div>
+          <div className="dialog-code">{mergeErrorMessage}</div>
 
-          <p style={{ margin: "0 0 15px 0", fontSize: "0.9em" }}>
+          <p className="dialog-note">
             This usually happens when there are merge conflicts. Visit the
             GitHub pull request page to resolve them.
           </p>
 
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "flex-end",
-              gap: "10px",
-            }}
-          >
+          <div className="dialog-actions">
             <button
               onClick={() => setShowMergeErrorDialog(false)}
               autoFocus
-              style={{
-                padding: "8px 16px",
-                cursor: "pointer",
-              }}
+              className="abundance-button abundance-button-secondary"
             >
               Cancel
             </button>
@@ -1194,23 +1142,15 @@ function PullMode({ setProcessing }) {
                 );
                 setShowMergeErrorDialog(false);
               }}
-              style={{
-                padding: "8px 16px",
-                cursor: "pointer",
-                backgroundColor: "var(--abundance-color-brightPurple)",
-                color: "white",
-                border: "none",
-                borderRadius: "4px",
-              }}
+              className="abundance-button abundance-button-primary"
             >
               Go to GitHub PR
             </button>
           </div>
 
           <a
-            className="closeButton"
+            className="close-button"
             onClick={() => setShowMergeErrorDialog(false)}
-            style={{ cursor: "pointer" }}
           >
             {"\u00D7"}
           </a>
@@ -1221,82 +1161,45 @@ function PullMode({ setProcessing }) {
       {showCloseConfirm && (
         <dialog
           open={showCloseConfirm}
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "stretch",
-            padding: "20px",
-            minWidth: "450px",
-          }}
-          className="share-dialog"
+          className="share-dialog dialog-shell dialog-shell-wide"
         >
-          <h3 style={{ margin: "0 0 15px 0" }}>Close Pull Request</h3>
+          <h3>Close Pull Request</h3>
 
-          <p style={{ margin: "0 0 15px 0" }}>
-            Add an optional comment before closing:
-          </p>
+          <p>Add an optional comment before closing:</p>
 
           <textarea
             value={closeComment}
             onChange={(e) => setCloseComment(e.target.value)}
             placeholder="Leave a comment (optional)..."
-            style={{
-              width: "100%",
-              minHeight: "100px",
-              padding: "10px",
-              borderRadius: "4px",
-              border: "1px solid #ccc",
-              fontFamily: "inherit",
-              fontSize: "0.95em",
-              marginBottom: "15px",
-              boxSizing: "border-box",
-            }}
+            className="dialog-textarea-tall"
           />
 
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "flex-end",
-              gap: "10px",
-            }}
-          >
+          <div className="dialog-actions">
             <button
               onClick={() => {
                 setShowCloseConfirm(false);
                 setCloseComment("");
               }}
               autoFocus
-              style={{
-                padding: "8px 16px",
-                cursor: "pointer",
-              }}
+              className="abundance-button abundance-button-secondary"
             >
               Cancel
             </button>
             <button
               onClick={handleConfirmClosePR}
               disabled={isClosingPR}
-              style={{
-                padding: "8px 16px",
-                cursor: isClosingPR ? "not-allowed" : "pointer",
-                backgroundColor: "#d32f2f",
-                color: "white",
-                border: "none",
-                borderRadius: "4px",
-                opacity: isClosingPR ? 0.6 : 1,
-              }}
+              className="abundance-button abundance-button-danger"
             >
               {isClosingPR ? "Closing..." : "Close Pull Request"}
             </button>
           </div>
 
           <a
-            className="closeButton"
+            className="close-button"
             onClick={() => {
               setShowCloseConfirm(false);
               setCloseComment("");
             }}
-            style={{ cursor: "pointer" }}
           >
             {"\u00D7"}
           </a>
@@ -1307,24 +1210,15 @@ function PullMode({ setProcessing }) {
       {showExistingPRDialog && existingPRData && !conflictPrompt && (
         <dialog
           open={showExistingPRDialog}
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "stretch",
-            padding: "20px",
-            minWidth: "450px",
-            maxHeight: "80vh",
-            overflowY: "auto",
-          }}
-          className="share-dialog"
+          className="share-dialog dialog-shell dialog-shell-wide dialog-scroll"
         >
-          <h3 style={{ margin: "0 0 15px 0" }}>
+          <h3>
             {prJustCreated
               ? "Pull Request Created"
               : "Pull Request Already Exists"}
           </h3>
 
-          <p style={{ margin: "0 0 15px 0" }}>
+          <p>
             A pull request from{" "}
             <strong>
               {headOwner}/{headRepo}
@@ -1337,57 +1231,30 @@ function PullMode({ setProcessing }) {
           </p>
 
           {existingPRHasConflicts ? (
-            <div
-              style={{
-                padding: "12px",
-                backgroundColor: "#fff3cd",
-                borderLeft: "4px solid #ffc107",
-                borderRadius: "4px",
-                marginBottom: "15px",
-                color: "#333",
-              }}
-            >
-              <p style={{ margin: "0 0 10px 0", fontWeight: "bold" }}>
+            <div className="dialog-callout dialog-callout-warning">
+              <p className="dialog-callout-title">
                 ⚠️ Out of date with {baseOwner}/{baseRepo}
               </p>
-              <p style={{ margin: "0" }}>
+              <p>
                 {baseOwner}/{baseRepo} has changed since this pull request was
                 made. Update it to bring in those changes and clear the
                 conflicts.
               </p>
             </div>
           ) : (
-            <div
-              style={{
-                padding: "12px",
-                backgroundColor: "#d4edda",
-                borderLeft: "4px solid #28a745",
-                borderRadius: "4px",
-                marginBottom: "15px",
-              }}
-            >
-              <p style={{ margin: "0" }}>✓ No merge conflicts detected</p>
+            <div className="dialog-callout dialog-callout-success">
+              <p>✓ No merge conflicts detected</p>
             </div>
           )}
 
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "flex-end",
-              gap: "10px",
-              marginTop: "15px",
-            }}
-          >
+          <div className="dialog-actions">
             <button
               onClick={() => {
                 setShowExistingPRDialog(false);
                 setExistingPRData(null);
                 setExistingPRHasConflicts(false);
               }}
-              style={{
-                padding: "8px 16px",
-                cursor: "pointer",
-              }}
+              className="abundance-button abundance-button-secondary"
             >
               Close
             </button>
@@ -1398,10 +1265,7 @@ function PullMode({ setProcessing }) {
                   "_blank",
                 );
               }}
-              style={{
-                padding: "8px 16px",
-                cursor: "pointer",
-              }}
+              className="abundance-button abundance-button-secondary"
             >
               View on GitHub
             </button>
@@ -1409,15 +1273,7 @@ function PullMode({ setProcessing }) {
               <button
                 onClick={handleUpdatePullRequest}
                 disabled={isSyncingPR}
-                style={{
-                  padding: "8px 16px",
-                  cursor: isSyncingPR ? "not-allowed" : "pointer",
-                  backgroundColor: "var(--abundance-color-brightPurple)",
-                  color: "white",
-                  border: "none",
-                  borderRadius: "4px",
-                  opacity: isSyncingPR ? 0.6 : 1,
-                }}
+                className="abundance-button abundance-button-primary"
               >
                 {isSyncingPR ? "Updating..." : "Update Pull Request"}
               </button>
@@ -1450,15 +1306,7 @@ function PullMode({ setProcessing }) {
                   }
                 }}
                 disabled={isClosingPR}
-                style={{
-                  padding: "8px 16px",
-                  cursor: isClosingPR ? "not-allowed" : "pointer",
-                  backgroundColor: "#dc3545",
-                  color: "white",
-                  border: "none",
-                  borderRadius: "4px",
-                  opacity: isClosingPR ? 0.6 : 1,
-                }}
+                className="abundance-button abundance-button-danger"
               >
                 {isClosingPR ? "Closing..." : "Close Pull Request"}
               </button>
@@ -1466,13 +1314,12 @@ function PullMode({ setProcessing }) {
           </div>
 
           <a
-            className="closeButton"
+            className="close-button"
             onClick={() => {
               setShowExistingPRDialog(false);
               setExistingPRData(null);
               setExistingPRHasConflicts(false);
             }}
-            style={{ cursor: "pointer" }}
           >
             {"\u00D7"}
           </a>
@@ -1481,20 +1328,10 @@ function PullMode({ setProcessing }) {
 
       {/* Pull Request Confirmation Dialog */}
       {showPRConfirm && !conflictPrompt && (
-        <dialog
-          open={showPRConfirm}
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "stretch",
-            padding: "20px",
-            minWidth: "400px",
-          }}
-          className="share-dialog"
-        >
-          <h3 style={{ margin: "0 0 15px 0" }}>Confirm Pull Request</h3>
+        <dialog open={showPRConfirm} className="share-dialog dialog-shell">
+          <h3>Confirm Pull Request</h3>
 
-          <p style={{ margin: "0 0 15px 0" }}>
+          <p>
             Create a new pull request to merge changes from{" "}
             <strong>
               {headOwner}/{headRepo}
@@ -1506,69 +1343,40 @@ function PullMode({ setProcessing }) {
             ?
           </p>
 
-          <label style={{ marginBottom: "10px", fontSize: "0.9em" }}>
-            Description (optional):
-          </label>
+          <label className="dialog-note">Description (optional):</label>
           <textarea
             value={prDescription}
             onChange={(e) => setPrDescription(e.target.value)}
             placeholder="Add a description for this pull request..."
-            style={{
-              padding: "10px",
-              borderRadius: "4px",
-              border: "1px solid #ccc",
-              fontFamily: "monospace",
-              fontSize: "0.85em",
-              minHeight: "100px",
-              marginBottom: "15px",
-              resize: "vertical",
-            }}
+            className="dialog-textarea-tall"
           />
 
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "flex-end",
-              gap: "10px",
-            }}
-          >
+          <div className="dialog-actions">
             <button
               onClick={() => {
                 setPrDescription("");
                 setShowPRConfirm(false);
               }}
               autoFocus
-              style={{
-                padding: "8px 16px",
-                cursor: "pointer",
-              }}
+              className="abundance-button abundance-button-secondary"
             >
               Cancel
             </button>
             <button
               onClick={() => handleConfirmPullRequest(prDescription)}
               disabled={isCreatingPR}
-              style={{
-                padding: "8px 16px",
-                cursor: isCreatingPR ? "not-allowed" : "pointer",
-                backgroundColor: "var(--abundance-color-brightPurple)",
-                color: "white",
-                border: "none",
-                borderRadius: "4px",
-                opacity: isCreatingPR ? 0.6 : 1,
-              }}
+              className="abundance-button abundance-button-primary"
             >
               {isCreatingPR ? "Creating..." : "Create Pull Request"}
             </button>
           </div>
 
           <a
-            className="closeButton"
+            className="close-button"
             onClick={() => {
               setPrDescription("");
               setShowPRConfirm(false);
             }}
-            style={{ cursor: "pointer" }}
           >
             {"\u00D7"}
           </a>
@@ -1579,21 +1387,11 @@ function PullMode({ setProcessing }) {
       {conflictPrompt && (
         <dialog
           open
-          style={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "stretch",
-            padding: "20px",
-            minWidth: "450px",
-            maxHeight: "80vh",
-            overflowY: "auto",
-            zIndex: 11,
-          }}
-          className="share-dialog"
+          className="share-dialog dialog-shell dialog-shell-wide dialog-scroll dialog-raised"
         >
-          <h3 style={{ margin: "0 0 15px 0" }}>Conflicting Changes</h3>
+          <h3>Conflicting Changes</h3>
 
-          <p style={{ margin: "0 0 15px 0" }}>
+          <p>
             These values were changed in both{" "}
             <strong>
               {baseOwner}/{baseRepo}
@@ -1607,29 +1405,13 @@ function PullMode({ setProcessing }) {
           </p>
 
           {conflictPrompt.conflicts.map((conflict) => (
-            <fieldset
-              key={conflict.id}
-              style={{
-                margin: "0 0 12px 0",
-                padding: "8px 12px",
-                border: "1px solid #ccc",
-                borderRadius: "4px",
-              }}
-            >
-              <legend style={{ fontWeight: "bold" }}>{conflict.label}</legend>
+            <fieldset key={conflict.id} className="dialog-choices">
+              <legend>{conflict.label}</legend>
               {[
                 ["main", `${baseOwner}/${baseRepo}`],
                 ["head", `${headOwner}/${headRepo}`],
               ].map(([side, repoName]) => (
-                <label
-                  key={side}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "8px",
-                    marginBottom: "4px",
-                  }}
-                >
+                <label key={side} className="dialog-choice">
                   <input
                     type="radio"
                     name={conflict.id}
@@ -1650,20 +1432,13 @@ function PullMode({ setProcessing }) {
             </fieldset>
           ))}
 
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "flex-end",
-              gap: "10px",
-              marginTop: "10px",
-            }}
-          >
+          <div className="dialog-actions">
             <button
               onClick={() => {
                 conflictPrompt.resolve(null);
                 setConflictPrompt(null);
               }}
-              style={{ padding: "8px 16px", cursor: "pointer" }}
+              className="abundance-button abundance-button-secondary"
             >
               Cancel
             </button>
@@ -1675,38 +1450,25 @@ function PullMode({ setProcessing }) {
               disabled={conflictPrompt.conflicts.some(
                 (conflict) => !conflictPrompt.choices[conflict.id],
               )}
-              style={{
-                padding: "8px 16px",
-                cursor: "pointer",
-                backgroundColor: "var(--abundance-color-brightPurple)",
-                color: "white",
-                border: "none",
-                borderRadius: "4px",
-                opacity: conflictPrompt.conflicts.some(
-                  (conflict) => !conflictPrompt.choices[conflict.id],
-                )
-                  ? 0.6
-                  : 1,
-              }}
+              className="abundance-button abundance-button-primary"
             >
               Continue
             </button>
           </div>
 
           <a
-            className="closeButton"
+            className="close-button"
             onClick={() => {
               conflictPrompt.resolve(null);
               setConflictPrompt(null);
             }}
-            style={{ cursor: "pointer" }}
           >
             {"×"}
           </a>
         </dialog>
       )}
 
-      <div id="headerBarRun">
+      <div className="header-bar-run">
         <img
           className="thumnail-logo"
           src={
@@ -1720,6 +1482,7 @@ function PullMode({ setProcessing }) {
         style={{ display: "none" }}
         ref={canvasRef}
         id="flow-canvas"
+        className="flow-canvas"
         tabIndex={0}
       ></canvas>
       {prOwner ? (
@@ -1755,7 +1518,7 @@ function PullMode({ setProcessing }) {
           ]}
         />
       )}
-      <div className="runContainer">
+      <div className="run-container">
         <div
           className="jscad-container"
           style={{
@@ -1771,21 +1534,7 @@ function PullMode({ setProcessing }) {
             }}
           >
             {computingLabel && (
-              <div
-                style={{
-                  position: "absolute",
-                  bottom: "8px",
-                  right: "10px",
-                  zIndex: 10,
-                  fontSize: "11px",
-                  color: "#666",
-                  fontFamily: "monospace",
-                  pointerEvents: "none",
-                  userSelect: "none",
-                }}
-              >
-                {computingLabel}
-              </div>
+              <div className="viewport-status">{computingLabel}</div>
             )}
             <ThreeContext
               {...{ cameraZoom, gridParam, axesParam, outdatedMesh }}

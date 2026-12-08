@@ -1,0 +1,56 @@
+/* Styles for ChangeMode (src/components/secondary/ChangeMode.jsx). */
+
+/* The switch - the box around the slider */
+.switch-run {
+  position: fixed;
+  width: 45px;
+  height: 23px;
+  margin-bottom: 50px;
+  top: 3vh;
+  right: 10vh;
+  z-index: 2;
+}
+
+.switch-run button {
+  width: 100px;
+  background-color: var(--abundance-color-background);
+  border-radius: var(--abundance-radius-sm);
+  display: flex;
+  font-family: var(--abundance-font-mono);
+  font-weight: 550;
+  font-size: var(--abundance-text-md);
+  letter-spacing: 1px;
+}
+
+.runmode-tooltip {
+  position: absolute;
+  left: -110px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  color: var(--abundance-color-lightPurple);
+  opacity: 0.35;
+  font-size: var(--abundance-text-md);
+  font-family: var(--abundance-font-mono);
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 10;
+  letter-spacing: 1px;
+  transition: opacity 0.2s;
+}
+
+@media (min-width: 768px) {
+  /* The switch - the box around the slider */
+  .switch-run {
+    top: 20px;
+    left: 5vh;
+  }
+}
+
+@media only screen and (min-width: 992px) {
+  /* The switch - the box around the slider */
+  .switch-run {
+    top: 20px;
+    left: 5vh;
+  }
+}

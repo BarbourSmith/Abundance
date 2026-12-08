@@ -5,7 +5,7 @@
   padding: 0;
   border: 10px solid #3e3d3d;
   overflow-y: auto;
-  z-index: 1000;
+  z-index: var(--abundance-z-overlay);
   user-select: text;
   -webkit-user-select: text;
   --text-color: #333;
@@ -50,8 +50,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-family: "Roboto", sans-serif;
-  font-size: 18px;
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-lg);
   color: var(--loginPopup-text);
   text-decoration: none;
 }
@@ -62,7 +62,7 @@
 
 .readme-nav a.readme-nav-launch {
   padding: 6px 18px;
-  border-radius: 6px;
+  border-radius: var(--abundance-radius-md);
   background: var(--button-background, var(--abundance-color-brightPurple));
   color: var(--button-text, #f2f0f0);
   transition: background 0.2s;
@@ -78,8 +78,8 @@
   margin: 0 auto;
   padding: 2rem;
   color: var(--text-color, #e0e5ef);
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-  font-size: 16px;
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-base);
   line-height: 1.5;
 }
 
@@ -154,14 +154,14 @@
   width: 100%;
   height: 100%;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--abundance-radius-md);
 }
 
 .readme-loading,
 .readme-error {
   text-align: center;
   padding: 3rem;
-  font-size: 1.1rem;
+  font-size: var(--abundance-text-lg);
   color: var(--text-secondary, #c4a3d5);
 }
 
@@ -171,9 +171,9 @@
   color: var(--button-text, #f2f0f0);
   border: none;
   padding: 0.5rem 1.5rem;
-  border-radius: 6px;
+  border-radius: var(--abundance-radius-md);
   cursor: pointer;
-  font-size: 14px;
+  font-size: var(--abundance-text-md);
 }
 
 /* Markdown content styling - Abundance theme */
@@ -249,7 +249,7 @@
   max-width: 100%;
   box-sizing: border-box;
   background-color: var(--image-background, #3f4243);
-  border-radius: 6px;
+  border-radius: var(--abundance-radius-md);
   margin: 16px 0;
   border: 1px solid var(--border-color, #545252);
 }
@@ -267,8 +267,8 @@
   margin: 0;
   font-size: 85%;
   background-color: var(--code-background, rgba(196, 163, 213, 0.2));
-  border-radius: 6px;
-  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  border-radius: var(--abundance-radius-md);
+  font-family: var(--abundance-font-mono);
   color: var(--code-text, #c4a3d5);
 }
 
@@ -278,13 +278,13 @@
   font-size: 85%;
   line-height: 1.45;
   background-color: var(--code-background, #3f4243);
-  border-radius: 6px;
+  border-radius: var(--abundance-radius-md);
   margin-bottom: 16px;
   border: 1px solid var(--border-color, #545252);
 }
 
 .readme-code-block {
-  font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  font-family: var(--abundance-font-mono);
   color: var(--code-text, #e0e5ef);
 }
 
@@ -355,7 +355,7 @@ html.light-theme .readme-page {
   }
 
   .readme-nav a {
-    font-size: 15px;
+    font-size: var(--abundance-text-md);
   }
 
   .readme-content {

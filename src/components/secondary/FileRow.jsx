@@ -1,6 +1,7 @@
 import { useState } from "react";
 import SendToMaslowDialog from "./SendToMaslowDialog.jsx";
 
+import "../../styles/FileRow.css";
 const DownloadIcon = () => (
   <svg
     width="16"

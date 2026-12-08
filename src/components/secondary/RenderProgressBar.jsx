@@ -1,3 +1,4 @@
+import "../../styles/RenderProgressBar.css";
 export default function RenderProgressBar({
   progress,
   label = "Rendering...",

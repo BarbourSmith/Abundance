@@ -1,0 +1,97 @@
+/* Styles for RunNavigation (src/components/secondary/RunNavigation.jsx). */
+
+/* Run Navigation Mobile */
+
+.run-navigation {
+  position: absolute;
+  width: 2vh;
+  bottom: 10%;
+  left: 2vh;
+  z-index: 3;
+}
+
+/* Medium devices (landscape tablets, 768px and up) */
+@media (min-width: 768px) {
+  /* Run Navigation */
+
+  .run-navigation {
+    position: absolute;
+    width: 60px;
+    left: 5vh;
+    top: 20%;
+    z-index: 3;
+  }
+  .run-navigation button {
+    border: 2px solid var(--run-navigation-button-hover);
+    border-radius: 50%;
+    width: 60px;
+    height: 60px;
+    margin-bottom: 40px;
+  }
+}
+
+/* Large devices (laptops/desktops, 992px and up) */
+@media only screen and (min-width: 992px) {
+  .run-navigation {
+    position: absolute;
+    width: 60px;
+    left: 5vh;
+    top: 20%;
+    z-index: 3;
+  }
+}
+
+.run-navigation-tooltip {
+  position: absolute;
+  top: 30%;
+  left: 110%;
+  transform: translateY(-50%);
+  background: rgba(255, 255, 255, 0);
+  color: var(--abundance-color-lightPurple);
+  opacity: 0.8;
+  padding: 6px 12px;
+  white-space: nowrap;
+  z-index: var(--abundance-z-overlay);
+  font-size: var(--abundance-text-md);
+  border: none;
+  box-shadow: none;
+}
+
+/* Sparks that burst from the like button when a project is liked */
+.star-sparks {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.star-spark {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: var(--abundance-color-brightPurple);
+  box-shadow: 0 0 6px var(--abundance-color-brightPurple);
+  opacity: 0;
+  animation: starSpark 0.7s ease-out forwards;
+}
+
+@keyframes starSpark {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--spark-angle)) translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--spark-angle)) translateY(-32px) scale(0.2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .star-spark {
+    animation-duration: 0.01s;
+  }
+}

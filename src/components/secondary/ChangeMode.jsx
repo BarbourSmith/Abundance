@@ -2,12 +2,12 @@ import React, { useMemo, useState } from "react";
 import GlobalVariables from "../../js/globalvariables.js";
 import { useNavigate } from "react-router-dom";
 
+import "../../styles/ChangeMode.css";
 const buttonTextStyle = {
   fontSize: "12px",
   padding: "0 5px 0 5px",
   color: "#c4a3d5",
-  fontFamily:
-    "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace",
+  fontFamily: "var(--abundance-font-mono)",
 };
 
 const normalizeRepo = (repo) => {
@@ -169,7 +169,7 @@ function ChangeMode({
       <label
         key={key}
         title={button.tooltipText ? undefined : title}
-        className={button.wrapperClassName ?? "switch_run"}
+        className={button.wrapperClassName ?? "switch-run"}
       >
         <button
           id={button.id}

@@ -1,0 +1,775 @@
+/* Styles for LoginMode (src/components/main-routes/LoginMode.jsx). */
+
+.top-banner {
+  margin: 5px;
+}
+
+.login-content-div {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  flex-direction: row;
+}
+
+.left-login-div {
+  display: none;
+  padding: 1%;
+  margin: 5% 0 0 5%;
+  align-items: center;
+  justify-content: center;
+  width: 15%;
+  height: 100%;
+}
+
+.right-login-div {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  /* Stretches to the height left in .login-content-div, padding included */
+  min-height: 0;
+  padding: 2%;
+  margin: 5% 5% 0 5%;
+  width: 95%;
+}
+
+.login-nav-item {
+  padding: 5px;
+  overflow: visible;
+  border-radius: var(--abundance-radius-sm);
+}
+
+.login-nav-item p {
+  font-family: var(--abundance-font-ui);
+}
+
+.login-nav-item:hover {
+  background-color: var(--loginPopup-projectColorHover);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.login-nav-item-clicked {
+  background-color: var(--loginPopup-projectColorHover);
+}
+
+/* Pulsating animation for new user highlight */
+@keyframes pulse-highlight {
+  0% {
+    box-shadow: 0 0 0 0 rgba(190, 63, 229, 0.7);
+  }
+  50% {
+    box-shadow: 0 0 0 10px rgba(190, 63, 229, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(190, 63, 229, 0);
+  }
+}
+
+.login-nav-item-highlight {
+  animation: pulse-highlight 2s infinite;
+  position: relative;
+  z-index: 10;
+}
+
+.home-section {
+  float: right;
+  font-family: var(--abundance-font-ui);
+  padding: 0 0;
+}
+
+/*mobile nav*/
+.top-nav {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: space-between;
+  color: var(--abundance-color-primaryDeep);
+  height: 20px;
+  margin: -40px 0px 0 20px;
+  /* width: 100%; */
+  padding: 1em;
+}
+
+.menu {
+  display: flex;
+  flex-direction: row;
+  list-style-type: none;
+  margin: 0;
+  align-self: center;
+  padding: 0;
+}
+
+.menu > div {
+  margin: 0 1rem;
+  overflow: hidden;
+}
+
+.menu-button-container {
+  display: none;
+  height: 100%;
+  width: 30px;
+  cursor: pointer;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+}
+
+.menu-toggle {
+  display: none;
+}
+
+.menu-button,
+.menu-button::before,
+.menu-button::after {
+  display: block;
+  background-color: #3c3a3a;
+  position: absolute;
+  height: 4px;
+  width: 30px;
+  transition: transform 400ms cubic-bezier(0.23, 1, 0.32, 1);
+  border-radius: var(--abundance-radius-sm);
+}
+
+.menu-button::before {
+  content: "";
+  margin-top: -8px;
+}
+
+.menu-button::after {
+  content: "";
+  margin-top: 8px;
+}
+
+.menu-toggle:checked + .menu-button-container .menu-button::before {
+  margin-top: 0px;
+  transform: rotate(405deg);
+}
+
+.menu-toggle:checked + .menu-button-container .menu-button {
+  background: rgba(97, 60, 119, 0);
+}
+
+.menu-toggle:checked + .menu-button-container .menu-button::after {
+  margin-top: 0px;
+  transform: rotate(-405deg);
+}
+
+@media (max-width: 768px) {
+  .menu-button-container {
+    display: flex;
+  }
+  .menu {
+    position: absolute;
+    /* Above the search bar and project cards, below dialogs (1000) */
+    z-index: var(--abundance-z-panel);
+    top: 70px;
+    margin-top: 50px;
+    left: 0;
+    flex-direction: column;
+    width: 100%;
+    justify-content: center;
+    align-items: center;
+  }
+  /* Before the toggle rules: the collapsed items' border: 0 must win */
+  .menu > div {
+    display: flex;
+    justify-content: center;
+    margin: 0;
+    padding: 0.5em 0;
+    width: 100%;
+    color: white;
+    background-color: var(--abundance-color-surfaceWell);
+  }
+  .menu > div:not(:last-child) {
+    border-bottom: 1px solid #444;
+  }
+  .menu-toggle ~ .menu div {
+    height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    transition: height 400ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .menu-toggle:checked ~ .menu div {
+    border: 1px solid #333;
+    height: 2.5em;
+    padding: 0.5em;
+    transition: height 400ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+}
+
+.long-button {
+  position: relative;
+  float: right;
+  margin: 10px;
+}
+
+/* Buttons styled like the landing page's (landing.css) */
+/* .login-button and .login-button-primary come from the shared button set
+   in global.css; these are the login page's own variants. */
+.login-button-dark {
+  border: 1.5px solid var(--abundance-color-darkGrey);
+  background: var(--abundance-color-darkGrey);
+  color: #ffffff;
+}
+
+.login-button-outline {
+  border: 1.5px solid var(--abundance-color-primary);
+  background: transparent;
+  color: var(--abundance-color-primaryDeep);
+}
+
+.login-button-outline:hover {
+  background: color-mix(
+    in srgb,
+    var(--abundance-color-primary) 8%,
+    transparent
+  );
+}
+
+.page-back-button,
+.page-forward-button {
+  min-width: 44px;
+  margin: 0 4px;
+  font-size: var(--abundance-text-lg);
+}
+
+.sorting-button-div {
+  display: flex;
+  align-items: center;
+}
+
+.order-dropdown {
+  align-self: center;
+  border: 1px solid var(--loginPopup-input);
+  color: var(--newProject-form-input-text);
+  background-color: var(--abundance-color-hightlightOffWhite);
+  border-radius: var(--abundance-radius-sm) var(--abundance-radius-sm);
+  outline: none;
+}
+
+.project-item-div {
+  width: 100%;
+  padding: 10px;
+  margin-left: -10px;
+  scrollbar-color: rgb(86, 86, 86) rgb(229, 142, 242);
+  scrollbar-width: thin;
+  /* overflow-x: hidden; */
+}
+
+.project-item-div.featured-active {
+  height: calc(100vh - 400px);
+}
+
+.project-name {
+  /*font-size: var(--abundance-text-xl);*/
+  font-family: var(--abundance-font-ui);
+  color: var(--loginPopup-text);
+  text-overflow: ellipsis;
+  display: block;
+  overflow: hidden;
+}
+
+.project-name-list {
+  font-family: var(--abundance-font-ui);
+  color: var(--loginPopup-text);
+  width: 23%;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.bubble-tag {
+  display: inline-block;
+  background: #f1f8ff;
+  color: #0366d6;
+  border: 1px solid #c8e1ff;
+  border-radius: 999px;
+  padding: 2px 12px;
+  margin-right: 6px;
+  font-size: var(--abundance-text-2xs);
+  font-weight: 500;
+  line-height: 1.8;
+  white-space: nowrap;
+  margin-bottom: 2px;
+}
+
+.list-thumb-button {
+  padding: 0 3px;
+  border: none;
+  background: none;
+}
+
+.search-bar-div {
+  width: 100%;
+  height: 25px;
+  align-self: flex-end;
+  display: flex;
+  flex-direction: row;
+  justify-content: flex-end;
+
+  margin: 5px 10px 10px 0;
+  z-index: 3;
+}
+
+.search-button {
+  font-family: var(--abundance-font-ui);
+  outline: 0;
+  background: var(--loginPopup-input);
+  width: 100%;
+  border: 0;
+  color: var(--loginPopup-button);
+  font-size: var(--abundance-text-md);
+  transition: all 0.3 ease;
+  cursor: pointer;
+}
+
+/* The search box also has .search-button; this comes after it to win */
+.project-search {
+  width: 30%;
+  margin-right: 10px;
+  border: 1px solid var(--loginPopup-input);
+  border-radius: var(--abundance-radius-sm) var(--abundance-radius-sm);
+  color: var(--newProject-form-input-text);
+  outline: none;
+  background-color: var(--abundance-color-hightlightOffWhite);
+}
+
+.symbol-div {
+  display: flex;
+  height: 100%;
+  position: absolute;
+  top: 0em;
+  right: -0.2rem;
+  flex-direction: column;
+}
+
+.project-list {
+  padding: 0 10px 0 10px;
+  text-wrap: nowrap;
+  display: flex;
+  background-color: var(--loginPopup-projectColor);
+  margin: 10px;
+  font-size: var(--abundance-text-sm);
+  justify-content: space-evenly;
+  align-items: center;
+}
+
+.project-list:hover {
+  background-color: var(--loginPopup-projectColorHover);
+}
+
+.project-image {
+  display: block;
+  position: absolute;
+  padding: 0;
+  width: 80px;
+  height: 80px;
+  left: 10px;
+  top: 0px;
+}
+
+/*Save bar styling*/
+.rename-bar {
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-2xs);
+  padding: 5px;
+  display: flex;
+  align-items: center;
+  position: absolute;
+  top: 5%;
+  border-radius: var(--abundance-radius-sm);
+  width: 200px;
+  z-index: 5;
+}
+
+@media (min-width: 768px) {
+  .top-banner {
+    position: fixed;
+    top: 40px;
+    left: 30px;
+  }
+  .left-login-div {
+    display: block;
+    padding: 1%;
+    margin: 5% 0 0 3%;
+    align-items: center;
+    justify-content: center;
+    width: 12%;
+    height: 100%;
+  }
+  .right-login-div {
+    margin: 2% 0% 0 0;
+    width: 80%;
+  }
+  .sorting-button-div {
+    display: flex;
+    flex-direction: row;
+    height: 30px;
+    width: 50%;
+    margin: 25px 0 10px 20px;
+  }
+  .search-bar-div {
+    margin: 20px 10px 0 0;
+  }
+  .mobile-nav {
+    display: none;
+  }
+}
+
+/* Context menu for project right-click */
+.context-menu {
+  position: fixed;
+  background: var(--loginPopup-background);
+  border: 2px solid var(--loginPopup-border);
+  border-radius: var(--abundance-radius-sm);
+  z-index: var(--abundance-z-overlay);
+  box-shadow: 0 4px 16px rgba(62, 61, 61, 0.15);
+  min-width: 150px;
+  font-family: var(--abundance-font-ui);
+  color: var(--loginPopup-text);
+  padding: 4px 0;
+  user-select: none;
+}
+
+.context-menu-btn {
+  padding: 10px 18px;
+  border: none;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+  font-size: var(--abundance-text-md);
+  transition:
+    background 0.2s,
+    color 0.2s;
+}
+
+.context-menu-btn:hover {
+  background: #e9ddf2;
+}
+
+/* Ranking icon overlay on thumbnail */
+.ranking-icon {
+  border-radius: 50%;
+  padding: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  z-index: 2;
+}
+
+/* Quick view panel */
+.thumb-quick-view-panel {
+  position: absolute;
+  padding: 10px;
+  display: flex;
+  background-color: var(--gitsearch-Panel-background);
+  border: 2px solid var(--abundance-color-lightPurple);
+  color: rgb(10, 9, 10);
+  width: 300px;
+  min-height: 200px;
+  border-radius: var(--abundance-radius-sm);
+  box-shadow: 0 4px 16px rgba(62, 61, 61, 0.3);
+  left: 110%;
+  top: 0;
+  pointer-events: auto;
+  user-select: text;
+  white-space: normal;
+  z-index: 10;
+}
+
+/* Responsive positioning for smaller screens */
+@media (max-width: 768px) {
+  .thumb-quick-view-panel {
+    left: auto;
+    right: 0;
+    transform: translateX(100%);
+  }
+}
+
+.thumb-quick-view-panel .git-info-left {
+  align-self: flex-start;
+  margin-right: 10px;
+}
+
+.thumb-quick-view-panel .git-info-left img {
+  width: 80px;
+  height: 80px;
+  border: 1px solid #ddd;
+  border-radius: var(--abundance-radius-sm);
+}
+
+.thumb-quick-view-panel .git-info {
+  display: flex;
+  gap: 8px;
+  flex-direction: column;
+  font-size: var(--abundance-text-xs);
+}
+
+.thumb-quick-view-panel .git-info div {
+  line-height: 1.4;
+}
+
+.thumb-quick-view-panel .git-info strong {
+  font-weight: 600;
+  color: #333;
+}
+
+.thumb-quick-view-panel .git-info span {
+  color: #555;
+}
+
+/* Takes the height left under the header, search and sorting rows, so the
+   list scrolls to its end (and the paging buttons) on any screen size */
+.projects-and-filters-container {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+}
+
+.project-items-wrapper {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+/* Style for not-found projects */
+.project-not-found {
+  opacity: 0.5;
+  filter: grayscale(50%);
+  position: relative;
+}
+
+.project-not-found::after {
+  content: "Not Found";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background-color: rgba(0, 0, 0, 0.7);
+  color: white;
+  padding: 4px 8px;
+  border-radius: var(--abundance-radius-sm);
+  font-size: var(--abundance-text-xs);
+  font-weight: bold;
+  pointer-events: none;
+}
+
+.project-list.project-not-found {
+  opacity: 0.5;
+  background-color: #f0f0f0;
+}
+
+.project-list.project-not-found::after {
+  content: "Not Found";
+  position: static;
+  transform: none;
+  background-color: #d32f2f;
+  color: white;
+  padding: 2px 8px;
+  border-radius: var(--abundance-radius-sm);
+  font-size: var(--abundance-text-2xs);
+  font-weight: bold;
+  margin-left: 8px;
+}
+
+/* ---- Project browser (LoginMode) ---- */
+.browse-icon {
+  width: 20px;
+  margin-right: 5px;
+  opacity: 0.8;
+}
+
+.browse-icon--search {
+  opacity: 0.5;
+}
+
+.order-label {
+  display: flex;
+  align-items: center;
+}
+
+.project-items-wrapper {
+  display: flex;
+  flex-direction: column;
+}
+
+.project-items-wrapper--half {
+  width: 50%;
+}
+
+.load-more-row {
+  display: flex;
+  justify-content: center;
+  padding: var(--abundance-space-5);
+}
+
+.load-more-button {
+  padding: var(--abundance-space-6);
+  border: none;
+  background-color: transparent;
+  color: var(--loginPopup-text);
+  font-size: var(--abundance-text-base);
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.load-more-button:hover {
+  opacity: 0.8;
+}
+
+/* Someone else's project in the grid */
+.project.project--others {
+  background-color: rgb(233 221 242 / 58%);
+}
+
+.project-thumb-wrap {
+  position: relative;
+}
+
+.ranking-star,
+.ranking-heart {
+  align-self: center;
+  transform: scale(0.7);
+}
+
+.ranking-star {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.ranking-heart,
+.list-stat-heart {
+  fill: var(--abundance-color-danger);
+}
+
+.ranking-count {
+  display: inline;
+  align-self: center;
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-2xs);
+}
+
+.fork-tab {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 1px solid #f3d2ff;
+  border-radius: 0 var(--abundance-radius-lg) 0 var(--abundance-radius-lg);
+  background-color: var(--loginPopup-bg, #ffffff);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.quick-view-rank {
+  display: flex;
+  align-items: center;
+}
+
+.quick-view-rank p {
+  font-size: var(--abundance-text-2xs);
+}
+
+/* List view */
+.project-list {
+  text-decoration: none;
+}
+
+.project-name-list.project-tags {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--abundance-space-1);
+  width: 30%;
+  font-size: var(--abundance-text-xs);
+}
+
+.project-name-list.project-tags--empty {
+  font-style: italic;
+  opacity: 0.6;
+}
+
+.list-stat {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  width: 15%;
+}
+
+.list-stat--likes {
+  width: 12%;
+}
+
+.list-stat-star {
+  transform: scale(0.75);
+}
+
+.list-stat-heart {
+  transform: scale(0.6);
+}
+
+.list-stat-value {
+  width: 23%;
+  margin-left: 5px;
+  color: var(--loginPopup-text);
+  font-family: var(--abundance-font-ui);
+  text-decoration: none;
+}
+
+.list-stat--likes .list-stat-value {
+  width: 30%;
+}
+
+.context-menu-items {
+  display: flex;
+  flex-direction: column;
+}
+
+.pr-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin-left: var(--abundance-space-2);
+  border-radius: 50%;
+  background-color: #ff4444;
+}
+
+.pager-row {
+  display: flex;
+  flex-direction: row;
+  margin: 0 10px;
+}
+
+.project-page-title {
+  font-family: var(--abundance-font-ui);
+}
+
+.restoring-popup {
+  margin: 10px auto;
+}
+
+.restoring-popup-inner-div {
+  width: 100%;
+}
+
+.restoring-note {
+  padding: 0 var(--abundance-space-5);
+}
+
+.projects-popup.login-popup {
+  padding: 0;
+  border: 10px solid #3e3d3d;
+}

@@ -6,6 +6,7 @@ import { useQuery } from "react-query";
 import useDebounce from "../../hooks/useDebounce.js";
 import { useAuth } from "../../contexts/AuthContext";
 
+import "../../styles/GitSearchMenu.css";
 /**
  * Get color for ranking star based on value
  * 0 = grey, 3 = yellow, 5 = green with gradient between
@@ -321,11 +322,6 @@ export default function GitSearchMenu({
               key={item.id}
               className={`local-atom ${isSelected ? "selected" : ""}`}
               title={`Local Atom - ${item.atomCategory}`}
-              style={{
-                borderLeft: "3px solid var(--abundance-color-brightPurple)",
-                backgroundColor: "rgba(124, 77, 255, 0.1)",
-                paddingLeft: "5px",
-              }}
             >
               {item.atomType}{" "}
               <span className="atom-category">({item.atomCategory})</span>
@@ -337,20 +333,14 @@ export default function GitSearchMenu({
               key={item.id}
               className={`github-repo ${isSelected ? "selected" : ""}`}
               title="GitHub Repository"
-              style={{ display: "flex", alignItems: "center", gap: "8px" }}
             >
               {item.repoName}
               <svg
                 viewBox="0 0 16 16"
                 xmlns="http://www.w3.org/2000/svg"
                 title={`Ranking: ${item.ranking || 0}`}
-                style={{
-                  transform: "scale(.7)",
-                  fill: getRankingColor(item.ranking),
-                  pointerEvents: "auto",
-                  cursor: "pointer",
-                  flexShrink: 0,
-                }}
+                className="git-rank-star"
+                fill={getRankingColor(item.ranking)}
                 width="16"
                 height="16"
               >
@@ -522,7 +512,7 @@ export default function GitSearchMenu({
       </div>
       {isHovering ? (
         <div
-          className="GitProjectInfoPanel"
+          className="git-project-info-panel"
           height={screenHeight / 2}
           style={{
             position: "absolute",
@@ -530,7 +520,7 @@ export default function GitSearchMenu({
             left: position?.left + 350 || 0,
           }}
         >
-          <div className="GitInfoLeft">
+          <div className="git-info-left">
             <img
               src={
                 panelItem.isLocal
@@ -544,83 +534,48 @@ export default function GitSearchMenu({
               alt={panelItem.isLocal ? panelItem.atomType : panelItem.repoName}
             />
             {!panelItem.isLocal && (
-              <div
-                style={{ display: "flex", flexDirection: "column", gap: "8px" }}
-              >
-                <div
-                  style={{ display: "flex", alignItems: "center", gap: "4px" }}
-                >
+              <div className="git-stats">
+                <div className="git-stat">
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
-                    style={{
-                      transform: "scale(.7)",
-                      fill: getRankingColor(panelItem.ranking),
-                    }}
+                    className="git-rank-star"
+                    fill={getRankingColor(panelItem.ranking)}
                     width="16"
                     height="16"
                   >
                     <path d="M8 .2l4.9 15.2L0 6h16L3.1 15.4z" />
                   </svg>
-                  <p style={{ fontSize: "0.75em", margin: 0 }}>
-                    {getRankingCategory(panelItem.ranking)}
-                  </p>
+                  <p>{getRankingCategory(panelItem.ranking)}</p>
                 </div>
-                <div
-                  style={{ display: "flex", alignItems: "center", gap: "8px" }}
-                >
+                <div className="git-stats-row">
                   {panelItem.userRanking !== undefined && (
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "4px",
-                      }}
-                    >
+                    <div className="git-stat">
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
-                        style={{
-                          transform: "scale(.65)",
-                          fill:
-                            panelItem.userRanking > 0 ? "#ef4444" : "#999999",
-                        }}
+                        className="git-stat-icon"
+                        fill={panelItem.userRanking > 0 ? "#ef4444" : "#999999"}
                         width="16"
                         height="16"
                         viewBox="0 0 24 24"
                       >
                         <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
                       </svg>
-                      <span style={{ fontSize: "0.75em" }}>
-                        {panelItem.userRanking}
-                      </span>
+                      <span>{panelItem.userRanking}</span>
                     </div>
                   )}
                   {panelItem.parentRepo && (
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        gap: "2px",
-                      }}
-                    >
+                    <div className="git-stat git-stat--fork">
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
-                        style={{
-                          transform: "scale(.65)",
-                          fill: "#999999",
-                        }}
+                        className="git-stat-icon"
+                        fill="#999999"
                         width="16"
                         height="16"
                         viewBox="0 0 24 24"
                       >
                         <path d="M6 3a3 3 0 0 0-3 3v2.5H1v2h2V18a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3V10.5h2v-2h-2V6a3 3 0 0 0-3-3H6zm0 2h12a1 1 0 0 1 1 1v2.5H5V6a1 1 0 0 1 1-1zm0 12a1 1 0 0 1-1-1v-6h14v6a1 1 0 0 1-1 1H6z" />
                       </svg>
-                      <span
-                        style={{
-                          fontSize: "0.7em",
-                          color: "#999",
-                        }}
-                        title={`Fork of ${panelItem.parentRepo}`}
-                      >
+                      <span title={`Fork of ${panelItem.parentRepo}`}>
                         Fork
                       </span>
                     </div>
@@ -630,7 +585,7 @@ export default function GitSearchMenu({
             )}
           </div>
 
-          <div className="GitInfo">
+          <div className="git-info">
             {panelItem.isLocal ? (
               // Display info for local atoms
               <>
@@ -678,14 +633,11 @@ export default function GitSearchMenu({
                   panelItem.projectInputs.length > 0 && (
                     <div>
                       <strong>Molecule Inputs: </strong>
-                      <div style={{ marginLeft: "10px", marginTop: "4px" }}>
+                      <div className="git-inputs">
                         {panelItem.projectInputs.map((input, idx) => (
-                          <div
-                            key={idx}
-                            style={{ fontSize: "0.9em", marginBottom: "4px" }}
-                          >
+                          <div key={idx} className="git-input">
                             <span>{input.name}</span>
-                            <span style={{ color: "#999", marginLeft: "4px" }}>
+                            <span className="git-input-type">
                               ({input.type})
                             </span>
                           </div>

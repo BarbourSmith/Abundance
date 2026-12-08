@@ -1,0 +1,98 @@
+/* Styles for CreateMode (src/components/main-routes/CreateMode.jsx). */
+
+/* Shortcut button */
+.shortcut-div {
+  width: 250px;
+  position: absolute;
+  left: calc(100% - 350px);
+  top: 15px;
+  color: var(--abundance-color-fontTransparentGrey);
+  z-index: 4;
+  padding: 10px;
+}
+
+.shortcut-div li {
+  font-size: var(--abundance-text-md);
+  list-style: none;
+  letter-spacing: 2px;
+  padding: 0px;
+}
+
+/* Hide default HTML checkbox */
+.switch input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+}
+
+/* The toggle switch between run and create */
+/* The switch - the box around the slider */
+.switch {
+  position: fixed;
+  width: 45px;
+  top: 49%;
+  right: 1vw;
+  z-index: 2;
+}
+
+.switch button {
+  width: 38px;
+  height: 38px;
+  min-width: 0;
+  min-height: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--abundance-radius-sm);
+  background: var(--abundance-color-background);
+  border: 1px solid var(--panel-border);
+  box-shadow: 0 4px 16px rgba(20, 24, 31, 0.16);
+  font-family: var(--abundance-font-mono);
+  color: var(--abundance-color-mainPurple);
+  cursor: pointer;
+  transition: box-shadow 0.2s;
+  font-size: var(--abundance-text-md);
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+/* Custom tooltip for run mode button */
+.runmode-tooltip-container {
+  position: fixed;
+}
+
+@media only screen and (min-width: 600px) {
+  .switch {
+    position: fixed;
+    width: 45px;
+    top: 48%;
+    right: 1vw;
+    z-index: 2;
+    font-size: var(--abundance-text-2xs);
+  }
+}
+
+@media (min-width: 768px) {
+  .switch {
+    right: 1vw;
+  }
+}
+
+@media only screen and (min-width: 992px) {
+  .switch {
+    right: 1vw;
+  }
+}
+
+.noselect {
+  pointer-events: none;
+  -webkit-touch-callout: none; /* iOS Safari */
+  -webkit-user-select: none; /* Safari */
+  user-select: none; /* Non-prefixed version, currently
+                                  supported by Chrome, Edge, Opera and Firefox */
+}
+
+.logo-private-scope {
+  filter: invert(1) hue-rotate(180deg);
+}

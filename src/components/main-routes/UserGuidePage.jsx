@@ -147,8 +147,7 @@ function UserGuidePage() {
     <div className="login-popup readme-page">
       <div className="readme-header">
         <div
-          id="welcome-logo"
-          className="readme-home-link"
+          className="welcome-logo readme-home-link"
           onClick={() => navigate("/")}
         >
           <img
@@ -157,7 +156,7 @@ function UserGuidePage() {
               "/imgs/abundance_logo.png"
             }
             alt="logo"
-            id="welcome-logo-img"
+            className="welcome-logo-img"
           />
           <img
             src={
@@ -165,7 +164,7 @@ function UserGuidePage() {
               "/imgs/abundance_lettering.png"
             }
             alt="Abundance"
-            id="welcome-logo-lettering"
+            className="welcome-logo-lettering"
             style={{ height: "20px", padding: "10px" }}
           />
           <RegisteredMark

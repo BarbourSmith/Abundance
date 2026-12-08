@@ -8,6 +8,7 @@ import { useProject } from "../../contexts/index.js";
 import { convertToGithubName } from "../../js/projectNameUtils.js";
 import { MAX_PROJECT_DESCRIPTION_LENGTH } from "../../agent/tools.js";
 
+import "../../styles/NewProjectPopUp.css";
 // Helper function to validate project name
 const validateProjectName = (name) => {
   const errors = [];
@@ -222,14 +223,14 @@ const NewProjectPopUp = ({ setExportPopUp, authorizedUserOcto, exporting }) => {
     <>
       <div className=" new-project-form-div  export-div">
         <div
-          className="form animate fadeInUp one"
+          className="form animate fade-in-up one"
           style={{ scrollbarGutter: "stable", overflow: "visible" }}
         >
           <button
             onClick={() => {
               setExportPopUp(false);
             }}
-            className="closeButton"
+            className="close-button"
             aria-label="Close dialog"
           >
             ×
@@ -239,7 +240,7 @@ const NewProjectPopUp = ({ setExportPopUp, authorizedUserOcto, exporting }) => {
               textAlign: "left",
               color: "var( --abundance-color-fontWhite)",
               margin: "10px 0 30px 0",
-              fontFamily: "Roboto, sans-serif",
+              fontFamily: "var(--abundance-font-ui)",
               textTransform: "none",
             }}
           >

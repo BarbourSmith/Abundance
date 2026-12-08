@@ -1,0 +1,85 @@
+/* Styles for SendToMaslowDialog (src/components/secondary/SendToMaslowDialog.jsx). */
+
+.gcode-high-edges-dialog {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background: rgba(
+    35,
+    40,
+    50,
+    0.7
+  ); /* var(--abundance-color-background) with opacity */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: var(--abundance-z-top);
+}
+
+.gcode-high-edges-dialog-box {
+  background: var(--dialog-background);
+  color: var(--dialog-text);
+  padding: 32px;
+  border-radius: var(--abundance-radius-md);
+  box-shadow: 0 2px 16px rgba(0, 0, 0, 0.2);
+  max-width: 400px;
+  text-align: center;
+  border: 2px solid var(--dialog-border);
+}
+
+/* Confirms the Maslow's address before sending G-code to it */
+.send-to-maslow-dialog {
+  text-align: left;
+  width: min(400px, calc(100vw - 32px));
+  box-sizing: border-box;
+}
+
+.send-to-maslow-title {
+  margin: 0 0 12px;
+  font-size: var(--abundance-text-xl);
+  font-weight: 600;
+}
+
+.send-to-maslow-message {
+  margin: 0 0 16px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.send-to-maslow-label {
+  display: block;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.send-to-maslow-input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px;
+  font: inherit;
+  border: 1px solid var(--abundance-color-mainPurple);
+  border-radius: var(--abundance-radius-sm);
+  background: var(--dialog-background);
+  color: var(--dialog-text);
+}
+
+.send-to-maslow-input:focus-visible {
+  outline: 2px solid var(--abundance-color-brightPurple);
+  outline-offset: 1px;
+}
+
+.send-to-maslow-input[aria-invalid="true"] {
+  border-color: var(--abundance-color-danger);
+}
+
+.send-to-maslow-error {
+  margin-top: 6px;
+  color: var(--abundance-color-danger);
+  font-size: var(--abundance-text-md);
+}
+
+.send-to-maslow-buttons {
+  margin-top: 24px;
+}

@@ -18,6 +18,7 @@ import { openAgentDialog } from "./AgentBridge.jsx";
 import BugReportDialog from "./BugReportDialog.jsx";
 import { openBugReport, OPEN_BUG_REPORT_EVENT } from "../../js/bugReport.js";
 
+import "../../styles/TopMenu.css";
 function TopMenu({
   savePopUp,
   setSavePopUp,

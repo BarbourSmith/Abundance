@@ -9,6 +9,7 @@ import { AgentButton } from "./AgentBridge.jsx";
 import { useAppState } from "../../contexts/AppStateContext.jsx";
 import { githubAuthHeaders, withGitHubToken } from "../../js/indexApi.js";
 
+import "../../styles/RunNavigation.css";
 const SPARK_COUNT = 8;
 
 //navigation svg icons - turn into key pairs later
@@ -307,7 +308,7 @@ function RunNavigation({
             justifyContent: "center",
             cursor: "pointer",
             transition: "box-shadow 0.2s",
-            fontFamily: "JetBrains Mono, monospace",
+            fontFamily: "var(--abundance-font-mono)",
             outline: "none",
           }}
           title={tooltipMessages.Share}
@@ -335,7 +336,7 @@ function RunNavigation({
             justifyContent: "center",
             cursor: "pointer",
             transition: "box-shadow 0.2s",
-            fontFamily: "JetBrains Mono, monospace",
+            fontFamily: "var(--abundance-font-mono)",
             outline: "none",
           }}
           onClick={handleForkClick}
@@ -363,7 +364,7 @@ function RunNavigation({
             justifyContent: "center",
             cursor: "pointer",
             transition: "box-shadow 0.2s",
-            fontFamily: "JetBrains Mono, monospace",
+            fontFamily: "var(--abundance-font-mono)",
             outline: "none",
             background: "var(--abundance-color-background)",
             opacity: 1,

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
+import "../../styles/SendToMaslowDialog.css";
 /**
  * Asks the user to confirm the Maslow's address before sending a G-code file
  * to it. The address can be corrected here; it's saved for next time.

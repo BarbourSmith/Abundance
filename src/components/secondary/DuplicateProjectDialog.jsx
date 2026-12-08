@@ -119,7 +119,7 @@ function DuplicateProjectDialog({ isOpen, onClose, onConfirm, defaultName }) {
       </div>
 
       <a
-        className="closeButton"
+        className="close-button"
         onClick={onClose}
       >
         {"\u00D7"}

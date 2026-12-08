@@ -8,6 +8,7 @@ import NavigateToMoleculeDialog from "../secondary/NavigateToMoleculeDialog.jsx"
 import PreviewMoleculeDialog from "../secondary/PreviewMoleculeDialog.jsx";
 import { useRendering } from "../../contexts/index.js";
 
+import "../../styles/flowCanvas.css";
 export default memo(function FlowCanvas({
   setActiveAtom,
   shortCuts,
@@ -695,6 +696,7 @@ export default memo(function FlowCanvas({
       <canvas
         ref={canvasRef}
         id="flow-canvas"
+        className="flow-canvas"
         tabIndex={0}
         style={{
           width: windowSize?.width || 0,
