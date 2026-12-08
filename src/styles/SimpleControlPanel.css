@@ -1,0 +1,644 @@
+/* Floating control panels (SimpleControlPanel). Panels stay dark in both
+   themes, so the panel colours are set on the panel itself. Position, size
+   and a few per-control values (indent, label width from the panel width,
+   spacer colour) stay inline because they come from props or data. */
+
+.scp {
+  --panel-background: var(--abundance-color-background);
+  --panel-foreground: #e0e5ef;
+  --panel-border: #272a31;
+  --panel-separator: #31343b;
+  --control-background-hover: #292e3b;
+  --control-text: #e0e5ef;
+  --control-text-muted: var(--abundance-color-lightPurple);
+  --control-accent: var(--abundance-color-lightPurple);
+  --scp-input-background: #242834;
+  --scp-input-border: #333741;
+  --scp-action: #3e7aff;
+
+  position: absolute;
+  padding: 0;
+  background: var(--panel-background);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--abundance-radius-md);
+  box-shadow: 0 4px 16px rgba(20, 24, 31, 0.16);
+  z-index: 10;
+  font-family: var(--abundance-font-mono);
+  color: var(--panel-foreground);
+  user-select: none;
+  transition: box-shadow 0.2s;
+}
+
+.scp--collapsed {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  min-width: 0;
+  min-height: 0;
+  border-radius: var(--abundance-radius-sm);
+  cursor: pointer;
+}
+
+.scp-collapsed-target {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+}
+
+.scp-corner-button {
+  position: absolute;
+  top: var(--abundance-space-2);
+  left: var(--abundance-space-2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: var(--abundance-radius-sm);
+  background: var(--panel-background);
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.scp-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 24px;
+  padding: 7px var(--abundance-space-3) 7px 38px;
+  border-bottom: 1px solid var(--panel-separator);
+  border-radius: var(--abundance-radius-md) var(--abundance-radius-md) 0 0;
+  background: var(--panel-background);
+}
+
+.scp-title {
+  width: 100%;
+  overflow-x: hidden;
+  font-size: var(--abundance-text-md);
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  color: var(--abundance-color-mainPurple);
+}
+
+.scp-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.scp-badge {
+  flex-shrink: 0;
+  padding: 1px 6px;
+  border-radius: var(--abundance-radius-sm);
+  background: #e0a400;
+  color: black;
+  font-size: var(--abundance-text-2xs);
+  font-weight: 700;
+  line-height: 16px;
+  cursor: default;
+}
+
+.scp-list {
+  box-sizing: border-box;
+  padding: var(--abundance-space-3);
+  overflow-y: auto;
+  background: var(--panel-background);
+}
+
+/* One control row: label on the left, input on the right */
+.scp-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: var(--abundance-space-2);
+  font-size: var(--abundance-text-md);
+  font-weight: 500;
+}
+.scp-row--column {
+  flex-direction: column;
+  align-items: flex-start;
+}
+.scp-row--array {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--abundance-space-1);
+}
+.scp-row--labelled-group {
+  gap: 6px;
+}
+.scp-row--note {
+  font-size: var(--abundance-text-xs);
+  font-weight: 400;
+  color: var(--control-text-muted);
+}
+
+.scp-label {
+  width: 90px;
+}
+.scp-label--short {
+  width: 70px;
+  overflow: clip;
+}
+.scp-label--wide {
+  width: 100px;
+  overflow: clip;
+}
+.scp-label--none {
+  width: 0;
+}
+.scp-label--clip {
+  overflow: clip;
+}
+.scp-label--muted,
+.scp-label.is-disabled,
+.scp-label--muted.is-disabled {
+  color: var(--control-text-muted);
+}
+.scp-label--group {
+  flex: none;
+  width: 62px;
+}
+.scp-label--bom {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--control-text-muted);
+}
+
+.scp-field {
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+/* Inputs, selects and textareas share one look; focus and disabled come
+   from the element's own state. */
+.scp-input {
+  flex: 1 1 0;
+  width: 100%;
+  padding: var(--abundance-space-1) var(--abundance-space-2);
+  border: 1px solid var(--scp-input-border);
+  border-radius: var(--abundance-radius-sm);
+  background: var(--scp-input-background);
+  color: var(--control-text);
+  font-size: var(--abundance-text-md);
+  outline: none;
+  transition:
+    border 0.2s,
+    box-shadow 0.2s;
+}
+.scp-input:focus {
+  border: 2px solid var(--abundance-color-brightPurple);
+  box-shadow: 0 0 0 2px var(--abundance-color-transparentHighlight);
+}
+.scp-input:disabled {
+  color: var(--control-text-muted);
+  background: var(--abundance-color-background);
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+.scp-input--axis {
+  width: 50px;
+  margin-right: var(--abundance-space-1);
+}
+.scp-input--number {
+  width: 70px;
+  margin-right: var(--abundance-space-1);
+}
+.scp-input--removable {
+  width: 50px;
+}
+.scp-input--multiline {
+  min-height: 60px;
+  resize: vertical;
+}
+.scp-input--auto {
+  width: auto;
+}
+.scp-select {
+  min-width: 70px;
+}
+
+/* ▲/▼ jog buttons beside numeric fields */
+.scp-jog {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.scp-jog-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: none;
+  border-radius: var(--abundance-radius-sm);
+  background: var(--abundance-color-background);
+  color: var(--abundance-color-lightPurple);
+  cursor: pointer;
+}
+.scp-jog-button--half {
+  height: 9px;
+}
+.scp-jog-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.scp-icon-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  margin-left: 6px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 20%;
+  background: transparent;
+  cursor: pointer;
+}
+.scp-icon-button--plain {
+  border: none;
+}
+.scp-icon-button.is-active {
+  border-color: #1850bef1;
+  background: var(--control-text);
+}
+.scp-icon-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.scp-spacer {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  min-height: 1px;
+  margin: var(--abundance-space-3) 0;
+}
+.scp-spacer hr,
+.scp-child-spacer {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--panel-separator);
+}
+.scp-child-spacer {
+  margin: 6px 0;
+}
+
+.scp-items {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.scp-item {
+  padding: 6px 10px;
+  cursor: default;
+}
+.scp-item--clickable {
+  cursor: pointer;
+}
+.scp-item.is-active {
+  background: var(--control-background-hover);
+  outline: 2px solid var(--abundance-color-brightPurple);
+}
+
+.scp-range {
+  display: flex;
+  align-items: center;
+  width: 90%;
+}
+.scp-range-stack {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--abundance-space-1);
+  width: 90%;
+}
+.scp-range-input {
+  width: 95%;
+  cursor: pointer;
+}
+.scp-range-input:disabled {
+  cursor: not-allowed;
+}
+.scp-range-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--abundance-text-2xs);
+  color: var(--control-text-muted);
+}
+.scp-range-value {
+  font-weight: 600;
+}
+
+/* Boolean toggle: the real checkbox is hidden, the span draws the box */
+.scp-toggle {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+.scp-toggle.is-disabled {
+  cursor: not-allowed;
+}
+.scp-toggle-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.scp-toggle-box {
+  position: relative;
+  display: inline-block;
+  box-sizing: border-box;
+  width: 30px;
+  height: 18px;
+  margin-left: 80px;
+  margin-right: 0;
+  border: 1px solid #888;
+  border-radius: var(--abundance-radius-sm);
+  background: #e4d3e7;
+  transition:
+    border 0.2s,
+    background 0.2s;
+}
+.scp-toggle-box.is-checked {
+  border-color: #cfa1cf;
+  background: var(--abundance-color-lightPurple);
+}
+.scp-toggle.is-disabled .scp-toggle-box {
+  opacity: 0.7;
+}
+.scp-toggle-input:focus-visible + .scp-toggle-box {
+  outline: 2px solid var(--abundance-color-brightPurple);
+  outline-offset: 2px;
+}
+.scp-toggle-box svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.scp-color {
+  width: 32px;
+  height: 32px;
+  margin: 0 6px;
+  padding: 0;
+  border: 1px solid var(--abundance-color-brightPurple);
+  border-radius: var(--abundance-radius-md);
+  background: #181c23;
+  cursor: pointer;
+}
+.scp-color:focus {
+  border: 2px solid var(--abundance-color-brightPurple);
+  box-shadow: 0 0 0 2px var(--abundance-color-transparentHighlight);
+}
+.scp-color:disabled {
+  background: var(--abundance-color-background);
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.scp-value {
+  flex: 1 1 0;
+  font-size: var(--abundance-text-md);
+  color: var(--control-text-muted);
+}
+.scp-value--bom {
+  flex: 0 0 auto;
+  min-width: 3ch;
+  text-align: right;
+}
+
+/* Blue action buttons (control "button" type and source links) */
+.scp-action {
+  padding: 6px var(--abundance-space-4);
+  border: none;
+  border-radius: var(--abundance-radius-sm);
+  background: var(--scp-action);
+  color: #fff;
+  font-size: var(--abundance-text-md);
+  font-weight: 600;
+  cursor: pointer;
+}
+.scp-action--fill {
+  flex: 1 1 0;
+  width: 100%;
+  outline: none;
+  transition:
+    border 0.2s,
+    box-shadow 0.2s;
+}
+.scp-action--fill:focus {
+  border: 2px solid var(--abundance-color-brightPurple);
+  box-shadow: 0 0 0 2px var(--abundance-color-transparentHighlight);
+}
+.scp-action:disabled {
+  color: var(--control-text-muted);
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+.scp-action--link {
+  flex: 0 0 auto;
+  padding: var(--abundance-space-1) var(--abundance-space-3);
+}
+.scp-action--placeholder {
+  visibility: hidden;
+}
+.scp-dim {
+  opacity: 0.5;
+}
+
+/* Side-by-side choices (buttongroup) */
+.scp-choice {
+  font-weight: 600;
+  cursor: pointer;
+}
+.scp-choice:disabled {
+  cursor: not-allowed;
+}
+.scp-choice.is-unavailable {
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 5px,
+    rgba(255, 255, 255, 0.07) 5px 10px
+  );
+}
+.scp-choice.is-selected {
+  border: 1px solid var(--abundance-color-lightPurple);
+  background-color: var(--abundance-color-transparentHighlight);
+  color: #fff;
+}
+.scp-choice.is-ghost {
+  background-color: #d3d3d3;
+}
+
+/* Markdown note */
+.scp-markdown {
+  width: 90%;
+  padding: var(--abundance-space-2) var(--abundance-space-3);
+  overflow-y: auto;
+  border: 1px solid var(--scp-input-border);
+  border-radius: var(--abundance-radius-sm);
+  background: var(--scp-input-background);
+  color: var(--control-text);
+  font-size: var(--abundance-text-md);
+  line-height: 1.6;
+}
+.scp-markdown h1,
+.scp-markdown h2,
+.scp-markdown h3 {
+  margin: var(--abundance-space-3) 0 6px;
+  font-weight: 600;
+  color: #dec9e0;
+}
+.scp-markdown h1 {
+  margin: var(--abundance-space-4) 0 var(--abundance-space-2);
+  font-size: 1.5em;
+  color: var(--abundance-color-lightPurple);
+}
+.scp-markdown h2 {
+  margin: 14px 0 var(--abundance-space-2);
+  font-size: 1.3em;
+}
+.scp-markdown h3 {
+  font-size: 1.15em;
+}
+.scp-markdown p {
+  margin: 0 0 var(--abundance-space-3);
+}
+.scp-markdown ul,
+.scp-markdown ol {
+  margin: 0 0 var(--abundance-space-3);
+  padding-left: 1.5em;
+}
+.scp-markdown li {
+  margin-top: 0.25em;
+}
+.scp-markdown code {
+  padding: 0.2em 0.4em;
+  border-radius: var(--abundance-radius-sm);
+  background-color: rgba(196, 163, 213, 0.2);
+  color: var(--abundance-color-lightPurple);
+  font-size: 85%;
+}
+.scp-markdown pre {
+  margin: 0 0 var(--abundance-space-3);
+}
+.scp-markdown pre code {
+  display: block;
+  padding: var(--abundance-space-3);
+  overflow-x: auto;
+  background-color: #3f4243;
+  color: var(--control-text);
+}
+.scp-markdown strong {
+  font-weight: 600;
+  color: var(--abundance-color-lightPurple);
+}
+.scp-markdown em {
+  font-style: italic;
+  color: #dec9e0;
+}
+.scp-markdown a {
+  color: var(--abundance-color-brightPurple);
+  text-decoration: none;
+}
+
+/* Collapsible group */
+.scp-group {
+  margin: var(--abundance-space-2) 0;
+}
+.scp-group-header {
+  display: flex;
+  align-items: center;
+  padding: 6px var(--abundance-space-2);
+  border: 1px solid var(--panel-separator);
+  border-radius: var(--abundance-radius-sm);
+  background-color: var(--control-background-hover);
+  cursor: pointer;
+  user-select: none;
+}
+.scp-group-title {
+  margin-left: 6px;
+  font-size: var(--abundance-text-sm);
+  font-weight: 600;
+  color: var(--control-text);
+}
+.scp-group-body {
+  margin: 6px 0 0 var(--abundance-space-3);
+  padding-left: var(--abundance-space-2);
+  border-left: 2px solid var(--panel-separator);
+}
+.scp-row--child {
+  margin-top: 6px;
+}
+
+/* Array editor: index gutter beside a monospace textarea */
+.scp-array {
+  display: flex;
+  align-items: stretch;
+  width: 100%;
+}
+.scp-array-gutter {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  min-width: 26px;
+  padding: var(--abundance-space-1) 6px var(--abundance-space-1)
+    var(--abundance-space-2);
+  overflow: hidden;
+  border: 1px solid var(--scp-input-border);
+  border-right: none;
+  border-radius: var(--abundance-radius-sm) 0 0 var(--abundance-radius-sm);
+  background: #1e222c;
+  color: var(--control-text-muted);
+  font-family: var(--abundance-font-mono);
+  font-size: var(--abundance-text-md);
+  line-height: 20px;
+  text-align: right;
+  user-select: none;
+}
+.scp-array-text {
+  overflow: auto;
+  border-left: none;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  font-family: var(--abundance-font-mono);
+  line-height: 20px;
+  white-space: pre;
+  resize: vertical;
+}
+.scp-array-text:focus {
+  border-left: none;
+}
+
+.scp-resize-handle {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  align-items: flex-end;
+  justify-content: flex-end;
+  width: 44px;
+  height: 24px;
+  background: transparent;
+  cursor: nwse-resize;
+  user-select: none;
+  touch-action: none;
+}
+.scp-resize-handle svg {
+  pointer-events: none;
+}

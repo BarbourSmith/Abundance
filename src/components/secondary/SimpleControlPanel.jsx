@@ -33,6 +33,7 @@ import TrashCanIcon from "../icons/TrashCanIcon";
 import FileRow from "./FileRow.jsx";
 import { jogValue, restoreCaret } from "../../utils/caretJog";
 import { max } from "mathjs";
+import "../../styles/SimpleControlPanel.css";
 
 // SVG icons (Settings, X, CaretDown)
 const SettingsIcon = ({ size = 14 }) => (
@@ -87,198 +88,16 @@ const CaretDownIcon = ({ size = 12, collapsed }) => (
 const RESIZE_MIN_WIDTH = 200;
 const RESIZE_MIN_HEIGHT = 120;
 
-const panelVars = {
-  "--panel-background": "var(--abundance-color-background)",
-  "--panel-foreground": "#e0e5ef",
-  "--panel-border": "#272a31",
-  "--panel-separator": "#31343b",
-  "--control-background-hover": "#292e3b",
-  "--control-text": "#e0e5ef",
-  "--control-text-muted": "#c4a3d5",
-  "--control-accent": "#c4a3d5",
-};
-
-const getPanelStyle = (minWidth) => ({
-  position: "absolute",
-  background: "var(--panel-background)",
-  border: "1px solid var(--panel-border)",
-  boxShadow: "0 4px 16px rgba(20,24,31,0.16)",
-  borderRadius: 8,
-  minWidth,
-  padding: 0,
-  zIndex: 10,
-  fontFamily: "var(--abundance-font-mono)",
-  color: "var(--panel-foreground)",
-  userSelect: "none",
-  transition: "box-shadow 0.2s",
-});
-
-const panelTitleStyle = {
-  fontWeight: 700,
-  fontSize: 15,
-  letterSpacing: "0.5px",
-  color: "var(--abundance-color-mainPurple)",
-  width: "100%",
-  overflowX: "hidden",
-};
-
-const badgeStyle = {
-  flexShrink: 0,
-  padding: "1px 6px",
-  borderRadius: 3,
-  background: "#e0a400",
-  color: "black",
-  fontSize: 11,
-  fontWeight: 700,
-  lineHeight: "16px",
-  cursor: "default",
-};
-
-const collapsedStyle = {
-  ...getPanelStyle(380),
-  width: 38,
-  height: 38,
-  minWidth: 0,
-  minHeight: 0,
-  padding: 0,
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  borderRadius: 4,
-  cursor: "pointer",
-};
-
-const headerStyle = {
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "space-between",
-  padding: "7px 12px 7px 38px",
-  borderBottom: "1px solid var(--panel-separator)",
-  background: "var(--panel-background)",
-  borderTopLeftRadius: 8,
-  borderTopRightRadius: 8,
-  height: 24,
-};
-
 // Height of the strip at the bottom of the panel that holds the resize handle.
 // The control list always ends above it, so the handle never covers a control
 // (it used to sit over the list and swallow clicks on the last row's right-hand
 // buttons, such as a Gcode file's Send button).
 const RESIZE_HANDLE_STRIP = 24;
 
-const getControlListStyle = (maxHeight) => ({
-  padding: "12px",
-  background: "var(--panel-background)",
-  // Count the padding in the max height, so the list ends where expected.
-  boxSizing: "border-box",
-  // 39px header, 3px slack, then the resize handle's strip.
-  maxHeight: `${maxHeight - 42 - RESIZE_HANDLE_STRIP}px`,
-  overflowY: "auto",
-});
-
-const labelStyle = {
-  display: "flex",
-  alignItems: "center",
-  fontSize: 14,
-  fontWeight: 500,
-  marginBottom: 8,
-  gap: 10,
-};
-
-const inputStyle = {
-  padding: "4px 8px",
-  fontSize: 14,
-  borderRadius: 4,
-  border: "1px solid #333741",
-  background: "#242834",
-  color: "#e0e5ef",
-  outline: "none",
-  transition: "border 0.2s, box-shadow 0.2s",
-  flex: "1 1 0",
-  width: "100%",
-};
-
-const inputDisabledStyle = {
-  color: "var(--control-text-muted)",
-  background: "#232832",
-  cursor: "not-allowed",
-  opacity: 0.7,
-};
-
-const inputFocusedStyle = {
-  border: "2px solid var(--abundance-color-brightPurple)",
-  boxShadow: "0 0 0 2px var(--abundance-color-transparentHighlight)",
-};
-
-const checkboxStyle = {
-  width: 30,
-  height: 18,
-  accentColor: "white",
-  marginLeft: 80,
-  marginRight: 0,
-  backgroundColor:
-    "var(--abundance-color-lightPurple)" /* Background for checked state */,
-  borderColor: "#cfa1cfff" /* Border for checked state */,
-};
-
-const selectStyle = {
-  ...inputStyle,
-  minWidth: 70,
-};
-
-const colorStyle = {
-  width: 32,
-  height: 32,
-  borderRadius: 6,
-  border: "1px solid var(--abundance-color-brightPurple)",
-  padding: 0,
-  background: "#181c23",
-  marginLeft: 6,
-  marginRight: 6,
-  cursor: "pointer",
-};
-
-const footerStyle = {
-  padding: "7px 12px",
-  borderTop: "1px solid var(--panel-separator)",
-  background: "var(--panel-background)",
-  fontSize: 12,
-  color: "var(--control-text-muted)",
-  borderBottomLeftRadius: 8,
-  borderBottomRightRadius: 8,
-  opacity: 0.7,
-};
-
-const arrowButtonStyle = {
-  position: "absolute",
-  top: 8,
-  left: 8,
-  width: 22,
-  height: 22,
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  borderRadius: 4,
-  background: "var(--panel-background)",
-  cursor: "pointer",
-  border: "none",
-  padding: 0,
-  transition: "background 0.2s",
-};
-
-const closeButtonStyle = {
-  width: 22,
-  height: 22,
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "center",
-  borderRadius: 4,
-  background: "transparent",
-  cursor: "pointer",
-  border: "none",
-  padding: 0,
-  transition: "background 0.2s",
-};
+// The list's padding counts in its max height (box-sizing: border-box):
+// 39px header, 3px slack, then the resize handle's strip.
+const getControlListMaxHeight = (panelHeight) =>
+  `${panelHeight - 42 - RESIZE_HANDLE_STRIP}px`;
 
 /**
  * Single-textarea editor for array-type inputs. Each line is one entry.
@@ -296,17 +115,12 @@ function ArrayInputControl({
   isDisabled,
   elementType,
   onCommit,
-  inputStyle,
-  inputDisabledStyle,
-  inputFocusedStyle,
-  labelStyle,
 }) {
   const incoming = Array.isArray(value) ? value : [];
   const committedText = incoming.join("\n");
 
   // Local text buffer while the user is typing. `null` means "show committed".
   const [draft, setDraft] = useState(null);
-  const [isFocused, setIsFocused] = useState(false);
   const textareaRef = useRef(null);
   const gutterRef = useRef(null);
 
@@ -331,7 +145,6 @@ function ArrayInputControl({
   };
 
   const handleBlur = () => {
-    setIsFocused(false);
     // Commit: split on newlines, trim trailing empties only.
     const arr = text.split("\n");
     while (arr.length > 0 && arr[arr.length - 1] === "") arr.pop();
@@ -351,70 +164,11 @@ function ArrayInputControl({
     }
   };
 
-  const baseInputStyle = isDisabled
-    ? { ...inputStyle, ...inputDisabledStyle }
-    : isFocused
-      ? { ...inputStyle, ...inputFocusedStyle }
-      : inputStyle;
-
-  const textareaStyle = {
-    ...baseInputStyle,
-    width: "100%",
-    fontFamily: "var(--abundance-font-mono)",
-    lineHeight: "20px",
-    resize: "vertical",
-    whiteSpace: "pre",
-    overflow: "auto",
-    borderTopLeftRadius: 0,
-    borderBottomLeftRadius: 0,
-    borderLeft: "none",
-  };
-
-  const gutterStyle = {
-    boxSizing: "border-box",
-    padding: "4px 6px 4px 8px",
-    fontSize: inputStyle.fontSize ?? 14,
-    fontFamily: "var(--abundance-font-mono)",
-    lineHeight: "20px",
-    color: "var(--control-text-muted)",
-    background: "#1e222c",
-    border: "1px solid #333741",
-    borderRight: "none",
-    borderTopLeftRadius: 4,
-    borderBottomLeftRadius: 4,
-    textAlign: "right",
-    userSelect: "none",
-    overflow: "hidden",
-    minWidth: 26,
-    flexShrink: 0,
-  };
-
   return (
-    <div
-      style={{
-        ...labelStyle,
-        alignItems: "flex-start",
-        flexDirection: "column",
-        gap: 4,
-      }}
-    >
-      <span
-        style={{
-          color: isDisabled
-            ? inputDisabledStyle.color
-            : "var(--control-text-muted)",
-        }}
-      >
-        {label}:
-      </span>
-      <div
-        style={{
-          display: "flex",
-          width: "100%",
-          alignItems: "stretch",
-        }}
-      >
-        <div ref={gutterRef} style={gutterStyle} aria-hidden="true">
+    <div className="scp-row scp-row--array">
+      <span className="scp-label--muted">{label}:</span>
+      <div className="scp-array">
+        <div ref={gutterRef} className="scp-array-gutter" aria-hidden="true">
           {lines.map((_, i) => (
             <div key={i}>{i}</div>
           ))}
@@ -425,11 +179,10 @@ function ArrayInputControl({
           rows={rows}
           disabled={isDisabled}
           onChange={handleChange}
-          onFocus={() => setIsFocused(true)}
           onBlur={handleBlur}
           onScroll={handleScroll}
           spellCheck={false}
-          style={textareaStyle}
+          className="scp-input scp-array-text"
           placeholder="One value per line"
         />
       </div>
@@ -785,12 +538,12 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
     <div
       id={id}
       ref={panelRef}
+      className={collapsed ? "scp scp--collapsed" : "scp"}
       style={{
-        ...panelVars,
         ...(collapsed
-          ? { ...collapsedStyle, ...position }
+          ? position
           : {
-              ...getPanelStyle(minWidth),
+              minWidth,
               ...position,
               width: panelSize.width,
               height: panelSize.height,
@@ -812,13 +565,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
       {/* Collapsed panel */}
       {collapsed && (
         <div
-          style={{
-            width: "100%",
-            height: "100%",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
+          className="scp-collapsed-target"
           onClick={() => (setCollapsed(false), setContentCollapsed())}
           title={`Open ${title}`}
         >
@@ -830,7 +577,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
         <>
           {/* Collapse/expand arrow */}
           <button
-            style={arrowButtonStyle}
+            className="scp-corner-button"
             onClick={() => {
               setCollapsed((c) => !c);
             }}
@@ -839,16 +586,16 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
             <SettingsIcon size={15} />
           </button>
           {/* Panel header */}
-          <div style={headerStyle}>
-            <div style={panelTitleStyle}>{title}</div>
-            <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+          <div className="scp-header">
+            <div className="scp-title">{title}</div>
+            <div className="scp-header-actions">
               {badge && (
-                <span style={badgeStyle} title={badge.title}>
+                <span className="scp-badge" title={badge.title}>
                   {badge.label}
                 </span>
               )}
               <button
-                style={arrowButtonStyle}
+                className="scp-corner-button"
                 onClick={() => {
                   if (contentCollapsed) {
                     setContentCollapsed();
@@ -874,7 +621,11 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
           </div>
           {/* Controls */}
           {!contentCollapsed && (
-            <div ref={contentRef} style={getControlListStyle(panelSize.height)}>
+            <div
+              ref={contentRef}
+              className="scp-list"
+              style={{ maxHeight: getControlListMaxHeight(panelSize.height) }}
+            >
               {controlKeys.map((key, idx) => {
                 const config = controls[key];
 
@@ -915,7 +666,6 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                 const currentValue = localValues.hasOwnProperty(key)
                   ? localValues[key]
                   : (controlValues[key] ?? config.value);
-                const isFocused = focusedIndex === idx && !config.disabled;
                 const isDisabled = config.disabled;
                 const commonProps = {
                   ref: (el) => (inputRefs.current[idx] = el),
@@ -931,50 +681,28 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                   onBlur: () => {
                     commitChange(key, currentValue, config);
                   },
-                  style: isDisabled
-                    ? { ...inputStyle, ...inputDisabledStyle }
-                    : isFocused
-                      ? { ...inputStyle, ...inputFocusedStyle }
-                      : inputStyle,
+                  className: "scp-input",
                   disabled: isDisabled,
                 };
                 switch (config.type) {
                   case "spacer":
                     return (
-                      <div
-                        key={key}
-                        style={{
-                          width: "100%",
-                          minHeight: 1,
-                          margin: "12px 0",
-                          display: "flex",
-                          flexDirection: "column",
-                          alignItems: "stretch",
-                        }}
-                      >
+                      <div key={key} className="scp-spacer">
                         <hr
-                          style={{
-                            border: 0,
-                            borderTop: `1px solid ${
-                              config.color || "var(--panel-separator)"
-                            }`,
-                            margin: 0,
-                            width: "100%",
-                          }}
+                          style={
+                            config.color
+                              ? { borderTopColor: config.color }
+                              : undefined
+                          }
                         />
                         <div style={{ height: config.height ?? 12 }} />
                       </div>
                     );
                   case "point":
                     return (
-                      <div key={key} style={labelStyle}>
+                      <div key={key} className="scp-row">
                         <span
-                          style={{
-                            width: 90,
-                            color: isDisabled
-                              ? inputDisabledStyle.color
-                              : undefined,
-                          }}
+                          className={`scp-label${isDisabled ? " is-disabled" : ""}`}
                         >
                           {label}:
                         </span>
@@ -1052,27 +780,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                                 }
                               }}
                               {...commonProps}
-                              style={
-                                isDisabled
-                                  ? {
-                                      ...inputStyle,
-                                      ...inputDisabledStyle,
-                                      width: 50,
-                                      marginRight: 4,
-                                    }
-                                  : focusedAxis[key] === axisIdx && isFocused
-                                    ? {
-                                        ...inputStyle,
-                                        ...inputFocusedStyle,
-                                        width: 50,
-                                        marginRight: 4,
-                                      }
-                                    : {
-                                        ...inputStyle,
-                                        width: 50,
-                                        marginRight: 4,
-                                      }
-                              }
+                              className="scp-input scp-input--axis"
                               ref={(el) => {
                                 if (!inputRefs.current[idx])
                                   inputRefs.current[idx] = [];
@@ -1088,25 +796,14 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                     );
                   case "number":
                     return (
-                      <div key={key} style={{ ...labelStyle }}>
+                      <div key={key} className="scp-row">
                         <span
-                          style={{
-                            width: inputFullWidth ? 0 : 90,
-                            color: isDisabled
-                              ? inputDisabledStyle.color
-                              : undefined,
-                          }}
+                          className={`scp-label${inputFullWidth ? " scp-label--none" : ""}${isDisabled ? " is-disabled" : ""}`}
                         >
                           {label}
                           {label ? ":" : ""}
                         </span>
-                        <div
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            width: "100%",
-                          }}
-                        >
+                        <div className="scp-field">
                           {/* type="text" rather than "number" so the caret
                               position is readable for the ▲/▼ jog step */}
                           <input
@@ -1137,36 +834,12 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                               const numValue = Number(e.target.value);
                               commitChange(key, numValue, config);
                             }}
-                            style={{
-                              ...inputStyle,
-                              width: 70,
-                              marginRight: 4,
-                              ...(isDisabled ? inputDisabledStyle : {}),
-                            }}
+                            className="scp-input scp-input--number"
                           />
-                          <div
-                            style={{
-                              display: "flex",
-                              flexDirection: "column",
-                              gap: 2,
-                            }}
-                          >
+                          <div className="scp-jog">
                             <button
                               type="button"
-                              style={{
-                                width: 18,
-                                height: 18,
-                                padding: 0,
-                                border: "none",
-                                background: "#232832",
-                                color: "#c4a3d5",
-                                borderRadius: 2,
-                                cursor: isDisabled ? "not-allowed" : "pointer",
-                                opacity: isDisabled ? 0.5 : 1,
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                              }}
+                              className="scp-jog-button"
                               disabled={isDisabled}
                               tabIndex={isDisabled ? -1 : 0}
                               aria-label="Increment"
@@ -1191,20 +864,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                             </button>
                             <button
                               type="button"
-                              style={{
-                                width: 18,
-                                height: 18,
-                                padding: 0,
-                                border: "none",
-                                background: "#232832",
-                                color: "#c4a3d5",
-                                borderRadius: 2,
-                                cursor: isDisabled ? "not-allowed" : "pointer",
-                                opacity: isDisabled ? 0.5 : 1,
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                              }}
+                              className="scp-jog-button"
                               disabled={isDisabled}
                               tabIndex={isDisabled ? -1 : 0}
                               aria-label="Decrement"
@@ -1235,11 +895,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                     return (
                       <div
                         key={key}
-                        style={{
-                          ...labelStyle,
-                          flexDirection: "column",
-                          alignItems: "flex-start",
-                        }}
+                        className="scp-row scp-row--column"
                         tabIndex={0}
                         ref={(el) => (inputRefs.current[idx] = el)}
                         onFocus={() => setFocusedIndex(idx)}
@@ -1326,43 +982,18 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                         }}
                       >
                         <span
-                          style={{
-                            width: inputFullWidth ? 0 : 90,
-                            color: isDisabled
-                              ? inputDisabledStyle.color
-                              : undefined,
-                          }}
+                          className={`scp-label${inputFullWidth ? " scp-label--none" : ""}${isDisabled ? " is-disabled" : ""}`}
                         >
                           {label}
                           {label ? ":" : ""}
                         </span>
-                        <ul
-                          style={{
-                            width: "100%",
-                            padding: 0,
-                            margin: 0,
-                            listStyle: "none",
-                          }}
-                        >
+                        <ul className="scp-items">
                           {Array.isArray(config.value)
                             ? config.value.map((item, itemIdx) => (
                                 <li
                                   key={itemIdx}
                                   tabIndex={-1}
-                                  style={{
-                                    background:
-                                      focusedListItem[key] === itemIdx
-                                        ? "#292e3b"
-                                        : undefined,
-                                    outline:
-                                      focusedListItem[key] === itemIdx
-                                        ? "2px solid var(--abundance-color-brightPurple)"
-                                        : undefined,
-                                    padding: "6px 10px",
-                                    cursor: config.onItemClick
-                                      ? "pointer"
-                                      : "default",
-                                  }}
+                                  className={`scp-item${config.onItemClick ? " scp-item--clickable" : ""}${focusedListItem[key] === itemIdx ? " is-active" : ""}`}
                                   onClick={(e) => {
                                     if (config.onItemClick)
                                       config.onItemClick(item, itemIdx, e);
@@ -1418,14 +1049,9 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
 
                   case "range":
                     return (
-                      <div key={key} style={labelStyle}>
+                      <div key={key} className="scp-row">
                         <span
-                          style={{
-                            width: 90,
-                            color: isDisabled
-                              ? inputDisabledStyle.color
-                              : undefined,
-                          }}
+                          className={`scp-label${isDisabled ? " is-disabled" : ""}`}
                         >
                           {label}:
                         </span>
@@ -1471,35 +1097,15 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                     );
                   case "rangeSlider":
                     return (
-                      <div key={key} style={labelStyle}>
+                      <div key={key} className="scp-row">
                         <span
-                          style={{
-                            width: inputFullWidth ? 0 : "100px",
-                            color: isDisabled
-                              ? inputDisabledStyle.color
-                              : undefined,
-                            overflow: "clip",
-                          }}
+                          className={`scp-label scp-label--wide${inputFullWidth ? " scp-label--none" : ""}${isDisabled ? " is-disabled" : ""}`}
                           title={label}
                         >
                           {label}:
                         </span>
-                        <div
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            width: "90%",
-                          }}
-                        >
-                          <div
-                            style={{
-                              display: "flex",
-                              flexDirection: "column",
-                              flex: 1,
-                              gap: 4,
-                              width: "90%",
-                            }}
-                          >
+                        <div className="scp-range">
+                          <div className="scp-range-stack">
                             <input
                               type="range"
                               value={currentValue ?? config.min ?? 0}
@@ -1520,22 +1126,11 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                               }}
                               disabled={isDisabled}
                               {...commonProps}
-                              style={{
-                                width: "95%",
-                                cursor: isDisabled ? "not-allowed" : "pointer",
-                                //accentColor: "var(--control-accent)",
-                              }}
+                              className="scp-range-input"
                             />
-                            <div
-                              style={{
-                                display: "flex",
-                                justifyContent: "space-between",
-                                fontSize: 11,
-                                color: "var(--control-text-muted)",
-                              }}
-                            >
+                            <div className="scp-range-scale">
                               <span>{config.min ?? 0}</span>
-                              <span style={{ fontWeight: 600 }}>
+                              <span className="scp-range-value">
                                 {currentValue ?? config.min ?? 0}
                               </span>
                               <span>{config.max ?? 100}</span>
@@ -1546,79 +1141,38 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                     );
                   case "boolean":
                     return (
-                      <div key={key} style={labelStyle}>
+                      <div key={key} className="scp-row">
                         <span
+                          className={`scp-label${isDisabled ? " is-disabled" : ""}`}
                           style={{
-                            width: 90,
                             // Shifts the label only, so checkboxes stay lined up
                             marginLeft: (config.indent ?? 0) * 16,
                             marginRight: (config.indent ?? 0) * -16,
-                            color: isDisabled
-                              ? inputDisabledStyle.color
-                              : undefined,
                           }}
                         >
                           {label}:
                         </span>
                         <label
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            cursor: isDisabled ? "not-allowed" : "pointer",
-                          }}
+                          className={`scp-toggle${isDisabled ? " is-disabled" : ""}`}
                         >
                           <input
                             type="checkbox"
                             checked={!!controlValues[key]}
                             onChange={(e) => handleChange(e.target.checked)}
                             disabled={isDisabled}
-                            style={{
-                              position: "absolute",
-                              opacity: 0,
-                              width: 1,
-                              height: 1,
-                              pointerEvents: "none",
-                            }}
+                            className="scp-toggle-input"
                             ref={(el) => (inputRefs.current[idx] = el)}
                             tabIndex={isDisabled ? -1 : 0}
                           />
                           <span
-                            style={{
-                              width: checkboxStyle.width,
-                              height: checkboxStyle.height,
-                              marginLeft: checkboxStyle.marginLeft,
-                              marginRight: checkboxStyle.marginRight,
-                              borderRadius: 5,
-                              border: `1px solid ${
-                                !!controlValues[key]
-                                  ? checkboxStyle.borderColor
-                                  : "#888"
-                              }`,
-                              background: !!controlValues[key]
-                                ? checkboxStyle.backgroundColor
-                                : "#e4d3e7ff",
-                              display: "inline-block",
-                              position: "relative",
-                              transition: "border 0.2s, background 0.2s",
-                              boxSizing: "border-box",
-                              opacity: isDisabled ? 0.7 : 1,
-                            }}
+                            className={`scp-toggle-box${controlValues[key] ? " is-checked" : ""}`}
                           >
                             {!!controlValues[key] && (
-                              <svg
-                                width={checkboxStyle.width}
-                                height={checkboxStyle.height}
-                                viewBox="0 0 18 18"
-                                style={{
-                                  position: "absolute",
-                                  top: 0,
-                                  left: 0,
-                                }}
-                              >
+                              <svg width={30} height={18} viewBox="0 0 18 18">
                                 <polyline
                                   points="4,9 8,13 14,5"
                                   fill="none"
-                                  stroke={checkboxStyle.accentColor}
+                                  stroke="white"
                                   strokeWidth="2"
                                   strokeLinecap="round"
                                   strokeLinejoin="round"
@@ -1631,23 +1185,16 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                     );
                   case "string":
                     return (
-                      <div
-                        key={key}
-                        style={{
-                          ...labelStyle,
-                        }}
-                      >
+                      <div key={key} className="scp-row">
                         <span
+                          className={`scp-label scp-label--clip${isDisabled ? " is-disabled" : ""}`}
                           style={{
+                            // Labels take 40% of the panel's current width
                             width: inputFullWidth
                               ? 0
                               : panelRef.current
                                 ? panelRef.current.offsetWidth * 0.4
                                 : 90,
-                            color: isDisabled
-                              ? inputDisabledStyle.color
-                              : undefined,
-                            overflow: "clip",
                           }}
                           title={label}
                         >
@@ -1668,25 +1215,13 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                               }
                             }}
                             rows={config.rows || 3}
-                            style={{
-                              ...inputStyle,
-                              minHeight: 60,
-                              resize: "vertical",
-                              ...(isDisabled ? inputDisabledStyle : {}),
-                              ...(isFocused ? inputFocusedStyle : {}),
-                            }}
+                            className="scp-input scp-input--multiline"
                             ref={(el) => (inputRefs.current[idx] = el)}
                             tabIndex={isDisabled ? -1 : 0}
                             disabled={isDisabled}
                           />
                         ) : (
-                          <div
-                            style={{
-                              display: "flex",
-                              alignItems: "center",
-                              width: "100%",
-                            }}
-                          >
+                          <div className="scp-field">
                             <input
                               type="text"
                               value={currentValue ?? ""}
@@ -1702,43 +1237,14 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                                 }
                               }}
                               {...commonProps}
-                              style={{
-                                ...inputStyle,
-                                width:
-                                  typeof config.onRemove === "function"
-                                    ? 50
-                                    : 70,
-                                marginRight: 4,
-                                ...(isDisabled ? inputDisabledStyle : {}),
-                              }}
+                              className={`scp-input scp-input--number${typeof config.onRemove === "function" ? " scp-input--removable" : ""}`}
                             />
                             {!isNaN(Number(currentValue)) &&
                               currentValue !== "" && (
-                                <div
-                                  style={{
-                                    display: "flex",
-                                    flexDirection: "column",
-                                    gap: 2,
-                                  }}
-                                >
+                                <div className="scp-jog">
                                   <button
                                     type="button"
-                                    style={{
-                                      width: 18,
-                                      height: 9,
-                                      padding: 0,
-                                      border: "none",
-                                      background: "#232832",
-                                      color: "#c4a3d5",
-                                      borderRadius: 2,
-                                      cursor: isDisabled
-                                        ? "not-allowed"
-                                        : "pointer",
-                                      opacity: isDisabled ? 0.5 : 1,
-                                      display: "flex",
-                                      alignItems: "center",
-                                      justifyContent: "center",
-                                    }}
+                                    className="scp-jog-button scp-jog-button--half"
                                     disabled={isDisabled}
                                     tabIndex={isDisabled ? -1 : 0}
                                     aria-label="Increment"
@@ -1758,22 +1264,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                                   </button>
                                   <button
                                     type="button"
-                                    style={{
-                                      width: 18,
-                                      height: 18,
-                                      padding: 0,
-                                      border: "none",
-                                      background: "#232832",
-                                      color: "#c4a3d5",
-                                      borderRadius: 2,
-                                      cursor: isDisabled
-                                        ? "not-allowed"
-                                        : "pointer",
-                                      opacity: isDisabled ? 0.5 : 1,
-                                      display: "flex",
-                                      alignItems: "center",
-                                      justifyContent: "center",
-                                    }}
+                                    className="scp-jog-button"
                                     disabled={isDisabled}
                                     tabIndex={isDisabled ? -1 : 0}
                                     aria-label="Decrement"
@@ -1797,21 +1288,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                             {typeof config.onRemove === "function" && (
                               <button
                                 type="button"
-                                style={{
-                                  width: 24,
-                                  height: 24,
-                                  marginLeft: 6,
-                                  padding: 0,
-                                  border: "none",
-                                  background: "transparent",
-                                  display: "flex",
-                                  alignItems: "center",
-                                  justifyContent: "center",
-                                  //cursor: isDisabled
-                                  //</div>  ? "not-allowed"
-                                  //  : "pointer",
-                                  //opacity: isDisabled ? 0.5 : 1,
-                                }}
+                                className="scp-icon-button scp-icon-button--plain"
                                 disabled={false}
                                 tabIndex={isDisabled ? -1 : 0}
                                 aria-label="Remove"
@@ -1828,14 +1305,9 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                     );
                   case "color":
                     return (
-                      <div key={key} style={labelStyle}>
+                      <div key={key} className="scp-row">
                         <span
-                          style={{
-                            width: 90,
-                            color: isDisabled
-                              ? inputDisabledStyle.color
-                              : undefined,
-                          }}
+                          className={`scp-label${isDisabled ? " is-disabled" : ""}`}
                         >
                           {label}:
                         </span>
@@ -1843,13 +1315,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                           type="color"
                           value={controlValues[key] ?? "#000000"}
                           onChange={(e) => handleChange(e.target.value)}
-                          style={
-                            isDisabled
-                              ? { ...colorStyle, ...inputDisabledStyle }
-                              : isFocused
-                                ? { ...colorStyle, ...inputFocusedStyle }
-                                : colorStyle
-                          }
+                          className="scp-color"
                           ref={(el) => (inputRefs.current[idx] = el)}
                           tabIndex={isDisabled ? -1 : 0}
                           onFocus={
@@ -1862,40 +1328,20 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                     );
                   case "label":
                     return (
-                      <div key={key} style={labelStyle}>
+                      <div key={key} className="scp-row">
+                        {/* Bill of materials rows: the item name takes the free
+                            space, the quantity and link only what they need. */}
                         <span
-                          style={
+                          className={
                             config.bomItem
-                              ? {
-                                  // Bill of materials rows: the item name
-                                  // takes the free space, the quantity and
-                                  // link only what they need.
-                                  flex: "1 1 auto",
-                                  minWidth: 0,
-                                  overflowWrap: "anywhere",
-                                  color: "var(--control-text-muted)",
-                                }
-                              : {
-                                  width: inputFullWidth ? 0 : 70,
-                                  color: "var(--control-text-muted)",
-                                  overflow: "clip",
-                                }
+                              ? "scp-label--bom"
+                              : `scp-label--short scp-label--muted${inputFullWidth ? " scp-label--none" : ""}`
                           }
                         >
                           {config.bomItem ? label : `${label}:`}
                         </span>
                         <span
-                          style={{
-                            fontSize: 14,
-                            color: "var(--control-text-muted)",
-                            ...(config.bomItem
-                              ? {
-                                  flex: "0 0 auto",
-                                  minWidth: "3ch",
-                                  textAlign: "right",
-                                }
-                              : { flex: "1 1 0" }),
-                          }}
+                          className={`scp-value${config.bomItem ? " scp-value--bom" : ""}`}
                         >
                           {currentValue ?? config.value ?? ""}
                         </span>
@@ -1905,22 +1351,9 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                             disabled={!config.sourceLink}
                             aria-hidden={!config.sourceLink || undefined}
                             tabIndex={config.sourceLink ? undefined : -1}
-                            style={{
-                              // A bill of materials row without a link keeps
-                              // the button's space so quantities line up.
-                              visibility: config.sourceLink
-                                ? "visible"
-                                : "hidden",
-                              fontWeight: 600,
-                              background: "#3e7aff",
-                              color: "#fff",
-                              border: "none",
-                              borderRadius: 4,
-                              padding: "4px 12px",
-                              fontSize: 14,
-                              cursor: "pointer",
-                              flex: "0 0 auto",
-                            }}
+                            // A bill of materials row without a link keeps the
+                            // button's space so quantities line up.
+                            className={`scp-action scp-action--link${config.sourceLink ? "" : " scp-action--placeholder"}`}
                             title={`Link to ${label}`}
                             onClick={() => {
                               if (typeof window !== "undefined") {
@@ -1939,15 +1372,9 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                     );
                   case "select":
                     return (
-                      <div key={key} style={labelStyle}>
+                      <div key={key} className="scp-row">
                         <span
-                          style={{
-                            width: inputFullWidth ? 0 : 70,
-                            color: isDisabled
-                              ? inputDisabledStyle.color
-                              : undefined,
-                            overflow: "clip",
-                          }}
+                          className={`scp-label--short${inputFullWidth ? " scp-label--none" : ""}${isDisabled ? " scp-label--muted" : ""}`}
                         >
                           {label}:
                         </span>
@@ -2000,56 +1427,14 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                         isDisabled={isDisabled}
                         elementType={config.elementType}
                         onCommit={(newArr) => commitChange(key, newArr, config)}
-                        inputStyle={inputStyle}
-                        inputDisabledStyle={inputDisabledStyle}
-                        inputFocusedStyle={inputFocusedStyle}
-                        labelStyle={labelStyle}
                       />
                     );
                   case "button":
                     return (
-                      <div key={key} style={labelStyle}>
-                        <div
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            width: "100%",
-                          }}
-                        >
+                      <div key={key} className="scp-row">
+                        <div className="scp-field">
                           <button
-                            style={{
-                              ...(isDisabled
-                                ? {
-                                    ...inputStyle,
-                                    ...inputDisabledStyle,
-                                    cursor: "not-allowed",
-                                    fontWeight: 600,
-                                    background: "#3e7aff",
-                                    color: "#fff",
-                                    border: "none",
-                                    padding: "6px 16px",
-                                  }
-                                : isFocused
-                                  ? {
-                                      ...inputStyle,
-                                      ...inputFocusedStyle,
-                                      cursor: "pointer",
-                                      fontWeight: 600,
-                                      background: "#3e7aff",
-                                      color: "#fff",
-                                      padding: "6px 16px",
-                                    }
-                                  : {
-                                      ...inputStyle,
-                                      cursor: "pointer",
-                                      fontWeight: 600,
-                                      background: "#3e7aff",
-                                      color: "#fff",
-                                      border: "none",
-                                      padding: "6px 16px",
-                                    }),
-                              ...(config.lowOpacity ? { opacity: 0.5 } : {}),
-                            }}
+                            className={`scp-action scp-action--fill${config.lowOpacity ? " scp-dim" : ""}`}
                             title={
                               config.title ||
                               label ||
@@ -2079,25 +1464,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                           {config.eyeIcon && (
                             <button
                               type="button"
-                              style={{
-                                width: 24,
-                                height: 24,
-                                marginLeft: 6,
-                                padding: 0,
-                                border: `2px solid ${
-                                  activeEye[key] ? "#1850bef1" : "transparent"
-                                }`,
-
-                                background: activeEye[key]
-                                  ? "#e0e5ef"
-                                  : "transparent", // Example: highlight when active
-                                borderRadius: "20%",
-                                display: "flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                cursor: isDisabled ? "not-allowed" : "pointer",
-                                opacity: isDisabled ? 0.5 : 1,
-                              }}
+                              className={`scp-icon-button${activeEye[key] ? " is-active" : ""}`}
                               disabled={isDisabled}
                               tabIndex={isDisabled ? -1 : 0}
                               aria-label="Preview"
@@ -2121,7 +1488,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                     );
                   case "fileRow":
                     return (
-                      <div key={key} style={labelStyle}>
+                      <div key={key} className="scp-row">
                         <FileRow
                           config={{
                             ...config,
@@ -2144,52 +1511,29 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                     return (
                       <div
                         key={key}
-                        style={label ? { ...labelStyle, gap: 6 } : labelStyle}
+                        className={`scp-row${label ? " scp-row--labelled-group" : ""}`}
                         role={label ? "group" : undefined}
                         aria-label={label || undefined}
                       >
                         {/* Optional row label, for side-by-side choices */}
                         {label ? (
-                          <span style={{ flex: "none", width: 62 }}>
-                            {label}:
-                          </span>
+                          <span className="scp-label--group">{label}:</span>
                         ) : null}
                         {config.buttons.map((btn, i) => {
                           const btnDisabled = isDisabled || btn.disabled;
                           return (
                             <button
                               key={btn.key || i}
-                              style={{
-                                cursor: btnDisabled ? "not-allowed" : "pointer",
-                                fontWeight: 600,
-                                background: "#3e7aff",
-                                color: "#c4c4c4ff",
-                                border: "none",
-                                padding: "6px 16px",
-                                borderRadius: 4,
-                                ...inputStyle,
-                                ...(btnDisabled ? inputDisabledStyle : {}),
+                              className={[
+                                "scp-input scp-choice",
                                 // A choice that doesn't apply is hatched
-                                ...(btn.disabled
-                                  ? {
-                                      backgroundImage:
-                                        "repeating-linear-gradient(135deg, transparent 0 5px, rgba(255, 255, 255, 0.07) 5px 10px)",
-                                    }
-                                  : {}),
-                                ...(btn.selected
-                                  ? {
-                                      border:
-                                        "1px solid var(--abundance-color-lightPurple)",
-                                      background:
-                                        "var(--abundance-color-transparentHighlight)",
-                                      color: "#ffffff",
-                                    }
-                                  : {}),
-                                ...(btn.ghostStyle
-                                  ? { background: "#d3d3d3ff" }
-                                  : {}),
-                                ...(btn.lowOpacity ? { opacity: 0.5 } : {}),
-                              }}
+                                btn.disabled && "is-unavailable",
+                                btn.selected && "is-selected",
+                                btn.ghostStyle && "is-ghost",
+                                btn.lowOpacity && "scp-dim",
+                              ]
+                                .filter(Boolean)
+                                .join(" ")}
                               title={
                                 btn.title ||
                                 (typeof btn.label === "string"
@@ -2221,168 +1565,18 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                     );
                   case "note":
                     return (
-                      <div
-                        key={key}
-                        style={{
-                          ...labelStyle,
-                          fontSize: 12,
-                          fontWeight: 400,
-                          color: "var(--control-text-muted)",
-                        }}
-                      >
+                      <div key={key} className="scp-row scp-row--note">
                         {config.value}
                       </div>
                     );
                   case "markdown":
                     return (
-                      <div
-                        key={key}
-                        style={{
-                          ...labelStyle,
-                          flexDirection: "column",
-                          alignItems: "flex-start",
-                        }}
-                      >
+                      <div key={key} className="scp-row scp-row--column">
                         <div
-                          style={{
-                            width: "90%",
-                            padding: "8px 12px",
-                            fontSize: 14,
-                            borderRadius: 4,
-                            border: "1px solid #333741",
-                            background: "#242834",
-                            color: "#e0e5ef",
-                            maxHeight: config.maxHeight || "300px",
-                            overflowY: "auto",
-                            lineHeight: "1.6",
-                          }}
+                          className="scp-markdown"
+                          style={{ maxHeight: config.maxHeight || "300px" }}
                         >
-                          <ReactMarkdown
-                            components={{
-                              h1: ({ ...props }) => (
-                                <h1
-                                  style={{
-                                    fontSize: "1.5em",
-                                    fontWeight: 600,
-                                    marginTop: "16px",
-                                    marginBottom: "8px",
-                                    color: "#c4a3d5",
-                                  }}
-                                  {...props}
-                                />
-                              ),
-                              h2: ({ ...props }) => (
-                                <h2
-                                  style={{
-                                    fontSize: "1.3em",
-                                    fontWeight: 600,
-                                    marginTop: "14px",
-                                    marginBottom: "8px",
-                                    color: "#dec9e0",
-                                  }}
-                                  {...props}
-                                />
-                              ),
-                              h3: ({ ...props }) => (
-                                <h3
-                                  style={{
-                                    fontSize: "1.15em",
-                                    fontWeight: 600,
-                                    marginTop: "12px",
-                                    marginBottom: "6px",
-                                    color: "#dec9e0",
-                                  }}
-                                  {...props}
-                                />
-                              ),
-                              p: ({ ...props }) => (
-                                <p
-                                  style={{ marginTop: 0, marginBottom: "12px" }}
-                                  {...props}
-                                />
-                              ),
-                              ul: ({ ...props }) => (
-                                <ul
-                                  style={{
-                                    paddingLeft: "1.5em",
-                                    marginTop: 0,
-                                    marginBottom: "12px",
-                                  }}
-                                  {...props}
-                                />
-                              ),
-                              ol: ({ ...props }) => (
-                                <ol
-                                  style={{
-                                    paddingLeft: "1.5em",
-                                    marginTop: 0,
-                                    marginBottom: "12px",
-                                  }}
-                                  {...props}
-                                />
-                              ),
-                              li: ({ ...props }) => (
-                                <li
-                                  style={{ marginTop: "0.25em" }}
-                                  {...props}
-                                />
-                              ),
-                              code: ({ inline, ...props }) =>
-                                inline ? (
-                                  <code
-                                    style={{
-                                      padding: "0.2em 0.4em",
-                                      fontSize: "85%",
-                                      backgroundColor:
-                                        "rgba(196, 163, 213, 0.2)",
-                                      borderRadius: "3px",
-                                      color: "#c4a3d5",
-                                    }}
-                                    {...props}
-                                  />
-                                ) : (
-                                  <code
-                                    style={{
-                                      display: "block",
-                                      padding: "12px",
-                                      fontSize: "85%",
-                                      backgroundColor: "#3f4243",
-                                      borderRadius: "4px",
-                                      marginBottom: "12px",
-                                      color: "#e0e5ef",
-                                      overflowX: "auto",
-                                    }}
-                                    {...props}
-                                  />
-                                ),
-                              strong: ({ ...props }) => (
-                                <strong
-                                  style={{ fontWeight: 600, color: "#c4a3d5" }}
-                                  {...props}
-                                />
-                              ),
-                              em: ({ ...props }) => (
-                                <em
-                                  style={{
-                                    fontStyle: "italic",
-                                    color: "#dec9e0",
-                                  }}
-                                  {...props}
-                                />
-                              ),
-                              a: ({ ...props }) => (
-                                <a
-                                  style={{
-                                    color: "#be3fe5",
-                                    textDecoration: "none",
-                                  }}
-                                  {...props}
-                                />
-                              ),
-                            }}
-                          >
-                            {currentValue || ""}
-                          </ReactMarkdown>
+                          <ReactMarkdown>{currentValue || ""}</ReactMarkdown>
                         </div>
                       </div>
                     );
@@ -2400,41 +1594,15 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                       }));
                     };
                     return (
-                      <div key={key} style={{ margin: "8px 0" }}>
-                        <div
-                          style={{
-                            display: "flex",
-                            alignItems: "center",
-                            padding: "6px 8px",
-                            backgroundColor: "#292e3b",
-                            border: "1px solid var(--panel-separator)",
-                            borderRadius: "4px",
-                            cursor: "pointer",
-                            userSelect: "none",
-                          }}
-                          onClick={toggleGroup}
-                        >
+                      <div key={key} className="scp-group">
+                        <div className="scp-group-header" onClick={toggleGroup}>
                           <CaretDownIcon size={12} collapsed={groupCollapsed} />
-                          <span
-                            style={{
-                              marginLeft: "6px",
-                              fontWeight: 600,
-                              fontSize: "13px",
-                              color: "var(--control-text)",
-                            }}
-                          >
+                          <span className="scp-group-title">
                             {config.label || "Group"}
                           </span>
                         </div>
                         {!groupCollapsed && config.children && (
-                          <div
-                            style={{
-                              marginLeft: "12px",
-                              marginTop: "6px",
-                              borderLeft: "2px solid var(--panel-separator)",
-                              paddingLeft: "8px",
-                            }}
-                          >
+                          <div className="scp-group-body">
                             {config.children.map((childKey) => {
                               const childConfig = controls[childKey];
                               if (!childConfig) return null;
@@ -2470,29 +1638,16 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                               return (
                                 <div
                                   key={childKey}
-                                  style={{
-                                    ...labelStyle,
-                                    marginTop: "6px",
-                                  }}
+                                  className="scp-row scp-row--child"
                                 >
                                   {childConfig.type === "spacer" ? (
-                                    <hr
-                                      style={{
-                                        border: 0,
-                                        borderTop:
-                                          "1px solid var(--panel-separator)",
-                                        margin: "6px 0",
-                                        width: "100%",
-                                      }}
-                                    />
+                                    <hr className="scp-child-spacer" />
                                   ) : (
                                     <>
                                       <span
+                                        className={`scp-label${childIsDisabled ? " is-disabled" : ""}`}
                                         style={{
                                           width: childInputFullWidth ? 0 : 80,
-                                          color: childIsDisabled
-                                            ? inputDisabledStyle.color
-                                            : undefined,
                                         }}
                                       >
                                         {childLabel}
@@ -2512,12 +1667,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                                               childConfig,
                                             )
                                           }
-                                          style={{
-                                            ...inputStyle,
-                                            ...(childIsDisabled
-                                              ? inputDisabledStyle
-                                              : {}),
-                                          }}
+                                          className="scp-input"
                                           disabled={childIsDisabled}
                                         />
                                       )}
@@ -2539,12 +1689,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                                               childConfig,
                                             )
                                           }
-                                          style={{
-                                            ...inputStyle,
-                                            ...(childIsDisabled
-                                              ? inputDisabledStyle
-                                              : {}),
-                                          }}
+                                          className="scp-input"
                                           disabled={childIsDisabled}
                                         />
                                       )}
@@ -2555,10 +1700,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                                           onChange={(e) =>
                                             childHandleChange(e.target.checked)
                                           }
-                                          style={{
-                                            ...inputStyle,
-                                            width: "auto",
-                                          }}
+                                          className="scp-input scp-input--auto"
                                           disabled={childIsDisabled}
                                         />
                                       )}
@@ -2568,12 +1710,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                                           onChange={(e) =>
                                             childHandleChange(e.target.value)
                                           }
-                                          style={{
-                                            ...selectStyle,
-                                            ...(childIsDisabled
-                                              ? inputDisabledStyle
-                                              : {}),
-                                          }}
+                                          className="scp-input scp-select"
                                           disabled={childIsDisabled}
                                         >
                                           {childConfig.options?.map((opt) => (
@@ -2596,31 +1733,6 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                     return null;
                 }
               })}
-              {/* Debug values 
-              <div
-                style={{
-                  marginTop: 18,
-                  background: "#202428",
-                  padding: "10px 8px",
-                  borderRadius: 6,
-                  fontSize: 13,
-                  color: "#b8bfd1",
-                  wordBreak: "break-all",
-                  opacity: 0.8,
-                }}
-              >
-                <strong style={{ color: "#6c8cff", fontWeight: 600 }}>
-                  Values:
-                </strong>
-                <pre
-                  style={{
-                    fontFamily: "var(--abundance-font-mono)",
-                    margin: 0,
-                  }}
-                >
-                  {JSON.stringify(filteredControlValues, null, 2)}
-                </pre>
-              </div>*/}
             </div>
           )}
         </>
@@ -2628,25 +1740,11 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
       {/* Resize handle: bottom-right corner, inside the strip below the list */}
       {!collapsed && (
         <div
-          style={{
-            position: "absolute",
-            right: 0,
-            bottom: 0,
-            width: 44,
-            height: RESIZE_HANDLE_STRIP,
-            cursor: "nwse-resize",
-            zIndex: 20,
-            background: "transparent",
-            display: "flex",
-            alignItems: "flex-end",
-            justifyContent: "flex-end",
-            userSelect: "none",
-            touchAction: "none",
-          }}
+          className="scp-resize-handle"
           onMouseDown={handleResizeMouseDown}
           onTouchStart={handleResizeTouchStart}
         >
-          <svg width="18" height="18" style={{ pointerEvents: "none" }}>
+          <svg width="18" height="18">
             <path
               d="M4,15 Q15,15 15,4"
               fill="none"
