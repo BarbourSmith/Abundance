@@ -94,7 +94,7 @@ const SettingsPopUp = ({
       Globalvariables.canvasFont.replace("px Work Sans Bold", ""),
       10,
     ),
-    atomSize: Globalvariables.atomSize * 1000,
+    atomSize: Math.round(Globalvariables.atomScale * 100),
     projectDescription: Globalvariables.currentAWSnode.description,
     autoSaveDisabled: localStorage.getItem("autoSaveDisabled") === "true",
     cadTimeoutSeconds: String(savedCadTimeoutSeconds()),
@@ -106,8 +106,7 @@ const SettingsPopUp = ({
       [event.target.name]: event.target.value,
     });
     if (event.target.name === "atomSize") {
-      Globalvariables.atomSize = event.target.value / 1000;
-      localStorage.setItem("atomSize", event.target.value / 1000);
+      Globalvariables.setAtomScale(event.target.value / 100);
     }
     if (event.target.name === "projectDescription") {
       Globalvariables.currentAWSnode.description = event.target.value;
@@ -248,14 +247,15 @@ const SettingsPopUp = ({
                 <label className="settings-labels">Atom Size</label>
                 <input
                   type="range"
-                  min={10}
-                  max={60}
+                  min={50}
+                  max={400}
+                  step={5}
                   value={state.atomSize}
                   onChange={handleValueChange}
                   name="atomSize"
                   className="settings-sliders"
                 />
-                <span className="settings-slider-value">{state.atomSize}</span>
+                <span className="settings-slider-value">{state.atomSize}%</span>
               </div>
             </div>
           </CustomTabPanel>
