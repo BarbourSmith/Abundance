@@ -9,7 +9,7 @@
   color: var(--flowCanvas-text-hover);
 }
 
-#flow-canvas {
+.flow-canvas {
   background-color: var(--flowCanvas-background);
   margin-top: 0;
   flex-shrink: 2;

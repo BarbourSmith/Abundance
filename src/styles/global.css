@@ -494,21 +494,21 @@ body {
   font-family: var(--abundance-font-ui);
 }
 
-#headerBar {
+.header-bar {
   position: absolute;
   top: 15px;
   left: 15px;
   z-index: var(--abundance-z-overlay);
 }
 
-#headerBarRun {
+.header-bar-run {
   position: absolute;
   bottom: 15px;
   left: 15px;
   z-index: var(--abundance-z-overlay);
 }
 
-#headerBar p {
+.header-bar p {
   align-items: center;
   display: inline-block;
   font-size: var(--abundance-text-sm);
@@ -819,7 +819,7 @@ dialog::backdrop {
   background-color: rgba(0, 0, 0, 0.5);
 }
 
-#welcome {
+.welcome {
   display: block;
   margin: 5px;
   font-size: var(--abundance-text-2xl);
@@ -827,12 +827,12 @@ dialog::backdrop {
   width: 100%;
 }
 
-#welcome-logo {
+.welcome-logo {
   display: flex;
   align-items: center;
 }
 
-#welcome-logo-img {
+.welcome-logo-img {
   width: 40px;
   border-radius: 50%;
 }
@@ -863,21 +863,21 @@ dialog::backdrop {
      logo moves: the menu button and the content keep their places. 55px is
      the distance between the two rows' centers (the Log out row is 61px:
      .longButton's 41px plus 10px margins, then the banner's 5px margin). */
-  #welcome-logo {
+  .welcome-logo {
     transform: translateY(-55px);
   }
 }
 
 /*mobile style end*/
 
-#welcome-logo-lettering {
+.welcome-logo-lettering {
   height: 20px;
   padding: 10px;
 }
 
 /* The smallest phones: a smaller wordmark so it clears Log out */
 @media (max-width: 360px) {
-  #welcome-logo-lettering {
+  .welcome-logo-lettering {
     height: 16px;
     padding: 6px;
   }
@@ -1226,11 +1226,11 @@ dialog::backdrop {
     margin: 5px;
     width: 125px;
   }
-  #welcome-logo-img {
+  .welcome-logo-img {
     width: 40px;
     border-radius: 50%;
   }
-  #welcome-logo-lettering {
+  .welcome-logo-lettering {
     display: flex;
   }
 }

@@ -276,7 +276,7 @@ function PreviewCreateMode() {
         initialCollapsed={true}
         collapsedOffset={[45, 0]}
       />
-      <div id="headerBar">
+      <div className="header-bar">
         <img
           className={
             "thumnail-logo" +

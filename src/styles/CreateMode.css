@@ -1,7 +1,7 @@
 /* Styles for CreateMode (src/components/main-routes/CreateMode.jsx). */
 
 /* Shortcut button */
-#shortcutDiv {
+.shortcut-div {
   width: 250px;
   position: absolute;
   left: calc(100% - 350px);
@@ -11,7 +11,7 @@
   padding: 10px;
 }
 
-#shortcutDiv li {
+.shortcut-div li {
   font-size: var(--abundance-text-md);
   list-style: none;
   letter-spacing: 2px;

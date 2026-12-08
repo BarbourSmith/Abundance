@@ -1468,7 +1468,7 @@ function PullMode({ setProcessing }) {
         </dialog>
       )}
 
-      <div id="headerBarRun">
+      <div className="header-bar-run">
         <img
           className="thumnail-logo"
           src={
@@ -1482,6 +1482,7 @@ function PullMode({ setProcessing }) {
         style={{ display: "none" }}
         ref={canvasRef}
         id="flow-canvas"
+        className="flow-canvas"
         tabIndex={0}
       ></canvas>
       {prOwner ? (

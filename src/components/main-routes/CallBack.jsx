@@ -159,8 +159,7 @@ const Callback = ({ setRedirectType }) => {
 
   return (
     <div
-      className="login-popup"
-      id="projects-popup"
+      className="projects-popup login-popup"
       style={{
         padding: "0",
         border: "10px solid #3e3d3d",
@@ -180,7 +179,7 @@ const Callback = ({ setRedirectType }) => {
             }
             alt="logo"
           />
-          <div id="welcome">
+          <div className="welcome">
             <img
               src={
                 import.meta.env.VITE_APP_PATH_FOR_PICS +

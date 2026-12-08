@@ -179,7 +179,7 @@ const SettingsPopUp = ({
           </div>
           {/* Tab Panels */}
           <CustomTabPanel value={value} index={0}>
-            <div id="project-info">
+            <div className="project-info">
               <div id="project-info-name">
                 <label className="info-label-highlight">Project Name</label>
                 <div className="settings-name-row">

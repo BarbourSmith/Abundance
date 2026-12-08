@@ -696,6 +696,7 @@ export default memo(function FlowCanvas({
       <canvas
         ref={canvasRef}
         id="flow-canvas"
+        className="flow-canvas"
         tabIndex={0}
         style={{
           width: windowSize?.width || 0,

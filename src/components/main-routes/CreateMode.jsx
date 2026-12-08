@@ -631,7 +631,7 @@ function CreateMode() {
             setUserNotification,
           }}
         />
-        <div id="headerBar">
+        <div className="header-bar">
           <img
             className={
               "thumnail-logo" +
@@ -702,7 +702,7 @@ function CreateMode() {
           style={{ right: "calc(1vw + 7px)", top: "calc(49% + 48px)" }}
         />
         {shortCutsOn ? (
-          <div id="shortcutDiv" className="noselect">
+          <div className="shortcut-div noselect">
             <li style={{ fontSize: "14px" }}>(CTRL +)</li>
             {Object.entries(shortCuts).map(([key, value]) => {
               return (

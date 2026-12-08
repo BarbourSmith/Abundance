@@ -142,7 +142,7 @@ const AddProject = ({
 
   return (
     <>
-      <div id="sorting-button-div">
+      <div className="sorting-button-div">
         <button
           className="list_thumb_button"
           key="list-filter-button"
@@ -1486,8 +1486,7 @@ const ShowProjects = ({
                 onChange={(e) => {
                   handleSearchChange(e);
                 }}
-                className="menu_search searchButton"
-                id="project_search"
+                className="project-search menu_search searchButton"
               />
               <button className="list_thumb_button">
                 <img
@@ -1592,7 +1591,7 @@ function LoginMode() {
     // Show loading state while checking for cached token
     popUpContent = (
       <div className="form animate fadeInUp one restoring-popup">
-        <div id="restoring-popup-inner-div" className="logindiv">
+        <div className="restoring-popup-inner-div logindiv">
           <img
             className="logo"
             src={
@@ -1601,7 +1600,7 @@ function LoginMode() {
             }
             alt="logo"
           />
-          <div id="welcome">
+          <div className="welcome">
             <img
               src={
                 import.meta.env.VITE_APP_PATH_FOR_PICS +
@@ -1652,7 +1651,7 @@ function LoginMode() {
     popUpContent = <InitialLog {...{ setNoUserBrowsing }} />;
   }
   return (
-    <div className="login-popup" id="projects-popup">
+    <div className="projects-popup login-popup">
       <div>
         {" "}
         {GlobalVariables.currentRepo &&
@@ -1687,14 +1686,14 @@ function LoginMode() {
         className="top-banner"
         style={showingLanding ? { display: "none" } : undefined}
       >
-        <div id="welcome-logo">
+        <div className="welcome-logo">
           <img
             src={
               import.meta.env.VITE_APP_PATH_FOR_PICS +
               "/imgs/abundance_logo.png"
             }
             alt="logo"
-            id="welcome-logo-img"
+            className="welcome-logo-img"
           />
           <img
             src={
@@ -1702,7 +1701,7 @@ function LoginMode() {
               "/imgs/abundance_lettering.png"
             }
             alt="logo"
-            id="welcome-logo-lettering"
+            className="welcome-logo-lettering"
           />
           <RegisteredMark
             style={{ alignSelf: "flex-start", margin: "8px 0 0 -8px" }}
@@ -1710,8 +1709,8 @@ function LoginMode() {
         </div>
 
         {isAuthorized ? (
-          <section id="mobile-nav" className="top-nav">
-            <input id="menu-toggle" type="checkbox" />
+          <section className="mobile-nav top-nav">
+            <input id="menu-toggle" className="menu-toggle" type="checkbox" />
             <label className="menu-button-container" htmlFor="menu-toggle">
               <div className="menu-button"></div>
             </label>
@@ -1791,8 +1790,12 @@ function LoginMode() {
             </div>
           </section>
         ) : noUserBrowsing ? (
-          <section id="mobile-nav" className="top-nav">
-            <input id="menu-toggle-guest" type="checkbox" />
+          <section className="mobile-nav top-nav">
+            <input
+              id="menu-toggle-guest"
+              className="menu-toggle"
+              type="checkbox"
+            />
             <label
               className="menu-button-container"
               htmlFor="menu-toggle-guest"

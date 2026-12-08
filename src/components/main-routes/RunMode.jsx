@@ -372,7 +372,7 @@ function runMode({ processing, setProcessing }) {
         collapsedOffset={[-315, -135]}
         activeAtom={activeAtom}
       />
-      <div id="headerBarRun">
+      <div className="header-bar-run">
         <img
           className="thumnail-logo"
           src={
@@ -386,6 +386,7 @@ function runMode({ processing, setProcessing }) {
         style={{ display: "none" }}
         ref={canvasRef}
         id="flow-canvas"
+        className="flow-canvas"
         tabIndex={0}
       ></canvas>
       {isActive ? <TutorialOverlay /> : null}
