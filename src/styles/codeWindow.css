@@ -13,6 +13,8 @@
 
 .code-window-div.code-off {
   display: none;
+  top: -200%;
+  left: -200%;
 }
 
 .code-window-container {

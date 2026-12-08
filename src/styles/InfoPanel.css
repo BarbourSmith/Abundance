@@ -145,8 +145,7 @@
 
 .method-usage,
 .method-params,
-.method-returns,
-.method-detail {
+.method-returns {
   font-size: var(--abundance-text-xs);
   line-height: 1.5;
   color: var(--control-text-muted);
@@ -161,9 +160,11 @@
 }
 
 .method-detail {
+  font-size: var(--abundance-text-xs);
+  line-height: 1.5;
+  color: var(--control-text-muted);
   margin-top: 8px;
   font-style: italic;
-  color: var(--control-text-muted);
 }
 
 .no-methods {

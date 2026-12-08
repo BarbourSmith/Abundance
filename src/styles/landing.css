@@ -149,13 +149,16 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding-left: 40px;
+  padding: 0 18px;
+  font-family: var(--abundance-font-ui);
+  color: #3c3a3a;
 }
 
 .landing-intro p {
-  margin: 0;
+  margin: 0 0 8px;
   max-width: 34em;
-  font-size: var(--abundance-text-lg);
+  font-size: var(--abundance-text-md);
+  line-height: 1.45;
   color: #cfcad5;
 }
 
@@ -465,10 +468,6 @@
     padding-bottom: 16px;
   }
 
-  .landing-intro {
-    padding-left: 0;
-  }
-
   .landing-wires {
     display: none;
   }
@@ -526,44 +525,4 @@
   .landing-model-view {
     display: none;
   }
-}
-
-/* What-is-Abundance blurb on the logged-out landing page */
-.landing-intro {
-  padding: 0 18px;
-  font-family: var(--abundance-font-ui);
-  color: #3c3a3a;
-}
-
-.landing-intro h2 {
-  font-family: var(--abundance-font-display);
-  font-size: var(--abundance-text-display-sm);
-  font-weight: 600;
-  line-height: 1.2;
-  text-wrap: balance;
-  text-align: center;
-  margin: 0 0 12px;
-}
-
-.landing-intro p {
-  font-size: var(--abundance-text-md);
-  line-height: 1.45;
-  margin: 0 0 8px;
-}
-
-.landing-intro ul {
-  font-size: var(--abundance-text-sm);
-  line-height: 1.4;
-  margin: 0 0 12px;
-  padding-left: 18px;
-}
-
-.landing-intro li {
-  margin-bottom: 4px;
-}
-
-/* Only Roboto 300 is loaded, so mark labels with colour rather than weight */
-.landing-intro strong {
-  color: var(--abundance-color-primaryDeep);
-  font-weight: inherit;
 }

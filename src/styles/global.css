@@ -1127,11 +1127,6 @@ dialog::backdrop {
   z-index: 10;
 }
 
-.code-off {
-  top: -200%;
-  left: -200%;
-}
-
 .basic-multi-select {
   margin: 0px;
   width: 100%;
@@ -1149,14 +1144,12 @@ dialog::backdrop {
   padding: 10px;
   font-size: var(--abundance-text-sm);
   justify-content: flex-start;
+  position: relative;
 }
 
 .project:hover {
   box-shadow: 0 0 0 1px var(--loginPopup-project-border);
   cursor: pointer;
-}
-
-.project:hover {
   background-color: var(--loginPopup-projectColorHover);
 }
 
@@ -1208,10 +1201,6 @@ dialog::backdrop {
     opacity 0.15s ease;
 }
 
-.login-logo {
-  width: 80%;
-}
-
 @media (max-width: 768px) {
   .form {
     width: 90%;
@@ -1244,8 +1233,4 @@ dialog::backdrop {
   #welcome-logo-lettering {
     display: flex;
   }
-}
-
-.project {
-  position: relative;
 }
