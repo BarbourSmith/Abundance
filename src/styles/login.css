@@ -861,7 +861,7 @@
   border-radius: 999px;
   padding: 2px 12px;
   margin-right: 6px;
-  font-size: var(--abundance-text-md);
+  font-size: var(--abundance-text-2xs);
   font-weight: 500;
   line-height: 1.8;
   white-space: nowrap;

@@ -888,7 +888,7 @@ canvas {
 }
 
 .scp .local-atom .atom-category {
-  font-size: var(--abundance-text-sm);
+  font-size: var(--abundance-text-2xs);
   color: var(--abundance-color-brightPurple);
   font-style: italic;
 }
