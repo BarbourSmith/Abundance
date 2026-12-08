@@ -321,7 +321,6 @@
   border: 0;
   color: var(--loginPopup-button);
   font-size: var(--abundance-text-md);
-  -webkit-transition: all 0.3 ease;
   transition: all 0.3 ease;
   cursor: pointer;
 }

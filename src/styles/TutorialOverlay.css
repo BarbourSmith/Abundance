@@ -204,7 +204,6 @@
   border-color: var(--settingsPopup-text);
   color: var(--submit-button-text);
   font-size: var(--abundance-text-xs);
-  -webkit-transition: all 0.3 ease;
   transition: all 0.3 ease;
   cursor: pointer;
 }

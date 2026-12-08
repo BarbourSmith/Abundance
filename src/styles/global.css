@@ -885,7 +885,6 @@ dialog::backdrop {
 
 /*Code window instance scrollers*/
 .cm-scroller {
-  -ms-overflow-style: none; /* for Internet Explorer, Edge */
   scrollbar-width: none; /* for Firefox */
   overflow-y: scroll;
 }
@@ -919,51 +918,30 @@ dialog::backdrop {
 
 /*=== Trigger  ===*/
 .animate {
-  -webkit-animation-duration: 1s;
   animation-duration: 1s;
-  -webkit-animation-fill-mode: both;
   animation-fill-mode: both;
 }
 
 /*=== Optional Delays, change values here  ===*/
 .one {
-  -webkit-animation-delay: 0s;
-  -moz-animation-delay: 0s;
   animation-delay: 0s;
 }
 
 /*=== Animations start here  ===*/
 /*==== FADE IN UP ===*/
-@-webkit-keyframes fadeInUp {
-  from {
-    opacity: 0;
-    -webkit-transform: translate3d(0, 15%, 0);
-    transform: translate3d(0, 15%, 0);
-  }
-
-  to {
-    opacity: 1;
-    -webkit-transform: none;
-    transform: none;
-  }
-}
-
 @keyframes fadeInUp {
   from {
     opacity: 0;
-    -webkit-transform: translate3d(0, 10%, 0);
     transform: translate3d(0, 10%, 0);
   }
 
   to {
     opacity: 1;
-    -webkit-transform: none;
     transform: none;
   }
 }
 
 .fadeInUp {
-  -webkit-animation-name: fadeInUp;
   animation-name: fadeInUp;
 }
 
@@ -1113,9 +1091,6 @@ dialog::backdrop {
   position: fixed;
   -webkit-touch-callout: none;
   -webkit-user-select: none;
-  -khtml-user-select: none;
-  -moz-user-select: none;
-  -ms-user-select: none;
   user-select: none;
   width: 100%;
   height: 100%;
@@ -1160,7 +1135,7 @@ dialog::backdrop {
 
 /* Track */
 ::-webkit-scrollbar-track {
-  -webkit-box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.3);
+  box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.3);
 }
 
 /* Handle */

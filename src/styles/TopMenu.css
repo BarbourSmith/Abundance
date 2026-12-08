@@ -35,9 +35,6 @@ Sidebar navigation
   height: calc(100vh - 70px);
   z-index: 9;
   -webkit-user-select: none; /* Safari */
-  -khtml-user-select: none; /* Konqueror HTML */
-  -moz-user-select: none; /* Old versions of Firefox */
-  -ms-user-select: none; /* Internet Explorer/Edge */
   user-select: none; /* Non-prefixed version */
   /* transition: width ease 0.2s; */
 }
@@ -96,9 +93,6 @@ Sidebar navigation
     height: calc(100vh - 70px);
     z-index: 9;
     -webkit-user-select: none; /* Safari */
-    -khtml-user-select: none; /* Konqueror HTML */
-    -moz-user-select: none; /* Old versions of Firefox */
-    -ms-user-select: none; /* Internet Explorer/Edge */
     user-select: none; /* Non-prefixed version */
     /* transition: width ease 0.2s; */
   }
@@ -154,9 +148,6 @@ Sidebar navigation
     z-index: 9;
     border-radius: var(--abundance-radius-sm);
     -webkit-user-select: none; /* Safari */
-    -khtml-user-select: none; /* Konqueror HTML */
-    -moz-user-select: none; /* Old versions of Firefox */
-    -ms-user-select: none; /* Internet Explorer/Edge */
     user-select: none; /* Non-prefixed version */
     /* transition: width ease 0.2s; */
   }
@@ -213,9 +204,6 @@ Sidebar navigation
     transition: transform ease-in-out 0.1s;
     z-index: 9;
     -webkit-user-select: none; /* Safari */
-    -khtml-user-select: none; /* Konqueror HTML */
-    -moz-user-select: none; /* Old versions of Firefox */
-    -ms-user-select: none; /* Internet Explorer/Edge */
     user-select: none; /* Non-prefixed version */
   }
   .menu-nav.show-menu {
@@ -241,9 +229,6 @@ Sidebar navigation
     transition: transform ease-in-out 0.1s;
     z-index: 9;
     -webkit-user-select: none; /* Safari */
-    -khtml-user-select: none; /* Konqueror HTML */
-    -moz-user-select: none; /* Old versions of Firefox */
-    -ms-user-select: none; /* Internet Explorer/Edge */
     user-select: none; /* Non-prefixed version */
   }
   .menu-nav.show-menu {
@@ -278,9 +263,6 @@ Sidebar navigation
     transition: transform ease-in-out 0.1s;
     z-index: 9;
     -webkit-user-select: none; /* Safari */
-    -khtml-user-select: none; /* Konqueror HTML */
-    -moz-user-select: none; /* Old versions of Firefox */
-    -ms-user-select: none; /* Internet Explorer/Edge */
     user-select: none; /* Non-prefixed version */
   }
   .nav-img,

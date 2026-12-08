@@ -16,9 +16,6 @@
   pointer-events: none;
   overflow: hidden;
   -webkit-user-select: none; /* Safari */
-  -khtml-user-select: none; /* Konqueror HTML */
-  -moz-user-select: none; /* Old versions of Firefox */
-  -ms-user-select: none; /* Internet Explorer/Edge */
   user-select: none; /* Non-prefixed version */
   /*cover to prevent extra space of anchors from being clickable*/
 }
@@ -121,7 +118,7 @@
 
 /* line 99, ../../sass/circular-menu.scss */
 .circular-menu ul li a.disabled {
-  -webkit-filter: grayscale(100%);
+  filter: grayscale(100%);
   pointer-events: none;
   cursor: default;
 }
