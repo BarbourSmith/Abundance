@@ -599,6 +599,82 @@ body {
   text-align: right;
 }
 /* Utility: Center content horizontally (flex) */
+/* Settings tabs (SettingsPopUp) */
+.settings-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.settings-stack--tight {
+  gap: 14px;
+}
+.settings-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.settings-field > label {
+  margin-bottom: 2px;
+  font-weight: 500;
+}
+.settings-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--abundance-space-2);
+}
+.settings-toggle input[type="checkbox"] {
+  margin-right: var(--abundance-space-2);
+}
+.settings-divider {
+  margin: 10px 0;
+  border-top: 1px solid #eee;
+}
+.settings-slider-row {
+  display: flex;
+  align-items: center;
+  gap: var(--abundance-space-3);
+  margin: 10px 0 var(--abundance-space-1);
+}
+.settings-slider-row .settings-labels {
+  min-width: 80px;
+}
+.settings-slider-row .settings-sliders {
+  width: 140px;
+}
+.settings-slider-value {
+  margin-left: 6px;
+  color: #888;
+  font-size: var(--abundance-text-sm);
+}
+.settings-name-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.settings-name-row p {
+  margin: 0;
+}
+.abundance-button.settings-inline-button {
+  padding: var(--abundance-space-1) var(--abundance-space-3);
+  font-size: var(--abundance-text-xs);
+}
+.settings-textarea {
+  width: 100%;
+  margin-bottom: 0;
+  padding: 6px;
+  border: 1px solid #ccc;
+  border-radius: var(--abundance-radius-sm);
+  font: inherit;
+  font-size: var(--abundance-text-md);
+  resize: vertical;
+}
+.settings-hint {
+  opacity: 0.7;
+}
+.dev-setting-number {
+  width: 80px;
+}
+
 .settings-panel-button-row {
   position: absolute;
   left: 0;

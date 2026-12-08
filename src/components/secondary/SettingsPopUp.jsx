@@ -181,12 +181,8 @@ const SettingsPopUp = ({
             <div id="project-info">
               <div id="project-info-name">
                 <label className="info-label-highlight">Project Name</label>
-                <div
-                  style={{ display: "flex", alignItems: "center", gap: "10px" }}
-                >
-                  <p style={{ margin: 0 }}>
-                    {Globalvariables.currentAWSnode.repoName}
-                  </p>
+                <div className="settings-name-row">
+                  <p>{Globalvariables.currentAWSnode.repoName}</p>
                   {handleRenameProject &&
                     Globalvariables.currentRepo?.owner?.login ===
                       Globalvariables.currentUser && (
@@ -196,15 +192,7 @@ const SettingsPopUp = ({
                           setSettingsPopUp(false);
                           handleRenameProject();
                         }}
-                        style={{
-                          padding: "4px 12px",
-                          fontSize: "12px",
-                          cursor: "pointer",
-                          backgroundColor: "#4CAF50",
-                          color: "white",
-                          border: "none",
-                          borderRadius: "4px",
-                        }}
+                        className="abundance-button abundance-button-primary settings-inline-button"
                       >
                         Rename
                       </button>
@@ -218,8 +206,8 @@ const SettingsPopUp = ({
             </div>
           </CustomTabPanel>
           <CustomTabPanel value={value} index={1}>
-            <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-              <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <div className="settings-stack">
+              <label className="settings-toggle">
                 <Switch
                   checked={state.shortcut}
                   onChange={handleCheckChange}
@@ -229,7 +217,7 @@ const SettingsPopUp = ({
                 Shortcut Helper
                 <span>{state.shortcut ? "On" : "Off"}</span>
               </label>
-              <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <label className="settings-toggle">
                 <Switch
                   checked={state.displaytheme}
                   onChange={handleCheckChange}
@@ -239,18 +227,9 @@ const SettingsPopUp = ({
                 Display Theme
                 <span>{state.displaytheme ? "Dark" : "Light"}</span>
               </label>
-              <div style={{ borderTop: "1px solid #eee", margin: "10px 0" }} />
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 12,
-                  margin: "10px 0 4px 0",
-                }}
-              >
-                <label className="settings-labels" style={{ minWidth: 80 }}>
-                  Font Size
-                </label>
+              <div className="settings-divider" />
+              <div className="settings-slider-row">
+                <label className="settings-labels">Font Size</label>
                 <input
                   type="range"
                   min={8}
@@ -259,23 +238,13 @@ const SettingsPopUp = ({
                   onChange={handleValueChange}
                   name="fontSize"
                   className="settings-sliders"
-                  style={{ width: 140 }}
                 />
-                <span style={{ fontSize: 13, color: "#888", marginLeft: 6 }}>
+                <span className="settings-slider-value">
                   {state.fontSize}px
                 </span>
               </div>
-              <div
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: 12,
-                  margin: "10px 0 4px 0",
-                }}
-              >
-                <label className="settings-labels" style={{ minWidth: 80 }}>
-                  Atom Size
-                </label>
+              <div className="settings-slider-row">
+                <label className="settings-labels">Atom Size</label>
                 <input
                   type="range"
                   min={10}
@@ -284,23 +253,15 @@ const SettingsPopUp = ({
                   onChange={handleValueChange}
                   name="atomSize"
                   className="settings-sliders"
-                  style={{ width: 140 }}
                 />
-                <span style={{ fontSize: 13, color: "#888", marginLeft: 6 }}>
-                  {state.atomSize}
-                </span>
+                <span className="settings-slider-value">{state.atomSize}</span>
               </div>
             </div>
           </CustomTabPanel>
           <CustomTabPanel value={value} index={2}>
-            <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <label
-                  style={{ fontWeight: 500, marginBottom: 2 }}
-                  htmlFor="project-description"
-                >
-                  Project Description
-                </label>
+            <div className="settings-stack">
+              <div className="settings-field">
+                <label htmlFor="project-description">Project Description</label>
                 <textarea
                   id="project-description"
                   defaultValue={Globalvariables.currentAWSnode.description}
@@ -308,29 +269,15 @@ const SettingsPopUp = ({
                   name="projectDescription"
                   maxLength={MAX_PROJECT_DESCRIPTION_LENGTH}
                   rows={3}
-                  style={{
-                    width: "100%",
-                    marginBottom: 0,
-                    padding: 6,
-                    borderRadius: 4,
-                    border: "1px solid #ccc",
-                    fontFamily: "inherit",
-                    fontSize: 15,
-                    resize: "vertical",
-                  }}
+                  className="settings-textarea"
                 />
-                <small style={{ opacity: 0.7 }}>
+                <small className="settings-hint">
                   A short summary, up to {MAX_PROJECT_DESCRIPTION_LENGTH}{" "}
                   characters. Add a README atom for longer notes.
                 </small>
               </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <label
-                  htmlFor="Project Topics"
-                  style={{ fontWeight: 500, marginBottom: 2 }}
-                >
-                  Project Tags
-                </label>
+              <div className="settings-field">
+                <label htmlFor="Project Topics">Project Tags</label>
                 <CreatableSelect
                   value={selectedTopics}
                   onChange={setSelectedTopics}
@@ -341,13 +288,8 @@ const SettingsPopUp = ({
                   classNamePrefix="select"
                 />
               </div>
-              <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-                <label
-                  htmlFor="measure-units"
-                  style={{ fontWeight: 500, marginBottom: 2 }}
-                >
-                  Project Units
-                </label>
+              <div className="settings-field">
+                <label htmlFor="measure-units">Project Units</label>
                 <select
                   id="measure-units"
                   name="measure-units"
@@ -363,44 +305,40 @@ const SettingsPopUp = ({
             </div>
           </CustomTabPanel>
           <CustomTabPanel value={value} index={3}>
-            <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-              <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <div className="settings-stack settings-stack--tight">
+              <label className="settings-toggle">
                 <input
                   type="checkbox"
                   checked={gridParam}
                   onChange={(event) => setGrid(event.target.checked)}
                   name="grid"
-                  style={{ marginRight: 8 }}
                 />
                 Grid
               </label>
-              <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <label className="settings-toggle">
                 <input
                   type="checkbox"
                   checked={axesParam}
                   onChange={(event) => setAxes(event.target.checked)}
                   name="axes"
-                  style={{ marginRight: 8 }}
                 />
                 Axes
               </label>
-              <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <label className="settings-toggle">
                 <input
                   type="checkbox"
                   checked={wireParam}
                   onChange={(event) => setWire(event.target.checked)}
                   name="wire"
-                  style={{ marginRight: 8 }}
                 />
                 Output Wire
               </label>
-              <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <label className="settings-toggle">
                 <input
                   type="checkbox"
                   checked={solidParam}
                   onChange={(event) => setSolid(event.target.checked)}
                   name="wireframe"
-                  style={{ marginRight: 8 }}
                 />
                 Wireframe
               </label>
@@ -465,7 +403,7 @@ const SettingsPopUp = ({
                     Globalvariables.cad?.setTimeoutMs(seconds * 1000);
                   }}
                   aria-describedby="cadTimeoutSeconds-description"
-                  style={{ width: 80 }}
+                  className="dev-setting-number"
                 />
                 <span>seconds</span>
               </div>
