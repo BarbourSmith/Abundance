@@ -466,11 +466,6 @@ body {
   font-family: var(--abundance-font-ui);
 }
 
-.row-flex {
-  display: flex;
-  flex-direction: column;
-}
-
 #headerBar {
   position: absolute;
   top: 15px;
@@ -580,23 +575,11 @@ body {
 }
 
 @media only screen and (max-width: 600px) {
-  .settings-panel-content,
-  .settings-popup-mobile-content {
+  .settings-panel-content {
     max-height: calc(100dvh - 100px);
     overflow-y: auto;
     min-height: 0;
   }
-}
-.settings-panel-footer {
-  padding: 14px 24px;
-  border-top: 1px solid var(--panel-separator);
-  background: var(--panel-background, var(--abundance-color-background));
-  font-size: var(--abundance-text-md);
-  color: var(--abundance-color-lightPurple);
-  border-bottom-left-radius: 8px;
-  border-bottom-right-radius: 8px;
-  opacity: 0.7;
-  text-align: right;
 }
 /* Utility: Center content horizontally (flex) */
 /* Settings tabs (SettingsPopUp) */
@@ -769,17 +752,9 @@ body {
   letter-spacing: 2px;
   padding: 0px;
 }
-.shortcut-button {
-  padding: 0 2px;
-  background-color: var(--settingsPopup-text);
-  border: none;
-}
 
 .hidden {
   display: none;
-}
-.shortcut-button:checked + #shortcutDiv {
-  display: block;
 }
 /* Hide default HTML checkbox */
 .switch input {
@@ -810,20 +785,6 @@ body {
   display: flex;
 }
 
-#modelViewer {
-  margin: 0px; /* not inherited */
-  padding: 10px; /* not inherited */
-  padding-top: 0px;
-
-  top: 0px;
-  bottom: 0px;
-
-  cursor: move;
-
-  height: 100%;
-  width: 95%;
-}
-
 canvas {
   margin: 0px; /* not inherited */
   padding: 0px; /* not inherited */
@@ -831,50 +792,6 @@ canvas {
 }
 
 /* Github Search */
-
-#git_search {
-  background-color: var(--gitSearch-background);
-  border: 1px solid var(--gitSearch-border);
-  scrollbar-width: thin;
-  border-radius: var(--abundance-radius-sm);
-  color: var(--gitSearch-text);
-  width: 210px;
-  padding: 10px;
-  position: absolute;
-  z-index: 5;
-  max-height: 30%;
-  overflow-y: scroll;
-  overflow-x: hidden;
-  text-decoration: none;
-  list-style: none;
-}
-
-#git_search input {
-  border-radius: var(--abundance-radius-sm);
-  margin-bottom: 10px;
-  background-color: var(--gitSearch-text);
-  color: var(--gitSearch-background);
-  width: 200px;
-
-  z-index: 5;
-  height: 25px;
-}
-
-#git_search li {
-  padding: 5px;
-  margin: 2px 0;
-  border-radius: var(--abundance-radius-sm);
-  cursor: pointer;
-}
-
-#git_search li:hover {
-  background-color: #000;
-}
-
-#git_search li.selected {
-  background-color: var(--abundance-color-lightPurple) !important;
-  color: var(--abundance-color-fontGrey) !important;
-}
 
 /* Local atom styling */
 .scp .local-atom {
@@ -903,18 +820,6 @@ canvas {
   flex-shrink: 0;
   pointer-events: auto;
   cursor: pointer;
-}
-
-#git_search li.loading-item,
-#git_search li.error-item {
-  font-style: italic;
-  opacity: 0.7;
-  cursor: default;
-}
-
-#git_search li.loading-item:hover,
-#git_search li.error-item:hover {
-  background-color: transparent;
 }
 
 /*gitmolecule info panel on hover gitmolecule from list*/
@@ -1103,10 +1008,6 @@ canvas {
   display: none;
 }
 
-/* line 95, ../../sass/circular-menu.scss */
-.circular-menu ul li a .cn-icon:before {
-  display: table;
-}
 /* line 99, ../../sass/circular-menu.scss */
 .circular-menu ul li a.disabled {
   -webkit-filter: grayscale(100%);
@@ -1333,36 +1234,8 @@ Sidebar navigation
   left: 2vh;
   z-index: 3;
 }
-.run-navigation-button {
-  border: 2px solid var(--run-navigation-button-hover);
-  border-radius: 50%;
-  background-color: var(--run-navigation-button);
-  width: 35px;
-  height: 35px;
-  margin-bottom: 25px;
-}
-.run-navigation-button svg {
-  position: relative;
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 100%;
-}
-.run-navigation-button:hover {
-  cursor: pointer;
-  border: 2px solid var(--run-navigation-button);
-  background-color: var(--run-navigation-button-hover);
-}
 .starred {
   background-color: gold;
-}
-
-.thumnail-logo-run {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 30px;
-  height: 30px;
 }
 
 /* Share Dialog Mobile */
@@ -1434,19 +1307,6 @@ Sidebar navigation
 
 /* Loading Lower canvas dots , NOT IN USE LEAVING FOR FUTURE IMPLEMENTATIONS*/
 
-.centered-text {
-  position: absolute;
-  font-size: var(--abundance-text-lg);
-  top: 75%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  pointer-events: none; /* Prevents interfering with the select element */
-  transition: opacity 0.3s ease;
-  display: flex;
-  height: 20vh;
-  justify-content: center;
-  align-items: center;
-}
 .loading {
   display: flex;
 }
@@ -1680,14 +1540,6 @@ Sidebar navigation
     height: 60px;
     margin-bottom: 40px;
   }
-  .run-navigation-button svg {
-    scale: 0.7;
-    position: relative;
-    left: 0;
-    top: 0;
-    width: 100%;
-    height: 100%;
-  }
 
   /* The switch - the box around the slider */
   .switch_run {
@@ -1767,22 +1619,6 @@ Sidebar navigation
     left: 5vh;
     top: 20%;
     z-index: 3;
-  }
-  .run-navigation-button {
-    border: 2px solid var(--run-navigation-button-hover);
-    border-radius: 50%;
-    background-color: var(--run-navigation-button);
-    width: 60px;
-    height: 60px;
-    margin-bottom: 40px;
-  }
-  .run-navigation-button svg {
-    scale: 0.7;
-    position: relative;
-    left: 0;
-    top: 0;
-    width: 100%;
-    height: 100%;
   }
   .starred {
     background-color: rgb(255, 230, 89);
@@ -2092,12 +1928,6 @@ Sidebar navigation
   max-width: 400px;
   text-align: center;
   border: 2px solid var(--dialog-border);
-}
-
-.gcode-high-edges-dialog-message {
-  white-space: pre-line;
-  margin-bottom: 24px;
-  color: var(--dialog-text);
 }
 
 /* A generated file in the parameters panel: its name, then icon buttons */

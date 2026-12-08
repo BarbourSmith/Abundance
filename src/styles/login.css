@@ -88,12 +88,6 @@
   padding: 0 0;
 }
 
-.dropdown-section-value {
-  background-color: #f8effd;
-  margin: 10px;
-  font-size: var(--abundance-text-base);
-}
-
 .logo {
   width: 100px;
   height: 100px;
@@ -113,10 +107,6 @@
   overflow: hidden;
   padding: 20px;
   border-radius: var(--abundance-radius-sm);
-}
-
-.logoButtonBlock {
-  margin: 0px 30px 10px 0px;
 }
 
 /*mobile nav*/
@@ -139,10 +129,6 @@
   margin: 0;
   align-self: center;
   padding: 0;
-}
-
-.closeButtonmobile {
-  display: none;
 }
 
 .menu > div {
@@ -205,9 +191,6 @@
 }
 
 @media (max-width: 768px) {
-  #rotate-feature {
-    display: none;
-  }
   .menu-button-container {
     display: flex;
   }
@@ -256,35 +239,6 @@
   }
   .menu > div:not(:last-child) {
     border-bottom: 1px solid #444;
-  }
-
-  .mobile-settings-popup {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background-color: rgba(0, 0, 0, 0.8);
-    z-index: var(--abundance-z-overlay);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .mobile-settings-footer {
-    margin: 30px 0 30px 0;
-  }
-  #mobileSettingsPopUp {
-    width: 90%;
-    height: 90%;
-    background-color: var(--settingsPopup-background);
-    border: 5px solid #c5c2c2;
-    padding: 20px;
-    border-radius: var(--abundance-radius-md);
-    position: relative;
-  }
-
-  .settings-form {
-    color: var(--settingsPopup-text);
   }
 } /*mobile style end*/
 
@@ -438,22 +392,6 @@
     0 5px 5px 0 rgba(0, 0, 0, 0.24);
 }
 
-.form-row .submit-btn {
-  width: 40%;
-}
-
-.runSideBarDiv {
-  display: flex;
-  flex-direction: column;
-  position: relative;
-  z-index: 1;
-  border-radius: var(--abundance-radius-sm);
-  width: 60%;
-  margin: 0 50px;
-  padding: 5px;
-  text-align: center;
-}
-
 /*=== Trigger  ===*/
 .animate {
   -webkit-animation-duration: 1s;
@@ -592,31 +530,13 @@
   margin-bottom: 5px;
   font-family: var(--abundance-font-ui);
 }
-.submit-btn {
-  height: 40px;
-  font-family: var(--abundance-font-ui);
-  text-transform: uppercase;
-  margin-top: 3px;
-  outline: 0;
-  background: var(--submit-button-background);
-  width: 100%;
-  border: 1;
-  border-radius: var(--abundance-radius-sm);
-  border-color: var(--settingsPopup-text);
-  color: var(--submit-button-text);
-  font-size: var(--abundance-text-md);
-  -webkit-transition: all 0.3 ease;
-  transition: all 0.3 ease;
-  cursor: pointer;
-}
 .form .submit-button {
   width: 100%;
   margin-top: 3px;
 }
 .form button:not(.submit-button):hover,
 .form button:not(.submit-button):active,
-.form button:not(.submit-button):focus,
-.submit-btn:hover {
+.form button:not(.submit-button):focus {
   background: var(--settingsPopup-text);
   border: 2px solid var(--loginPopup-border);
   color: var(--settingsPopup-hover-text);
@@ -761,30 +681,6 @@
   left: -200%;
 }
 
-.centered-div {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-direction: column;
-  height: 100%;
-}
-
-.float-left-div-thumb {
-  display: flex;
-  flex-direction: column;
-  margin-top: 0px;
-  width: 100%;
-}
-
-.githubSign {
-  text-align: center;
-  padding: 5px;
-  margin: 0;
-  display: flex;
-  text-align: center;
-  align-items: center;
-}
-
 #project_search {
   width: 30%;
   margin-right: 10px;
@@ -819,19 +715,6 @@
 
 .project-item-div.featured-active {
   height: calc(100vh - 400px);
-}
-
-.tutorials-list {
-  max-height: calc(100vh - 250px);
-  overflow-y: auto;
-  padding-right: 10px;
-  scrollbar-color: rgb(86, 86, 86) rgb(229, 142, 242);
-  scrollbar-width: thin;
-}
-
-.project-items-div {
-  display: flex;
-  flex-direction: column;
 }
 
 .project_name {
@@ -919,26 +802,6 @@
   cursor: pointer;
 }
 
-#featured-div {
-  display: flex;
-  flex-direction: row;
-  justify-content: space-evenly;
-  padding: 0 5px;
-}
-.featured-project-div {
-  position: relative;
-  width: 100%;
-  display: flex;
-  margin: 5px;
-  background-color: var(--loginPopup-projectColor);
-  height: 100px;
-  padding: 10px;
-
-  border: 3px solid var(--abundance-color-mainPurple);
-}
-.featured-project-div:hover {
-  border: 3px solid rgba(192, 105, 247, 0.546);
-}
 .basic-multi-select {
   margin: 0px;
   width: 100%;
@@ -994,15 +857,6 @@
   height: 80px;
   left: 10px;
   top: 0px;
-}
-
-.browseDiv {
-  padding: 10px 0px;
-  width: 400px;
-  height: 100px;
-  display: inline-flex;
-  font-size: var(--abundance-text-sm);
-  justify-content: flex-start;
 }
 
 .project:hover {
@@ -1128,62 +982,10 @@
   .save-bar-run .progress {
     width: 100%;
   }
-  .project-items-div {
-    width: 100%;
-    max-width: 100%;
-    overflow-x: hidden;
-    box-sizing: border-box;
-  }
-  #featured-div {
-    flex-direction: column;
-    padding: 0;
-    width: 100%;
-    max-width: 100%;
-    box-sizing: border-box;
-    margin: 0 auto;
-  }
-  .featured-project-div {
-    width: calc(100% - 50px);
-    margin: 5px auto;
-    height: 70px;
-  }
-}
-.login-page {
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  height: 100%;
-  max-height: 100vh;
-  margin: 0;
-  box-sizing: border-box;
-  overflow: hidden;
-}
-.login-page > :first-child {
-  box-sizing: border-box;
-  min-width: 0;
-  min-height: 0;
-  flex: 0 0 25%;
-  overflow: hidden;
 }
 
-.login-page > :nth-child(2) {
-  flex: 0 0 75%;
-  box-sizing: border-box;
-  min-width: 0;
-  min-height: 0;
-  overflow: auto;
-  margin-right: 10%;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  align-self: flex-start;
-}
 .login-logo {
   width: 100px;
-}
-
-.logoButtonBlock {
-  margin: 0px 30px 10px 0px;
 }
 
 @media (min-width: 768px) {
@@ -1197,42 +999,7 @@
     margin: 0 auto;
     padding: 30px;
   }
-  #rotate-feature {
-    overflow: hidden;
-    width: 100%;
-    max-width: 100%;
-  }
-  .login-page {
-    padding-top: 100px;
-    display: flex;
-    flex-direction: row;
-    justify-content: space-between;
-    width: 100%;
-    height: 100%;
-    max-height: 100vh;
-    margin: 0;
-    box-sizing: border-box;
-    overflow: hidden;
-  }
 
-  .login-page > :first-child {
-    flex: 0 1 50%;
-    box-sizing: border-box;
-    min-width: 0;
-    max-width: 50%;
-    min-height: 0;
-    overflow: hidden;
-  }
-
-  .login-page > :nth-child(2) {
-    flex: 0 1 35%;
-    box-sizing: border-box;
-    min-width: 0;
-    max-width: 35%;
-    min-height: 0;
-    overflow: hidden;
-    margin-right: 10%;
-  }
   .login-logo {
     width: 200px;
   }
@@ -1355,12 +1122,6 @@
   z-index: 10;
 }
 
-/* Position panel on the left when it would overflow on the right */
-.thumb-quick-view-panel.panel-on-left {
-  left: auto;
-  right: 110%;
-}
-
 /* Responsive positioning for smaller screens */
 @media (max-width: 768px) {
   .thumb-quick-view-panel {
@@ -1402,113 +1163,6 @@
   color: #555;
 }
 
-/* Filter Panel Styles */
-.filter-panel {
-  background-color: var(--loginPopup-background);
-  border-radius: var(--abundance-radius-sm);
-  padding: 20px;
-  margin-left: 5px;
-  width: 175px;
-  max-height: 400px;
-  overflow-y: auto;
-  font-family: var(--abundance-font-ui);
-  flex-shrink: 0;
-  overflow: scroll;
-  scrollbar-color: rgb(80, 79, 79) rgb(212, 157, 250);
-  scrollbar-width: thin;
-  z-index: 2;
-}
-
-.filter-panel-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 10px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--loginPopup-border);
-}
-
-.filter-panel-header h3 {
-  margin: 0;
-  font-size: var(--abundance-text-base);
-  color: var(--loginPopup-text);
-  font-weight: 600;
-}
-
-.clear-filters-btn {
-  background: none;
-  border: none;
-  color: var(--abundance-color-brightPurple);
-  cursor: pointer;
-  font-size: var(--abundance-text-xs);
-  text-decoration: underline;
-  padding: 0;
-}
-
-.clear-filters-btn:hover {
-  opacity: 0.8;
-}
-
-.filter-section {
-  margin-bottom: 12px;
-}
-
-.filter-section-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  cursor: pointer;
-  padding: 5px 0;
-  user-select: none;
-}
-
-.filter-section-header:hover {
-  background-color: var(--loginPopup-projectColorHover);
-}
-
-.filter-section-title {
-  font-size: var(--abundance-text-md);
-  font-weight: 500;
-  color: var(--loginPopup-text);
-}
-
-.filter-toggle {
-  font-size: var(--abundance-text-2xs);
-  color: var(--loginPopup-text);
-}
-
-.filter-options {
-  max-height: 150px;
-  overflow-y: auto;
-  margin-top: 5px;
-  padding-left: 5px;
-}
-
-.filter-checkbox-label {
-  display: flex;
-  align-items: center;
-  padding: 3px 0;
-  cursor: pointer;
-  font-size: var(--abundance-text-md);
-  color: var(--loginPopup-text);
-}
-
-.filter-checkbox-label:hover {
-  background-color: var(--loginPopup-projectColorHover);
-}
-
-.filter-checkbox-label input[type="checkbox"] {
-  margin-right: 8px;
-  cursor: pointer;
-}
-
-.filter-label-text {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 140px;
-}
-
 /* Takes the height left under the header, search and sorting rows, so the
    list scrolls to its end (and the paging buttons) on any screen size */
 .projects-and-filters-container {
@@ -1525,12 +1179,6 @@
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-}
-
-@media (max-width: 768px) {
-  .filter-panel {
-    display: none;
-  }
 }
 
 /* Project Not Found Dialog */
@@ -1653,25 +1301,7 @@
   color: var(--abundance-color-primaryDeep);
   font-weight: inherit;
 }
-.login-page > .logoButtonBlock {
-  overflow-y: auto;
-  /* Don't clip the top of the blurb when it is taller than the column */
-  justify-content: safe center;
-}
-@media (max-width: 768px) {
-  /* The featured image is hidden on phones, so let the blurb use the space */
-  .login-page > .logoButtonBlock {
-    flex: 1 1 auto;
-  }
-}
 
-/* Featured project image beside the blurb. On desktop the two columns share
-   one grid row sized to the blurb, and the image fills that row's height. */
-.featured-frame {
-  display: flex;
-  flex-direction: column;
-  height: 100%;
-}
 .featured-image {
   flex: 1 1 0;
   min-height: 0;
@@ -1697,43 +1327,6 @@
 }
 .featured-model > .featured-model-canvas:active {
   cursor: grabbing;
-}
-.featured-loading {
-  flex: 1 1 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #999;
-}
-.featured-caption {
-  font-size: var(--abundance-text-sm);
-  margin: 6px 0 0;
-  text-align: right;
-}
-@media (min-width: 768px) {
-  .login-page {
-    display: grid;
-    grid-template-columns: 45% 35%;
-    grid-template-rows: fit-content(100%);
-    column-gap: 5%;
-    padding-left: 5%;
-    justify-content: start;
-    align-content: center;
-  }
-  .login-page > :first-child,
-  .login-page > :nth-child(2) {
-    max-width: none;
-    margin-right: 0;
-    align-self: stretch;
-  }
-  /* Take no height of its own so the row is sized by the blurb alone */
-  #rotate-feature {
-    position: relative;
-  }
-  #rotate-feature > .featured-frame {
-    position: absolute;
-    inset: 0;
-  }
 }
 
 /* ---- Project browser (LoginMode) ---- */
