@@ -198,7 +198,7 @@
   }
 }
 
-.longButton {
+.long-button {
   position: relative;
   float: right;
   margin: 10px;
@@ -227,8 +227,8 @@
   );
 }
 
-.page_back_button,
-.page_forward_button {
+.page-back-button,
+.page-forward-button {
   min-width: 44px;
   margin: 0 4px;
   font-size: var(--abundance-text-lg);
@@ -239,7 +239,7 @@
   align-items: center;
 }
 
-.order_dropdown {
+.order-dropdown {
   align-self: center;
   border: 1px solid var(--loginPopup-input);
   color: var(--newProject-form-input-text);
@@ -261,7 +261,7 @@
   height: calc(100vh - 400px);
 }
 
-.project_name {
+.project-name {
   /*font-size: var(--abundance-text-xl);*/
   font-family: var(--abundance-font-ui);
   color: var(--loginPopup-text);
@@ -270,7 +270,7 @@
   overflow: hidden;
 }
 
-.project_name_list {
+.project-name-list {
   font-family: var(--abundance-font-ui);
   color: var(--loginPopup-text);
   width: 23%;
@@ -295,7 +295,7 @@
   margin-bottom: 2px;
 }
 
-.list_thumb_button {
+.list-thumb-button {
   padding: 0 3px;
   border: none;
   background: none;
@@ -313,7 +313,7 @@
   z-index: 3;
 }
 
-.searchButton {
+.search-button {
   font-family: var(--abundance-font-ui);
   outline: 0;
   background: var(--loginPopup-input);
@@ -325,7 +325,7 @@
   cursor: pointer;
 }
 
-/* The search box also has .searchButton; this comes after it to win */
+/* The search box also has .search-button; this comes after it to win */
 .project-search {
   width: 30%;
   margin-right: 10px;
@@ -345,7 +345,7 @@
   flex-direction: column;
 }
 
-.project_list {
+.project-list {
   padding: 0 10px 0 10px;
   text-wrap: nowrap;
   display: flex;
@@ -356,11 +356,11 @@
   align-items: center;
 }
 
-.project_list:hover {
+.project-list:hover {
   background-color: var(--loginPopup-projectColorHover);
 }
 
-.project_image {
+.project-image {
   display: block;
   position: absolute;
   padding: 0;
@@ -490,35 +490,35 @@
   }
 }
 
-.thumb-quick-view-panel .GitInfoLeft {
+.thumb-quick-view-panel .git-info-left {
   align-self: flex-start;
   margin-right: 10px;
 }
 
-.thumb-quick-view-panel .GitInfoLeft img {
+.thumb-quick-view-panel .git-info-left img {
   width: 80px;
   height: 80px;
   border: 1px solid #ddd;
   border-radius: var(--abundance-radius-sm);
 }
 
-.thumb-quick-view-panel .GitInfo {
+.thumb-quick-view-panel .git-info {
   display: flex;
   gap: 8px;
   flex-direction: column;
   font-size: var(--abundance-text-xs);
 }
 
-.thumb-quick-view-panel .GitInfo div {
+.thumb-quick-view-panel .git-info div {
   line-height: 1.4;
 }
 
-.thumb-quick-view-panel .GitInfo strong {
+.thumb-quick-view-panel .git-info strong {
   font-weight: 600;
   color: #333;
 }
 
-.thumb-quick-view-panel .GitInfo span {
+.thumb-quick-view-panel .git-info span {
   color: #555;
 }
 
@@ -562,12 +562,12 @@
   pointer-events: none;
 }
 
-.project_list.project-not-found {
+.project-list.project-not-found {
   opacity: 0.5;
   background-color: #f0f0f0;
 }
 
-.project_list.project-not-found::after {
+.project-list.project-not-found::after {
   content: "Not Found";
   position: static;
   transform: none;
@@ -684,11 +684,11 @@
 }
 
 /* List view */
-.project_list {
+.project-list {
   text-decoration: none;
 }
 
-.project_name_list.project-tags {
+.project-name-list.project-tags {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -697,7 +697,7 @@
   font-size: var(--abundance-text-xs);
 }
 
-.project_name_list.project-tags--empty {
+.project-name-list.project-tags--empty {
   font-style: italic;
   opacity: 0.6;
 }

@@ -299,7 +299,7 @@ function PreviewCreateMode() {
             key: "preview-to-run",
             action: "preview-back",
             id: "back-to-run-mode-btn",
-            wrapperClassName: "back_to_runmode",
+            wrapperClassName: "back-to-runmode",
             iconRotation: -90,
           },
         ]}

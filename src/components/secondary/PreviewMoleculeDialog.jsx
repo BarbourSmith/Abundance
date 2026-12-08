@@ -81,7 +81,7 @@ function PreviewMoleculeDialog({
       </div>
 
       <a
-        className="closeButton"
+        className="close-button"
         onClick={handleClose}
       >
         {"\u00D7"}

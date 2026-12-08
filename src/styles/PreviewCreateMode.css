@@ -1,13 +1,13 @@
 /* Styles for PreviewCreateMode (src/components/main-routes/PreviewCreateMode.jsx). */
 
-.back_to_runmode {
+.back-to-runmode {
   position: fixed;
   top: 49%;
   right: 5vh;
   z-index: 2;
 }
 
-.back_to_runmode button {
+.back-to-runmode button {
   width: 100px;
   background-color: var(--abundance-color-background);
   border-radius: var(--abundance-radius-sm);

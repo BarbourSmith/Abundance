@@ -1098,7 +1098,7 @@ function PullMode({ setProcessing }) {
           </div>
 
           <a
-            className="closeButton"
+            className="close-button"
             onClick={() => {
               setShowMergeConfirm(false);
               setMergeHasConflicts(false);
@@ -1149,7 +1149,7 @@ function PullMode({ setProcessing }) {
           </div>
 
           <a
-            className="closeButton"
+            className="close-button"
             onClick={() => setShowMergeErrorDialog(false)}
           >
             {"\u00D7"}
@@ -1195,7 +1195,7 @@ function PullMode({ setProcessing }) {
           </div>
 
           <a
-            className="closeButton"
+            className="close-button"
             onClick={() => {
               setShowCloseConfirm(false);
               setCloseComment("");
@@ -1314,7 +1314,7 @@ function PullMode({ setProcessing }) {
           </div>
 
           <a
-            className="closeButton"
+            className="close-button"
             onClick={() => {
               setShowExistingPRDialog(false);
               setExistingPRData(null);
@@ -1372,7 +1372,7 @@ function PullMode({ setProcessing }) {
           </div>
 
           <a
-            className="closeButton"
+            className="close-button"
             onClick={() => {
               setPrDescription("");
               setShowPRConfirm(false);
@@ -1457,7 +1457,7 @@ function PullMode({ setProcessing }) {
           </div>
 
           <a
-            className="closeButton"
+            className="close-button"
             onClick={() => {
               conflictPrompt.resolve(null);
               setConflictPrompt(null);
@@ -1518,7 +1518,7 @@ function PullMode({ setProcessing }) {
           ]}
         />
       )}
-      <div className="runContainer">
+      <div className="run-container">
         <div
           className="jscad-container"
           style={{

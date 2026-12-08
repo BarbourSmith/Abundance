@@ -67,7 +67,7 @@ function NavigateToMoleculeDialog({
       </div>
 
       <a
-        className="closeButton"
+        className="close-button"
         onClick={handleStay}
       >
         {"\u00D7"}

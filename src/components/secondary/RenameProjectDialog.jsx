@@ -124,7 +124,7 @@ function RenameProjectDialog({
       </div>
       
       <a
-        className="closeButton"
+        className="close-button"
         onClick={onClose}
       >
         {"\u00D7"}

@@ -60,7 +60,7 @@ function ForkConfirmDialog({ isOpen, onClose, onConfirm, projectName, projectOwn
       </div>
 
       <button
-        className="closeButton"
+        className="close-button"
         onClick={onClose}
         aria-label="Close dialog"
       >

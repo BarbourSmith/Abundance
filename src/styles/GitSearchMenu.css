@@ -33,7 +33,7 @@
 }
 
 /*gitmolecule info panel on hover gitmolecule from list*/
-.GitProjectInfoPanel {
+.git-project-info-panel {
   padding: 10px;
   display: flex;
   position: absolute;
@@ -47,7 +47,7 @@
   gap: 20px;
 }
 
-.GitProjectInfoPanel img {
+.git-project-info-panel img {
   width: 100px;
   height: 100px;
 }

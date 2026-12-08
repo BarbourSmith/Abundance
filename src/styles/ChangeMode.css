@@ -1,7 +1,7 @@
 /* Styles for ChangeMode (src/components/secondary/ChangeMode.jsx). */
 
 /* The switch - the box around the slider */
-.switch_run {
+.switch-run {
   position: fixed;
   width: 45px;
   height: 23px;
@@ -11,7 +11,7 @@
   z-index: 2;
 }
 
-.switch_run button {
+.switch-run button {
   width: 100px;
   background-color: var(--abundance-color-background);
   border-radius: var(--abundance-radius-sm);
@@ -41,7 +41,7 @@
 
 @media (min-width: 768px) {
   /* The switch - the box around the slider */
-  .switch_run {
+  .switch-run {
     top: 20px;
     left: 5vh;
   }
@@ -49,7 +49,7 @@
 
 @media only screen and (min-width: 992px) {
   /* The switch - the box around the slider */
-  .switch_run {
+  .switch-run {
     top: 20px;
     left: 5vh;
   }

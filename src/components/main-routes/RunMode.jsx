@@ -391,7 +391,7 @@ function runMode({ processing, setProcessing }) {
       ></canvas>
       {isActive ? <TutorialOverlay /> : null}
       <ChangeMode
-        containerClassName={isItOwned ? undefined : "switch_run_stack"}
+        containerClassName={isItOwned ? undefined : "switch-run-stack"}
         setIsReturningFromMode={setIsReturningFromMode}
         isReturningFromMode={isReturningFromMode}
         buttons={
@@ -439,7 +439,7 @@ function runMode({ processing, setProcessing }) {
         />
       ) : null}
       {GlobalVariables.currentAWSnode ? (
-        <div className="info_run_div">
+        <div className="info-run-div">
           <p>
             {"Project Name: " +
               GlobalVariables.currentAWSnode.repoName +
@@ -448,7 +448,7 @@ function runMode({ processing, setProcessing }) {
           </p>
         </div>
       ) : null}
-      <div className="runContainer">
+      <div className="run-container">
         <div
           className="jscad-container"
           style={{

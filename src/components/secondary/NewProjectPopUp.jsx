@@ -223,14 +223,14 @@ const NewProjectPopUp = ({ setExportPopUp, authorizedUserOcto, exporting }) => {
     <>
       <div className=" new-project-form-div  export-div">
         <div
-          className="form animate fadeInUp one"
+          className="form animate fade-in-up one"
           style={{ scrollbarGutter: "stable", overflow: "visible" }}
         >
           <button
             onClick={() => {
               setExportPopUp(false);
             }}
-            className="closeButton"
+            className="close-button"
             aria-label="Close dialog"
           >
             ×

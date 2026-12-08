@@ -667,7 +667,7 @@ function CreateMode() {
                 <Link
                   to={`/${GlobalVariables.currentAWSnode.owner}/${GlobalVariables.currentAWSnode.repoName}`}
                 >
-                  <button className="closeButton">
+                  <button className="close-button">
                     <img></img>
                   </button>
                 </Link>

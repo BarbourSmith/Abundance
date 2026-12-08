@@ -1,7 +1,7 @@
 /* Styles for RunMode (src/components/main-routes/RunMode.jsx). */
 
 /* Container for stacked run/create mode buttons (non-owner run mode) */
-.switch_run_stack {
+.switch-run-stack {
   position: fixed;
   top: 3vh;
   left: 5vh;
@@ -11,12 +11,12 @@
   gap: 4px;
 }
 
-.switch_run_stack label {
+.switch-run-stack label {
   position: static;
 }
 
 /*info div for run repository*/
-.info_run_div {
+.info-run-div {
   padding: 10px 20px;
   position: absolute;
   bottom: 1vh;
@@ -28,7 +28,7 @@
 }
 
 @media (min-width: 768px) {
-  .info_run_div {
+  .info-run-div {
     line-height: 15px;
     font-size: var(--abundance-text-lg);
     left: 30vh;
@@ -37,7 +37,7 @@
 }
 
 @media only screen and (min-width: 992px) {
-  .info_run_div {
+  .info-run-div {
     line-height: 10px;
     font-size: var(--abundance-text-md);
     left: 10vh;

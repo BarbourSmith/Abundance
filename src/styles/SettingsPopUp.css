@@ -252,7 +252,7 @@
 }
 
 /*Settings div styling*/
-.settingsDiv {
+.settings-div {
   z-index: 10;
   position: fixed;
   top: 30%;

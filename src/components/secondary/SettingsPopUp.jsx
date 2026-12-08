@@ -147,13 +147,13 @@ const SettingsPopUp = ({
   };
 
   return (
-    <div className="settingsDiv">
+    <div className="settings-div">
       <div className="settings-panel" id="settingsPopUp">
         <a
           onClick={() => {
             setSettingsPopUp(false);
           }}
-          className="closeButton"
+          className="close-button"
         >
           {"\u00D7"}
         </a>

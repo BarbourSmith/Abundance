@@ -144,7 +144,7 @@ const AddProject = ({
     <>
       <div className="sorting-button-div">
         <button
-          className="list_thumb_button"
+          className="list-thumb-button"
           key="list-filter-button"
           onClick={() => updateBrowseType("list")}
         >
@@ -155,7 +155,7 @@ const AddProject = ({
           />
         </button>
         <button
-          className="list_thumb_button"
+          className="list-thumb-button"
           key="thumb-filter-button"
           onClick={() => updateBrowseType("thumb")}
         >
@@ -167,7 +167,7 @@ const AddProject = ({
         </button>
         <label htmlFor="order-by" className="order-label">
           <select
-            className="order_dropdown"
+            className="order-dropdown"
             id="order-by"
             value={orderType}
             onChange={(e) => updateOrderType(e.target.value)}
@@ -476,13 +476,13 @@ export const ProjectDiv = ({
           </>
         ) : (
           <>
-            <p className="project_name">
+            <p className="project-name">
               {convertToDisplayName(node.repoName)}
             </p>
 
             <div className="project-thumb-wrap">
               <img
-                className="project_image"
+                className="project-image"
                 src={getImageSrc(node)}
                 onError={({ currentTarget }) => {
                   currentTarget.onerror = null; // prevents looping
@@ -576,7 +576,7 @@ export const ProjectDiv = ({
               onMouseLeave={handleProjectMouseLeave}
               onClick={(e) => e.stopPropagation()}
             >
-              <div className="GitInfoLeft">
+              <div className="git-info-left">
                 <img
                   src={getImageSrc(node)}
                   onError={({ currentTarget }) => {
@@ -600,7 +600,7 @@ export const ProjectDiv = ({
                   <p>{node.ranking}</p>
                 </div>
               </div>
-              <div className="GitInfo">
+              <div className="git-info">
                 <div>
                   <strong>Project Name: </strong>
                   <span>{convertToDisplayName(node.repoName)}</span>
@@ -649,7 +649,7 @@ export const ProjectDiv = ({
 
     return (
       <div
-        className={`project_list ${
+        className={`project-list ${
           node.node.notFound ? "project-not-found" : ""
         }`}
         key={node.node.id}
@@ -663,15 +663,15 @@ export const ProjectDiv = ({
         }}
         onContextMenu={(e) => handleProjectRightClick(e, node.node)} // <-- add right-click handler for list mode
       >
-        <p className="project_name_list">
+        <p className="project-name-list">
           {convertToDisplayName(node.node.repoName)}
         </p>
 
-        <p className="project_name_list">{node.node.owner}</p>
+        <p className="project-name-list">{node.node.owner}</p>
 
-        <p className="project_name_list">{dateCreated}</p>
+        <p className="project-name-list">{dateCreated}</p>
         <div
-          className={`project_name_list project-tags${displayTagsArr.length ? "" : " project-tags--empty"}`}
+          className={`project-name-list project-tags${displayTagsArr.length ? "" : " project-tags--empty"}`}
         >
           {displayTagsArr.length > 0 ? (
             displayTagsArr.map((tag, idx) => (
@@ -1238,7 +1238,7 @@ const ShowProjects = ({
                   setPageNumber(pageNumber - 1);
                 }
               }}
-              className="page_back_button login-button login-button-outline"
+              className="page-back-button login-button login-button-outline"
               aria-label="Previous page"
             >
               {"\u2190"}
@@ -1247,7 +1247,7 @@ const ShowProjects = ({
 
           {lastKey ? (
             <button
-              className="page_forward_button login-button login-button-outline"
+              className="page-forward-button login-button login-button-outline"
               aria-label="Next page"
               onClick={() => {
                 if (lastKey != "") {
@@ -1486,9 +1486,9 @@ const ShowProjects = ({
                 onChange={(e) => {
                   handleSearchChange(e);
                 }}
-                className="project-search menu_search searchButton"
+                className="project-search menu_search search-button"
               />
-              <button className="list_thumb_button">
+              <button className="list-thumb-button">
                 <img
                   src={
                     import.meta.env.VITE_APP_PATH_FOR_PICS +
@@ -1590,7 +1590,7 @@ function LoginMode() {
   if (isRestoringSession) {
     // Show loading state while checking for cached token
     popUpContent = (
-      <div className="form animate fadeInUp one restoring-popup">
+      <div className="form animate fade-in-up one restoring-popup">
         <div className="restoring-popup-inner-div logindiv">
           <img
             className="logo"
@@ -1662,7 +1662,7 @@ function LoginMode() {
             to={`/${GlobalVariables.currentAWSnode.owner}/${GlobalVariables.currentAWSnode.repoName}`}
           >
             <button
-              className="longButton login-button login-button-primary"
+              className="long-button login-button login-button-primary"
               onClick={() => {
                 setExportPopUp(false);
               }}
@@ -1673,7 +1673,7 @@ function LoginMode() {
         ) : null}
         {isAuthorized ? (
           <button
-            className="longButton login-button login-button-dark"
+            className="long-button login-button login-button-dark"
             onClick={() => {
               logoutHandler();
             }}

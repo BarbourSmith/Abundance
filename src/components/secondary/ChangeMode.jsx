@@ -169,7 +169,7 @@ function ChangeMode({
       <label
         key={key}
         title={button.tooltipText ? undefined : title}
-        className={button.wrapperClassName ?? "switch_run"}
+        className={button.wrapperClassName ?? "switch-run"}
       >
         <button
           id={button.id}

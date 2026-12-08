@@ -512,7 +512,7 @@ export default function GitSearchMenu({
       </div>
       {isHovering ? (
         <div
-          className="GitProjectInfoPanel"
+          className="git-project-info-panel"
           height={screenHeight / 2}
           style={{
             position: "absolute",
@@ -520,7 +520,7 @@ export default function GitSearchMenu({
             left: position?.left + 350 || 0,
           }}
         >
-          <div className="GitInfoLeft">
+          <div className="git-info-left">
             <img
               src={
                 panelItem.isLocal
@@ -585,7 +585,7 @@ export default function GitSearchMenu({
             )}
           </div>
 
-          <div className="GitInfo">
+          <div className="git-info">
             {panelItem.isLocal ? (
               // Display info for local atoms
               <>

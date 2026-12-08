@@ -165,7 +165,10 @@ const Callback = ({ setRedirectType }) => {
         border: "10px solid #3e3d3d",
       }}
     >
-      <div className="form animate fadeInUp one" style={{ marginTop: "50px" }}>
+      <div
+        className="form animate fade-in-up one"
+        style={{ marginTop: "50px" }}
+      >
         <div
           id="redirecting-popup-inner-div"
           className="logindiv"
