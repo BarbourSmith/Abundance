@@ -37,7 +37,7 @@ function expectVisibleSendButtonsClickable(container) {
     ...container.querySelectorAll('button[aria-label^="Send "]'),
   ];
   const handle = [...container.querySelectorAll("div")].find(
-    (el) => el.style.cursor === "nwse-resize",
+    (el) => getComputedStyle(el).cursor === "nwse-resize",
   );
   const h = handle.getBoundingClientRect();
   let checked = 0;
