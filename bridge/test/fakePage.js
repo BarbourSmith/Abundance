@@ -28,9 +28,12 @@ export function connectFakePage(
     proofToken = token,
     clientNonce = newNonce(),
     sendAuth = true,
+    resume = undefined,
   } = {},
 ) {
   const ws = new WebSocket(`ws://127.0.0.1:${port}`, { origin });
+  // Version 2 sends these only once the bridge has proved itself
+  const details = { clientId, project, focused, url: origin + "/run/x/y" };
   const page = {
     ws,
     calls: [],
@@ -81,6 +84,8 @@ export function connectFakePage(
           method: "bridge.auth",
           params: {
             proof: signProof(proofToken, "page", clientNonce, serverNonce),
+            ...details,
+            ...(resume ? { resume } : {}),
           },
         });
         return;
@@ -120,17 +125,10 @@ export function connectFakePage(
           jsonrpc: "2.0",
           id: "hello",
           method: "bridge.hello",
-          params: {
-            protocolVersion,
-            ...(protocolVersion === MUTUAL_AUTH_VERSION
-              ? { clientNonce }
-              : { token }),
-            clientId,
-            project,
-            focused,
-            url: origin + "/run/x/y",
-            appVersion: "test",
-          },
+          params:
+            protocolVersion === MUTUAL_AUTH_VERSION
+              ? { protocolVersion, clientNonce, appVersion: "test" }
+              : { protocolVersion, token, ...details, appVersion: "test" },
         }),
       )
       .catch(() => {});
