@@ -85,11 +85,18 @@ function legacyDimensionOf(node: any): LegacyDimension | undefined {
 }
 
 /**
- * A best-effort check for exploits in user provided code. Checks for a series of known bad patterns.
- * @param {string} code - The JavaScript code string to validate
- * @returns {boolean} True if code appears safe, throws error if dangerous patterns detected
+ * A lint for Code atom code: rejects calls that Code atoms aren't meant to
+ * make (network, storage, timers, eval and the like) so mistakes show up as a
+ * clear error instead of odd behaviour.
+ *
+ * This is not a security check. It only matches plain text, so it is easy to
+ * get around, and modules a TS-mode Code atom imports are never checked.
+ * Opening a project runs its Code atoms' code in the CAD worker, so don't rely
+ * on this to make untrusted code safe.
+ * @param {string} code - The Code atom's source
+ * @returns {boolean} True if no listed pattern was found; throws otherwise
  */
-export function validateUserCode(code: string): boolean {
+export function lintUserCode(code: string): boolean {
   const dangerousPatterns = [
     /eval\s*\(/,
     /import\s*\(/,
@@ -102,7 +109,7 @@ export function validateUserCode(code: string): boolean {
     /fetch\s*\(/,
     /localStorage/,
     /sessionStorage/,
-    /IndexedDB/,
+    /indexedDB/i,
     /WebSocket/,
     /Worker\s*\(/,
     /setTimeout\s*\(/,
@@ -112,9 +119,7 @@ export function validateUserCode(code: string): boolean {
 
   for (const pattern of dangerousPatterns) {
     if (pattern.test(code)) {
-      throw new Error(
-        `Code contains potentially dangerous pattern: ${pattern.source}`,
-      );
+      throw new Error(`Code atoms don't support this call: ${pattern.source}`);
     }
   }
 
@@ -295,10 +300,8 @@ async function executeCode(
     batchContext = context;
     trackProgress(context, progress);
 
-    // Validate code for dangerous patterns
-    // TODO: we probably want to allow some of these but still need to warn about them before executing
-    // the code molecule.
-    validateUserCode(code);
+    // Catch calls Code atoms don't support (a lint, not a security check)
+    lintUserCode(code);
 
     // Create wrapper functions that handle library ID to geometry conversion
     const wrappedMove = async (
