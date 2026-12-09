@@ -14,6 +14,11 @@ export default defineConfig({
   },
   server: {
     port: 4444,
+    // Only pages served from this machine may read dev-server responses
+    // cross-origin (Vite's default before 5.4.12 allowed any website).
+    cors: {
+      origin: /^https?:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/,
+    },
   },
 
   optimizeDeps: {

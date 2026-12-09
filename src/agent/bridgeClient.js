@@ -2,8 +2,14 @@
  * Browser side of the local agent bridge.
  *
  * When the user turns it on, the page opens a WebSocket to the bridge on
- * 127.0.0.1, authenticates with the pairing token, and answers tool calls by
- * running them against the live project (./runtime.js, loaded lazily).
+ * 127.0.0.1 and runs the version 2 handshake (see MUTUAL_AUTH_VERSION in
+ * ./protocol.js). The bridge must prove it has the pairing token before the
+ * page sends anything about itself or answers a single tool call, and the
+ * token itself is never sent. Then the page answers tool calls by running
+ * them against the live project (./runtime.js, loaded lazily).
+ *
+ * The token is kept as a non-extractable key (./pairingKey.js), not as text,
+ * and Disconnect forgets it.
  *
  * Nothing here touches the network unless the user enabled the bridge, so
  * ordinary visitors never probe localhost or see a local-network prompt.
@@ -14,7 +20,8 @@ import {
   CLOSE_CODES,
   DEFAULT_BRIDGE_PORT,
   ERROR_CODES,
-  PROTOCOL_VERSION,
+  MUTUAL_AUTH_VERSION,
+  isNonce,
   makeError,
   makeNotification,
   makeRequest,
@@ -22,9 +29,18 @@ import {
   parseMessage,
 } from "./protocol.js";
 import { TOOLS_BY_NAME } from "./tools.js";
+import {
+  createKeyStore,
+  importPairingKey,
+  newNonce,
+  sameProof,
+  signProof,
+} from "./pairingKey.js";
 
 export const SETTINGS_STORAGE_KEY = "abundance-agent-bridge";
 const CLIENT_ID_KEY = "abundance-agent-bridge-client";
+/** The secret the bridge gave this tab to take its session back (per tab). */
+const RESUME_KEY = "abundance-agent-bridge-resume";
 const MAX_BACKOFF_MS = 30_000;
 const PROJECT_POLL_MS = 2_000;
 /**
@@ -33,9 +49,18 @@ const PROJECT_POLL_MS = 2_000;
  */
 const CONFIRM_TIMEOUT_MS = 4 * 60_000;
 
-/** Settings persisted in localStorage. */
+/**
+ * Settings persisted in localStorage: whether the bridge is on and its port.
+ * `legacyToken` is a token saved there by an older version of the page, to
+ * be moved into the key store and removed.
+ */
 export function loadSettings(storage = safeLocalStorage()) {
-  const defaults = { enabled: false, port: DEFAULT_BRIDGE_PORT, token: "" };
+  const defaults = {
+    enabled: false,
+    port: DEFAULT_BRIDGE_PORT,
+    paired: false,
+    legacyToken: "",
+  };
   try {
     const raw = storage?.getItem(SETTINGS_STORAGE_KEY);
     if (!raw) return defaults;
@@ -43,16 +68,17 @@ export function loadSettings(storage = safeLocalStorage()) {
     return {
       enabled: !!parsed.enabled,
       port: Number(parsed.port) || DEFAULT_BRIDGE_PORT,
-      token: typeof parsed.token === "string" ? parsed.token : "",
+      paired: false,
+      legacyToken: typeof parsed.token === "string" ? parsed.token.trim() : "",
     };
   } catch {
     return defaults;
   }
 }
 
-function saveSettings(settings, storage = safeLocalStorage()) {
+function saveSettings({ enabled, port }, storage = safeLocalStorage()) {
   try {
-    storage?.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+    storage?.setItem(SETTINGS_STORAGE_KEY, JSON.stringify({ enabled, port }));
   } catch {
     // storage full or blocked: settings just won't persist
   }
@@ -82,6 +108,27 @@ function unreachableMessage(port) {
   return `Can't reach the bridge on port ${port}. Is it running?`;
 }
 
+/** The other end answered without the version 2 handshake. */
+function oldBridgeMessage(port) {
+  return `The program on port ${port} doesn't use the current bridge handshake. If it's the Abundance bridge, restart your AI app so it updates the bridge to version 0.2.0 or newer, then press Retry.`;
+}
+
+/** The other end couldn't prove it has the pairing token. */
+function badProofMessage(port) {
+  return `The program on port ${port} couldn't prove it has your pairing token. Ask your AI agent for the token again (bridge_status shows it), paste it, then press Retry.`;
+}
+
+function sessionValue(key, value) {
+  try {
+    if (value === undefined) return sessionStorage.getItem(key);
+    if (value === null) sessionStorage.removeItem(key);
+    else sessionStorage.setItem(key, value);
+  } catch {
+    // no sessionStorage: the tab just gets a new session after a reload
+  }
+  return null;
+}
+
 function clientId() {
   try {
     let id = sessionStorage.getItem(CLIENT_ID_KEY);
@@ -102,19 +149,26 @@ export class AgentBridgeClient {
    * @param {() => Promise<{ runTool: Function }>} [deps.loadRuntime]
    * @param {() => object|null} [deps.getProject]
    * @param {string} [deps.appVersion]
+   * @param {ReturnType<typeof createKeyStore>} [deps.keyStore]
    */
   constructor({
     WebSocketImpl = typeof WebSocket === "undefined" ? null : WebSocket,
     loadRuntime = () => import("./runtime.js"),
     getProject = () => null,
     appVersion = "unknown",
+    keyStore = createKeyStore(),
   } = {}) {
     this.WebSocketImpl = WebSocketImpl;
     this.loadRuntime = loadRuntime;
     this.getProject = getProject;
     this.appVersion = appVersion;
+    this.keyStore = keyStore;
     this.listeners = new Set();
-    this.settings = loadSettings();
+    const { legacyToken, ...settings } = loadSettings();
+    this.settings = settings;
+    /** The pairing key (a non-extractable CryptoKey), once loaded. */
+    this.key = null;
+    this._keyLoaded = this._loadKey(legacyToken);
     this.state = {
       status: "off", // off | connecting | connected | error
       sessionId: null,
@@ -178,7 +232,9 @@ export class AgentBridgeClient {
       () => this._checkProject(),
       PROJECT_POLL_MS,
     );
-    if (this.settings.enabled) this._connect();
+    this._keyLoaded.then(() => {
+      if (this._started && this.settings.enabled && !this.ws) this._connect();
+    });
   }
 
   stop() {
@@ -192,21 +248,38 @@ export class AgentBridgeClient {
     this._disconnect("off");
   }
 
-  /** Update and persist settings; reconnects when anything relevant changed. */
-  updateSettings(patch) {
-    const next = { ...this.settings, ...patch };
-    next.port = Number(next.port) || DEFAULT_BRIDGE_PORT;
-    next.token = String(next.token || "").trim();
+  /**
+   * Update and persist settings; reconnects when anything relevant changed.
+   * A non-empty `token` replaces the pairing key. Turning the bridge off
+   * forgets the key, so connecting again needs the token pasted again.
+   * @param {{ enabled?: boolean, port?: number|string, token?: string }} patch
+   * @returns {Promise<void>} settled once a pasted token is stored
+   */
+  updateSettings({ token, ...patch }) {
+    const pasted = String(token ?? "").trim();
+    const enabled =
+      patch.enabled === undefined ? this.settings.enabled : !!patch.enabled;
+    const port =
+      Number(patch.port ?? this.settings.port) || DEFAULT_BRIDGE_PORT;
+    const turningOff = this.settings.enabled && !enabled;
+    const replacing = !!pasted && !turningOff;
     const changed =
-      next.enabled !== this.settings.enabled ||
-      next.port !== this.settings.port ||
-      next.token !== this.settings.token;
-    this.settings = next;
-    saveSettings(next);
-    this._setState({ settings: next });
-    if (!changed) return;
-    this._disconnect(next.enabled ? "connecting" : "off");
-    if (next.enabled) this._connect();
+      enabled !== this.settings.enabled ||
+      port !== this.settings.port ||
+      replacing;
+    this.settings = { enabled, port, paired: this.settings.paired };
+    saveSettings(this.settings);
+    this._setState({ settings: this.settings });
+    if (!changed) return Promise.resolve();
+    this._disconnect(enabled ? "connecting" : "off");
+    if (turningOff) return this._forgetKey();
+    if (!replacing) {
+      if (enabled) this._connect();
+      return Promise.resolve();
+    }
+    return this._setKey(pasted).then(() => {
+      if (this.settings.enabled && !this.ws) this._connect();
+    });
   }
 
   /**
@@ -238,6 +311,43 @@ export class AgentBridgeClient {
     this._confirmation = null;
     this._setState({ confirmation: null });
     pending.resolve(!!allowed);
+  }
+
+  async _loadKey(legacyToken) {
+    try {
+      if (legacyToken) {
+        // Move a token saved as text by an older page into the key store
+        await this._setKey(legacyToken);
+        saveSettings(this.settings);
+        return;
+      }
+      this.key = await this.keyStore.get();
+    } catch (err) {
+      console.error("[agent-bridge] could not load the pairing key", err);
+      this.key = null;
+    }
+    this._setPaired(!!this.key);
+  }
+
+  async _setKey(token) {
+    const key = await importPairingKey(token);
+    this.key = key;
+    sessionValue(RESUME_KEY, null);
+    this._setPaired(true);
+    await this.keyStore.set(key);
+  }
+
+  async _forgetKey() {
+    this.key = null;
+    sessionValue(RESUME_KEY, null);
+    this._setPaired(false);
+    await this.keyStore.clear();
+  }
+
+  _setPaired(paired) {
+    if (this.settings.paired === paired) return;
+    this.settings = { ...this.settings, paired };
+    this._setState({ settings: this.settings });
   }
 
   /** Retry now instead of waiting for the backoff timer. */
@@ -278,7 +388,8 @@ export class AgentBridgeClient {
       });
       return;
     }
-    if (!this.settings.token) {
+    const key = this.key;
+    if (!key) {
       this._setState({
         status: "error",
         errorKind: "no-token",
@@ -286,28 +397,104 @@ export class AgentBridgeClient {
       });
       return;
     }
+    const port = this.settings.port;
     this._setState({ status: "connecting", error: null, errorKind: null });
     let ws;
     try {
-      ws = new this.WebSocketImpl(`ws://127.0.0.1:${this.settings.port}`);
+      ws = new this.WebSocketImpl(`ws://127.0.0.1:${port}`);
     } catch (err) {
       this._scheduleReconnect(`Could not open a connection: ${err.message}`);
       return;
     }
     this.ws = ws;
+
+    // Every connection starts unproven: until the bridge proves it has the
+    // key, the page sends nothing about itself and ignores every request.
+    const clientNonce = newNonce();
+    let verified = false;
     let helloDone = false;
-    let fatal = null;
+    /** A reason to stop without retrying: { kind, message } */
+    let refusal = null;
+    let handshake = Promise.resolve();
+    const send = (msg) => {
+      if (this.ws === ws && ws.readyState === 1) ws.send(JSON.stringify(msg));
+    };
+    const refuse = (kind, message) => {
+      refusal ??= { kind, message };
+      try {
+        ws.close();
+      } catch {
+        // already closed
+      }
+    };
+
+    const onHandshakeMessage = async (msg) => {
+      if (this.ws !== ws || refusal) return;
+      if (!verified) {
+        if (msg.id !== "hello" || msg.method !== undefined) return;
+        const answer = msg.result;
+        if (
+          msg.error ||
+          answer?.protocolVersion !== MUTUAL_AUTH_VERSION ||
+          !isNonce(answer?.serverNonce) ||
+          typeof answer?.proof !== "string"
+        ) {
+          refuse("old-bridge", oldBridgeMessage(port));
+          return;
+        }
+        const expected = await signProof(
+          key,
+          "bridge",
+          clientNonce,
+          answer.serverNonce,
+        );
+        if (!sameProof(expected, answer.proof)) {
+          refuse("bad-proof", badProofMessage(port));
+          return;
+        }
+        verified = true;
+        send(
+          makeRequest("auth", "bridge.auth", {
+            proof: await signProof(
+              key,
+              "page",
+              clientNonce,
+              answer.serverNonce,
+            ),
+            clientId: clientId(),
+            resume: sessionValue(RESUME_KEY) || undefined,
+            url: typeof location === "undefined" ? null : location.href,
+            project: this.getProject(),
+            focused: this._isFocused(),
+          }),
+        );
+        return;
+      }
+      if (msg.id !== "auth" || msg.method !== undefined) return;
+      if (msg.error) {
+        refuse("bad-proof", badProofMessage(port));
+        return;
+      }
+      helloDone = true;
+      if (typeof msg.result?.resume === "string") {
+        sessionValue(RESUME_KEY, msg.result.resume);
+      }
+      this.backoffMs = 1000;
+      this.lastProject = JSON.stringify(this.getProject());
+      this._setState({
+        status: "connected",
+        sessionId: msg.result?.sessionId ?? null,
+        error: null,
+        errorKind: null,
+      });
+    };
 
     ws.onopen = () => {
-      this._send(
+      send(
         makeRequest("hello", "bridge.hello", {
-          protocolVersion: PROTOCOL_VERSION,
-          token: this.settings.token,
-          clientId: clientId(),
+          protocolVersion: MUTUAL_AUTH_VERSION,
+          clientNonce,
           appVersion: this.appVersion,
-          url: typeof location === "undefined" ? null : location.href,
-          project: this.getProject(),
-          focused: this._isFocused(),
         }),
       );
     };
@@ -317,19 +504,14 @@ export class AgentBridgeClient {
         typeof event.data === "string" ? event.data : "",
       );
       if (!msg) return;
-      if (msg.id === "hello" && msg.method === undefined) {
-        if (msg.error) {
-          fatal = msg.error.message;
-          return;
-        }
-        helloDone = true;
-        this.backoffMs = 1000;
-        this.lastProject = JSON.stringify(this.getProject());
-        this._setState({
-          status: "connected",
-          sessionId: msg.result?.sessionId ?? null,
-          error: null,
-        });
+      if (!helloDone) {
+        // In order, and nothing else until the handshake is done
+        handshake = handshake
+          .then(() => onHandshakeMessage(msg))
+          .catch((err) => {
+            console.error("[agent-bridge] handshake failed", err);
+            refuse("bad-proof", badProofMessage(port));
+          });
         return;
       }
       if (msg.method === "tool.call" && msg.id !== undefined) {
@@ -341,29 +523,30 @@ export class AgentBridgeClient {
       if (this.ws !== ws) return; // superseded by a newer socket
       this.ws = null;
       // The call that asked can't be answered any more
-      if (this._confirmation) this.answerConfirmation(this._confirmation.id, false);
+      if (this._confirmation) {
+        this.answerConfirmation(this._confirmation.id, false);
+      }
       if (!this.settings.enabled) {
         this._setState({ status: "off", sessionId: null });
         return;
       }
+      // The page's own words: the other end isn't trusted to explain itself
       const code = event?.code;
-      if (code === CLOSE_CODES.BAD_TOKEN) {
-        this._setState({
-          status: "error",
-          sessionId: null,
-          error:
-            fatal ||
-            "The pairing token does not match the bridge. Copy it again from the bridge.",
-        });
-        return; // retrying with the same token can't succeed
+      if (!refusal && !helloDone) {
+        if (code === CLOSE_CODES.VERSION_MISMATCH) {
+          refusal = { kind: "old-bridge", message: oldBridgeMessage(port) };
+        } else if (code === CLOSE_CODES.BAD_TOKEN) {
+          refusal = { kind: "bad-proof", message: badProofMessage(port) };
+        }
       }
-      if (code === CLOSE_CODES.VERSION_MISMATCH) {
+      if (refusal) {
         this._setState({
           status: "error",
           sessionId: null,
-          error: fatal || "The bridge and page versions differ.",
+          errorKind: refusal.kind,
+          error: refusal.message,
         });
-        return;
+        return; // retrying can't succeed until the bridge or token changes
       }
       if (code === CLOSE_CODES.REPLACED) {
         this._setState({
@@ -376,7 +559,7 @@ export class AgentBridgeClient {
       this._scheduleReconnect(
         helloDone
           ? "Lost the connection to the bridge. Reconnecting…"
-          : unreachableMessage(this.settings.port),
+          : unreachableMessage(port),
       );
     };
 
@@ -401,7 +584,8 @@ export class AgentBridgeClient {
     this.waitingToRetry = false;
     const ws = this.ws;
     this.ws = null;
-    if (this._confirmation) this.answerConfirmation(this._confirmation.id, false);
+    if (this._confirmation)
+      this.answerConfirmation(this._confirmation.id, false);
     if (ws) {
       try {
         ws.close(CLOSE_CODES.PAGE_DISCONNECT, "Disconnected by the user");
