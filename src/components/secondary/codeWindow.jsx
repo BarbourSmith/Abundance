@@ -1,13 +1,17 @@
-import React from "react";
+import React, { Suspense, lazy } from "react";
 import { useEffect, useState, useMemo, useRef } from "react";
 
 import apiJson from "./methodsreplicad.json"; // static import of the JSON file
 import abundanceJson from "./abundanceApiJson.json";
-import ReactCodeEditorWithApiAutocomplete from "./ReactCodeEditorWithApiAutocomplete";
 import InfoPanel from "./InfoPanel";
 import { setMonacoInstance } from "../../molecules/code.js";
 
 import "../../styles/codeWindow.css";
+
+// Monaco is large, so the editor loads on first use rather than with the app
+const ReactCodeEditorWithApiAutocomplete = lazy(
+  () => import("./ReactCodeEditorWithApiAutocomplete"),
+);
 /*
  * CodeWindow component is a code editor window that allows the user to edit the code of the active code atom.
  */
@@ -251,17 +255,19 @@ export default function CodeWindow(props) {
               TypeScript - <b>BETA</b>
             </button>
           </div>
-          <ReactCodeEditorWithApiAutocomplete
-            value={docvalue}
-            onChange={setdocValue}
-            apiJson={apiJson}
-            abundanceJson={abundanceJson}
-            activeAtom={props.activeAtom}
-            interpreterVersion={interpreterVersion}
-            onEditorReady={(editor, monaco) => {
-              setMonacoInstance(monaco);
-            }}
-          />
+          <Suspense fallback={null}>
+            <ReactCodeEditorWithApiAutocomplete
+              value={docvalue}
+              onChange={setdocValue}
+              apiJson={apiJson}
+              abundanceJson={abundanceJson}
+              activeAtom={props.activeAtom}
+              interpreterVersion={interpreterVersion}
+              onEditorReady={(editor, monaco) => {
+                setMonacoInstance(monaco);
+              }}
+            />
+          </Suspense>
         </div>
         <div className="info-panels-section">
           <InfoPanel

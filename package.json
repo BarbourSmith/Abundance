@@ -34,6 +34,7 @@
     "comlink": "^4.4.1",
     "file-saver": "^2.0.5",
     "mathjs": "^12.4.3",
+    "monaco-editor": "^0.57.0",
     "octokit": "^5.0.4",
     "pako": "^2.1.0",
     "pdfjs-dist": "^6.4.299",

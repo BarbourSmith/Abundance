@@ -1,4 +1,5 @@
 import React, { useEffect, useRef } from "react";
+import "./monacoSetup";
 import MonacoEditor, { OnMount } from "@monaco-editor/react";
 import type { Monaco } from "@monaco-editor/react";
 // Generated from src/worker/ts-framework.ts — run `npm run build:ts-framework` to regenerate.
