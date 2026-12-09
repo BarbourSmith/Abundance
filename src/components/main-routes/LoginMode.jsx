@@ -23,6 +23,7 @@ import ProjectNotFoundDialog from "../secondary/ProjectNotFoundDialog.jsx";
 import {
   convertToDisplayName,
   convertToGithubName,
+  parseIndexDate,
 } from "../../js/projectNameUtils.js";
 import GettingStartedShowcase from "./GettingStartedShowcase.jsx";
 import {
@@ -744,12 +745,11 @@ export const ProjectDiv = ({
     byLikes: function (a, b) {
       return b.userRanking - a.userRanking;
     },
+    // Newest first; projects with no readable date go last
     byDateModified: function (a, b) {
-      return a.dateModified > b.dateModified
-        ? -1
-        : a.dateModified < b.dateModified
-          ? 1
-          : 0;
+      const timeA = parseIndexDate(a.dateModified)?.getTime() ?? -Infinity;
+      const timeB = parseIndexDate(b.dateModified)?.getTime() ?? -Infinity;
+      return timeA === timeB ? 0 : timeA > timeB ? -1 : 1;
     },
   };
   const dummyNode = {

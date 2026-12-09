@@ -32,7 +32,9 @@ def lambda_handler(event: any, context: any):
             "body": json.dumps(refused),
         }
     print("Using DynamoDB table:", table_name)
-    newDate = str(datetime.now().toordinal())
+    # ISO 8601, the format update-item writes on every save, so the list sorts
+    # new projects among saved ones (an ordinal day sorts above all of them)
+    newDate = datetime.now().isoformat() + "Z"
 
     try:
         owner = event["owner"]
