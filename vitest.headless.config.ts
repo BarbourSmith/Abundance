@@ -36,6 +36,9 @@ export default defineConfig({
       "workerpool",
       "react-router-dom",
       "@testing-library/react",
+      "react-markdown",
+      "rehype-raw",
+      "rehype-sanitize",
     ],
   },
   test: {

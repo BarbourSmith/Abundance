@@ -33,7 +33,7 @@ import {
   parseReferenceId,
   referenceMatrix,
 } from "./references";
-import { executeCode as executeLegacy, validateUserCode } from "./code-legacy";
+import { executeCode as executeLegacy, lintUserCode } from "./code-legacy";
 import { assembly } from "./interaction";
 import { createProgressReporter } from "./progress";
 import {
@@ -638,7 +638,8 @@ async function executeTsCode(
       }
     }
 
-    validateUserCode(code);
+    // Catch calls Code atoms don't support (a lint, not a security check)
+    lintUserCode(code);
 
     // Extract the parameter names from the user's `run(...)` signature.
     // The order of args passed to `run()` MUST match the user's declared

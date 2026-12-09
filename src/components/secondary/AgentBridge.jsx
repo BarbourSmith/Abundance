@@ -364,7 +364,7 @@ function AgentChipDetails({ state, className = "" }) {
       <button
         className="agent-chip-button"
         onClick={() => agentBridge.updateSettings({ enabled: false })}
-        title="Disconnect and turn the AI agent bridge off"
+        title="Disconnect, turn the AI agent bridge off, and forget the pairing token"
       >
         Disconnect
       </button>
@@ -375,20 +375,31 @@ function AgentChipDetails({ state, className = "" }) {
 /** Section of the Developer Settings modal that configures the bridge. */
 export function AgentBridgeSettings() {
   const state = useAgentBridgeState();
-  const [token, setToken] = useState(state.settings.token);
+  // The page keeps the token only as a key it can't read back, so the field
+  // starts empty and only ever holds a token being pasted.
+  const [token, setToken] = useState("");
   const [port, setPort] = useState(String(state.settings.port));
   const [showToken, setShowToken] = useState(false);
+  const paired = state.settings.paired;
 
   // Save as the user types (after a short pause), on Enter, on blur, and when
   // the dialog closes, so a pasted token is never lost to Escape or Enter.
   const latest = useRef({ token, port });
   latest.current = { token, port };
+  const committedToken = useRef("");
   const pending = useRef(null);
+  /** The pasted token, once per change, so saving again doesn't reconnect. */
+  const newToken = () => {
+    const t = latest.current.token.trim();
+    if (!t || t === committedToken.current) return undefined;
+    committedToken.current = t;
+    return t;
+  };
   const commit = useCallback(() => {
     clearTimeout(pending.current);
     pending.current = null;
     agentBridge.updateSettings({
-      token: latest.current.token,
+      token: newToken(),
       port: Number(latest.current.port),
     });
   }, []);
@@ -413,21 +424,27 @@ export function AgentBridgeSettings() {
           type="checkbox"
           id="agent-bridge-enabled"
           checked={state.settings.enabled}
-          onChange={(e) =>
+          onChange={(e) => {
+            const enabled = e.target.checked;
+            if (!enabled) {
+              // Turning off forgets the token
+              setToken("");
+              committedToken.current = "";
+            }
             agentBridge.updateSettings({
-              enabled: e.target.checked,
-              token,
+              enabled,
+              token: enabled ? newToken() : undefined,
               port: Number(port),
-            })
-          }
+            });
+          }}
         />
         <label htmlFor="agent-bridge-enabled">Connect local AI agent</label>
       </div>
       <p className="dev-setting-description">
         Connect an MCP-compatible AI agent running on this computer to the
-        project open in this browser. A connected agent can change the
-        project, and asks here before it uploads a file from this computer or
-        opens a pull request.
+        project open in this browser. A connected agent can change the project,
+        and asks here before it uploads a file from this computer or opens a
+        pull request.
       </p>
       <p className="agent-settings-intro">
         Already set up on this computer? Skip to step 2.
@@ -459,7 +476,9 @@ export function AgentBridgeSettings() {
           id="agent-bridge-token"
           type={showToken ? "text" : "password"}
           value={token}
-          placeholder="abd-…"
+          placeholder={
+            paired ? "Paired. Paste a new token to replace it." : "abd-…"
+          }
           autoComplete="off"
           spellCheck={false}
           onChange={(e) => {
@@ -492,6 +511,11 @@ export function AgentBridgeSettings() {
           onBlur={commit}
         />
       </div>
+      <p className="agent-settings-help">
+        {paired
+          ? "This browser is paired. It keeps the token as a key it can't read back, and turning the connection off forgets it."
+          : "The token is kept as a key this browser can't read back, and turning the connection off forgets it."}
+      </p>
       <p className="agent-settings-status" data-status={state.status}>
         {statusText(state)}
       </p>

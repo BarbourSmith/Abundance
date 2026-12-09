@@ -102,10 +102,11 @@ npm run agent:library
 ## Troubleshooting
 
 - **"Can't reach the bridge"**: the bridge isn't running, or it's on a different port. Check `bridge_status`, then press Retry in the chip.
-- **"Pairing token does not match"**: copy the token again. The tab stops retrying until the token changes.
+- **"couldn't prove it has your pairing token"**: the program on that port has a different token, or isn't the Abundance bridge. Ask the agent for the token again (`bridge_status`), paste it, and press Retry. The tab stops retrying until then.
+- **"doesn't use the current bridge handshake"**: the bridge is older than 0.2.0. Restart the AI app so `@latest` installs a new one, or update a pinned install.
+- **Paired, but the token field is empty**: the page keeps the token only as a key it can't read back. Paste a token to replace it. Turning the connection off forgets it.
 - **Port already in use**: each Claude chat starts its own bridge, and only one can hold the port. Ask the agent in the chat you want to use to take over the bridge (`take_over_bridge`). The bridge holding the port hands it over when the pairing token matches, and connected tabs reconnect within a few seconds. Bridges older than 0.1.3 can't hand over. From 0.2.0 a bridge proves it has the token instead of sending it, so it can't take over from a bridge older than 0.2.0. In either case, close that chat or restart its MCP server.
 - **Safari**: Safari blocks secure sites from reaching programs on this computer. Use Chrome or Firefox.
-- **Edits turned off after a code change**: in the dev server, hot reload recreates the page's bridge client, which starts read-only again.
 
 ## Tests
 
@@ -127,4 +128,4 @@ JSON-RPC 2.0 over the WebSocket, defined in `src/agent/protocol.js`. The page se
 - In version 1 the hello carries the pairing token.
 - In version 2 (`MUTUAL_AUTH_VERSION`) it carries a random nonce. The bridge answers with its own nonce and an HMAC-SHA256 proof of the token. The page checks that proof, then sends its own in `bridge.auth`, and only then does the bridge open the session. `proofMessage` defines what each side signs.
 
-Bridges from 0.2.0 accept both versions while pages move to version 2. Once the handshake is done, the bridge sends `tool.call` requests. The page sends `session.update` when its project, focus, or edit mode changes, and `tool.progress` during long calls. Bump `PROTOCOL_VERSION` for any change an older page or bridge can't handle.
+Bridges from 0.2.0 accept both versions while pages move to version 2. The page speaks only version 2. It sends its client ID, project, URL and focus only in `bridge.auth`, after the bridge's proof checks out, and ignores every other message until then. Once the handshake is done, the bridge sends `tool.call` requests. The page sends `session.update` when its project, focus, or edit mode changes, and `tool.progress` during long calls. Bump `PROTOCOL_VERSION` for any change an older page or bridge can't handle.
