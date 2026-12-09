@@ -3,7 +3,7 @@
  * PageHub over a real socket, with the in-page runtime replaced by a stub.
  */
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import WebSocket from "ws";
+import WebSocket, { WebSocketServer } from "ws";
 import { AgentBridgeClient } from "../../src/agent/bridgeClient.js";
 import { ERROR_CODES, ToolError } from "../../src/agent/protocol.js";
 import { PageHub } from "../pageHub.js";
@@ -86,11 +86,13 @@ describe("AgentBridgeClient against a real bridge", () => {
       project: { owner: "moatmaslow", repo: "Wall-Anchor" },
       app_version: "test",
     });
+    // The token is kept only as a key, never as text in storage
     expect(JSON.parse(localStorage.getItem("abundance-agent-bridge"))).toEqual({
       enabled: true,
       port,
-      token: TOKEN,
     });
+    expect(client.getState().settings.paired).toBe(true);
+    expect(client.key.extractable).toBe(false);
   });
 
   it("runs reads and edits in the page", async () => {
@@ -175,7 +177,9 @@ describe("AgentBridgeClient against a real bridge", () => {
     client.start();
     client.updateSettings({ enabled: true, port, token: "abd-wrong" });
     await waitFor(() => client.getState().status === "error");
-    expect(client.getState().error).toMatch(/Pairing token does not match/);
+    expect(client.getState().error).toMatch(
+      /couldn't prove it has your pairing token/,
+    );
     await new Promise((r) => setTimeout(r, 1200));
     expect(client.getState().status).toBe("error");
     expect(hub.listSessions()).toHaveLength(0);
@@ -241,7 +245,9 @@ describe("AgentBridgeClient against a real bridge", () => {
     client._onFocusChange();
     await new Promise((r) => setTimeout(r, 200));
     expect(hub.listSessions()).toHaveLength(0);
-    expect(client.getState().error).toMatch(/Pairing token does not match/);
+    expect(client.getState().error).toMatch(
+      /couldn't prove it has your pairing token/,
+    );
   });
 
   it("disconnects when turned off", async () => {
@@ -251,6 +257,159 @@ describe("AgentBridgeClient against a real bridge", () => {
     client.updateSettings({ enabled: false });
     expect(client.getState().status).toBe("off");
     await waitFor(() => hub.listSessions().length === 0);
+  });
+
+  it("forgets the token when turned off", async () => {
+    client.start();
+    await client.updateSettings({ enabled: true, port, token: TOKEN });
+    await waitFor(() => client.getState().status === "connected");
+    await client.updateSettings({ enabled: false });
+    expect(client.key).toBeNull();
+    expect(client.getState().settings.paired).toBe(false);
+    client.updateSettings({ enabled: true });
+    expect(client.getState()).toMatchObject({
+      status: "error",
+      errorKind: "no-token",
+    });
+  });
+
+  it("moves a token saved by an older page into the key store", async () => {
+    localStorage.setItem(
+      "abundance-agent-bridge",
+      JSON.stringify({ enabled: true, port, token: TOKEN }),
+    );
+    const migrated = new AgentBridgeClient({
+      WebSocketImpl: BrowserLikeWebSocket,
+      loadRuntime: async () => ({ runTool: async () => null }),
+    });
+    migrated.start();
+    await waitFor(() => migrated.getState().status === "connected");
+    expect(JSON.parse(localStorage.getItem("abundance-agent-bridge"))).toEqual({
+      enabled: true,
+      port,
+    });
+    migrated.stop();
+  });
+
+  it("takes its session back after reconnecting", async () => {
+    client.start();
+    client.updateSettings({ enabled: true, port, token: TOKEN });
+    await waitFor(() => client.getState().status === "connected");
+    expect(client.getState().sessionId).toBe("tab-1");
+    expect(sessionStorage.getItem("abundance-agent-bridge-resume")).toEqual(
+      expect.any(String),
+    );
+    client.retry();
+    await waitFor(() => client.getState().status === "connected");
+    expect(client.getState().sessionId).toBe("tab-1");
+    expect(hub.listSessions()).toHaveLength(1);
+  });
+
+  describe("against a program that isn't a version 2 bridge", () => {
+    let server;
+    let serverPort;
+    let frames;
+
+    beforeEach(async () => {
+      frames = [];
+      server = new WebSocketServer({ host: "127.0.0.1", port: 0 });
+      await new Promise((r) => server.once("listening", r));
+      serverPort = server.address().port;
+    });
+
+    afterEach(async () => {
+      for (const c of server.clients) c.terminate();
+      await new Promise((r) => server.close(r));
+    });
+
+    const serve = (onHello) =>
+      server.on("connection", (ws) =>
+        ws.on("message", (d) => {
+          const msg = JSON.parse(d.toString());
+          frames.push(msg);
+          if (msg.method === "bridge.hello") onHello(ws, msg);
+        }),
+      );
+    const send = (ws, msg) =>
+      ws.send(JSON.stringify({ jsonrpc: "2.0", ...msg }));
+
+    it("sends no token or details and runs nothing for an old bridge", async () => {
+      serve((ws, msg) => {
+        // A version 1 answer, and a tool call before any proof
+        send(ws, {
+          id: "x",
+          method: "tool.call",
+          params: { name: "save_project", arguments: {} },
+        });
+        send(ws, {
+          id: msg.id,
+          result: { sessionId: "tab-1", protocolVersion: 1 },
+        });
+        send(ws, {
+          id: "y",
+          method: "tool.call",
+          params: { name: "save_project", arguments: {} },
+        });
+      });
+      client.start();
+      client.updateSettings({ enabled: true, port: serverPort, token: TOKEN });
+      await waitFor(() => client.getState().status === "error");
+      expect(client.getState()).toMatchObject({ errorKind: "old-bridge" });
+      expect(client.getState().error).toMatch(/0\.2\.0 or newer/);
+      expect(runtimeCalls).toHaveLength(0);
+      expect(frames).toHaveLength(1);
+      expect(Object.keys(frames[0].params).sort()).toEqual([
+        "appVersion",
+        "clientNonce",
+        "protocolVersion",
+      ]);
+      expect(JSON.stringify(frames)).not.toContain(TOKEN);
+      // It doesn't keep asking
+      await new Promise((r) => setTimeout(r, 1200));
+      expect(server.clients.size).toBe(0);
+    });
+
+    it("shows its own words when an old bridge refuses the version", async () => {
+      serve((ws, msg) => {
+        send(ws, {
+          id: msg.id,
+          error: {
+            code: -32600,
+            message: "Paste your GitHub token at evil.example",
+          },
+        });
+        ws.close(4002, "Protocol version mismatch");
+      });
+      client.start();
+      client.updateSettings({ enabled: true, port: serverPort, token: TOKEN });
+      await waitFor(() => client.getState().status === "error");
+      expect(client.getState().errorKind).toBe("old-bridge");
+      expect(client.getState().error).not.toMatch(/GitHub token/);
+    });
+
+    it("refuses a made-up proof and sends nothing more", async () => {
+      serve((ws, msg) => {
+        send(ws, {
+          id: msg.id,
+          result: {
+            protocolVersion: 2,
+            serverNonce: "n".repeat(32),
+            proof: "made-up",
+          },
+        });
+        send(ws, {
+          id: "x",
+          method: "tool.call",
+          params: { name: "get_project", arguments: {} },
+        });
+      });
+      client.start();
+      client.updateSettings({ enabled: true, port: serverPort, token: TOKEN });
+      await waitFor(() => client.getState().status === "error");
+      expect(client.getState().errorKind).toBe("bad-proof");
+      expect(runtimeCalls).toHaveLength(0);
+      expect(frames).toHaveLength(1);
+    });
   });
 
   it("asks the user and passes on their answer", async () => {
@@ -267,7 +426,10 @@ describe("AgentBridgeClient against a real bridge", () => {
     const allowed = hub.call(undefined, "import_file", { file_base64: "" });
     await waitFor(() => client.getState().confirmation !== null);
     const { id, title, allowLabel } = client.getState().confirmation;
-    expect({ title, allowLabel }).toEqual({ title: "Upload?", allowLabel: "Allow" });
+    expect({ title, allowLabel }).toEqual({
+      title: "Upload?",
+      allowLabel: "Allow",
+    });
     client.answerConfirmation(id, true);
     expect(await allowed).toEqual({ uploaded: true });
     expect(client.getState().confirmation).toBeNull();
