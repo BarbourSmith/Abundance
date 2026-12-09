@@ -193,10 +193,17 @@ try {
       await dialog().getByLabel("Pairing token").fill("abd-not-the-real-token");
       await page.keyboard.press("Escape");
       await dialog().waitFor({ state: "detached", timeout: 5000 });
-      const saved = await page.evaluate(
-        () => JSON.parse(localStorage.getItem("abundance-agent-bridge")).token,
+      await page.getByRole("button", { name: "Connect an AI agent" }).click();
+      await dialog()
+        .getByPlaceholder("Paired. Paste a new token to replace it.")
+        .waitFor({ timeout: 5000 });
+      // Kept as a key, never as text the page can read back
+      const stored = await page.evaluate(() =>
+        localStorage.getItem("abundance-agent-bridge"),
       );
-      assert.equal(saved, "abd-not-the-real-token");
+      assert.ok(!stored || !stored.includes("abd-not-the-real-token"));
+      await page.keyboard.press("Escape");
+      await dialog().waitFor({ state: "detached", timeout: 5000 });
     },
   );
 
