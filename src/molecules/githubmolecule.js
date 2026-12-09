@@ -3,7 +3,7 @@ import GlobalVariables from "../js/globalvariables.js";
 import { Octokit } from "../js/githubClient.js";
 
 import { Status } from "../prototypes/observableEntity.js";
-import { formatOrdinalDate } from "../js/projectNameUtils.js";
+import { formatIndexDate } from "../js/projectNameUtils.js";
 import {
   unitAbbreviation,
   unitScaleFactor,
@@ -301,7 +301,7 @@ export default class GitHubMolecule extends Molecule {
       type: "string",
       label: "Last Modified",
       value: this.parentRepo
-        ? formatOrdinalDate(this.parentRepo.dateModified)
+        ? formatIndexDate(this.parentRepo.dateModified)
         : "",
       disabled: true,
     };

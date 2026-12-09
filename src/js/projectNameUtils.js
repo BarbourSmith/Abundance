@@ -40,36 +40,48 @@ export function convertToDisplayName(githubName) {
 }
 
 /**
- * Convert Gregorian ordinal date to JavaScript Date object.
- * Python's datetime.toordinal() counts days since January 1, year 1.
- * @param {number|string} ordinalDate - Ordinal date (e.g., 739692 for April 27, 2026)
- * @returns {Date} JavaScript Date object
+ * Read a date from the project index. The index stores dateModified in
+ * whichever format the Lambda that last wrote it used:
+ * - a Python ordinal day, "739959" (post-new-project)
+ * - ISO 8601 with microseconds, "2026-12-09T16:05:56.010507Z" (update-item)
+ * - ISO 8601 from GitHub, "2026-09-16T21:06:02Z" (recover-project-metadata)
+ * - "12/09/2026" (updateAllItems)
+ * Compare the returned Dates, never the raw values: as text, "739959"
+ * sorts above every ISO date.
+ * @param {number|string} value - A dateModified or dateCreated value
+ * @returns {Date|null} The date, or null if it can't be read
  */
-export function convertOrdinalDateToDate(ordinalDate) {
-  if (!ordinalDate) return null;
+export function parseIndexDate(value) {
+  if (value === null || value === undefined || value === "") return null;
+  const text = String(value).trim();
 
-  // Convert to number if it's a string
-  const ordinal =
-    typeof ordinalDate === "string" ? parseInt(ordinalDate, 10) : ordinalDate;
+  // Python's date.toordinal() counts days from January 1 of year 1;
+  // ordinal day 719163 is January 1, 1970.
+  if (/^\d+$/.test(text)) {
+    const JAVASCRIPT_EPOCH_ORDINAL = 719163;
+    return new Date(
+      (Number(text) - JAVASCRIPT_EPOCH_ORDINAL) * 24 * 60 * 60 * 1000,
+    );
+  }
 
-  if (isNaN(ordinal)) return null;
+  const mdy = text.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (mdy) {
+    return new Date(
+      Date.UTC(Number(mdy[3]), Number(mdy[1]) - 1, Number(mdy[2])),
+    );
+  }
 
-  // Create a date from the ordinal by counting days from year 1
-  // JavaScript's Date epoch is January 1, 1970 (ordinal day 719163)
-  const JAVASCRIPT_EPOCH_ORDINAL = 719163;
-  const daysSinceEpoch = ordinal - JAVASCRIPT_EPOCH_ORDINAL;
-
-  // Create date from milliseconds
-  return new Date(daysSinceEpoch * 24 * 60 * 60 * 1000);
+  // Not every browser reads more than three fractional-second digits
+  const date = new Date(text.replace(/(\.\d{3})\d+/, "$1"));
+  return isNaN(date.getTime()) ? null : date;
 }
 
 /**
- * Convert ordinal date to locale string.
- * @param {number|string} ordinalDate - Ordinal date number
- * @returns {string} Formatted date string
+ * Format a date from the project index for display.
+ * @param {number|string} value - A dateModified or dateCreated value
+ * @returns {string} Formatted date string, or "N/A"
  */
-export function formatOrdinalDate(ordinalDate) {
-  if (!ordinalDate) return "N/A";
-  const date = convertOrdinalDateToDate(ordinalDate);
+export function formatIndexDate(value) {
+  const date = parseIndexDate(value);
   return date ? date.toLocaleString() : "N/A";
 }

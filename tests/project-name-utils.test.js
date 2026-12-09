@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest';
-import { convertToGithubName, convertToDisplayName } from '../src/js/projectNameUtils.js';
+import {
+  convertToGithubName,
+  convertToDisplayName,
+  parseIndexDate,
+  formatIndexDate,
+} from '../src/js/projectNameUtils.js';
 
 describe('projectNameUtils', () => {
   describe('convertToGithubName', () => {
@@ -96,6 +101,41 @@ describe('projectNameUtils', () => {
       const display = convertToDisplayName(github);
       expect(github).toBe(original); // No change for github conversion
       expect(display).toBe('My Cool Project'); // Converts to spaces
+    });
+  });
+
+  describe('parseIndexDate', () => {
+    it('reads a Python ordinal day', () => {
+      expect(parseIndexDate('739959').toISOString()).toBe('2026-12-09T00:00:00.000Z');
+      expect(parseIndexDate(739959).toISOString()).toBe('2026-12-09T00:00:00.000Z');
+    });
+
+    it('reads ISO dates with microseconds and from GitHub', () => {
+      expect(parseIndexDate('2026-12-09T16:05:56.010507Z').toISOString()).toBe(
+        '2026-12-09T16:05:56.010Z',
+      );
+      expect(parseIndexDate('2026-09-16T21:06:02Z').toISOString()).toBe(
+        '2026-09-16T21:06:02.000Z',
+      );
+    });
+
+    it('reads month/day/year', () => {
+      expect(parseIndexDate('12/09/2026').toISOString()).toBe('2026-12-09T00:00:00.000Z');
+    });
+
+    it('returns null for missing or unreadable values', () => {
+      expect(parseIndexDate(undefined)).toBeNull();
+      expect(parseIndexDate('')).toBeNull();
+      expect(parseIndexDate('not a date')).toBeNull();
+      expect(formatIndexDate(null)).toBe('N/A');
+    });
+
+    it('orders mixed formats by time, not as text', () => {
+      const dates = ['739953', '2026-12-09T17:17:04.845728Z', '2026-09-16T21:06:02Z'];
+      const sorted = [...dates].sort(
+        (a, b) => parseIndexDate(b).getTime() - parseIndexDate(a).getTime(),
+      );
+      expect(sorted).toEqual(['2026-12-09T17:17:04.845728Z', '739953', '2026-09-16T21:06:02Z']);
     });
   });
 });
