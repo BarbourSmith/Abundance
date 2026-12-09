@@ -37,6 +37,7 @@ export default function PullModeMenu({
   mergePullRequest,
   closePullRequest,
   isMergeSuccessful,
+  canMerge = true,
   isCreatingPR,
 }) {
   const { activeAtom } = useAppState();
@@ -169,7 +170,8 @@ export default function PullModeMenu({
     mergeButton: {
       type: "button",
       label: "Merge Changes",
-      disabled: isMergeSuccessful,
+      // Can't merge until the preview is tied to an exact commit
+      disabled: isMergeSuccessful || !canMerge,
       onClick: () => {
         mergePullRequest();
       },
@@ -187,7 +189,14 @@ export default function PullModeMenu({
     // Show merge options only if prOwner is specified (indicating this is the base repo owner)
     const prButtons = prOwner ? { ...prBaseButtons } : { ...prHeadButtons };
     return { ...labelControls, ...tagControls, spacer, ...prButtons };
-  }, [labelControls, tagControls, prOwner, isMergeSuccessful, inputChanged]);
+  }, [
+    labelControls,
+    tagControls,
+    prOwner,
+    isMergeSuccessful,
+    canMerge,
+    inputChanged,
+  ]);
 
   const [values, setControlValue, { controls }] = useControls(
     inputParamsConfig,
