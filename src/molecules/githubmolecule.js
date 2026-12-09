@@ -325,7 +325,7 @@ export default class GitHubMolecule extends Molecule {
   }
 
   /**
-   * Override serialize to include lastReloadedFromGithubAt timestamp
+   * Override serialize to include scaleToProjectUnits
    */
   serialize(offset = { x: 0, y: 0 }) {
     const serialized = super.serialize(offset);
@@ -333,11 +333,6 @@ export default class GitHubMolecule extends Molecule {
     // Only stored when on, so files saved before unit scaling don't change
     if (this.scaleToProjectUnits) {
       serialized.scaleToProjectUnits = true;
-    }
-
-    // Include last reload timestamp if it exists
-    if (this.lastReloadedFromGithubAt !== null) {
-      serialized.lastReloadedFromGithubAt = this.lastReloadedFromGithubAt;
     }
 
     return serialized;

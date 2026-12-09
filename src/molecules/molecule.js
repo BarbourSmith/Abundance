@@ -244,12 +244,20 @@ export default class Molecule extends Atom {
       },
     };
     if (GlobalVariables.currentAWSnode.parentRepo != null && this.topLevel) {
+      inputParams["Last Reloaded"] = {
+        type: "string",
+        label: "Last Reloaded From GitHub",
+        value: this.lastReloadedFromGithubAt
+          ? new Date(this.lastReloadedFromGithubAt).toLocaleString()
+          : "Unknown",
+        disabled: true,
+      };
       inputParams["Reload from Github"] = {
         type: "button",
         label: "Reload from Github",
-        onClick: () => {
-          this.reloadFork();
-        },
+        // Rebuild the panel once reloaded so Last Reloaded shows the new time
+        onClick: () =>
+          this.reloadFork().then(() => setInputChanged?.(Date.now())),
       };
     }
     // Add README text if this molecule has compiled README content
@@ -416,7 +424,7 @@ export default class Molecule extends Atom {
       );
       return;
     }
-    octokit.rest.repos
+    return octokit.rest.repos
       .getContent({
         owner: parent.owner.login,
         repo: parent.name,
@@ -446,7 +454,9 @@ export default class Molecule extends Atom {
           GlobalVariables.resetIdCounter(rawFile);
           // Only call deserialize after rawFile is ready
           if (rawFile.filetypeVersion == 1) {
-            await GlobalVariables.topLevelMolecule.deserialize(rawFile);
+            await GlobalVariables.topLevelMolecule.deserialize(rawFile, {
+              lastReloadedFromGithubAt: Date.now(),
+            });
           }
           GlobalVariables.currentMolecule.selected = true;
         } finally {
@@ -1386,6 +1396,10 @@ export default class Molecule extends Atom {
     // Only include parentRepo if it exists
     if (this.parentRepo) {
       thisAsObject.parentRepo = this.parentRepo;
+    }
+    // When a forked project or GitHub molecule was last reloaded from GitHub
+    if (this.lastReloadedFromGithubAt != null) {
+      thisAsObject.lastReloadedFromGithubAt = this.lastReloadedFromGithubAt;
     }
     // Only include unitsKey if it exists
     if (this.unitsKey) {
