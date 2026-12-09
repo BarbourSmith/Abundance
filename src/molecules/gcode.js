@@ -1067,7 +1067,8 @@ export default class Gcode extends Atom {
   }
 
   /**
-   * Send the G-code to the Maslow by opening its page in a new tab and handing it the file
+   * Send the G-code to the Maslow by opening its page in a tab (the one already open, if Send
+   * opened it before) and handing it the file
    * (see maslowSender.js). Must run directly in a click handler or the tab is blocked as a popup.
    * @param {object} [file] - Which of gcodeFiles to send; defaults to the first
    */
