@@ -119,7 +119,8 @@ export async function exportDisplayMeshesAsGLB(displayMeshes, fileName) {
   if (import.meta.env.DEV) {
     const response = await fetch(
       `/__dev/featured-model?name=${encodeURIComponent(fileName)}`,
-      { method: "POST", body: glb },
+      // The dev server only accepts this header (saveFeaturedModel.js)
+      { method: "POST", body: glb, headers: { "X-Abundance-Dev": "1" } },
     );
     const result = await response.json();
     if (!response.ok) throw new Error(result.error);
