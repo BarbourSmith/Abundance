@@ -191,13 +191,21 @@ describe("Code atom TS-mode execution (executeCode, interpreterVersion=1)", () =
       ).rejects.toThrow(/run/);
     });
 
-    it("rejects code containing dangerous patterns (validateUserCode)", async () => {
-      // `eval(` is on the blocklist in validateUserCode.
+    it("rejects code that uses an unsupported call (lintUserCode)", async () => {
+      // `eval(` is one of the calls lintUserCode rejects.
       const code = `function run() { return eval("1+1"); }`;
       const context = { project: "code-ts-eval" };
       await expect(
         executeCode(code, {}, context, VERSION_TS, ATOM_ID),
-      ).rejects.toThrow(/dangerous|eval/i);
+      ).rejects.toThrow(/support|eval/i);
+    });
+
+    it("rejects code that uses indexedDB (lintUserCode)", async () => {
+      const code = `function run() { indexedDB.open("x"); return 1; }`;
+      const context = { project: "code-ts-indexeddb" };
+      await expect(
+        executeCode(code, {}, context, VERSION_TS, ATOM_ID),
+      ).rejects.toThrow(/indexedDB/);
     });
 
     it("propagates errors thrown from inside run()", async () => {

@@ -2,12 +2,14 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
+import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
 import { Octokit } from "../../js/githubClient.js";
 import { useAuth } from "../../contexts/index.js";
 import localReadme from "../../../README.md?raw";
 import RegisteredMark from "../secondary/RegisteredMark.jsx";
 
-const FORUMS_URL = "https://forums.maslowcnc.com/c/software-issues/abundance/41";
+const FORUMS_URL =
+  "https://forums.maslowcnc.com/c/software-issues/abundance/41";
 const REPO_URL = "https://github.com/BarbourSmith/Abundance";
 
 const README_ONLY_BLOCK =
@@ -22,6 +24,46 @@ const slugify = (text) =>
     .toLowerCase()
     .replace(/[^\w\s-]/g, "")
     .replace(/ /g, "-");
+
+// What the guide keeps from the README's raw HTML: GitHub's default allowlist
+// (headings, links, images, tables, code, details/summary, ...) plus the
+// feature videos and the classes and link targets the README uses. Anything
+// else, such as scripts, styles, iframes, forms, event handlers and
+// non-http(s) URLs, is removed. The YouTube player is added afterwards by the
+// `a` override below, so it doesn't need to be allowed here.
+export const userGuideSchema = {
+  ...defaultSchema,
+  strip: [...defaultSchema.strip, "style"],
+  tagNames: [...defaultSchema.tagNames, "video"],
+  attributes: {
+    ...defaultSchema.attributes,
+    a: [
+      // The default allows one class on links; add the README's to that entry
+      ...defaultSchema.attributes.a.map((attr) =>
+        Array.isArray(attr) && attr[0] === "className"
+          ? [...attr, "feature-project"]
+          : attr,
+      ),
+      ["target", "_blank"],
+      "rel",
+    ],
+    table: [...defaultSchema.attributes.table, ["className", "feature-row"]],
+    video: [
+      "src",
+      "poster",
+      "autoPlay",
+      "muted",
+      "loop",
+      "playsInline",
+      "controls",
+      ["preload", "none", "metadata", "auto"],
+    ],
+  },
+  protocols: {
+    ...defaultSchema.protocols,
+    poster: ["http", "https"],
+  },
+};
 
 const toGuide = (markdown) =>
   markdown.replace(README_ONLY_BLOCK, "").replace(GUIDE_ONLY_BLOCK, "$1");
@@ -41,6 +83,125 @@ function youtubeId(href) {
   } catch {
     return null;
   }
+}
+
+// Convert heading text to GitHub-style ID
+function generateHeadingId(children) {
+  if (!children) return "";
+
+  // Extract text from children (handle both string and array)
+  let text = "";
+  if (typeof children === "string") {
+    text = children;
+  } else if (Array.isArray(children)) {
+    text = children
+      .map((child) =>
+        typeof child === "string" ? child : child?.props?.children || "",
+      )
+      .join("");
+  } else if (children.props?.children) {
+    text = children.props.children;
+  }
+
+  return slugify(text);
+}
+
+// Handle link clicks for anchor navigation
+function handleLinkClick(e, href) {
+  // Check if it's an anchor link (starts with #)
+  if (href && href.startsWith("#")) {
+    e.preventDefault();
+    const targetId = href.substring(1);
+    const targetElement = document.getElementById(targetId);
+
+    if (targetElement) {
+      for (
+        let el = targetElement.closest("details");
+        el;
+        el = el.parentElement?.closest("details")
+      ) {
+        el.open = true;
+      }
+      targetElement.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }
+  // For external links, let them work normally (same tab)
+}
+
+/**
+ * Renders the guide's markdown. The README is fetched from GitHub and may hold
+ * raw HTML, so it is parsed with rehype-raw and then passed through
+ * rehype-sanitize, which keeps only the tags and attributes the guide uses.
+ */
+export function UserGuideMarkdown({ markdown }) {
+  return (
+    <ReactMarkdown
+      rehypePlugins={[rehypeRaw, [rehypeSanitize, userGuideSchema]]}
+      components={{
+        // A YouTube link wrapping a thumbnail image becomes an embedded player
+        a: ({ node, ...props }) => {
+          const videoId = youtubeId(props.href);
+          const wrapsImage = node?.children?.some(
+            (child) => child.tagName === "img",
+          );
+          if (videoId && wrapsImage) {
+            return (
+              <span className="readme-video">
+                <iframe
+                  src={`https://www.youtube-nocookie.com/embed/${videoId}`}
+                  title="YouTube video"
+                  allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                  allowFullScreen
+                />
+              </span>
+            );
+          }
+          return (
+            <a {...props} onClick={(e) => handleLinkClick(e, props.href)} />
+          );
+        },
+        // Add styling classes and IDs to headers for anchor navigation
+        h1: ({ node, children, ...props }) => (
+          <h1 className="readme-h1" id={generateHeadingId(children)} {...props}>
+            {children}
+          </h1>
+        ),
+        h2: ({ node, children, ...props }) => (
+          <h2 className="readme-h2" id={generateHeadingId(children)} {...props}>
+            {children}
+          </h2>
+        ),
+        h3: ({ node, children, ...props }) => (
+          <h3 className="readme-h3" id={generateHeadingId(children)} {...props}>
+            {children}
+          </h3>
+        ),
+        h4: ({ node, children, ...props }) => (
+          <h4 id={generateHeadingId(children)} {...props}>
+            {children}
+          </h4>
+        ),
+        // Style images to be responsive
+        img: ({ node, ...props }) => (
+          <img
+            {...props}
+            style={{ maxWidth: "100%", height: "auto" }}
+            alt={props.alt || ""}
+          />
+        ),
+        // Style code blocks
+        code: ({ node, inline, ...props }) =>
+          inline ? (
+            <code className="readme-inline-code" {...props} />
+          ) : (
+            <code className="readme-code-block" {...props} />
+          ),
+        pre: ({ node, ...props }) => <pre className="readme-pre" {...props} />,
+      }}
+    >
+      {markdown}
+    </ReactMarkdown>
+  );
 }
 
 /**
@@ -102,45 +263,6 @@ function UserGuidePage() {
   const openProjects = () => {
     // fromRunMode makes LoginMode skip the login screen for guests
     navigate("/", { state: { fromRunMode: true, projectTab: "featured" } });
-  };
-
-  // Convert heading text to GitHub-style ID
-  const generateHeadingId = (children) => {
-    if (!children) return "";
-
-    // Extract text from children (handle both string and array)
-    let text = "";
-    if (typeof children === "string") {
-      text = children;
-    } else if (Array.isArray(children)) {
-      text = children
-        .map((child) =>
-          typeof child === "string" ? child : child?.props?.children || "",
-        )
-        .join("");
-    } else if (children.props?.children) {
-      text = children.props.children;
-    }
-
-    return slugify(text);
-  };
-
-  // Handle link clicks for anchor navigation
-  const handleLinkClick = (e, href) => {
-    // Check if it's an anchor link (starts with #)
-    if (href && href.startsWith("#")) {
-      e.preventDefault();
-      const targetId = href.substring(1);
-      const targetElement = document.getElementById(targetId);
-
-      if (targetElement) {
-        for (let el = targetElement.closest("details"); el; el = el.parentElement?.closest("details")) {
-          el.open = true;
-        }
-        targetElement.scrollIntoView({ behavior: "smooth", block: "start" });
-      }
-    }
-    // For external links, let them work normally (same tab)
   };
 
   return (
@@ -218,91 +340,7 @@ function UserGuidePage() {
           </div>
         )}
 
-        {!loading && !error && (
-          <ReactMarkdown
-            rehypePlugins={[rehypeRaw]}
-            components={{
-              // A YouTube link wrapping a thumbnail image becomes an embedded player
-              a: ({ node, ...props }) => {
-                const videoId = youtubeId(props.href);
-                const wrapsImage = node?.children?.some(
-                  (child) => child.tagName === "img",
-                );
-                if (videoId && wrapsImage) {
-                  return (
-                    <span className="readme-video">
-                      <iframe
-                        src={`https://www.youtube-nocookie.com/embed/${videoId}`}
-                        title="YouTube video"
-                        allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                      />
-                    </span>
-                  );
-                }
-                return (
-                  <a
-                    {...props}
-                    onClick={(e) => handleLinkClick(e, props.href)}
-                  />
-                );
-              },
-              // Add styling classes and IDs to headers for anchor navigation
-              h1: ({ node, children, ...props }) => (
-                <h1
-                  className="readme-h1"
-                  id={generateHeadingId(children)}
-                  {...props}
-                >
-                  {children}
-                </h1>
-              ),
-              h2: ({ node, children, ...props }) => (
-                <h2
-                  className="readme-h2"
-                  id={generateHeadingId(children)}
-                  {...props}
-                >
-                  {children}
-                </h2>
-              ),
-              h3: ({ node, children, ...props }) => (
-                <h3
-                  className="readme-h3"
-                  id={generateHeadingId(children)}
-                  {...props}
-                >
-                  {children}
-                </h3>
-              ),
-              h4: ({ node, children, ...props }) => (
-                <h4 id={generateHeadingId(children)} {...props}>
-                  {children}
-                </h4>
-              ),
-              // Style images to be responsive
-              img: ({ node, ...props }) => (
-                <img
-                  {...props}
-                  style={{ maxWidth: "100%", height: "auto" }}
-                  alt={props.alt || ""}
-                />
-              ),
-              // Style code blocks
-              code: ({ node, inline, ...props }) =>
-                inline ? (
-                  <code className="readme-inline-code" {...props} />
-                ) : (
-                  <code className="readme-code-block" {...props} />
-                ),
-              pre: ({ node, ...props }) => (
-                <pre className="readme-pre" {...props} />
-              ),
-            }}
-          >
-            {readmeContent}
-          </ReactMarkdown>
-        )}
+        {!loading && !error && <UserGuideMarkdown markdown={readmeContent} />}
       </div>
     </div>
   );
