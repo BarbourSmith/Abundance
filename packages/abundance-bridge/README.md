@@ -48,7 +48,7 @@ The pairing token is stored in `~/.abundance-bridge/token`.
 
 ## Security
 
-The bridge only listens on `127.0.0.1`, only accepts tabs from the Abundance website or a local dev server, and only after they present the pairing token. The website never accepts incoming connections: your tab connects out to the bridge.
+The bridge only listens on `127.0.0.1`, only accepts tabs from the Abundance website or a local dev server, and only after they prove they have the pairing token. The website never accepts incoming connections: your tab connects out to the bridge.
 
 ## Source
 

@@ -1,10 +1,14 @@
+import crypto from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import WebSocket, { WebSocketServer } from "ws";
 import {
   CLOSE_CODES,
   ERROR_CODES,
   isAllowedOrigin,
+  proofMessage,
 } from "../../src/agent/protocol.js";
-import { PageHub } from "../pageHub.js";
+import { PageHub, requestHandoff } from "../pageHub.js";
+import { signProof } from "../token.js";
 import { connectFakePage } from "./fakePage.js";
 
 const TOKEN = "abd-test-token";
@@ -97,6 +101,79 @@ describe("PageHub", () => {
     const hello = await p.hello;
     expect(hello.error.message).toMatch(/Protocol mismatch/);
     expect((await p.closed).code).toBe(CLOSE_CODES.VERSION_MISMATCH);
+  });
+
+  describe("version 2 handshake", () => {
+    it("opens a session without the token ever being sent", async () => {
+      const frames = [];
+      const p = page({ protocolVersion: 2 });
+      const send = p.send.bind(p);
+      p.send = (msg) => {
+        frames.push(JSON.stringify(msg));
+        send(msg);
+      };
+      const auth = await p.hello;
+      expect(p.bridgeProved).toBe(true);
+      expect(p.challenge).toMatchObject({ protocolVersion: 2 });
+      expect(p.challenge.sessionId).toBeUndefined();
+      expect(auth.result).toMatchObject({
+        sessionId: "tab-1",
+        protocolVersion: 2,
+      });
+      expect(frames.join("")).not.toContain(TOKEN);
+      expect(hub.listSessions()).toHaveLength(1);
+      expect(await hub.call(undefined, "get_project", {})).toEqual({
+        ok: true,
+      });
+    });
+
+    it("opens no session until the page proves itself", async () => {
+      const p = page({ protocolVersion: 2, sendAuth: false });
+      await p.hello;
+      expect(p.bridgeProved).toBe(true);
+      expect(hub.listSessions()).toHaveLength(0);
+      await expect(
+        hub.call(undefined, "get_project", {}),
+      ).rejects.toMatchObject({ code: ERROR_CODES.NO_PROJECT });
+      expect((await p.closed).code).toBe(CLOSE_CODES.HELLO_TIMEOUT);
+      expect(p.calls).toHaveLength(0);
+    });
+
+    it("refuses a page that signs with the wrong token", async () => {
+      const p = page({ protocolVersion: 2, proofToken: "abd-wrong" });
+      const auth = await p.hello;
+      expect(auth.error.code).toBe(ERROR_CODES.PERMISSION_DENIED);
+      expect((await p.closed).code).toBe(CLOSE_CODES.BAD_TOKEN);
+      expect(hub.listSessions()).toHaveLength(0);
+    });
+
+    it("gives a page with another token a proof that doesn't check out", async () => {
+      const p = page({
+        protocolVersion: 2,
+        token: "abd-other",
+        sendAuth: false,
+      });
+      await p.hello;
+      expect(p.bridgeProved).toBe(false);
+    });
+
+    it("refuses a hello without a usable nonce", async () => {
+      const p = page({ protocolVersion: 2, clientNonce: "short" });
+      const hello = await p.hello;
+      expect(hello.error.code).toBe(ERROR_CODES.INVALID_REQUEST);
+      expect((await p.closed).code).toBe(CLOSE_CODES.HELLO_TIMEOUT);
+    });
+
+    it("signs HMAC-SHA256 of the shared message, as WebCrypto would", () => {
+      const expected = crypto
+        .createHmac("sha256", "abd-key")
+        .update("abundance-bridge-v2|page|aaaa|bbbb")
+        .digest("base64url");
+      expect(proofMessage("page", "aaaa", "bbbb")).toBe(
+        "abundance-bridge-v2|page|aaaa|bbbb",
+      );
+      expect(signProof("abd-key", "page", "aaaa", "bbbb")).toBe(expected);
+    });
   });
 
   it("closes connections that never say hello", async () => {
@@ -334,5 +411,88 @@ describe("PageHub handoff", () => {
     });
     await expect(page.opened).rejects.toThrow("HTTP 403");
     expect(first.wss).not.toBeNull();
+  });
+
+  it("still hands over to a bridge before 0.2.0, which sends the token", async () => {
+    const first = makeHub({ port: 0 });
+    const port = await first.start();
+    const ws = new WebSocket(`ws://127.0.0.1:${port}/handoff`);
+    await new Promise((r) => ws.on("open", r));
+    const handedOff = new Promise((r) => first.once("handed-off", r));
+    ws.send(
+      JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "bridge.handoff",
+        params: { token: TOKEN },
+      }),
+    );
+    const answer = await new Promise((r) =>
+      ws.on("message", (d) => r(JSON.parse(d.toString()))),
+    );
+    expect(answer.result).toEqual({ ok: true });
+    await handedOff;
+    expect(first.handedOff).toBe(true);
+  });
+
+  describe("asking a program that isn't this bridge", () => {
+    let server;
+    let port;
+    let received;
+
+    beforeEach(async () => {
+      received = [];
+      server = new WebSocketServer({ host: "127.0.0.1", port: 0 });
+      await new Promise((r) => server.once("listening", r));
+      port = server.address().port;
+    });
+
+    afterEach(async () => {
+      for (const c of server.clients) c.terminate();
+      await new Promise((r) => server.close(r));
+    });
+
+    const answerWith = (reply) =>
+      server.on("connection", (ws) =>
+        ws.on("message", (d) => {
+          const msg = JSON.parse(d.toString());
+          received.push(msg);
+          ws.send(
+            JSON.stringify({ jsonrpc: "2.0", id: msg.id, ...reply(msg) }),
+          );
+        }),
+      );
+
+    it("never sends it the token", async () => {
+      answerWith(() => ({
+        result: { serverNonce: "n".repeat(32), proof: "made-up" },
+      }));
+      await expect(
+        requestHandoff({ host: "127.0.0.1", port, token: TOKEN }),
+      ).rejects.toMatchObject({
+        code: ERROR_CODES.PERMISSION_DENIED,
+        message: expect.stringMatching(/didn't prove it has/),
+      });
+      expect(received).toHaveLength(1);
+      expect(JSON.stringify(received)).not.toContain(TOKEN);
+      expect(received[0].params).toEqual({
+        clientNonce: expect.any(String),
+      });
+    });
+
+    it("explains when an older bridge refuses a request without the token", async () => {
+      answerWith(() => ({
+        error: {
+          code: ERROR_CODES.PERMISSION_DENIED,
+          message: "Pairing token does not match this bridge.",
+        },
+      }));
+      await expect(
+        requestHandoff({ host: "127.0.0.1", port, token: TOKEN }),
+      ).rejects.toMatchObject({
+        code: ERROR_CODES.PERMISSION_DENIED,
+        message: expect.stringMatching(/older than 0\.2\.0/),
+      });
+    });
   });
 });

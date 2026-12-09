@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { proofMessage } from "../src/agent/protocol.js";
 
 /**
  * Directory holding the bridge's pairing token. Override with
@@ -58,4 +59,20 @@ export function tokensMatch(expected, provided) {
   const b = Buffer.from(provided);
   if (a.length !== b.length) return false;
   return crypto.timingSafeEqual(a, b);
+}
+
+/** A random nonce for the version 2 handshake. */
+export function newNonce() {
+  return crypto.randomBytes(24).toString("base64url");
+}
+
+/**
+ * Prove knowledge of the token without sending it: HMAC-SHA256 of
+ * proofMessage(role, clientNonce, serverNonce), keyed by the token.
+ */
+export function signProof(token, role, clientNonce, serverNonce) {
+  return crypto
+    .createHmac("sha256", Buffer.from(token, "utf8"))
+    .update(proofMessage(role, clientNonce, serverNonce))
+    .digest("base64url");
 }

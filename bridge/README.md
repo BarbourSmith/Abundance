@@ -87,7 +87,7 @@ npm run agent:library
 
 - **Opt-in per browser.** A tab never touches localhost unless the user turned the bridge on in that browser.
 - **Loopback only.** The bridge binds to 127.0.0.1 and accepts only the Abundance site and `http://localhost` origins. Add others with `--origin`.
-- **Pairing token.** A tab must present the token stored in `~/.abundance-bridge/token`. Regenerate it with `node bridge/index.js --new-token`.
+- **Pairing token.** A tab must know the token stored in `~/.abundance-bridge/token`. Regenerate it with `node bridge/index.js --new-token`. With protocol version 2, the tab and the bridge each prove they know it, and neither sends it. A bridge taking over the port from another does the same.
 - **One undo step per agent change.** Every edit, and every batch from `apply_edits`, is a single entry labeled `AI:` in the user's undo history. A failed batch is rolled back. The agent's `undo` refuses to undo the user's own changes.
 - **Saves go to the user's own repository.** Autosave keeps running while the agent edits, and `save_project` commits without asking, since every change is in the repository's history. `open_pull_request` only proposes changes to the original project; merging stays with its owner.
 - **Uploads and pull requests ask first.** Before `import_file` uploads a file from this computer, and before `open_pull_request`, the page asks the user. Declining, closing the question, disconnecting, or waiting four minutes fails the call.
@@ -103,7 +103,7 @@ npm run agent:library
 
 - **"Can't reach the bridge"**: the bridge isn't running, or it's on a different port. Check `bridge_status`, then press Retry in the chip.
 - **"Pairing token does not match"**: copy the token again. The tab stops retrying until the token changes.
-- **Port already in use**: each Claude chat starts its own bridge, and only one can hold the port. Ask the agent in the chat you want to use to take over the bridge (`take_over_bridge`). The bridge holding the port hands it over when the pairing token matches, and connected tabs reconnect within a few seconds. Bridges older than 0.1.3 can't hand over; close that chat or restart its MCP server.
+- **Port already in use**: each Claude chat starts its own bridge, and only one can hold the port. Ask the agent in the chat you want to use to take over the bridge (`take_over_bridge`). The bridge holding the port hands it over when the pairing token matches, and connected tabs reconnect within a few seconds. Bridges older than 0.1.3 can't hand over. From 0.2.0 a bridge proves it has the token instead of sending it, so it can't take over from a bridge older than 0.2.0. In either case, close that chat or restart its MCP server.
 - **Safari**: Safari blocks secure sites from reaching programs on this computer. Use Chrome or Firefox.
 - **Edits turned off after a code change**: in the dev server, hot reload recreates the page's bridge client, which starts read-only again.
 
@@ -122,4 +122,9 @@ npm run test:bridge:e2e
 
 ## Protocol
 
-JSON-RPC 2.0 over the WebSocket, defined in `src/agent/protocol.js`. The page sends `bridge.hello` with the pairing token and protocol version. The bridge then sends `tool.call` requests. The page sends `session.update` when its project, focus, or edit mode changes, and `tool.progress` during long calls. Bump `PROTOCOL_VERSION` for any change an older page or bridge can't handle.
+JSON-RPC 2.0 over the WebSocket, defined in `src/agent/protocol.js`. The page sends `bridge.hello` with its protocol version.
+
+- In version 1 the hello carries the pairing token.
+- In version 2 (`MUTUAL_AUTH_VERSION`) it carries a random nonce. The bridge answers with its own nonce and an HMAC-SHA256 proof of the token. The page checks that proof, then sends its own in `bridge.auth`, and only then does the bridge open the session. `proofMessage` defines what each side signs.
+
+Bridges from 0.2.0 accept both versions while pages move to version 2. Once the handshake is done, the bridge sends `tool.call` requests. The page sends `session.update` when its project, focus, or edit mode changes, and `tool.progress` during long calls. Bump `PROTOCOL_VERSION` for any change an older page or bridge can't handle.

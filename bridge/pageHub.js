@@ -3,15 +3,20 @@ import WebSocket, { WebSocketServer } from "ws";
 import {
   CLOSE_CODES,
   ERROR_CODES,
+  MUTUAL_AUTH_VERSION,
   PROTOCOL_VERSION,
   ToolError,
   isAllowedOrigin,
+  isNonce,
   makeError,
   makeRequest,
   makeResult,
   parseMessage,
 } from "../src/agent/protocol.js";
-import { tokensMatch } from "./token.js";
+import { newNonce, signProof, tokensMatch } from "./token.js";
+
+/** Protocol versions this bridge accepts from pages. */
+const ACCEPTED_VERSIONS = [PROTOCOL_VERSION, MUTUAL_AUTH_VERSION];
 
 const HEARTBEAT_MS = 20_000;
 
@@ -288,6 +293,8 @@ export class PageHub extends EventEmitter {
     });
 
     let session = null;
+    /** Set between a version 2 hello and the page's proof. */
+    let pendingAuth = null;
     const helloTimer = setTimeout(() => {
       if (!session) {
         this.emit("rejected", { reason: "hello-timeout", origin });
@@ -301,12 +308,28 @@ export class PageHub extends EventEmitter {
       if (!msg) return;
 
       if (!session) {
+        if (pendingAuth) {
+          if (msg.method !== "bridge.auth" || msg.id === undefined) {
+            ws.close(CLOSE_CODES.HELLO_TIMEOUT, "Expected bridge.auth");
+            return;
+          }
+          const challenge = pendingAuth;
+          pendingAuth = null;
+          session = this._handleAuth(ws, msg, challenge, origin);
+          if (session) clearTimeout(helloTimer);
+          return;
+        }
         if (msg.method !== "bridge.hello" || msg.id === undefined) {
           ws.close(CLOSE_CODES.HELLO_TIMEOUT, "Expected bridge.hello");
           return;
         }
-        clearTimeout(helloTimer);
-        session = this._handleHello(ws, msg, origin);
+        const answer = this._handleHello(ws, msg, origin);
+        // The hello timer keeps running until a version 2 page proves itself
+        if (answer?.challenge) pendingAuth = answer.challenge;
+        else {
+          clearTimeout(helloTimer);
+          session = answer;
+        }
         return;
       }
       this._onSessionMessage(session, msg);
@@ -323,41 +346,92 @@ export class PageHub extends EventEmitter {
     ws.on("error", () => {});
   }
 
+  /**
+   * Another bridge asking for the port. Version 2 requests prove the token
+   * with a nonce exchange; version 1 requests (bridges before 0.2.0) send it.
+   */
   _onHandoffConnection(ws) {
     const timer = setTimeout(() => ws.terminate(), this.helloTimeoutMs);
     timer.unref?.();
-    ws.once("message", (data) => {
+    let challenge = null;
+    const refuse = (id) => {
       clearTimeout(timer);
+      this._send(
+        ws,
+        makeError(
+          id,
+          ERROR_CODES.PERMISSION_DENIED,
+          "Pairing token does not match this bridge.",
+        ),
+      );
+      ws.close(CLOSE_CODES.BAD_TOKEN, "Bad pairing token");
+      this.emit("rejected", { reason: "handoff-token", origin: null });
+    };
+    const accept = (id) => {
+      clearTimeout(timer);
+      this._send(ws, makeResult(id, { ok: true }));
+      ws.close();
+      this._handOff().catch((err) => this.emit("error", err));
+    };
+    ws.on("message", (data) => {
       const msg = parseMessage(data.toString());
+      if (challenge) {
+        if (msg?.method !== "bridge.handoff.auth" || msg.id === undefined) {
+          clearTimeout(timer);
+          ws.close(CLOSE_CODES.HELLO_TIMEOUT, "Expected bridge.handoff.auth");
+          return;
+        }
+        const expected = signProof(
+          this.token,
+          "requester",
+          challenge.clientNonce,
+          challenge.serverNonce,
+        );
+        challenge = null;
+        if (tokensMatch(expected, msg.params?.proof)) accept(msg.id);
+        else refuse(msg.id);
+        return;
+      }
       if (msg?.method !== "bridge.handoff" || msg.id === undefined) {
+        clearTimeout(timer);
         ws.close(CLOSE_CODES.HELLO_TIMEOUT, "Expected bridge.handoff");
         return;
       }
-      if (!tokensMatch(this.token, msg.params?.token)) {
-        this._send(
-          ws,
-          makeError(
-            msg.id,
-            ERROR_CODES.PERMISSION_DENIED,
-            "Pairing token does not match this bridge.",
-          ),
-        );
-        ws.close(CLOSE_CODES.BAD_TOKEN, "Bad pairing token");
-        this.emit("rejected", { reason: "handoff-token", origin: null });
+      const clientNonce = msg.params?.clientNonce;
+      if (clientNonce === undefined) {
+        // Version 1: the token itself
+        if (tokensMatch(this.token, msg.params?.token)) accept(msg.id);
+        else refuse(msg.id);
         return;
       }
-      this._send(ws, makeResult(msg.id, { ok: true }));
-      ws.close();
-      this._handOff().catch((err) => this.emit("error", err));
+      if (!isNonce(clientNonce)) {
+        refuse(msg.id);
+        return;
+      }
+      const serverNonce = newNonce();
+      challenge = { clientNonce, serverNonce };
+      this._send(
+        ws,
+        makeResult(msg.id, {
+          serverNonce,
+          proof: signProof(this.token, "holder", clientNonce, serverNonce),
+        }),
+      );
     });
     ws.on("error", () => {});
   }
 
+  /**
+   * First message from a page. Version 1 carries the token and opens the
+   * session. Version 2 carries a nonce: answer with this bridge's proof and
+   * return { challenge } to wait for the page's proof in bridge.auth.
+   */
   _handleHello(ws, msg, origin) {
     const params = msg.params || {};
-    if (params.protocolVersion !== PROTOCOL_VERSION) {
-      const message = `Protocol mismatch: page speaks v${params.protocolVersion}, bridge speaks v${PROTOCOL_VERSION}. Update ${
-        (params.protocolVersion ?? 0) < PROTOCOL_VERSION
+    if (!ACCEPTED_VERSIONS.includes(params.protocolVersion)) {
+      const newest = Math.max(...ACCEPTED_VERSIONS);
+      const message = `Protocol mismatch: page speaks v${params.protocolVersion}, bridge speaks v${ACCEPTED_VERSIONS.join(" and v")}. Update ${
+        (params.protocolVersion ?? 0) < newest
           ? "the page (reload it)"
           : "the bridge (restart your AI app; installs using @maslowcnc/abundance-bridge@latest update on restart)"
       }.`;
@@ -365,6 +439,39 @@ export class PageHub extends EventEmitter {
       ws.close(CLOSE_CODES.VERSION_MISMATCH, "Protocol version mismatch");
       this.emit("rejected", { reason: "version", origin });
       return null;
+    }
+    if (params.protocolVersion === MUTUAL_AUTH_VERSION) {
+      if (!isNonce(params.clientNonce)) {
+        this._send(
+          ws,
+          makeError(
+            msg.id,
+            ERROR_CODES.INVALID_REQUEST,
+            "bridge.hello needs a clientNonce of 22 to 128 base64url characters.",
+          ),
+        );
+        ws.close(CLOSE_CODES.HELLO_TIMEOUT, "Bad bridge.hello");
+        this.emit("rejected", { reason: "hello", origin });
+        return null;
+      }
+      const serverNonce = newNonce();
+      this._send(
+        ws,
+        makeResult(msg.id, {
+          protocolVersion: MUTUAL_AUTH_VERSION,
+          bridgeVersion: this.bridgeVersion,
+          serverNonce,
+          proof: signProof(
+            this.token,
+            "bridge",
+            params.clientNonce,
+            serverNonce,
+          ),
+        }),
+      );
+      return {
+        challenge: { params, clientNonce: params.clientNonce, serverNonce },
+      };
     }
     if (!tokensMatch(this.token, params.token)) {
       this._send(
@@ -379,7 +486,30 @@ export class PageHub extends EventEmitter {
       this.emit("rejected", { reason: "token", origin });
       return null;
     }
+    return this._openSession(ws, msg.id, params, origin, PROTOCOL_VERSION);
+  }
 
+  /** A version 2 page's proof that it knows the token. */
+  _handleAuth(ws, msg, { params, clientNonce, serverNonce }, origin) {
+    const expected = signProof(this.token, "page", clientNonce, serverNonce);
+    if (!tokensMatch(expected, msg.params?.proof)) {
+      this._send(
+        ws,
+        makeError(
+          msg.id,
+          ERROR_CODES.PERMISSION_DENIED,
+          "Pairing token does not match this bridge.",
+        ),
+      );
+      ws.close(CLOSE_CODES.BAD_TOKEN, "Bad pairing token");
+      this.emit("rejected", { reason: "token", origin });
+      return null;
+    }
+    return this._openSession(ws, msg.id, params, origin, MUTUAL_AUTH_VERSION);
+  }
+
+  /** Register an authenticated page and answer its handshake. */
+  _openSession(ws, replyId, params, origin, protocolVersion) {
     // A tab that reconnects keeps its session ID; drop the stale socket.
     const clientId =
       typeof params.clientId === "string" ? params.clientId : null;
@@ -414,9 +544,9 @@ export class PageHub extends EventEmitter {
     this.sessions.set(id, session);
     this._send(
       ws,
-      makeResult(msg.id, {
+      makeResult(replyId, {
         sessionId: id,
-        protocolVersion: PROTOCOL_VERSION,
+        protocolVersion,
         bridgeVersion: this.bridgeVersion,
       }),
     );
@@ -513,7 +643,9 @@ function pickInfo(params) {
 }
 
 /**
- * Ask the bridge listening on host:port to give up the port.
+ * Ask the bridge listening on host:port to give up the port. The pairing
+ * token is never sent: both bridges prove they know it, so a program that
+ * isn't an Abundance bridge with this token learns nothing from the request.
  * @param {{ host: string, port: number, token: string, timeoutMs?: number }} options
  */
 export function requestHandoff({ host, port, token, timeoutMs = 5_000 }) {
@@ -522,6 +654,12 @@ export function requestHandoff({ host, port, token, timeoutMs = 5_000 }) {
       ERROR_CODES.CONFLICT,
       `The program on port ${port} did not hand over the bridge (${detail}). It may be an older Abundance bridge: close the other Claude chat, or restart its abundance MCP server, then try again.`,
     );
+  const denied = (detail) =>
+    new ToolError(
+      ERROR_CODES.PERMISSION_DENIED,
+      `The program on port ${port} did not hand over the bridge: ${detail} If it's an Abundance bridge older than 0.2.0, close that Claude chat or restart its abundance MCP server, then try again.`,
+    );
+  const clientNonce = newNonce();
   return new Promise((resolve, reject) => {
     const ws = new WebSocket(`ws://${host}:${port}${HANDOFF_PATH}`);
     const finish = (err) => {
@@ -535,15 +673,41 @@ export function requestHandoff({ host, port, token, timeoutMs = 5_000 }) {
     const timer = setTimeout(() => finish(refused("no answer")), timeoutMs);
     timer.unref?.();
     ws.on("open", () => {
-      ws.send(JSON.stringify(makeRequest(1, "bridge.handoff", { token })));
+      ws.send(
+        JSON.stringify(makeRequest(1, "bridge.handoff", { clientNonce })),
+      );
     });
     ws.on("message", (data) => {
       const msg = parseMessage(data.toString());
-      if (msg?.id !== 1) return;
-      if (msg.error) {
-        finish(new ToolError(ERROR_CODES.PERMISSION_DENIED, msg.error.message));
-      } else {
-        finish();
+      if (msg?.id === 1) {
+        if (msg.error) {
+          finish(denied(msg.error.message));
+          return;
+        }
+        const serverNonce = msg.result?.serverNonce;
+        const expected = isNonce(serverNonce)
+          ? signProof(token, "holder", clientNonce, serverNonce)
+          : null;
+        if (!expected || !tokensMatch(expected, msg.result?.proof)) {
+          finish(
+            denied(
+              "it didn't prove it has this bridge's pairing token, so it may not be an Abundance bridge, or its token differs.",
+            ),
+          );
+          return;
+        }
+        ws.send(
+          JSON.stringify(
+            makeRequest(2, "bridge.handoff.auth", {
+              proof: signProof(token, "requester", clientNonce, serverNonce),
+            }),
+          ),
+        );
+        return;
+      }
+      if (msg?.id === 2) {
+        if (msg.error) finish(denied(msg.error.message));
+        else finish();
       }
     });
     ws.on("unexpected-response", (_req, res) =>
