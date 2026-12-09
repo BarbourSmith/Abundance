@@ -139,6 +139,57 @@ describe("PageHub", () => {
       expect(p.calls).toHaveLength(0);
     });
 
+    it("sends the tab's details only after the bridge proved itself", async () => {
+      const frames = [];
+      const p = page({ protocolVersion: 2, clientId: "tab-a" });
+      p.ws.on("message", () => {});
+      const send = p.send.bind(p);
+      p.send = (msg) => {
+        frames.push(msg);
+        send(msg);
+      };
+      await p.hello;
+      expect(Object.keys(frames[0].params).sort()).toEqual([
+        "appVersion",
+        "clientNonce",
+        "protocolVersion",
+      ]);
+      expect(frames[1].params).toMatchObject({ clientId: "tab-a" });
+      expect(hub.listSessions()[0].project).toEqual({
+        owner: "moatmaslow",
+        repo: "Wall-Anchor",
+      });
+    });
+
+    it("lets a tab take its session back only with its resume secret", async () => {
+      const real = page({ protocolVersion: 2, clientId: "tab-a" });
+      const first = (await real.hello).result;
+      expect(first.sessionId).toBe("tab-1");
+      expect(first.resume).toEqual(expect.any(String));
+
+      // Same client ID, no secret: a new session, and the real tab stays
+      const copy = page({ protocolVersion: 2, clientId: "tab-a" });
+      expect((await copy.hello).result.sessionId).toBe("tab-2");
+      const wrong = page({
+        protocolVersion: 2,
+        clientId: "tab-a",
+        resume: "x".repeat(32),
+      });
+      expect((await wrong.hello).result.sessionId).toBe("tab-3");
+      expect(hub.sessions.get("tab-1").ws.readyState).toBe(1);
+
+      // The real tab reconnecting with its secret replaces only itself
+      const back = page({
+        protocolVersion: 2,
+        clientId: "tab-a",
+        resume: first.resume,
+      });
+      const again = (await back.hello).result;
+      expect(again.sessionId).toBe("tab-1");
+      expect(again.resume).not.toBe(first.resume);
+      expect((await real.closed).code).toBe(CLOSE_CODES.REPLACED);
+    });
+
     it("refuses a page that signs with the wrong token", async () => {
       const p = page({ protocolVersion: 2, proofToken: "abd-wrong" });
       const auth = await p.hello;
@@ -268,7 +319,7 @@ describe("PageHub", () => {
     expect(hub.listSessions()).toHaveLength(1);
   });
 
-  it("routes to the most recently focused tab, or a pinned one", async () => {
+  it("routes to the focused tab, then only moves when the agent chooses", async () => {
     const a = page({
       clientId: "a",
       project: { owner: "o", repo: "A" },
@@ -293,6 +344,13 @@ describe("PageHub", () => {
     for (let i = 0; i < 200 && hub.activeSession()?.id !== "tab-2"; i++) {
       await new Promise((r) => setTimeout(r, 10));
     }
+    // A tab saying it has focus doesn't take calls over by itself
+    await expect(hub.call(undefined, "x", {})).rejects.toMatchObject({
+      code: ERROR_CODES.CONFLICT,
+      message: expect.stringMatching(/tab-2 \(o\/B\).*tab-1 \(o\/A\)/),
+    });
+    expect(await hub.call("tab-2", "x", {})).toBe("B");
+    hub.selectSession("tab-2");
     expect(await hub.call(undefined, "x", {})).toBe("B");
 
     hub.selectSession("tab-1");

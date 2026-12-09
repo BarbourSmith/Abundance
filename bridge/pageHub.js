@@ -73,8 +73,14 @@ export class PageHub extends EventEmitter {
     this.sessions = new Map();
     this._nextCallId = 1;
     this._nextSessionNumber = 1;
-    /** Session IDs by page client ID, so a reloaded tab keeps its ID. */
-    this._idsByClient = new Map();
+    /**
+     * By page client ID: { id, resume }, so a reloaded tab keeps its session
+     * ID. A version 2 tab must show the resume secret it was given to take
+     * that ID back.
+     */
+    this._clients = new Map();
+    /** The tab the last call without a session ID went to. */
+    this._lastTargetId = null;
     this.wss = null;
     this.listenError = null;
     /** True after another bridge took the port from this one. */
@@ -234,6 +240,7 @@ export class PageHub extends EventEmitter {
       );
     }
     this.pinnedSessionId = sessionId;
+    this._lastTargetId = sessionId;
     return this.sessions.get(sessionId);
   }
 
@@ -248,6 +255,18 @@ export class PageHub extends EventEmitter {
     const session = sessionId
       ? this.sessions.get(sessionId)
       : this.activeSession();
+    // Calls without a session ID never move to another tab on their own, since
+    // any connected tab can say it has focus: the agent has to choose.
+    const last = this._lastTargetId && this.sessions.get(this._lastTargetId);
+    if (!sessionId && session && last && last.id !== session.id) {
+      return Promise.reject(
+        new ToolError(
+          ERROR_CODES.CONFLICT,
+          `Another Abundance tab, ${describeSession(session)}, says it has focus now. The last call went to ${describeSession(last)}. Call use_session with the tab the user wants (list_sessions shows them), or pass session_id.`,
+        ),
+      );
+    }
+    if (!sessionId && session) this._lastTargetId = session.id;
     if (!session) {
       return Promise.reject(
         new ToolError(
@@ -489,7 +508,11 @@ export class PageHub extends EventEmitter {
     return this._openSession(ws, msg.id, params, origin, PROTOCOL_VERSION);
   }
 
-  /** A version 2 page's proof that it knows the token. */
+  /**
+   * A version 2 page's proof that it knows the token. It also carries the
+   * page's details (clientId, resume, project, url, focused), which it only
+   * sends once this bridge has proved itself.
+   */
   _handleAuth(ws, msg, { params, clientNonce, serverNonce }, origin) {
     const expected = signProof(this.token, "page", clientNonce, serverNonce);
     if (!tokensMatch(expected, msg.params?.proof)) {
@@ -505,19 +528,33 @@ export class PageHub extends EventEmitter {
       this.emit("rejected", { reason: "token", origin });
       return null;
     }
-    return this._openSession(ws, msg.id, params, origin, MUTUAL_AUTH_VERSION);
+    const { proof: _proof, ...details } = msg.params || {};
+    return this._openSession(
+      ws,
+      msg.id,
+      { ...params, ...details },
+      origin,
+      MUTUAL_AUTH_VERSION,
+    );
   }
 
   /** Register an authenticated page and answer its handshake. */
   _openSession(ws, replyId, params, origin, protocolVersion) {
-    // A tab that reconnects keeps its session ID; drop the stale socket.
+    // A tab that reconnects keeps its session ID and replaces its stale
+    // socket. In version 2 it must show the resume secret this bridge gave
+    // it; a connection that only repeats the client ID gets a new session.
     const clientId =
       typeof params.clientId === "string" ? params.clientId : null;
+    const v2 = protocolVersion === MUTUAL_AUTH_VERSION;
+    const known = clientId ? this._clients.get(clientId) : null;
+    const resumes =
+      !!clientId && (!v2 || !known || tokensMatch(known.resume, params.resume));
     let id = null;
-    if (clientId) {
+    if (resumes) {
+      id = known?.id || null;
       for (const existing of this.sessions.values()) {
         if (existing.clientId === clientId) {
-          id = existing.id;
+          id ??= existing.id;
           this.sessions.delete(existing.id);
           this._failPending(existing, "The page reconnected.");
           existing.ws.close(
@@ -527,9 +564,9 @@ export class PageHub extends EventEmitter {
         }
       }
     }
-    if (!id && clientId) id = this._idsByClient.get(clientId) || null;
     if (!id) id = `tab-${this._nextSessionNumber++}`;
-    if (clientId) this._idsByClient.set(clientId, id);
+    const resume = v2 ? newNonce() : undefined;
+    if (resumes) this._clients.set(clientId, { id, resume });
 
     const session = {
       id,
@@ -548,6 +585,7 @@ export class PageHub extends EventEmitter {
         sessionId: id,
         protocolVersion,
         bridgeVersion: this.bridgeVersion,
+        ...(resume ? { resume } : {}),
       }),
     );
     this.emit("session", session);
@@ -632,6 +670,11 @@ export class PageHub extends EventEmitter {
   _send(ws, msg) {
     if (ws.readyState === ws.OPEN) ws.send(JSON.stringify(msg));
   }
+}
+
+function describeSession(session) {
+  const p = session.info.project;
+  return p?.owner ? `${session.id} (${p.owner}/${p.repo})` : session.id;
 }
 
 function pickInfo(params) {
