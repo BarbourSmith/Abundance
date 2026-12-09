@@ -1,6 +1,11 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { Octokit, setSignedInOctokit } from "../js/githubClient.js";
 import GlobalVariables from "../js/globalvariables.js";
+import { beginOAuth } from "../js/oauthState.js";
+
+// PKCE needs the proxy Lambda to forward code_verifier to GitHub. Turn it on
+// (VITE_OAUTH_PKCE="true") only once that Lambda version is deployed.
+const OAUTH_PKCE_ENABLED = import.meta.env.VITE_OAUTH_PKCE === "true";
 
 const AuthContext = createContext();
 
@@ -141,11 +146,6 @@ export function AuthProvider({ children }) {
     repo,
     privateRepo = false,
   } = {}) => {
-    // Helper to build the GitHub OAuth URL
-    function buildOAuthUrl({ client_id, scope, stateObj }) {
-      const state = encodeURIComponent(JSON.stringify(stateObj));
-      return `https://github.com/login/oauth/authorize?client_id=${client_id}&response_type=code&scope=${scope}&redirect_uri=${window.origin}/callback&state=${state}`;
-    }
     // Save project if provided (for re-auth)
     if (currentProjectRep) {
       localStorage.setItem("pendingProjectSave", currentProjectRep);
@@ -160,13 +160,7 @@ export function AuthProvider({ children }) {
         ? import.meta.env.VITE_GH_OAUTH_CLIENT_ID
         : import.meta.env.VITE_GH_OAUTH_CLIENT_ID_MOB;
 
-    // Create a CSRF token and store it locally
-    const csrfToken = window.crypto
-      .getRandomValues(new Uint8Array(16))
-      .reduce((acc, byte) => acc + byte.toString(16).padStart(2, "0"), "");
-    localStorage.setItem("latestCSRFToken", csrfToken);
-
-    // Repo for state param: use provided repo or fall back to global currentRepo
+    // Repo for the callback: use provided repo or fall back to global currentRepo
     let repoState = null;
     if (repo?.owner && repo?.repo) {
       repoState = { owner: repo.owner, repo: repo.repo };
@@ -176,15 +170,30 @@ export function AuthProvider({ children }) {
         repo: GlobalVariables.currentRepo.name,
       };
     }
-    // Build state param (CSRF token is NOT included in URL - stored locally only)
-    const stateObj = {
-      authType: authType,
-      currentRepo: repoState,
-    };
-    if (returnTo) stateObj.returnTo = returnTo;
 
-    const link = buildOAuthUrl({ client_id, scope, stateObj });
-    window.location.assign(link);
+    // The callback reads authType, repo and returnTo from this tab's
+    // sessionStorage; GitHub only carries the random `state` back.
+    return beginOAuth({
+      authType,
+      currentRepo: repoState,
+      returnTo,
+      usePkce: OAUTH_PKCE_ENABLED,
+    }).then(({ state, codeChallenge }) => {
+      const query = new URLSearchParams({
+        client_id,
+        response_type: "code",
+        scope,
+        redirect_uri: `${window.origin}/callback`,
+        state,
+      });
+      if (codeChallenge) {
+        query.set("code_challenge", codeChallenge);
+        query.set("code_challenge_method", "S256");
+      }
+      window.location.assign(
+        `https://github.com/login/oauth/authorize?${query}`,
+      );
+    });
   };
 
   // Share the login with code outside React, such as the agent's tools

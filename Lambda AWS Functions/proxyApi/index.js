@@ -6,9 +6,6 @@ import express from "express";
 import axios from "axios";
 import serverless from "serverless-http";
 
-import jwt from "express-jwt";
-import jwksRsa from "jwks-rsa";
-
 /**
  * App Variables
  */
@@ -21,134 +18,92 @@ const app = express();
 
 app.use(express.json());
 
-app.get("/api/ourAutho", async (req, res) => {
-  try {
-    const code = req.query.code; // Retrieve 'code' from query parameters
-    console.log("Code received:", code);
+const CORS_HEADERS = {
+  "Content-Type": "application/json",
+  "Access-Control-Allow-Origin": "*",
+  Allow: "GET, OPTIONS, POST",
+  "Access-Control-Allow-Methods": "GET, OPTIONS, POST",
+  "Access-Control-Allow-Headers": "*",
+};
 
-    // Set multiple headers
-    res.set({
-      "Content-Type": "application/json",
-      "Access-Control-Allow-Origin": "*",
-      Allow: "GET, OPTIONS, POST",
-      "Access-Control-Allow-Methods": "GET, OPTIONS, POST",
-      "Access-Control-Allow-Headers": "*",
-    });
+// PKCE verifiers are 43-128 characters from this set (RFC 7636)
+const VERIFIER_PATTERN = /^[A-Za-z0-9._~-]{43,128}$/;
 
-    const response = await axios.get(
-      "https://github.com/login/oauth/access_token",
-      {
-        params: {
-          client_id: "Ov23liN8Q3iGPXSUHUsH",
-          client_secret: process.env.CLIENT_SECRET_GIT,
-          code: code,
-          redirect_uri: `http://localhost:4444/callback`,
-        },
-        headers: {
-          Accept: "application/json",
-          "Accept-Encoding": "application/json",
-        },
+/**
+ * Exchanges a GitHub OAuth code for a token with one OAuth app's secret.
+ * Takes `code` and an optional PKCE `code_verifier` from the query string
+ * or a JSON body. Never logs the code, the verifier or the token.
+ */
+function exchangeCode({ clientId, secretEnv, redirectUri }) {
+  return async (req, res) => {
+    res.set(CORS_HEADERS);
+    const input = { ...(req.body || {}), ...req.query };
+    const code = typeof input.code === "string" ? input.code : "";
+    const verifier =
+      typeof input.code_verifier === "string" ? input.code_verifier : "";
+    if (!code) {
+      return res.status(400).send({ success: false, message: "missing_code" });
+    }
+    if (verifier && !VERIFIER_PATTERN.test(verifier)) {
+      return res
+        .status(400)
+        .send({ success: false, message: "invalid_code_verifier" });
+    }
+
+    try {
+      const body = {
+        client_id: clientId,
+        client_secret: process.env[secretEnv],
+        code,
+        redirect_uri: redirectUri(),
+      };
+      if (verifier) body.code_verifier = verifier;
+
+      const response = await axios.post(
+        "https://github.com/login/oauth/access_token",
+        body,
+        { headers: { Accept: "application/json" } },
+      );
+      const { access_token, error } = response.data || {};
+      if (!access_token) {
+        return res
+          .status(400)
+          .send({ success: false, message: error || "exchange_failed" });
       }
-    );
-    const access_token = response.data.access_token;
+      res.status(200).send({ success: true, message: access_token });
+    } catch (error) {
+      console.error("Token exchange failed:", error.response?.status);
+      res.status(502).send({ success: false, message: "exchange_failed" });
+    }
+  };
+}
 
-    res.status(200).send({ success: true, message: access_token });
-  } catch (error) {
-    res.status(500).send({ success: false, message: error.message });
-  }
-});
-app.get("/api/mobAutho", async (req, res) => {
-  try {
-    const code = req.query.code; // Retrieve 'code' from query parameters
-    console.log("Code received:", code);
+const routes = {
+  "/api/ourAutho": exchangeCode({
+    clientId: "Ov23liN8Q3iGPXSUHUsH",
+    secretEnv: "CLIENT_SECRET_GIT",
+    redirectUri: () => "http://localhost:4444/callback",
+  }),
+  "/api/mobAutho": exchangeCode({
+    clientId: "Ov23lioNfq4Q063COhYR",
+    secretEnv: "CLIENT_SECRET_GIT_MOB",
+    redirectUri: () => `${process.env.MOB_TEST_NETWORK}callback`,
+  }),
+  "/api/deployAutho": exchangeCode({
+    clientId: "Ov23liogKqBPbZwB4H5C",
+    secretEnv: "CLIENT_SECRET_GIT_DEPLOY",
+    redirectUri: () => "https://abundance.maslowcnc.com/callback",
+  }),
+};
 
-    // Set multiple headers
-    res.set({
-      "Content-Type": "application/json",
-      "Access-Control-Allow-Origin": "*",
-      Allow: "GET, OPTIONS, POST",
-      "Access-Control-Allow-Methods": "GET, OPTIONS, POST",
-      "Access-Control-Allow-Headers": "*",
-    });
-
-    const response = await axios.get(
-      "https://github.com/login/oauth/access_token",
-      {
-        params: {
-          client_id: "Ov23lioNfq4Q063COhYR",
-          client_secret: process.env.CLIENT_SECRET_GIT_MOB,
-          code: code,
-          redirect_uri: `${process.env.MOB_TEST_NETWORK}callback`,
-        },
-        headers: {
-          Accept: "application/json",
-          "Accept-Encoding": "application/json",
-        },
-      }
-    );
-    const access_token = response.data.access_token;
-
-    res.status(200).send({ success: true, message: access_token });
-  } catch (error) {
-    res.status(500).send({ success: false, message: error.message });
-  }
-});
-app.get("/api/deployAutho", async (req, res) => {
-  try {
-    const code = req.query.code; // Retrieve 'code' from query parameters
-    console.log("Code received:", code);
-
-    // Set multiple headers
-    res.set({
-      "Content-Type": "application/json",
-      "Access-Control-Allow-Origin": "*",
-      Allow: "GET, OPTIONS, POST",
-      "Access-Control-Allow-Methods": "GET, OPTIONS, POST",
-      "Access-Control-Allow-Headers": "*",
-    });
-
-    const response = await axios.get(
-      "https://github.com/login/oauth/access_token",
-      {
-        params: {
-          client_id: "Ov23liogKqBPbZwB4H5C",
-          client_secret: process.env.CLIENT_SECRET_GIT_DEPLOY,
-          code: code,
-          redirect_uri: `https://abundance.maslowcnc.com/callback`,
-        },
-        headers: {
-          Accept: "application/json",
-          "Accept-Encoding": "application/json",
-        },
-      }
-    );
-    const access_token = response.data.access_token;
-
-    res.status(200).send({ success: true, message: access_token });
-  } catch (error) {
-    res.status(500).send({ success: false, message: error.message });
-  }
-});
-
-app.get("/api/test", (req, res) => {
-  const code = req.query.code; // Retrieve 'code' from query parameters
-  console.log("Code received:", code);
-
-  // Set multiple headers
-  res.set({
-    "Content-Type": "application/json",
-    "Access-Control-Allow-Origin": "*",
-    Allow: "GET, OPTIONS, POST",
-    "Access-Control-Allow-Methods": "GET, OPTIONS, POST",
-    "Access-Control-Allow-Headers": "*",
-  });
-
-  res.status(200).send({ success: true, message: code });
-});
+for (const [path, handler] of Object.entries(routes)) {
+  app.get(path, handler);
+  app.post(path, handler);
+}
 
 app.use(function (err, req, res, next) {
-  console.log(err);
-  res.status(500).send(err.message);
+  console.error("Request failed:", err.name);
+  res.status(500).send({ success: false, message: "server_error" });
 });
 
 export const handler = serverless(app);
