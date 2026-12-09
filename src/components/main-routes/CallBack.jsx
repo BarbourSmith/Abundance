@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Octokit } from "../../js/githubClient.js";
 import GlobalVariables from "../../js/globalvariables.js";
@@ -6,6 +6,10 @@ import RegisteredMark from "../secondary/RegisteredMark.jsx";
 
 import { useAuth } from "../../contexts/AuthContext";
 import { githubAuthHeaders } from "../../js/indexApi.js";
+import {
+  consumeOAuthCallback,
+  safeReturnPath,
+} from "../../js/oauthState.js";
 
 const Callback = ({ setRedirectType }) => {
   const location = useLocation();
@@ -21,11 +25,25 @@ const Callback = ({ setRedirectType }) => {
     setIsReturningFromMode,
   } = useAuth();
 
+  // The callback must run once per page load: its sign-in is consumed on
+  // the first run, so a second run would find nothing and bail out.
+  const handled = useRef(false);
+
   useEffect(() => {
-    const params = new URLSearchParams(location.search);
-    if (params.get("code")) {
-      setIsAuthorized(true);
+    if (handled.current) return;
+    handled.current = true;
+
+    // Check `state` against the sign-in this tab started before touching the
+    // code. A callback this tab didn't start, or one GitHub reports as an
+    // error, never reaches the exchange.
+    const callback = consumeOAuthCallback(location.search);
+    if (!callback.ok) {
+      console.warn(`Sign-in callback rejected: ${callback.reason}`);
+      setIsAuthorized(false);
+      navigate("/", { replace: true });
+      return;
     }
+
     const serverEndpoint =
       window.origin.includes("abundance") || window.origin.includes("localhost")
         ? import.meta.env.VITE_AUTHO_SERVER_ENDPOINT
@@ -34,10 +52,10 @@ const Callback = ({ setRedirectType }) => {
 
     const callSecureApi = async () => {
       try {
-        const code = params.get("code");
-
+        const query = new URLSearchParams({ code: callback.code });
+        if (callback.verifier) query.set("code_verifier", callback.verifier);
         const response = await fetch(
-          `${serverUrl}/api/${serverEndpoint}?code=${encodeURIComponent(code)}`,
+          `${serverUrl}/api/${serverEndpoint}?${query}`,
           {
             method: "GET",
             headers: {
@@ -47,111 +65,115 @@ const Callback = ({ setRedirectType }) => {
         );
 
         const result = await response.json();
-        const access_token = result.message;
-
-        // Store the token for future use
-        storeToken(access_token);
+        const access_token = result?.message;
+        if (
+          !response.ok ||
+          result?.success === false ||
+          typeof access_token !== "string" ||
+          !access_token
+        ) {
+          throw new Error("Code exchange failed");
+        }
 
         const authorizedUser = new Octokit({
           auth: access_token,
         });
         const userResponse = await authorizedUser.request("/user");
         const { data, headers } = userResponse;
+        if (!data?.login) throw new Error("No GitHub user for this token");
+
+        // Keep the token only once GitHub has confirmed whose it is
+        storeToken(access_token);
+
         // Check and log OAuth scopes
         const scopes = headers["x-oauth-scopes"]
           ? headers["x-oauth-scopes"].split(",").map((s) => s.trim())
           : [];
 
         GlobalVariables.currentUser = data.login;
-        if (GlobalVariables.currentUser) {
-          setAuthorizedUserOcto(authorizedUser);
-          setUserScopes(scopes);
-          return authorizedUser;
-        }
+        setIsAuthorized(true);
+        setAuthorizedUserOcto(authorizedUser);
+        setUserScopes(scopes);
+        return authorizedUser;
       } catch (error) {
+        console.error("Sign-in failed:", error);
         setIsAuthorized(false);
+        return null;
       }
     };
 
-    // Call the function to fetch the access token
     callSecureApi().then((authorizedUser) => {
-      try {
-        // CSRF validation: verify that a CSRF token was stored during OAuth initiation
-        const storedCSRFToken = localStorage.getItem("latestCSRFToken");
-        if (!storedCSRFToken) {
-          console.error(
-            "CSRF token validation failed: No token found in localStorage",
-          );
-          setIsAuthorized(false);
-          navigate("/");
+      if (!authorizedUser) {
+        navigate("/", { replace: true });
+        return;
+      }
+      const { authType, currentRepo } = callback;
+      const returnTo = callback.returnTo
+        ? safeReturnPath(callback.returnTo)
+        : null;
+
+      // Detect reauthentication and mode return
+      if (authType === "reauth") {
+        setIsReauthentication(true);
+      }
+      if (returnTo) {
+        setIsReturningFromMode(true);
+      }
+
+      setRedirectType(authType);
+      if (
+        (authType === "fork" || authType === "like") &&
+        currentRepo?.owner &&
+        currentRepo?.repo
+      ) {
+        navigate(
+          safeReturnPath(
+            `/run/${encodeURIComponent(currentRepo.owner)}/${encodeURIComponent(currentRepo.repo)}`,
+          ),
+        );
+      } else if (returnTo) {
+        let owner, repoName;
+        if (authType === "reauth" && currentRepo) {
+          owner = currentRepo.owner;
+          repoName = currentRepo.repo;
+        } else {
+          // Match /run/owner/repoName or /owner/repoName
+          const match = returnTo.match(/(?:\/run)?\/(\w[\w-]*)\/(\w[\w-]*)/);
+          if (match) {
+            owner = match[1];
+            repoName = match[2];
+          }
+        }
+
+        // Validate that we extracted owner and repoName before fetching
+        if (!owner || !repoName) {
+          navigate(returnTo);
           return;
         }
-        // Clear the CSRF token after successful validation (one-time use)
-        localStorage.removeItem("latestCSRFToken");
 
-        const stateParam = params.get("state");
-        const state = stateParam ? JSON.parse(stateParam) : {};
-
-        // Detect reauthentication and mode return
-        if (state.authType === "reauth") {
-          setIsReauthentication(true);
-        }
-        if (state.returnTo) {
-          setIsReturningFromMode(true);
-        }
-
-        setRedirectType(state.authType);
-        if (state.authType === "fork" || state.authType === "like") {
-          navigate(`/run/${state.currentRepo.owner}/${state.currentRepo.repo}`);
-        } else if (state.returnTo && authorizedUser) {
-          let owner, repoName;
-          if (state.authType === "reauth" && state.currentRepo) {
-            owner = state.currentRepo.owner;
-            repoName = state.currentRepo.repo;
-          } else {
-            // Match /run/owner/repoName or /owner/repoName
-            const match = state.returnTo.match(
-              /(?:\/run)?\/(\w[\w-]*)\/(\w[\w-]*)/,
-            );
-            if (match) {
-              owner = match[1];
-              repoName = match[2];
+        // Pre-fetch the AWS node to save the destination route a round trip
+        githubAuthHeaders(authorizedUser)
+          .then((headers) =>
+            fetch(
+              `https://hg5gsgv9te.execute-api.us-east-2.amazonaws.com/abundance-stage/fetchSingleRepo?owner=${encodeURIComponent(owner)}&repoName=${encodeURIComponent(repoName)}`,
+              { headers },
+            ),
+          )
+          .then((res) => res.json())
+          .then((data) => {
+            // A restricted node (private project this token can't see) is
+            // only owner/name; let the destination route fetch it itself.
+            if (data && data.item && !data.item.restricted) {
+              GlobalVariables.currentAWSnode = data.item;
             }
-          }
-
-          // Validate that we extracted owner and repoName before fetching
-          if (!owner || !repoName) {
-            navigate(state.returnTo);
-            return;
-          }
-
-          // Pre-fetch the AWS node to save the destination route a round trip
-          githubAuthHeaders(authorizedUser)
-            .then((headers) =>
-              fetch(
-                `https://hg5gsgv9te.execute-api.us-east-2.amazonaws.com/abundance-stage/fetchSingleRepo?owner=${owner}&repoName=${repoName}`,
-                { headers },
-              ),
-            )
-            .then((res) => res.json())
-            .then((data) => {
-              // A restricted node (private project this token can't see) is
-              // only owner/name; let the destination route fetch it itself.
-              if (data && data.item && !data.item.restricted) {
-                GlobalVariables.currentAWSnode = data.item;
-              }
-              navigate(state.returnTo);
-            })
-            .catch((e) => {
-              console.error("Error fetching AWS project data:", e);
-              // Destination route fetches the node itself, so a failure here is not a reason to redirect
-              navigate(state.returnTo);
-            });
-        } else {
-          navigate("/");
-        }
-      } catch (error) {
-        console.error("Error parsing state parameter:", error);
+            navigate(returnTo);
+          })
+          .catch((e) => {
+            console.error("Error fetching AWS project data:", e);
+            // Destination route fetches the node itself, so a failure here is not a reason to redirect
+            navigate(returnTo);
+          });
+      } else {
         navigate("/");
       }
     });

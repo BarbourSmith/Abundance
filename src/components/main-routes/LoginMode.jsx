@@ -39,6 +39,7 @@ import FeaturedShowcase, {
 } from "./FeaturedShowcase.jsx";
 import { displayName } from "../../js/featuredShelves.js";
 import { githubAuthHeaders } from "../../js/indexApi.js";
+import { clearPendingOAuth } from "../../js/oauthState.js";
 import {
   getThumbnailUrl,
   markImageFailed,
@@ -1578,7 +1579,7 @@ function LoginMode() {
   };
 
   const logoutHandler = () => {
-    localStorage.removeItem("latestCSRFToken");
+    clearPendingOAuth();
     clearStoredToken(); // Clear the stored access token
     resetSettings(); // Reset browse settings on logout
     window.location.assign("/");
