@@ -477,12 +477,24 @@ input[type="number"] {
  * min.css for OpenJSCAD.org viewer
  */
 
+/* The page itself never scrolls: each view fills the window and scrolls
+   inside its own panels. overflow: hidden doesn't hold the page still, since
+   focus() and scrollIntoView() still scroll it, and once the top of the
+   editor went off screen that way there was no scrolling back. A clip box
+   can't scroll at all. body takes it, html holds the window's hidden (body
+   would pass its overflow to the window, where clip turns into hidden), and
+   position: relative makes body clip absolutely placed panels too. */
+html {
+  overflow: hidden;
+}
+
 body {
   margin: 0px;
   padding: 0px;
   font-family: var(--abundance-font-ui);
   background: var(--flowCanvas-background);
-  overflow: hidden;
+  overflow: clip;
+  position: relative;
   height: 100dvh;
 }
 
