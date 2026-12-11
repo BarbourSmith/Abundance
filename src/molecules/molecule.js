@@ -796,6 +796,7 @@ export default class Molecule extends Atom {
     if (Array.isArray(this.nodesOnTheScreen)) {
       this.nodesOnTheScreen.length = 0;
     }
+    this.busyChildren?.clear();
     // Optionally, clear any other related state or references here
   }
 
@@ -1059,15 +1060,11 @@ export default class Molecule extends Atom {
           // yields WAITING internally, not ERROR), and an errored molecule
           // input is already handled by the hasErrorInputs check above.
           this.onChildError();
-        } else if (this.inputs.every((input) => input.status == Status.READY)) {
-          // All inputs are ready but our output isn't yet.
-          if (outputAtom.inputs[0]?.connectors.length == 0) {
-            this.setWaiting(); // No connectors to our internal output means we're in a freshly initialized state.;
-          } else {
-            this.setProcessing();
-          }
+        } else if (this.expectsOutput(outputAtom)) {
+          // All inputs are ready but our output isn't yet
+          this.setProcessing();
+          if (!this.busyChildren?.size) this.checkStillProcessingSoon();
         } else {
-          // Else set status to waiting since some of our inputs are not ready.
           this.setWaiting();
         }
         // Notify UI of status change to waiting
@@ -1077,6 +1074,96 @@ export default class Molecule extends Atom {
       console.trace("Undefined output atom in onUpstreamChange");
       this.setError("got callback with undefined output atom");
     }
+  }
+
+  /**
+   * Busy while anything inside is computing, at any depth, or while this
+   * molecule does work of its own (a GitHub molecule converting units).
+   */
+  isBusy() {
+    return super.isBusy() || this.busyChildren?.size > 0;
+  }
+
+  /**
+   * Whether this molecule's output, which has no result yet, should be on
+   * its way: all of its inputs are ready and something is connected to its
+   * output atom (nothing is in a freshly made molecule).
+   */
+  expectsOutput(outputAtom) {
+    return (
+      this.inputs.every((input) => input.status == Status.READY) &&
+      outputAtom.inputs[0]?.connectors.length > 0
+    );
+  }
+
+  /**
+   * Whether the output atom has no result yet and nothing has failed: then
+   * this molecule is processing or waiting, depending on what's inside.
+   */
+  isPending(outputAtom) {
+    return (
+      (this.status === Status.WAITING || this.status === Status.PROCESSING) &&
+      (outputAtom?.status === Status.WAITING ||
+        outputAtom?.status === Status.PROCESSING)
+    );
+  }
+
+  /**
+   * An atom inside started or stopped computing, or was deleted (`removed`).
+   * Keeps busyChildren, the atoms inside that are busy, up to date: while
+   * the output is expected, this molecule is processing as long as one is.
+   * Results and errors reach it through the output atom.
+   */
+  onChildBusyChanged(child, removed = false) {
+    if (this.isBeingDeleted) return;
+    const wasBusy = this.isBusy();
+    this.busyChildren ??= new Set();
+    if (child.isBusy() && !removed) {
+      this.busyChildren.add(child);
+    } else {
+      this.busyChildren.delete(child);
+    }
+
+    const outputAtom = this.getOutputAtom();
+    if (this.isPending(outputAtom)) {
+      if (this.busyChildren.size === 0) {
+        if (this.status === Status.PROCESSING) this.checkStillProcessingSoon();
+      } else if (
+        this.status === Status.WAITING &&
+        this.expectsOutput(outputAtom)
+      ) {
+        // What it waited on changed, and the output is on its way
+        this.setProcessing();
+        if (this.onStatusChange) this.onStatusChange(this.status);
+      }
+    }
+
+    if (wasBusy !== this.isBusy()) this.parent?.onChildBusyChanged?.(this);
+  }
+
+  /**
+   * A molecule whose output is expected shows "processing" while anything
+   * inside computes. Once a moment passes with nothing inside computing, the
+   * output waits on something that won't change by itself, such as an input
+   * with nothing connected or an Extract Tag with no tag ticked, and the
+   * molecule waits with it. The moment lets atoms that an edit or a
+   * recompute is about to start computing do so first.
+   */
+  checkStillProcessingSoon() {
+    if (this.stillProcessingCheck) return;
+    this.stillProcessingCheck = setTimeout(() => {
+      this.stillProcessingCheck = null;
+      if (
+        this.isBeingDeleted ||
+        this.status !== Status.PROCESSING ||
+        this.busyChildren?.size ||
+        !this.isPending(this.getOutputAtom())
+      ) {
+        return;
+      }
+      this.setWaiting();
+      if (this.onStatusChange) this.onStatusChange(this.status);
+    }, 0);
   }
 
   /**
@@ -1898,9 +1985,12 @@ export default class Molecule extends Atom {
     //make a copy of the nodes on the screen array since we will be modifying it
     const copyOfNodesOnTheScreen = [...this.nodesOnTheScreen];
 
+    // What is deleted inside doesn't change this molecule's status on its way out
+    this.isBeingDeleted = true;
     copyOfNodesOnTheScreen.forEach((atom) => {
       atom.deleteNode(backgroundClickAfter, deletePath, silent);
     });
+    this.busyChildren?.clear();
     super.deleteNode(backgroundClickAfter, deletePath, silent);
   }
 

@@ -723,6 +723,26 @@ export default class Atom extends ObservableEntity {
   }
 
   /**
+   * Whether this atom is computing. A molecule overrides this: it is busy
+   * while anything inside it is computing.
+   */
+  isBusy() {
+    return this.status === Status.PROCESSING;
+  }
+
+  /**
+   * Set this atom's status (see ObservableEntity), and tell the molecule it
+   * is in when it starts or stops computing: until that molecule's output
+   * has a result, it shows "processing" only while something inside it is
+   * computing (Molecule#onChildBusyChanged).
+   */
+  setStatus(status, value = null, propagate = true) {
+    const wasBusy = this.isBusy();
+    super.setStatus(status, value, propagate);
+    if (wasBusy !== this.isBusy()) this.parent?.onChildBusyChanged?.(this);
+  }
+
+  /**
    * Set the atom's response to a mouse click. This usually means selecting the atom and displaying it's contents in 3D
    * @param {number} x - The X coordinate of the click
    * @param {number} y - The Y coordinate of the click
@@ -877,6 +897,8 @@ export default class Atom extends ObservableEntity {
       this.parent.nodesOnTheScreen.indexOf(this),
       1,
     );
+    // A deleted atom that was still computing no longer counts as busy
+    this.parent.onChildBusyChanged?.(this, true);
   }
 
   /**
