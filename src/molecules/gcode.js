@@ -135,6 +135,7 @@ export default class Gcode extends Atom {
       },
       { name: "Passes", valueType: "number", defaultValue: 1 },
       { name: "Speed", valueType: "number", defaultValue: 1500 },
+      { name: "Spindle RPM", valueType: "number", defaultValue: 20000 },
       {
         name: "Cut Through",
         valueType: "number",
@@ -218,6 +219,11 @@ export default class Gcode extends Atom {
     this.processing = true;
 
     try {
+      // Kiri:Moto leaves the spindle off at 0 and reverses it below that
+      if (this.findIOValue("Spindle RPM") <= 0) {
+        throw new Error("Spindle RPM must be greater than 0.");
+      }
+
       // Get the current input ID
       let inputGeometry = this.findIOValue("geometry");
 
@@ -831,6 +837,7 @@ export default class Gcode extends Atom {
           this.findIOValue("Passes"),
           this.findIOValue("Speed"),
           this.findIOValue("Cut Through"),
+          this.findIOValue("Spindle RPM"),
           partProgressCallback,
           selectedToolObj, // Pass the selected tool object/ disabled currently
           flats, // Pass the flat faces for area operation

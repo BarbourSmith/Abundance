@@ -49,6 +49,7 @@ const runGcodeJob = (
   passes,
   speed,
   cutThrough,
+  spindleSpeed, // rpm, sent as M3 S<rpm> at the start of each op
   progressCallback,
   tool,
   flats,
@@ -61,7 +62,6 @@ const runGcodeJob = (
       z: -0.01,
     };
     const plunge = speed;
-    const spindleSpeed = 20000; // rpm, sent as M3 S20000 at the start of each op
 
     if (!passes || passes <= 0) {
       reject(new Error("'passes' must be greater than 0."));
@@ -276,7 +276,9 @@ const runGcodeJob = (
           bedWidth: 678.18,
           bedDepth: 1524,
           maxHeight: 150,
-          spindleMax: 24000,
+          // Kiri lowers any faster spindle speed to this without saying so, so
+          // keep it at the speed asked for. The machine has its own limit.
+          spindleMax: spindleSpeed,
           gcodePre: [unitsCommand, "G90 ; absolute position mode (required)"],
           gcodePost: ["M05 ; spindle off", "M30 ; program end"],
           gcodeDwell: ["G4 P{time} ; dwell for {time}ms"],
