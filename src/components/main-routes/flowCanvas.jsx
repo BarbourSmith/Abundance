@@ -7,6 +7,7 @@ import { useNavigate } from "react-router-dom";
 import NavigateToMoleculeDialog from "../secondary/NavigateToMoleculeDialog.jsx";
 import PreviewMoleculeDialog from "../secondary/PreviewMoleculeDialog.jsx";
 import { useRendering } from "../../contexts/index.js";
+import { FLOW_CANVAS_HEIGHT_SCALE } from "../../js/editorLayout.js";
 
 import "../../styles/flowCanvas.css";
 export default memo(function FlowCanvas({
@@ -51,7 +52,7 @@ export default memo(function FlowCanvas({
   let lastTouchMove = null;
   let longPressTimer = useRef(null);
   let touchStartPos = useRef({ x: 0, y: 0 });
-  const canvasHeightScale = 0.45;
+  const canvasHeightScale = FLOW_CANVAS_HEIGHT_SCALE;
 
   // Double tap detection
   let lastTapTime = useRef(0);
