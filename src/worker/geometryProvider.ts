@@ -995,7 +995,7 @@ class GeometryProvider {
    * A handle, for the caller to delete, to each distinct solid of a compound
    * in the order replicad's iterTopo gives them.
    */
-  private solidHandles(compound: replicad.Compound): any[] {
+  private solidHandles(compound: replicad.Shape3D): any[] {
     const oc = replicad.getOC() as any;
     const { TopAbs_SOLID, TopAbs_SHAPE } = oc.TopAbs_ShapeEnum;
     const explorer = new oc.TopExp_Explorer(
@@ -1385,9 +1385,19 @@ class GeometryProvider {
     return boolResult.resultId;
   }
 
+  /**
+   * Fuse the parts of an assembly into one shape, in the order of their ids.
+   *
+   * With `keepPieceOrder`, for Fusion, a result that falls apart into pieces
+   * gets them in the order it did before #2008, when the parts were fused
+   * one after another: parts are picked by their place in that order (see
+   * fuseMany). Exports and intersections don't pick parts, so they keep the
+   * single boolean, which is much faster for a large assembly.
+   */
   async assemblyFuse(
     assembly: AbundanceObject,
     context: RequestContext,
+    keepPieceOrder: boolean = false,
   ): Promise<string> {
     const partIds = flattenAssembly(assembly)
       .map((part) => part.geometry)
@@ -1395,9 +1405,14 @@ class GeometryProvider {
     if (partIds.length === 1) {
       return partIds[0];
     }
-    // The id says "fuseAll" so results cached under "assemblyFuse", which
-    // were wrong for parts that overlap, aren't reused.
-    const id = this._makeId("fuseAll", ...partIds.sort());
+    partIds.sort();
+    // Results cached as "assemblyFuse" were wrong for parts that overlap, so
+    // neither id reuses them. The Fusion one still starts the same way, so
+    // it sorts as it used to against the other shapes fuseMany fuses it with.
+    const id = this._makeId(
+      keepPieceOrder ? "assemblyFuseInTurn" : "fuseAll",
+      ...partIds,
+    );
     await this.createIfAbsent(id, context, async () => {
       const shapes = await Promise.all(
         partIds.map((partId) => this.get(partId, context)),
@@ -1414,6 +1429,10 @@ class GeometryProvider {
           result = this.as3dShapeOrThrow(
             runBooleanMany("fuse", fusable[0], fusable.slice(1)),
           );
+          if (keepPieceOrder && this.pieceCount(result) > 1) {
+            releaseShape(result);
+            result = this.fuseInTurn(fusable);
+          }
           return result;
         }
         for (const shape of fusable) {
@@ -1435,35 +1454,140 @@ class GeometryProvider {
   }
 
   /**
-   * Fuse any number of geometries together in one boolean.
+   * Fuse any number of geometries together, in the order given.
+   *
+   * They go to OpenCascade in one boolean, which is several times faster
+   * than fusing them a pair at a time. A result that falls apart into
+   * separate pieces is fused a pair at a time after all, as Fusion did before
+   * #2008: one boolean gives the pieces in a different order, and parts are
+   * picked by their place in that order (Explode Disjoint then a part-select
+   * input, as in tristan-huber/sitting_person_for_scale), so saved picks
+   * moved to other parts.
    */
   async fuseMany(inputIds: string[], context: RequestContext): Promise<string> {
-    const ids = [
-      ...new Set(inputIds.filter((id) => id !== this.EMPTY_SHAPE_SENTINEL)),
-    ].sort();
-    if (ids.length === 0) {
-      return this.EMPTY_SHAPE_SENTINEL;
+    const ids = inputIds.filter((id) => id !== this.EMPTY_SHAPE_SENTINEL);
+    const uniqueIds = [...new Set(ids)];
+    if (uniqueIds.length < 3) {
+      let result = this.EMPTY_SHAPE_SENTINEL;
+      for (const id of ids) {
+        result = await this.fuse(result, id, context);
+      }
+      return result;
     }
-    if (ids.length === 1) {
-      return ids[0];
-    }
-    if (ids.length === 2) {
-      return this.fuse(ids[0], ids[1], context);
-    }
-    const resultId = this._makeId("fuseMany", ...ids);
-    const boolResult = await this.maybeOp(resultId, ids, context, (geoms) =>
-      this.areAll3DShapes(geoms)
-        ? (runBooleanMany("fuse", geoms[0], geoms.slice(1)) as replicad.Shape3D)
-        : (geoms as replicad.Drawing[]).reduce((fused, geom) =>
-            fused.fuse(geom),
-          ),
+    // The order is part of the id: the pieces of a result come out in it.
+    const resultId = this._makeId("fuseList", ...ids);
+    const boolResult = await this.maybeOp(
+      resultId,
+      uniqueIds,
+      context,
+      (geoms) => {
+        const shapes = new Map(uniqueIds.map((id, i) => [id, geoms[i]]));
+        const inIdOrder = [...uniqueIds].sort().map((id) => shapes.get(id)!);
+        const fused = this.areAll3DShapes(inIdOrder)
+          ? (runBooleanMany(
+              "fuse",
+              inIdOrder[0],
+              inIdOrder.slice(1),
+            ) as replicad.Shape3D)
+          : (inIdOrder as replicad.Drawing[]).reduce((soFar, geom) =>
+              soFar.fuse(geom),
+            );
+        if (this.pieceCount(fused) < 2) {
+          return fused;
+        }
+        releaseShape(fused);
+        return this.fuseOnePairAtATime(ids, shapes);
+      },
     );
     if (boolResult.outcome == BooleanOutcome.NewShape) {
-      for (const id of ids) {
+      for (const id of uniqueIds) {
         this.booleanOpCache.recordOcclusion(id, resultId, context.project);
       }
     }
     return boolResult.resultId;
+  }
+
+  /**
+   * Fuses shapes the way a chain of `fuse` calls does, and so the way Fusion
+   * did before #2008: what has been fused so far is fused with the next
+   * shape, the two taken in the order of their ids, and a 3D fuse that comes
+   * out the same size as one of its two shapes goes on with that shape and
+   * its id. The pieces of the result come out in the same order.
+   */
+  private fuseOnePairAtATime(
+    ids: string[],
+    shapes: Map<string, replicad.Shape3D | replicad.Drawing>,
+  ): replicad.Shape3D | replicad.Drawing {
+    type Step = { id: string; shape: replicad.Shape3D | replicad.Drawing };
+    const volume = (shape: Step["shape"]) =>
+      replicad.measureVolume(shape as replicad.Shape3D);
+    const made = new Set<Step["shape"]>();
+    let soFar: Step | undefined;
+    for (const id of ids) {
+      const next: Step = { id, shape: shapes.get(id)! };
+      if (!soFar) {
+        soFar = next;
+        continue;
+      }
+      const pair = [soFar, next].sort((a, b) =>
+        a.id < b.id ? -1 : a.id > b.id ? 1 : 0,
+      );
+      const [first, second] = pair.map((step) => step.shape);
+      const fused = this.isShape3D(first)
+        ? this.as3dShapeOrThrow(first.fuse(second as replicad.Shape3D))
+        : (first as replicad.Drawing).fuse(second as replicad.Drawing);
+      soFar = { id: this._makeId("fuse", pair[0].id, pair[1].id), shape: fused };
+      if (this.isShape3D(fused)) {
+        const size = volume(fused);
+        const same = pair.find(
+          (step) =>
+            Math.abs(volume(step.shape) - size) <
+            GeometryProvider.BOOLEAN_TOLERANCE,
+        );
+        if (size < GeometryProvider.BOOLEAN_TOLERANCE || same) {
+          releaseShape(fused);
+          soFar = size < GeometryProvider.BOOLEAN_TOLERANCE ? undefined : same;
+          continue;
+        }
+      }
+      made.add(fused);
+    }
+    for (const shape of made) {
+      if (shape !== soFar?.shape) releaseShape(shape);
+    }
+    if (!soFar) {
+      throw new Error("Fusion of shapes with no volume");
+    }
+    return soFar.shape;
+  }
+
+  /**
+   * Fuses 3D shapes one after another, each into what has been fused so far,
+   * the way the parts of an assembly were fused before #2008.
+   */
+  private fuseInTurn(shapes: replicad.Shape3D[]): replicad.Shape3D {
+    let soFar = shapes[0];
+    for (const shape of shapes.slice(1)) {
+      const fused = this.as3dShapeOrThrow(soFar.fuse(shape));
+      if (soFar !== shapes[0]) releaseShape(soFar);
+      soFar = fused;
+    }
+    return soFar;
+  }
+
+  /**
+   * How many separate pieces a shape is: its solids, or the outlines of a
+   * sketch, each of which extrudes to a solid of its own.
+   */
+  private pieceCount(shape: replicad.Shape3D | replicad.Drawing): number {
+    if (shape instanceof replicad.Drawing) {
+      //@ts-expect-error - innerShape is private
+      const inner = shape.innerShape;
+      return inner instanceof replicad.Blueprints ? inner.blueprints.length : 1;
+    }
+    const solids = this.solidHandles(shape);
+    solids.forEach(releaseHandle);
+    return solids.length;
   }
 
   /**
