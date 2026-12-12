@@ -13,6 +13,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 // initialization error between Atom and the molecule modules.
 import AttachmentPoint from "../src/prototypes/attachmentpoint.js"; // eslint-disable-line no-unused-vars
 import Molecule from "../src/molecules/molecule.js";
+import Readme from "../src/molecules/readme.js";
 import Atom from "../src/prototypes/atom.js";
 import GlobalVariables from "../src/js/globalvariables.js";
 import { Status } from "../src/prototypes/observableEntity.js";
@@ -101,6 +102,54 @@ describe("Atom compute generations", () => {
     computes[0].resolve({ geometry: "late", plane: null });
     await flush();
     expect(atom.status).toBe(Status.DISABLED);
+  });
+});
+
+// Readme has its own onUpstreamChange, since it computes with nothing wired in.
+// A compute that settled late used to put the old text back over the new one.
+describe("Readme compute generations", () => {
+  let readme;
+
+  beforeEach(() => {
+    const molecule = new Molecule({
+      x: 0.5,
+      y: 0.5,
+      parent: null,
+      uniqueID: GlobalVariables.generateUniqueID(),
+      topLevel: true,
+    });
+    readme = new Readme({
+      parent: molecule,
+      uniqueID: GlobalVariables.generateUniqueID(),
+      readMeText: "Old text",
+    });
+  });
+
+  it("keeps text entered while a compute with the old text is running", async () => {
+    readme.enable();
+    expect(readme.status).toBe(Status.PROCESSING);
+    const readyWith = [];
+    readme.subscribe(
+      () => readme.status === Status.READY && readyWith.push(readme.value),
+      "test",
+      false,
+    );
+
+    const field = Object.values(readme.createInputParams(() => {})).find(
+      (param) => param.label === "README",
+    );
+    field.onChange("New text");
+    await flush();
+
+    expect(readme.readMeText).toBe("New text");
+    expect(readyWith).toEqual(["New text"]);
+  });
+
+  it("does not become READY when disabled while computing", async () => {
+    readme.enable();
+    readme.disable();
+    await flush();
+    expect(readme.status).toBe(Status.DISABLED);
   });
 });
 

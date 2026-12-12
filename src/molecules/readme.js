@@ -86,11 +86,6 @@ export default class Readme extends Atom {
     GlobalVariables.c.closePath();
   }
 
-  setReady(newText) {
-    this.readMeText = newText;
-    super.setReady(newText);
-  }
-
   createInputParams(setInputChanged) {
     let inputParams = super.createInputParams(setInputChanged);
 
@@ -102,7 +97,8 @@ export default class Readme extends Atom {
       rows: 10,
       onChange: (value) => {
         if (this.readMeText !== value) {
-          this.setReady(value);
+          this.readMeText = value;
+          this.onUpstreamChange();
         }
       },
     };
@@ -234,6 +230,11 @@ export default class Readme extends Atom {
       return;
     }
 
+    // As in Atom#onUpstreamChange, a compute that was started earlier is out
+    // of date, so its result is dropped.
+    const generation = (this._computeGeneration =
+      (this._computeGeneration || 0) + 1);
+
     // Check for errors in inputs first
     if (this.inputsHaveErrors()) {
       this.setUpstreamError();
@@ -255,7 +256,7 @@ export default class Readme extends Atom {
       this.setProcessing();
       this.compute(argsDict)
         .then((value) => {
-          this.setReady(value);
+          if (generation === this._computeGeneration) this.setReady(value);
         })
         .catch(this.alertingErrorHandler());
     } else {
