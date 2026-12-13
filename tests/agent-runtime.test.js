@@ -470,6 +470,35 @@ describe("editing", () => {
     expect(history.steps).toHaveLength(1);
   });
 
+  it("keeps the text given to a Readme in the add_atom call", async () => {
+    const text = "# Door fill\n\nPrint two, with the flat side down.";
+    const { results } = await runTool(
+      "apply_edits",
+      {
+        description: "add project notes",
+        edits: [
+          {
+            tool: "add_atom",
+            arguments: { type: "Readme", params: { README: text } },
+          },
+        ],
+      },
+      EDIT,
+    );
+    const { id, params } = results[0].result;
+    expect(params).toEqual([{ param: "README", value: text }]);
+
+    // Nothing that was still running when the text was set puts the old one back
+    await settle();
+    const atom = await runTool("get_atom", { atom: id }, READ);
+    expect(atom.params).toEqual([
+      expect.objectContaining({ label: "README", value: text }),
+    ]);
+    const { readme } = await runTool("get_readme", {}, READ);
+    expect(readme).toBe(text);
+    expect(resolveAtom(id).serialize().readMeText).toBe(text);
+  });
+
   it("removes the new atom when one of its params or inputs fails", async () => {
     const before = top.nodesOnTheScreen.length;
     await expectToolError(
