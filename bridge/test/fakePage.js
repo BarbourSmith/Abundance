@@ -1,3 +1,4 @@
+import net from "node:net";
 import WebSocket from "ws";
 import {
   MUTUAL_AUTH_VERSION,
@@ -7,7 +8,8 @@ import { newNonce, signProof, tokensMatch } from "../token.js";
 
 /**
  * A minimal stand-in for an Abundance tab: connects, says hello, and answers
- * tool.call requests with `handler(name, args, ctx)`.
+ * tool.call requests with `handler(name, args, ctx)`. Notifications from the
+ * bridge (such as bridge.peers) collect in page.notifications.
  *
  * With protocolVersion 2 it sends no token: it checks the bridge's proof
  * (page.bridgeProved), then proves itself with `proofToken` (default `token`)
@@ -37,6 +39,7 @@ export function connectFakePage(
   const page = {
     ws,
     calls: [],
+    notifications: [],
     closed: new Promise((resolve) =>
       ws.on("close", (code, reason) =>
         resolve({ code, reason: reason.toString() }),
@@ -94,6 +97,10 @@ export function connectFakePage(
         resolve(msg);
         return;
       }
+      if (msg.method && msg.id === undefined) {
+        page.notifications.push(msg);
+        return;
+      }
       if (msg.method === "tool.call") {
         page.calls.push(msg.params);
         try {
@@ -134,4 +141,13 @@ export function connectFakePage(
       .catch(() => {});
   }
   return page;
+}
+
+/** A port nothing listens on right now, to use as the shared port. */
+export async function freePort() {
+  const server = net.createServer();
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  const { port } = server.address();
+  await new Promise((r) => server.close(r));
+  return port;
 }

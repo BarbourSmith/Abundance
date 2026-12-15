@@ -113,7 +113,9 @@ export function useAgentBridgeState() {
 function statusText(state) {
   switch (state.status) {
     case "connected":
-      return "AI agent connected";
+      return state.chats?.length > 1
+        ? `AI agents connected: ${state.chats.length} chats`
+        : "AI agent connected";
     case "connecting":
       return "AI agent: connecting…";
     case "error":
@@ -201,8 +203,11 @@ export function AgentBridgeHost() {
  * a pull request (agentBridge.askUser). Escape and the close button say no.
  */
 function AgentConfirmDialog() {
-  const { confirmation } = useAgentBridgeState();
+  const { confirmation, chats } = useAgentBridgeState();
   const id = confirmation?.id;
+  // With several chats connected, say which one is asking
+  const askedBy =
+    confirmation?.chat && chats?.length > 1 ? confirmation.chat : null;
 
   useEffect(() => {
     if (id === undefined) return undefined;
@@ -245,6 +250,16 @@ function AgentConfirmDialog() {
           <p id="agent-confirm-message" className="agent-confirm-message">
             {confirmation.message}
           </p>
+          {askedBy && (
+            <p className="agent-confirm-chat">Asked by the chat {askedBy}.</p>
+          )}
+          {confirmation.waiting > 0 && (
+            <p className="agent-confirm-chat">
+              {confirmation.waiting === 1
+                ? "1 more question is waiting."
+                : `${confirmation.waiting} more questions are waiting.`}
+            </p>
+          )}
         </div>
         <div className="dev-settings-footer agent-confirm-footer">
           <button
@@ -339,14 +354,28 @@ function AgentChipDetails({ state, className = "" }) {
   }, [activity]);
 
   const connected = state.status === "connected";
+  // With several chats connected, say which one is working
+  const severalChats = state.chats?.length > 1;
+  const chatNames = state.chats?.map((c) => c.label).join(", ");
 
   return (
     <span className={`agent-chip-details ${className}`.trim()}>
-      <span className="agent-chip-label" title={statusText(state)}>
+      <span
+        className="agent-chip-label"
+        title={
+          severalChats
+            ? `${statusText(state)}: ${chatNames}`
+            : statusText(state)
+        }
+      >
         {statusText(state)}
       </span>
       {connected && (busy || recent) && (
-        <span className="agent-chip-activity">{activity.tool}</span>
+        <span className="agent-chip-activity">
+          {severalChats && activity.chat
+            ? `${activity.chat}: ${activity.tool}`
+            : activity.tool}
+        </span>
       )}
       {state.status === "error" &&
         (state.errorKind === "no-token" ? (
@@ -519,9 +548,18 @@ export function AgentBridgeSettings() {
       <p className="agent-settings-status" data-status={state.status}>
         {statusText(state)}
       </p>
+      {state.chats?.length > 1 && (
+        <ul className="agent-settings-chats" aria-label="Connected chats">
+          {state.chats.map((chat) => (
+            <li key={chat.id}>{chat.label}</li>
+          ))}
+        </ul>
+      )}
       <p className="agent-settings-help">
         A connected agent can change the project. Each change is one undo step,
-        and saved versions stay in the project's GitHub history.
+        and saved versions stay in the project's GitHub history. Several chats
+        can connect at once: this tab finds every chat's bridge through the port
+        above, and their changes take turns.
       </p>
     </div>
   );

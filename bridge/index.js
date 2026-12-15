@@ -6,7 +6,13 @@
  * client) and listens on a loopback WebSocket for Abundance browser tabs.
  * Tool calls from the model are relayed to the connected tab.
  *
+ * Each chat starts its own bridge. Every bridge listens on a port of its own
+ * and lists itself in ~/.abundance-bridge/bridges; whichever holds the shared
+ * --port lets tabs in and tells them about the others, so several chats can
+ * work in the same tabs.
+ *
  * Usage: node bridge/index.js [--port 4455] [--out-dir <folder>]
+ *                             [--label <name for this chat>]
  *                             [--origin https://extra.example] [--print-token]
  *                             [--new-token]
  *
@@ -21,8 +27,9 @@ import { fileURLToPath } from "node:url";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { DEFAULT_BRIDGE_PORT } from "../src/agent/protocol.js";
 import { createMcpServer } from "./mcpServer.js";
-import { PageHub } from "./pageHub.js";
-import { loadOrCreateToken } from "./token.js";
+import { PageHub, newBridgeId } from "./pageHub.js";
+import { BridgeRegistry } from "./registry.js";
+import { bridgeHome, loadOrCreateToken } from "./token.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const VERSION = JSON.parse(
@@ -45,6 +52,7 @@ export function parseArgs(argv) {
     port: Number(process.env.ABUNDANCE_BRIDGE_PORT) || DEFAULT_BRIDGE_PORT,
     outDir: defaultOutDir(),
     origins: [],
+    label: null,
     printToken: false,
     newToken: false,
   };
@@ -58,6 +66,7 @@ export function parseArgs(argv) {
     if (arg === "--port") opts.port = Number(next());
     else if (arg === "--out-dir") opts.outDir = path.resolve(next());
     else if (arg === "--origin") opts.origins.push(next());
+    else if (arg === "--label") opts.label = next().trim().slice(0, 60);
     else if (arg === "--print-token") opts.printToken = true;
     else if (arg === "--new-token") opts.newToken = true;
     else throw new Error(`Unknown argument ${arg}`);
@@ -66,6 +75,34 @@ export function parseArgs(argv) {
     throw new Error("--port must be an integer between 0 and 65535");
   }
   return opts;
+}
+
+/** Display names for MCP clients that identify themselves by a slug. */
+const CLIENT_NAMES = {
+  "claude-code": "Claude Code",
+  "claude-ai": "Claude",
+};
+
+/**
+ * How the user's tabs name this chat: --label, or else the folder the chat
+ * works in, or else the app it runs in, then the start of the bridge's ID
+ * so two chats in one folder can be told apart.
+ * @param {{ label?: string|null, cwd?: string, home?: string, client?: { name?: string }, id: string }} details
+ */
+export function chatLabel({
+  label,
+  cwd = process.cwd(),
+  home = os.homedir(),
+  client,
+  id,
+}) {
+  const folder =
+    cwd && path.resolve(cwd) !== path.resolve(home) && path.basename(cwd);
+  const clientName = client?.name
+    ? CLIENT_NAMES[client.name] || client.name
+    : "";
+  const name = (label || folder || clientName || "Chat").slice(0, 60);
+  return `${name} · ${id.slice(0, 4)}`;
 }
 
 function log(...args) {
@@ -81,11 +118,19 @@ async function main() {
     return;
   }
 
+  const id = newBridgeId();
+  const registry = new BridgeRegistry({
+    dir: path.join(bridgeHome(), "bridges"),
+    id,
+  });
   const hub = new PageHub({
     token: tokenInfo.token,
     port: opts.port,
     extraOrigins: opts.origins,
     bridgeVersion: VERSION,
+    id,
+    label: chatLabel({ label: opts.label, id }),
+    registry,
   });
   hub.on("session", (s) =>
     log(
@@ -99,16 +144,30 @@ async function main() {
     log(`refused connection from ${origin || "unknown origin"}: ${reason}`),
   );
   hub.on("handed-off", () =>
-    log("another bridge took over the port; take_over_bridge takes it back"),
+    log(
+      `an older bridge took over port ${opts.port}; tabs already connected stay connected through port ${hub.ownPort}`,
+    ),
   );
+  hub.on("error", (err) => log(`error: ${err.message}`));
+  // Nothing else removes this chat from the list of bridges if it exits abruptly
+  process.on("exit", () => registry.stop());
 
-  // Another chat's bridge may hold the port. Leave it there until the
-  // take_over_bridge tool is called, so opening a chat doesn't steal it.
   try {
-    const port = await hub.start();
-    log(`listening on ws://127.0.0.1:${port}`);
+    await hub.start();
+    const holder = hub.sharedPortHolder();
+    log(
+      `listening on ws://127.0.0.1:${hub.ownPort} as "${hub.label}"; tabs look for bridges on port ${opts.port}, ${
+        {
+          self: "which this bridge holds",
+          peer: `held by another chat's bridge (${holder.label})`,
+          other: "held by another program (an older bridge?)",
+          free: "free for now",
+          none: "none set",
+        }[holder.kind]
+      }`,
+    );
   } catch (err) {
-    log(`could not listen on port ${opts.port}: ${err.message}`);
+    log(`could not listen for tabs: ${err.message}`);
   }
   log(
     `pairing token: ${tokenInfo.token}${tokenInfo.file ? ` (stored in ${tokenInfo.file})` : ""}`,
@@ -119,6 +178,10 @@ async function main() {
     outDir: opts.outDir,
     tokenInfo,
     version: VERSION,
+    onClientInfo: (client) => {
+      const label = chatLabel({ label: opts.label, client, id });
+      if (label !== hub.label) hub.setLabel(label);
+    },
   });
   const transport = new StdioServerTransport();
   await server.connect(transport);

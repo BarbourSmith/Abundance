@@ -7,11 +7,12 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { TOOLS } from "../../src/agent/tools.js";
 import { createMcpServer, SERVER_INSTRUCTIONS } from "../mcpServer.js";
 import { MODELING_GUIDE } from "../modelingGuide.js";
-import { PageHub } from "../pageHub.js";
-import { parseArgs } from "../index.js";
+import { PageHub, newBridgeId } from "../pageHub.js";
+import { chatLabel, parseArgs } from "../index.js";
+import { BridgeRegistry } from "../registry.js";
 import { loadOrCreateToken, tokensMatch } from "../token.js";
 import { transpileCodeAtom } from "../transpile.js";
-import { connectFakePage } from "./fakePage.js";
+import { connectFakePage, freePort } from "./fakePage.js";
 
 const TOKEN = "abd-mcp-test";
 
@@ -80,12 +81,11 @@ describe("MCP server", () => {
     }
   });
 
-  it("take_over_bridge moves the port from another chat's bridge", async () => {
-    const other = new PageHub({ token: TOKEN, port: 0 });
-    const otherPort = await other.start();
-    const standby = new PageHub({ token: TOKEN, port: otherPort });
-    await standby.start().catch(() => {});
-    const { server } = createMcpServer(standby, {
+  /** A second chat: its own hub and MCP client. */
+  const secondChat = async (hubOptions) => {
+    const hub2 = new PageHub({ token: TOKEN, ...hubOptions });
+    await hub2.start();
+    const { server } = createMcpServer(hub2, {
       outDir,
       tokenInfo: { token: TOKEN, file: "/tmp/token" },
       version: "test",
@@ -93,41 +93,115 @@ describe("MCP server", () => {
     const [clientTransport, serverTransport] =
       InMemoryTransport.createLinkedPair();
     await server.connect(serverTransport);
-    const standbyClient = new Client({ name: "second-chat", version: "1.0.0" });
-    await standbyClient.connect(clientTransport);
+    const client2 = new Client({ name: "second-chat", version: "1.0.0" });
+    await client2.connect(clientTransport);
+    return {
+      hub: hub2,
+      client: client2,
+      close: async () => {
+        await client2.close();
+        await hub2.stop();
+      },
+    };
+  };
+
+  it("take_over_bridge takes the shared port from an older bridge", async () => {
+    const shared = await freePort();
+    // No registry: to the second chat it looks like an older bridge
+    const older = new PageHub({ token: TOKEN, port: shared });
+    await older.start();
+    const standby = await secondChat({ port: shared });
     try {
-      const before = await standbyClient.callTool({
+      const before = await standby.client.callTool({
         name: "get_project",
         arguments: {},
       });
       expect(before.isError).toBe(true);
       expect(before.content[0].text).toContain("take_over_bridge");
       const held = text(
-        await standbyClient.callTool({ name: "bridge_status", arguments: {} }),
+        await standby.client.callTool({ name: "bridge_status", arguments: {} }),
       );
-      expect(held.listening).toBe(false);
+      expect(held.listening).toBe(true);
+      expect(held.shared_port_held_by).toBe("other");
       expect(held.pairing_instructions).toBeNull();
-      expect(held.not_listening).toContain("take_over_bridge");
+      expect(held.note).toContain("take_over_bridge");
 
-      const reconnect = () => {
-        const p = connectFakePage(otherPort, { token: TOKEN });
-        pages.push(p);
-      };
-      setTimeout(reconnect, 200);
+      setTimeout(() => {
+        pages.push(connectFakePage(shared, { token: TOKEN }));
+      }, 200);
       const after = text(
-        await standbyClient.callTool({
+        await standby.client.callTool({
           name: "take_over_bridge",
           arguments: {},
         }),
       );
       expect(after.listening).toBe(true);
+      expect(after.shared_port_held_by).toBe("self");
+      expect(after.note).toBeUndefined();
       expect(after.sessions).toHaveLength(1);
-      expect(other.handedOff).toBe(true);
+      expect(older.handedOff).toBe(true);
     } finally {
-      await standbyClient.close();
-      await standby.stop();
-      await other.stop();
+      await standby.close();
+      await older.stop();
     }
+  });
+
+  describe("with other chats on this computer", () => {
+    let dir;
+    let shared;
+    const closers = [];
+    const chat = async (label) => {
+      const id = newBridgeId();
+      const registry = new BridgeRegistry({ dir, id, scanMs: 20 });
+      const c = await secondChat({ port: shared, id, label, registry });
+      closers.push(c.close);
+      return c;
+    };
+
+    beforeEach(async () => {
+      dir = fs.mkdtempSync(path.join(os.tmpdir(), "abundance-mcp-bridges-"));
+      shared = await freePort();
+    });
+
+    afterEach(async () => {
+      await Promise.all(closers.splice(0).map((close) => close()));
+      fs.rmSync(dir, { recursive: true, force: true });
+    });
+
+    it("bridge_status names this chat and the others", async () => {
+      const a = await chat("Chat A");
+      const b = await chat("Chat B");
+      await new Promise((r) => setTimeout(r, 60));
+      const status = text(
+        await b.client.callTool({ name: "bridge_status", arguments: {} }),
+      );
+      expect(status).toMatchObject({
+        listening: true,
+        port: shared,
+        own_port: b.hub.ownPort,
+        shared_port_held_by: "another chat (Chat A)",
+        chat: "Chat B",
+        other_chats: ["Chat A"],
+      });
+      expect(status.note).toBeUndefined();
+      expect(status.pairing_instructions).toContain(String(shared));
+      expect(
+        text(await a.client.callTool({ name: "bridge_status", arguments: {} }))
+          .shared_port_held_by,
+      ).toBe("self");
+    });
+
+    it("take_over_bridge leaves a current chat's bridge alone", async () => {
+      const a = await chat("Chat A");
+      const b = await chat("Chat B");
+      await new Promise((r) => setTimeout(r, 60));
+      const result = text(
+        await b.client.callTool({ name: "take_over_bridge", arguments: {} }),
+      );
+      expect(result.take_over).toMatch(/Nothing to take over.*Chat A/);
+      expect(a.hub.holdsSharedPort).toBe(true);
+      expect(a.hub.handedOff).toBe(false);
+    });
   });
 
   it("bridge_status explains pairing when no tab is connected", async () => {
@@ -714,5 +788,34 @@ describe("parseArgs", () => {
     expect(() => parseArgs(["--nope"])).toThrow(/Unknown argument/);
     expect(() => parseArgs(["--port", "abc"])).toThrow(/--port/);
     expect(() => parseArgs(["--port"])).toThrow(/needs a value/);
+  });
+
+  it("reads a name for the chat", () => {
+    expect(parseArgs(["--label", "  npm bridge "]).label).toBe("npm bridge");
+    expect(parseArgs([]).label).toBeNull();
+  });
+});
+
+describe("chatLabel", () => {
+  const home = "/Users/someone";
+  it("names a chat by its folder, then by its app, and adds the bridge ID", () => {
+    expect(
+      chatLabel({ cwd: "/Users/someone/Projects/Bookshelf", home, id: "1a2b3c4d" }),
+    ).toBe("Bookshelf · 1a2b");
+    expect(
+      chatLabel({
+        cwd: home,
+        home,
+        client: { name: "claude-ai" },
+        id: "1a2b3c4d",
+      }),
+    ).toBe("Claude · 1a2b");
+    expect(
+      chatLabel({ cwd: "/", home, client: { name: "cursor" }, id: "1a2b3c4d" }),
+    ).toBe("cursor · 1a2b");
+    expect(chatLabel({ cwd: "/", home, id: "1a2b3c4d" })).toBe("Chat · 1a2b");
+    expect(
+      chatLabel({ label: "npm", cwd: "/x/Bookshelf", home, id: "1a2b3c4d" }),
+    ).toBe("npm · 1a2b");
   });
 });

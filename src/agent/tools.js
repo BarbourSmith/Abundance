@@ -25,7 +25,7 @@ const OPTIONAL_ATOM_REF = {
   ...ATOM_REF,
   description:
     ATOM_REF.description +
-    " Omit to use the molecule currently open in the editor.",
+    " Omit to use this chat's open molecule: the one it last opened with open_molecule or select_atom, or else the one the user has open in the editor.",
 };
 
 const PART_INDEX = {
@@ -85,7 +85,7 @@ export const TOOLS = [
     name: "get_project",
     permission: "read",
     description:
-      "Summarize the open Abundance project: owner/repo, units, top-level status and progress, the molecule open in the editor, the selected atom, error count, how many atoms are deferred (nothing uses them yet, so they aren't computed or checked for errors), how many Code atoms and built-in atoms it has (with advice when code has taken the place of built-ins), and whether the page can save." +
+      "Summarize the open Abundance project: owner/repo, units, top-level status and progress, this chat's open molecule (and editor_shows, when another chat has moved the editor elsewhere), the selected atom, error count, how many atoms are deferred (nothing uses them yet, so they aren't computed or checked for errors), how many Code atoms and built-in atoms it has (with advice when code has taken the place of built-ins), and whether the page can save." +
       UNTRUSTED_NOTE,
     inputSchema: { type: "object", properties: {} },
   },
@@ -671,7 +671,7 @@ export const TOOLS = [
     name: "get_undo_history",
     permission: "read",
     description:
-      "The undo stack, newest first. Steps made by the agent are labeled with an AI prefix.",
+      "The undo stack, newest first. Steps made by an agent are labeled with an AI prefix; when several chats work in the tab, by_this_chat tells yours from another chat's.",
     inputSchema: { type: "object", properties: {} },
   },
 
@@ -691,7 +691,7 @@ export const TOOLS = [
     name: "open_molecule",
     permission: "view",
     description:
-      'Open a molecule in the editor, like double-clicking it. Use "" for the top level.',
+      'Open a molecule in the editor, like double-clicking it. Use "" for the top level. It becomes this chat\'s open molecule, where tools put new atoms when no molecule is given; other chats keep their own.',
     inputSchema: {
       type: "object",
       properties: { molecule: ATOM_REF },
@@ -1062,7 +1062,7 @@ export const TOOLS = [
     name: "undo",
     permission: "edit",
     description:
-      "Undo the most recent change the agent made. Refuses if the newest undo step was made by the user.",
+      "Undo the most recent change this chat made. The tab has one undo history, so it refuses when the newest step was made by the user or by another chat.",
     inputSchema: { type: "object", properties: {} },
   },
   {

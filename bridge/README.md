@@ -8,6 +8,27 @@ Claude Code ──MCP over stdio──▶ bridge (node bridge/index.js) ◀─�
 
 The browser tab connects out to the bridge. The website never accepts connections, and a tab only connects after you turn the feature on and paste the bridge's pairing token.
 
+## Several chats
+
+Each chat starts its own bridge, and several chats can work in the same tabs at once:
+
+```
+chat A ── bridge A (its own port + 4455) ◀──┐
+chat B ── bridge B (its own port)        ◀──┼── Abundance tab
+chat C ── bridge C (its own port)        ◀──┘
+```
+
+- Every bridge listens on a free port of its own, and lists itself in `~/.abundance-bridge/bridges/` (one small file per bridge, removed when it stops).
+- The shared port (4455, or `--port`) is the way in. Whichever bridge opens it first holds it; when that chat closes, another bridge opens it within a few seconds.
+- A tab connects through the shared port, and each bridge tells it about the others (`bridge.peers`), so the tab connects to every chat. The chip shows how many chats are connected, and which one is running a tool.
+- Edits from all chats run one at a time. A call waiting behind another chat's edit says so in its progress.
+- `undo` takes back only the calling chat's own newest step. The tab has one undo history, so it refuses when the newest step is another chat's or the user's.
+- When a tool's molecule argument is left out, it uses that chat's open molecule (the one it last opened with `open_molecule` or `select_atom`), so one chat moving the editor doesn't change where another chat's atoms go. When the user opens a molecule themselves, every chat follows them.
+- Questions to the user (uploads, pull requests) wait in line, and say which chat asked when several are connected.
+- `bridge_status` names this chat (`--label` sets the name; otherwise it's the chat's folder and the start of the bridge's ID) and the other chats on this computer.
+
+Bridges from before this release hold the shared port alone and don't share it. A newer bridge in another chat can't reach tabs while an older one holds the port: its `bridge_status` says so. Restart the older chat, which updates its bridge, or call `take_over_bridge` in the newer one.
+
 ## Setup with Claude Code
 
 1. Run `npm install` in this repository.
@@ -87,8 +108,8 @@ npm run agent:library
 
 - **Opt-in per browser.** A tab never touches localhost unless the user turned the bridge on in that browser.
 - **Loopback only.** The bridge binds to 127.0.0.1 and accepts only the Abundance site and `http://localhost` origins. Add others with `--origin`.
-- **Pairing token.** A tab must know the token stored in `~/.abundance-bridge/token`. Regenerate it with `node bridge/index.js --new-token`. With protocol version 2, the tab and the bridge each prove they know it, and neither sends it. A bridge taking over the port from another does the same.
-- **One undo step per agent change.** Every edit, and every batch from `apply_edits`, is a single entry labeled `AI:` in the user's undo history. A failed batch is rolled back. The agent's `undo` refuses to undo the user's own changes.
+- **Pairing token.** A tab must know the token stored in `~/.abundance-bridge/token`. Regenerate it with `node bridge/index.js --new-token`. With protocol version 2, the tab and the bridge each prove they know it, and neither sends it. A bridge taking over the port from another does the same. A tab connects to the other bridges listed by one it already trusts the same way: each still has to prove it has the token, and only on 127.0.0.1.
+- **One undo step per agent change.** Every edit, and every batch from `apply_edits`, is a single entry labeled `AI:` in the user's undo history. A failed batch is rolled back. The agent's `undo` refuses to undo the user's own changes, or another chat's.
 - **Saves go to the user's own repository.** Autosave keeps running while the agent edits, and `save_project` commits without asking, since every change is in the repository's history. `open_pull_request` only proposes changes to the original project; merging stays with its owner.
 - **Uploads and pull requests ask first.** Before `import_file` uploads a file from this computer, and before `open_pull_request`, the page asks the user. Declining, closing the question, disconnecting, or waiting four minutes fails the call.
 - **No arbitrary code in the page.** There is no tool that runs JavaScript in the tab. Code atoms run in the CAD worker as they do for users.
@@ -105,7 +126,8 @@ npm run agent:library
 - **"couldn't prove it has your pairing token"**: the program on that port has a different token, or isn't the Abundance bridge. Ask the agent for the token again (`bridge_status`), paste it, and press Retry. The tab stops retrying until then.
 - **"doesn't use the current bridge handshake"**: the bridge is older than 0.2.0. Restart the AI app so `@latest` installs a new one, or update a pinned install.
 - **Paired, but the token field is empty**: the page keeps the token only as a key it can't read back. Paste a token to replace it. Turning the connection off forgets it.
-- **Port already in use**: each Claude chat starts its own bridge, and only one can hold the port. Ask the agent in the chat you want to use to take over the bridge (`take_over_bridge`). The bridge holding the port hands it over when the pairing token matches, and connected tabs reconnect within a few seconds. Bridges older than 0.1.3 can't hand over. From 0.2.0 a bridge proves it has the token instead of sending it, so it can't take over from a bridge older than 0.2.0. In either case, close that chat or restart its MCP server.
+- **A chat can't reach the tab, and its `bridge_status` says another program holds the port**: an older bridge, from a chat that hasn't restarted since the update, holds the shared port and doesn't share it. Restart that chat, or ask the agent in the newer chat to call `take_over_bridge`; the older chat then loses its Abundance tools until it restarts. Bridges older than 0.1.3 can't hand over, and from 0.2.0 a bridge proves it has the token instead of sending it, so it can't take over from a bridge older than 0.2.0. In either case, close that chat or restart its MCP server.
+- **A tab connects to only one chat**: it reaches the others through the bridges' list, which older bridges don't send. Restart the chats so every bridge is current. The tab's port must also match the bridges' `--port` (4455 unless set).
 - **Safari**: Safari blocks secure sites from reaching programs on this computer. Use Chrome or Firefox.
 
 ## Tests
