@@ -38,13 +38,16 @@ Once connected, the agent can change the project. Each change it makes is one st
 
 | Flag | Default | |
 |---|---|---|
-| `--port <n>` | `4455` | Port the browser tab connects to. Also `ABUNDANCE_BRIDGE_PORT`. |
+| `--port <n>` | `4455` | Port the browser tab looks for the bridge on, shared by every chat's bridge. Also `ABUNDANCE_BRIDGE_PORT`. |
+| `--label <name>` | the chat's folder | How the tab names this chat when several are connected. |
 | `--out-dir <folder>` | `~/Documents/Abundance Exports` | Where exported STL, STEP, SVG and G-code files go. |
 | `--print-token` | | Print the pairing token and exit. |
 | `--new-token` | | Replace the pairing token. Paired tabs must paste the new one. |
 | `--origin <url>` | | Also accept tabs from this site (for self-hosted Abundance). |
 
 The pairing token is stored in `~/.abundance-bridge/token`.
+
+Several chats can use the same tab at once. Each chat's bridge listens on a port of its own and lists itself in `~/.abundance-bridge/bridges`; the tab comes in through the shared port and connects to every chat's bridge from there.
 
 ## Security
 

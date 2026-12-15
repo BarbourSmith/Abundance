@@ -30,7 +30,8 @@ const SESSION_PROP = {
 export const SERVER_INSTRUCTIONS = `Tools for the Abundance CAD project open in the user's browser. Projects are graphs of atoms wired together inside molecules, and everything runs against the user's real project, so check results rather than assuming them.
 
 Start here:
-- Call bridge_status. If no tab is connected, show the user its pairing_instructions and wait for them to pair. If several tabs are connected, list_sessions and use_session. If another chat holds the bridge, call take_over_bridge when the user wants to work on Abundance in this chat (ask if that's unclear).
+- Call bridge_status. If no tab is connected, show the user its note or pairing_instructions and wait for them to pair. If several tabs are connected, list_sessions and use_session.
+- Other chats can work in the same tab at once. Re-read atoms before editing them; undo only takes back this chat's own steps.
 - Before adding atoms, call get_modeling_guide and follow it. It holds the full workflow: parts and molecules, the bill of materials, building parts from built-in atoms, modeling against reference files and scans, cut layout, fitting parts together with Assembly, Code atoms, and editing. add_atom is refused until it has been read in this chat.
 
 The rules users most often see broken:
@@ -53,14 +54,14 @@ const BRIDGE_TOOLS = [
   {
     name: "bridge_status",
     description:
-      "Is the bridge listening, which Abundance tabs are connected, and how to pair a new tab. Call this first if other tools say no page is connected.",
+      "Is the bridge listening, which Abundance tabs are connected, which other chats share them, and how to pair a new tab. Call this first if other tools say no page is connected.",
     inputSchema: { type: "object", properties: {} },
     annotations: { readOnlyHint: true },
   },
   {
     name: "take_over_bridge",
     description:
-      "Move the Abundance connection to this chat from another Claude chat (or other AI app) whose bridge holds it. Connected tabs reconnect here within a few seconds; the other chat's Abundance tools stop working until it takes the bridge back.",
+      "Only for when bridge_status's note says an older Abundance bridge holds the port, so tabs can't find this chat: takes that port for this chat. The chat running the older bridge loses its Abundance tools until it restarts, which also updates it. Current bridges share tabs and never need this.",
     inputSchema: { type: "object", properties: {} },
     annotations: { readOnlyHint: false, destructiveHint: false },
   },
@@ -143,13 +144,20 @@ function annotationsFor(tool) {
 /**
  * Build the MCP server that fronts a PageHub.
  * @param {import("./pageHub.js").PageHub} hub
- * @param {{ outDir: string, tokenInfo: { token: string, file: string | null }, version: string }} options
+ * @param {{ outDir: string, tokenInfo: { token: string, file: string | null }, version: string, onClientInfo?: (info: { name?: string, version?: string } | undefined) => void }} options
  */
-export function createMcpServer(hub, { outDir, tokenInfo, version }) {
+export function createMcpServer(
+  hub,
+  { outDir, tokenInfo, version, onClientInfo },
+) {
   const server = new Server(
     { name: "abundance-bridge", version },
     { capabilities: { tools: {} }, instructions: SERVER_INSTRUCTIONS },
   );
+  // The app this chat runs in, to name the chat for the user's tabs
+  if (onClientInfo) {
+    server.oninitialized = () => onClientInfo(server.getClientVersion());
+  }
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: [
@@ -183,6 +191,16 @@ export function createMcpServer(hub, { outDir, tokenInfo, version }) {
   async function callTool(name, args, request, extra) {
     if (name === "bridge_status") return textResult(status());
     if (name === "take_over_bridge") {
+      const holder = hub.sharedPortHolder();
+      if (holder.kind === "self" || holder.kind === "peer") {
+        return textResult({
+          ...status(),
+          take_over:
+            holder.kind === "self"
+              ? `Nothing to take over: this chat already holds port ${hub.port}.`
+              : `Nothing to take over: the bridge of another current chat (${holder.label}) holds port ${hub.port}, and tabs reach every chat through it.`,
+        });
+      }
       await hub.claim();
       await waitForSession(hub, 5_000);
       return textResult(status());
@@ -209,8 +227,10 @@ export function createMcpServer(hub, { outDir, tokenInfo, version }) {
       throw new ToolError(ERROR_CODES.METHOD_NOT_FOUND, `Unknown tool ${name}`);
     }
 
-    const notListening = notListeningMessage();
-    if (notListening) throw new ToolError(ERROR_CODES.NO_PROJECT, notListening);
+    const unreachable = unreachableMessage();
+    if (unreachable && hub.sessions.size === 0) {
+      throw new ToolError(ERROR_CODES.NO_PROJECT, unreachable);
+    }
 
     const sessionId = args.session_id;
     delete args.session_id;
@@ -263,39 +283,48 @@ export function createMcpServer(hub, { outDir, tokenInfo, version }) {
     return textResult(result);
   }
 
-  /** Why this bridge can't reach any page, or null when it is listening. */
-  function notListeningMessage() {
-    if (hub.wss) return null;
+  /**
+   * Why tabs can't find this chat, or null when they can: they look on the
+   * shared port, held by this bridge or another current one that tells them
+   * about this one.
+   */
+  function unreachableMessage() {
+    if (!hub.listening) {
+      return hub.listenError
+        ? `The bridge could not listen for Abundance tabs: ${hub.listenError.message}.`
+        : "The bridge is not listening yet.";
+    }
+    if (hub.sharedPortHolder().kind !== "other") return null;
     if (hub.handedOff) {
-      return "Another Claude chat took over the Abundance bridge. If the user wants to work on Abundance in this chat again, call take_over_bridge.";
+      return `An older Abundance bridge in another chat took port ${hub.port}, where tabs look for the bridge, and it doesn't share tabs with other chats. Tabs still connected to this chat keep working. If the user wants this chat to reach their tabs, ask them to restart that other chat (which updates its bridge), or call take_over_bridge.`;
     }
-    if (hub.listenError?.code === "EADDRINUSE") {
-      return `Another Claude chat (or another AI app) holds the Abundance bridge on port ${hub.port}. If the user wants to work on Abundance in this chat, call take_over_bridge.`;
-    }
-    if (hub.listenError) {
-      return `The bridge could not listen on port ${hub.port}: ${hub.listenError.message}.`;
-    }
-    return "The bridge is not listening yet.";
+    return `Another program holds port ${hub.port}, where Abundance tabs look for the bridge, so tabs can't find this chat. It's probably an older Abundance bridge in another chat, which doesn't share tabs: ask the user to restart that chat (which updates its bridge), or call take_over_bridge to move the port here. If it isn't an Abundance bridge, start this bridge with another --port and set the same port in the tab.`;
   }
 
   function status() {
     const sessions = hub.listSessions();
     const listenError = hub.listenError;
-    const notListening = notListeningMessage();
+    const note = unreachableMessage();
     const pairing =
-      sessions.length > 0 || notListening
+      sessions.length > 0 || note
         ? null
         : [
             "No Abundance tab is connected. To pair:",
             "1. Open Abundance (https://abundance.maslowcnc.com or the local dev server) in Chrome or Firefox.",
             '2. Open "Connect an AI agent": the sparkle button on the right in run mode or under the Run Mode button in the editor, "AI Agent" in the editor\'s menu, or add #agent to the end of the page address.',
             `3. Paste this pairing token: ${tokenInfo.token}`,
-            `4. Check the port is ${hub.port}, then turn on Connect local AI agent.`,
+            `4. Check the port is ${hub.port || hub.ownPort}, then turn on Connect local AI agent.`,
           ].join("\n");
+    const holder = hub.sharedPortHolder();
     return {
-      listening: !!hub.wss,
-      port: hub.port,
-      not_listening: notListening,
+      listening: hub.listening,
+      port: hub.port || hub.ownPort,
+      own_port: hub.ownPort,
+      shared_port_held_by:
+        holder.kind === "peer" ? `another chat (${holder.label})` : holder.kind,
+      chat: hub.label,
+      other_chats: hub.otherBridges().map((b) => b.label),
+      ...(note ? { note } : {}),
       listen_error: listenError ? listenError.message : null,
       token_file: tokenInfo.file,
       output_dir: outDir,

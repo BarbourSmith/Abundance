@@ -176,12 +176,14 @@ export class CompositeCommand {
   /**
    * @param {object[]} commands - commands in the order they were recorded
    * @param {string} description - label shown in the undo notification
-   * @param {{ agent?: boolean }} [options]
+   * @param {{ agent?: boolean, chat?: { id: string, label: string|null } | null }} [options]
+   *   chat: which agent chat made it, when several can work in one tab
    */
-  constructor(commands, description, { agent = false } = {}) {
+  constructor(commands, description, { agent = false, chat = null } = {}) {
     this.commands = commands;
     this.description = description;
     this.isAgentCommand = agent;
+    this.agentChat = chat;
   }
 
   async undo() {

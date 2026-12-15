@@ -59,5 +59,17 @@ describe("bridge process over stdio", () => {
     });
     expect(JSON.parse(result.content[0].text)).toEqual({ project: "ok" });
     page.ws.terminate();
+
+    // Listed for other chats' bridges while it runs, gone once it stops
+    expect(status.chat).toMatch(/ · [0-9a-f]{4}$/);
+    const bridges = path.join(home, "bridges");
+    expect(fs.readdirSync(bridges)).toHaveLength(1);
+    await client.close();
+    client = null;
+    const start = Date.now();
+    while (fs.readdirSync(bridges).length > 0 && Date.now() - start < 5000) {
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    expect(fs.readdirSync(bridges)).toHaveLength(0);
   });
 });

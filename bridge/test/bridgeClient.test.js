@@ -2,11 +2,19 @@
  * Integration test: the page's real AgentBridgeClient talking to the real
  * PageHub over a real socket, with the in-page runtime replaced by a stub.
  */
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import WebSocket, { WebSocketServer } from "ws";
-import { AgentBridgeClient } from "../../src/agent/bridgeClient.js";
+import {
+  AgentBridgeClient,
+  RESUMES_KEY,
+} from "../../src/agent/bridgeClient.js";
 import { ERROR_CODES, ToolError } from "../../src/agent/protocol.js";
-import { PageHub } from "../pageHub.js";
+import { PageHub, newBridgeId } from "../pageHub.js";
+import { BridgeRegistry } from "../registry.js";
+import { freePort } from "./fakePage.js";
 
 const TOKEN = "abd-client-test";
 
@@ -206,20 +214,28 @@ describe("AgentBridgeClient against a real bridge", () => {
     expect(hub.listSessions()).toHaveLength(1);
   });
 
-  it("follows the bridge when another chat takes it over", async () => {
+  it("follows the shared port when an older bridge takes it over", async () => {
+    const shared = await freePort();
+    const holder = new PageHub({ token: TOKEN, port: shared });
+    await holder.start();
     client.start();
-    client.updateSettings({ enabled: true, port, token: TOKEN });
+    client.updateSettings({ enabled: true, port: shared, token: TOKEN });
     await waitFor(() => client.getState().status === "connected");
 
-    const other = new PageHub({ token: TOKEN, port });
-    await other.claim();
-    const old = hub;
-    hub = other;
-    await old.stop();
-    await waitFor(() => other.listSessions().length === 1, 5000);
-    // The hub lists the session when the hello arrives; the client counts as
-    // connected only when the hub's answer gets back to it.
-    await waitFor(() => client.getState().status === "connected");
+    // No registry: it acts like a bridge from before chats shared tabs
+    const older = new PageHub({ token: TOKEN, port: shared });
+    await older.start();
+    await older.claim();
+    try {
+      await waitFor(() => older.listSessions().length === 1, 5000);
+      // The hub lists the session when the hello arrives; the client counts as
+      // connected only when the hub's answer gets back to it.
+      await waitFor(() => client.getState().status === "connected");
+      expect(holder.listSessions()).toHaveLength(0);
+    } finally {
+      await older.stop();
+      await holder.stop();
+    }
   });
 
   it("retries at once when the tab regains focus instead of waiting out the backoff", async () => {
@@ -296,9 +312,9 @@ describe("AgentBridgeClient against a real bridge", () => {
     client.updateSettings({ enabled: true, port, token: TOKEN });
     await waitFor(() => client.getState().status === "connected");
     expect(client.getState().sessionId).toBe("tab-1");
-    expect(sessionStorage.getItem("abundance-agent-bridge-resume")).toEqual(
-      expect.any(String),
-    );
+    expect(JSON.parse(sessionStorage.getItem(RESUMES_KEY))).toEqual({
+      [hub.id]: expect.any(String),
+    });
     client.retry();
     await waitFor(() => client.getState().status === "connected");
     expect(client.getState().sessionId).toBe("tab-1");
@@ -442,22 +458,227 @@ describe("AgentBridgeClient against a real bridge", () => {
     });
   });
 
-  it("says no to a second question and when the connection ends", async () => {
+  it("asks questions one at a time, and says no when the connection ends", async () => {
     const first = client.askUser({ title: "a", message: "a" });
-    expect(await client.askUser({ title: "b", message: "b" })).toBe(false);
-    expect(client.getState().confirmation.title).toBe("a");
-    client.answerConfirmation(client.getState().confirmation.id + 1, true);
-    expect(client.getState().confirmation).not.toBeNull();
+    const second = client.askUser({ title: "b", message: "b" });
+    expect(client.getState().confirmation).toMatchObject({
+      title: "a",
+      waiting: 1,
+    });
+    client.answerConfirmation(client.getState().confirmation.id, true);
+    expect(await first).toBe(true);
+    expect(client.getState().confirmation).toMatchObject({
+      title: "b",
+      waiting: 0,
+    });
 
     client.start();
     client.updateSettings({ enabled: true, port, token: TOKEN });
     // Changing the settings drops the old (unopened) connection
-    expect(await first).toBe(false);
+    expect(await second).toBe(false);
     expect(client.getState().confirmation).toBeNull();
 
     await waitFor(() => client.getState().status === "connected");
     const pending = client.askUser({ title: "c", message: "c" });
     client.updateSettings({ enabled: false });
     expect(await pending).toBe(false);
+  });
+
+  it("tells a chat its question waits behind another one", async () => {
+    const heard = [];
+    const first = client.askUser({ title: "a", message: "a" });
+    const second = client.askUser({
+      title: "b",
+      message: "b",
+      progress: (p) => heard.push(p.message),
+    });
+    expect(heard).toEqual([
+      "Waiting for the user to answer an earlier question first.",
+    ]);
+    client.answerConfirmation(client.getState().confirmation.id, false);
+    client.answerConfirmation(client.getState().confirmation.id, true);
+    expect(await first).toBe(false);
+    expect(await second).toBe(true);
+  });
+});
+
+describe("AgentBridgeClient with several chats", () => {
+  let dir;
+  let shared;
+  let client;
+  let calls;
+  let runtimeImpl;
+  const hubs = [];
+
+  /** A chat's bridge, listed in the shared folder like a real one. */
+  const makeHub = async (label) => {
+    const id = newBridgeId();
+    const registry = new BridgeRegistry({ dir, id, scanMs: 20 });
+    const hub = new PageHub({
+      token: TOKEN,
+      port: shared,
+      id,
+      label,
+      registry,
+      callTimeoutMs: 2000,
+      sharedPortRetryMs: 20,
+    });
+    hubs.push(hub);
+    await hub.start();
+    return hub;
+  };
+
+  const connect = async (count) => {
+    client.start();
+    client.updateSettings({ enabled: true, port: shared, token: TOKEN });
+    await waitFor(() => client.getState().chats.length === count);
+  };
+
+  const chatNamed = (label) =>
+    client.getState().chats.find((c) => c.label === label);
+
+  beforeEach(async () => {
+    globalThis.localStorage = memoryStorage();
+    globalThis.sessionStorage = memoryStorage();
+    dir = fs.mkdtempSync(path.join(os.tmpdir(), "abundance-client-bridges-"));
+    shared = await freePort();
+    calls = [];
+    runtimeImpl = async (name, args) => args?.n ?? name;
+    client = new AgentBridgeClient({
+      WebSocketImpl: BrowserLikeWebSocket,
+      loadRuntime: async () => ({
+        runTool: async (name, args, ctx) => {
+          calls.push({ name, chat: ctx.chat });
+          return runtimeImpl(name, args, ctx);
+        },
+      }),
+      getProject: () => ({ owner: "moatmaslow", repo: "Wall-Anchor" }),
+      appVersion: "test",
+    });
+  });
+
+  afterEach(async () => {
+    client.stop();
+    await Promise.all(hubs.splice(0).map((h) => h.stop()));
+    fs.rmSync(dir, { recursive: true, force: true });
+    delete globalThis.localStorage;
+    delete globalThis.sessionStorage;
+  });
+
+  it("connects to every chat's bridge through the shared port", async () => {
+    const a = await makeHub("Chat A");
+    const b = await makeHub("Chat B");
+    await connect(2);
+    expect(client.getState()).toMatchObject({ status: "connected" });
+    expect(chatNamed("Chat A")).toMatchObject({ id: a.id, port: shared });
+    expect(chatNamed("Chat B")).toMatchObject({ id: b.id, port: b.ownPort });
+    expect(a.listSessions()).toHaveLength(1);
+    expect(b.listSessions()).toHaveLength(1);
+
+    // Each call carries the chat it came from
+    await a.call(undefined, "get_project", {});
+    await b.call(undefined, "get_project", {});
+    expect(calls.map((c) => c.chat)).toEqual([
+      { id: a.id, label: "Chat A" },
+      { id: b.id, label: "Chat B" },
+    ]);
+
+    // One connection per chat, though Chat A listens on two ports
+    await new Promise((r) => setTimeout(r, 100));
+    expect(a.listSessions()).toHaveLength(1);
+    expect(client.getState().chats).toHaveLength(2);
+  });
+
+  it("runs edits from two chats one at a time and tells the waiting chat why", async () => {
+    let release = null;
+    runtimeImpl = async (_name, args) => {
+      if (args.n === 1) await new Promise((r) => (release = r));
+      return args.n;
+    };
+    const a = await makeHub("Chat A");
+    const b = await makeHub("Chat B");
+    await connect(2);
+
+    const first = a.call(undefined, "set_param", { n: 1 });
+    await waitFor(() => release !== null);
+    const heard = [];
+    const second = b.call(
+      undefined,
+      "set_param",
+      { n: 2 },
+      { onProgress: (p) => heard.push(p.message) },
+    );
+    await waitFor(() => heard.length === 1);
+    expect(heard[0]).toMatch(/edit from another chat \(Chat A, set_param\)/);
+    // Reads aren't held up
+    expect(await b.call(undefined, "get_project", { n: 3 })).toBe(3);
+    release();
+    expect(await first).toBe(1);
+    expect(await second).toBe(2);
+  });
+
+  it("keeps the other chats when one goes away, and starts over when none is left", async () => {
+    const a = await makeHub("Chat A");
+    const b = await makeHub("Chat B");
+    await connect(2);
+
+    await a.stop();
+    await waitFor(() => client.getState().chats.length === 1);
+    expect(client.getState().status).toBe("connected");
+    expect(chatNamed("Chat B")).toBeTruthy();
+
+    // A chat that starts later is found through the ones still connected
+    const c = await makeHub("Chat C");
+    await waitFor(() => client.getState().chats.length === 2);
+    expect(chatNamed("Chat C")).toMatchObject({ id: c.id });
+
+    await b.stop();
+    await c.stop();
+    await waitFor(() => client.getState().status === "error");
+    expect(client.getState()).toMatchObject({ chats: [], sessionId: null });
+    expect(client.getState().error).toMatch(/Lost the connection/);
+  });
+
+  it("says no to a chat's questions when that chat disconnects", async () => {
+    const a = await makeHub("Chat A");
+    await makeHub("Chat B");
+    await connect(2);
+    const asker = (label) => {
+      const { id } = chatNamed(label);
+      return { id, label };
+    };
+    const fromA = client.askUser({
+      title: "a",
+      message: "a",
+      chat: asker("Chat A"),
+    });
+    const fromB = client.askUser({
+      title: "b",
+      message: "b",
+      chat: asker("Chat B"),
+    });
+    expect(client.getState().confirmation).toMatchObject({
+      title: "a",
+      chat: "Chat A",
+      waiting: 1,
+    });
+    await a.stop();
+    expect(await fromA).toBe(false);
+    expect(client.getState().confirmation).toMatchObject({
+      title: "b",
+      chat: "Chat B",
+      waiting: 0,
+    });
+    client.answerConfirmation(client.getState().confirmation.id, true);
+    expect(await fromB).toBe(true);
+  });
+
+  it("follows a chat's new name", async () => {
+    const a = await makeHub("Chat A");
+    await connect(1);
+    a.setLabel("Bookshelf · 1a2b");
+    await waitFor(
+      () => client.getState().chats[0]?.label === "Bookshelf · 1a2b",
+    );
   });
 });

@@ -20,7 +20,8 @@ import { chromium } from "playwright";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { createMcpServer } from "./mcpServer.js";
-import { PageHub } from "./pageHub.js";
+import { PageHub, newBridgeId } from "./pageHub.js";
+import { BridgeRegistry } from "./registry.js";
 import { generateToken } from "./token.js";
 
 const args = process.argv.slice(2);
@@ -50,7 +51,22 @@ async function check(name, fn) {
 
 const token = generateToken();
 const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "abundance-e2e-"));
-const hub = new PageHub({ token, port: 0, bridgeVersion: "e2e" });
+// Bridges list themselves here, as in ~/.abundance-bridge/bridges, so the tab
+// can find a second chat's bridge through the first
+const bridgesDir = path.join(outDir, "bridges");
+/** A bridge for one chat, listed with the others. */
+function chatBridge(label) {
+  const id = newBridgeId();
+  return new PageHub({
+    token,
+    port: 0,
+    bridgeVersion: "e2e",
+    id,
+    label,
+    registry: new BridgeRegistry({ dir: bridgesDir, id, scanMs: 200 }),
+  });
+}
+const hub = chatBridge("First chat");
 const port = await hub.start();
 const { server } = createMcpServer(hub, {
   outDir,
@@ -312,6 +328,7 @@ try {
       assert.deepEqual(history.steps[0], {
         description: "AI: e2e check",
         by_agent: true,
+        by_this_chat: true,
       });
       await call("undo");
       await call("wait_for_settle", { timeout_ms: 120_000 });
@@ -575,6 +592,41 @@ try {
       await call("select_atom", { atom: firstGeometryAtom.id });
     });
   }
+
+  await check("lets a second chat work in the same tab", async () => {
+    const second = chatBridge("Second chat");
+    await second.start();
+    try {
+      await waitFor(
+        async () => second.listSessions().length === 1,
+        15_000,
+        "the tab to connect to the second chat",
+      );
+      const { project } = await second.call(undefined, "get_project", {});
+      assert.equal(`${project.owner}/${project.repo}`, PROJECT);
+      await waitFor(
+        async () =>
+          (await page.getByText("AI agents connected: 2 chats").count()) > 0,
+        5_000,
+        "the chip to count two chats",
+      );
+      // The first chat still works, and the tab stays connected to it alone
+      // once the second chat closes
+      assert.equal((await call("get_project")).data.project.repo, project.repo);
+      await second.stop();
+      await waitFor(
+        async () =>
+          (await page
+            .getByText("AI agent connected", { exact: true })
+            .count()) > 0,
+        5_000,
+        "the chip to count one chat",
+      );
+      assert.equal(hub.listSessions().length, 1);
+    } finally {
+      await second.stop();
+    }
+  });
 
   await check("reports no errors after all edits were undone", async () => {
     const { data } = await call("wait_for_settle", { timeout_ms: 180_000 });

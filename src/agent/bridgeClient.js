@@ -8,6 +8,12 @@
  * token itself is never sent. Then the page answers tool calls by running
  * them against the live project (./runtime.js, loaded lazily).
  *
+ * Every chat runs its own bridge. The page comes in through the port in its
+ * settings; each bridge then lists the others ("bridge.peers") and the page
+ * connects to every one, so several chats can work in this tab at once. Their
+ * edits run one at a time, and questions to the user wait in line, each
+ * naming the chat that asked.
+ *
  * The token is kept as a non-extractable key (./pairingKey.js), not as text,
  * and Disconnect forgets it.
  *
@@ -39,15 +45,29 @@ import {
 
 export const SETTINGS_STORAGE_KEY = "abundance-agent-bridge";
 const CLIENT_ID_KEY = "abundance-agent-bridge-client";
-/** The secret the bridge gave this tab to take its session back (per tab). */
-const RESUME_KEY = "abundance-agent-bridge-resume";
+/**
+ * The secrets bridges gave this tab to take its sessions back, by bridge
+ * (per tab).
+ */
+export const RESUMES_KEY = "abundance-agent-bridge-resumes";
+/** Where pages before multi-chat support kept their one secret. */
+const OLD_RESUME_KEY = "abundance-agent-bridge-resume";
 const MAX_BACKOFF_MS = 30_000;
 const PROJECT_POLL_MS = 2_000;
 /**
- * How long a question to the user waits before counting as a no. Shorter
- * than the bridge's 5 minute timeout for import_file, so the agent hears why.
+ * How long a question to the user waits for an answer once it's showing
+ * before counting as a no.
  */
 const CONFIRM_TIMEOUT_MS = 4 * 60_000;
+/**
+ * While a call waits behind another edit or for the user, the page says so
+ * this often. That also keeps the bridge from giving up on the call: it
+ * allows most calls 150 s without word from the page.
+ */
+const WAITING_PROGRESS_MS = 20_000;
+/** At most this many chats connected to one tab (as many as bridges list). */
+const MAX_BRIDGES = 32;
+const BRIDGE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /**
  * Settings persisted in localStorage: whether the bridge is on and its port.
@@ -118,6 +138,8 @@ function badProofMessage(port) {
   return `The program on port ${port} couldn't prove it has your pairing token. Ask your AI agent for the token again (bridge_status shows it), paste it, then press Retry.`;
 }
 
+const REPLACED_MESSAGE = "Another connection from this tab replaced this one.";
+
 function sessionValue(key, value) {
   try {
     if (value === undefined) return sessionStorage.getItem(key);
@@ -140,6 +162,65 @@ function clientId() {
   } catch {
     return null;
   }
+}
+
+function loadResumes() {
+  try {
+    const parsed = JSON.parse(sessionValue(RESUMES_KEY) || "{}");
+    return parsed && typeof parsed === "object" ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function resumeFor(bridgeId) {
+  const value = loadResumes()[bridgeId];
+  return typeof value === "string" ? value : undefined;
+}
+
+function saveResume(bridgeId, resume) {
+  const all = loadResumes();
+  all[bridgeId] = resume;
+  sessionValue(RESUMES_KEY, JSON.stringify(all));
+}
+
+function forgetResumes() {
+  sessionValue(RESUMES_KEY, null);
+  sessionValue(OLD_RESUME_KEY, null);
+}
+
+function cleanLabel(label, fallback) {
+  return typeof label === "string" && label.trim()
+    ? label.trim().slice(0, 120)
+    : fallback;
+}
+
+/** A bridge's list of the bridges running on this computer, checked. */
+function readPeers(params) {
+  const list = Array.isArray(params?.bridges) ? params.bridges : [];
+  const peers = [];
+  for (const bridge of list.slice(0, MAX_BRIDGES)) {
+    if (typeof bridge?.id !== "string" || !BRIDGE_ID.test(bridge.id)) continue;
+    const ports = (Array.isArray(bridge.ports) ? bridge.ports : [])
+      .filter((p) => Number.isInteger(p) && p > 0 && p < 65536)
+      .slice(0, 4);
+    if (!ports.length) continue;
+    peers.push({
+      id: bridge.id,
+      ports,
+      label: cleanLabel(bridge.label, `Chat ${bridge.id.slice(0, 4)}`),
+    });
+  }
+  return peers;
+}
+
+/** What a call waiting behind another edit tells its chat. */
+function waitingMessage(current, chat) {
+  if (!current) return "Waiting for earlier edits to finish.";
+  if (current.chat?.id === chat?.id) {
+    return `Waiting for this chat's earlier edit (${current.tool}) to finish.`;
+  }
+  return `Waiting for an edit from another chat (${current.chat?.label || "unnamed"}, ${current.tool}) to finish. Re-read what you're about to change once this call starts: that chat may have changed it.`;
 }
 
 export class AgentBridgeClient {
@@ -171,19 +252,36 @@ export class AgentBridgeClient {
     this._keyLoaded = this._loadKey(legacyToken);
     this.state = {
       status: "off", // off | connecting | connected | error
+      /** This tab's session ID in the first connected chat's bridge. */
       sessionId: null,
       error: null,
-      activity: null, // { tool, at, ok }
+      activity: null, // { tool, chat, at, ok }
       settings: this.settings,
-      /** A question for the user: { id, title, message, allowLabel } */
+      /** The question for the user showing now: { id, title, message, allowLabel, chat, waiting } */
       confirmation: null,
+      /** The connected chats: [{ id, label, port, sessionId }] */
+      chats: [],
     };
-    this._confirmation = null; // { id, resolve, timer }
+    /** Questions for the user, in the order asked; the first is showing. */
+    this._questions = [];
     this._nextConfirmationId = 1;
-    this.ws = null;
+    /** Open and opening connections, at most one per bridge (each chat runs its own). */
+    this.connections = new Set();
+    /** The bridges on this computer, as a connected one last listed them. */
+    this.peers = [];
+    /** Bridges that refused this tab; not tried again until the settings change. */
+    this.refused = new Set();
+    this._peerTimers = new Map();
+    this._peerBackoff = new Map();
+    /** Backoff and timer for the port in the settings, used while no chat is connected. */
     this.backoffMs = 1000;
     this.reconnectTimer = null;
+    /** True while a reconnect to that port is scheduled (not after a fatal close). */
+    this.waitingToRetry = false;
     this.editQueue = Promise.resolve();
+    this._editsPending = 0;
+    /** The edit running now: { tool, chat } */
+    this._currentEdit = null;
     this.lastProject = null;
     /**
      * Set by the editor route: (reason) => Promise<{ saved, message? }>. Null
@@ -195,16 +293,22 @@ export class AgentBridgeClient {
      * Promise<{ opened, url?, message? }>. Null when the page can't save.
      */
     this.pullRequestHandler = null;
-    /** True while a reconnect is scheduled (not after a fatal close). */
-    this.waitingToRetry = false;
     this._onFocusChange = () => {
       const focused = this._isFocused();
       this._sendUpdate({ focused });
       // Background tabs run timers late, so the backoff can stretch to
       // minutes. When the user comes back to the tab, try again right away.
-      if (focused && this.waitingToRetry && this.settings.enabled && !this.ws) {
+      if (!focused || !this.settings.enabled) return;
+      if (this.waitingToRetry && this.connections.size === 0) {
         this.backoffMs = 1000;
         this._connect();
+      }
+      for (const id of [...this._peerTimers.keys()]) {
+        clearTimeout(this._peerTimers.get(id));
+        this._peerTimers.delete(id);
+        this._peerBackoff.delete(id);
+        const peer = this.peers.find((p) => p.id === id);
+        if (peer) this._connectPeer(peer);
       }
     };
     this._started = false;
@@ -233,7 +337,9 @@ export class AgentBridgeClient {
       PROJECT_POLL_MS,
     );
     this._keyLoaded.then(() => {
-      if (this._started && this.settings.enabled && !this.ws) this._connect();
+      if (this._started && this.settings.enabled && !this.connections.size) {
+        this._connect();
+      }
     });
   }
 
@@ -278,40 +384,75 @@ export class AgentBridgeClient {
       return Promise.resolve();
     }
     return this._setKey(pasted).then(() => {
-      if (this.settings.enabled && !this.ws) this._connect();
+      if (this.settings.enabled && !this.connections.size) this._connect();
     });
   }
 
   /**
    * Ask the user on the page before an agent action that sends something
    * outside the project (an upload from their computer, a pull request).
-   * Resolves true only when they choose Allow; a second question while one is
-   * open, a timeout, or the connection ending all count as no.
-   * @param {{ title: string, message: string, allowLabel?: string }} question
+   * Resolves true only when they choose Allow. Questions from several chats
+   * wait in line; a timeout, or the asking chat (or every chat) disconnecting,
+   * counts as no. While the question waits, `progress` hears about it, which
+   * keeps the bridge from giving up on the call.
+   * @param {{ title: string, message: string, allowLabel?: string, chat?: { id: string, label: string } | null, progress?: Function | null }} question
    * @returns {Promise<boolean>}
    */
-  askUser({ title, message, allowLabel = "Allow" }) {
-    if (this._confirmation) return Promise.resolve(false);
+  askUser({
+    title,
+    message,
+    allowLabel = "Allow",
+    chat = null,
+    progress = null,
+  }) {
     const id = this._nextConfirmationId++;
     return new Promise((resolve) => {
-      const timer = setTimeout(
-        () => this.answerConfirmation(id, false),
-        CONFIRM_TIMEOUT_MS,
-      );
-      this._confirmation = { id, resolve, timer };
-      this._setState({ confirmation: { id, title, message, allowLabel } });
+      const entry = {
+        id,
+        title,
+        message,
+        allowLabel,
+        chat,
+        resolve,
+        timer: null,
+        ping: null,
+      };
+      this._questions.push(entry);
+      if (progress) {
+        const tell = () =>
+          progress({
+            message:
+              this._questions[0] === entry
+                ? "Waiting for the user to answer."
+                : "Waiting for the user to answer an earlier question first.",
+          });
+        if (this._questions[0] !== entry) tell();
+        entry.ping = setInterval(tell, WAITING_PROGRESS_MS);
+      }
+      this._showQuestion();
     });
   }
 
-  /** The user's answer to the question from askUser. */
+  /** The user's answer to a question from askUser. */
   answerConfirmation(id, allowed) {
-    const pending = this._confirmation;
-    if (!pending || pending.id !== id) return;
-    clearTimeout(pending.timer);
-    this._confirmation = null;
-    this._setState({ confirmation: null });
-    pending.resolve(!!allowed);
+    const index = this._questions.findIndex((q) => q.id === id);
+    if (index < 0) return;
+    const [entry] = this._questions.splice(index, 1);
+    clearTimeout(entry.timer);
+    clearInterval(entry.ping);
+    entry.resolve(!!allowed);
+    this._showQuestion();
   }
+
+  /** Retry now instead of waiting for the backoff timer. */
+  retry() {
+    if (!this.settings.enabled) return;
+    this._disconnect("connecting");
+    this.backoffMs = 1000;
+    this._connect();
+  }
+
+  // ------------------------------------------------------------ internals
 
   async _loadKey(legacyToken) {
     try {
@@ -332,14 +473,14 @@ export class AgentBridgeClient {
   async _setKey(token) {
     const key = await importPairingKey(token);
     this.key = key;
-    sessionValue(RESUME_KEY, null);
+    forgetResumes();
     this._setPaired(true);
     await this.keyStore.set(key);
   }
 
   async _forgetKey() {
     this.key = null;
-    sessionValue(RESUME_KEY, null);
+    forgetResumes();
     this._setPaired(false);
     await this.keyStore.clear();
   }
@@ -349,16 +490,6 @@ export class AgentBridgeClient {
     this.settings = { ...this.settings, paired };
     this._setState({ settings: this.settings });
   }
-
-  /** Retry now instead of waiting for the backoff timer. */
-  retry() {
-    if (!this.settings.enabled) return;
-    this._disconnect("connecting");
-    this.backoffMs = 1000;
-    this._connect();
-  }
-
-  // ------------------------------------------------------------ internals
 
   _setState(patch) {
     this.state = { ...this.state, ...patch };
@@ -378,6 +509,39 @@ export class AgentBridgeClient {
     );
   }
 
+  _showQuestion() {
+    const head = this._questions[0];
+    if (!head) {
+      if (this.state.confirmation) this._setState({ confirmation: null });
+      return;
+    }
+    // The time to answer starts when the question shows
+    head.timer ??= setTimeout(
+      () => this.answerConfirmation(head.id, false),
+      CONFIRM_TIMEOUT_MS,
+    );
+    this._setState({
+      confirmation: {
+        id: head.id,
+        title: head.title,
+        message: head.message,
+        allowLabel: head.allowLabel,
+        chat: head.chat?.label ?? null,
+        waiting: this._questions.length - 1,
+      },
+    });
+  }
+
+  /** Say no to the questions a chat asked (all of them for null). */
+  _declineQuestions(chatId) {
+    for (const q of [...this._questions]) {
+      if (chatId === null || q.chat?.id === chatId) {
+        this.answerConfirmation(q.id, false);
+      }
+    }
+  }
+
+  /** Connect through the port in the settings, while no chat is connected. */
   _connect() {
     clearTimeout(this.reconnectTimer);
     this.waitingToRetry = false;
@@ -388,8 +552,7 @@ export class AgentBridgeClient {
       });
       return;
     }
-    const key = this.key;
-    if (!key) {
+    if (!this.key) {
       this._setState({
         status: "error",
         errorKind: "no-token",
@@ -397,30 +560,76 @@ export class AgentBridgeClient {
       });
       return;
     }
-    const port = this.settings.port;
+    if (this.connections.size > 0) return;
     this._setState({ status: "connecting", error: null, errorKind: null });
+    this._open(this.settings.port, { kind: "door" });
+  }
+
+  /** Connect to a chat's bridge another bridge told this tab about. */
+  _connectPeer(peer) {
+    if (!this.settings.enabled || !this.key || !this.WebSocketImpl) return;
+    if (this.refused.has(peer.id) || this._peerTimers.has(peer.id)) return;
+    for (const c of this.connections) {
+      if (c.bridgeId === peer.id || c.expectedId === peer.id) return;
+    }
+    if (this.connections.size >= MAX_BRIDGES) return;
+    this._open(peer.ports[0], {
+      kind: "peer",
+      expectedId: peer.id,
+      label: peer.label,
+    });
+  }
+
+  /**
+   * Open one connection to one bridge and run the handshake.
+   * @param {number} port
+   * @param {{ kind: "door"|"peer", expectedId?: string|null, label?: string|null }} options
+   */
+  _open(port, { kind, expectedId = null, label = null }) {
+    const key = this.key;
+    const conn = {
+      port,
+      kind,
+      expectedId,
+      /** Which chat's bridge this is, once it has proved itself. */
+      bridgeId: null,
+      label,
+      sessionId: null,
+      connected: false,
+      /** A reason to stop without retrying: { kind, message } */
+      refusal: null,
+      /** Closed because this tab already has a connection to the same bridge. */
+      duplicate: false,
+      ws: null,
+      send: () => {},
+    };
     let ws;
     try {
       ws = new this.WebSocketImpl(`ws://127.0.0.1:${port}`);
     } catch (err) {
-      this._scheduleReconnect(`Could not open a connection: ${err.message}`);
+      this._closed(
+        conn,
+        undefined,
+        false,
+        `Could not open a connection: ${err.message}`,
+      );
       return;
     }
-    this.ws = ws;
+    conn.ws = ws;
+    this.connections.add(conn);
 
     // Every connection starts unproven: until the bridge proves it has the
     // key, the page sends nothing about itself and ignores every request.
     const clientNonce = newNonce();
     let verified = false;
     let helloDone = false;
-    /** A reason to stop without retrying: { kind, message } */
-    let refusal = null;
-    let handshake = Promise.resolve();
+    let incoming = Promise.resolve();
     const send = (msg) => {
-      if (this.ws === ws && ws.readyState === 1) ws.send(JSON.stringify(msg));
+      if (conn.ws === ws && ws.readyState === 1) ws.send(JSON.stringify(msg));
     };
+    conn.send = send;
     const refuse = (kind, message) => {
-      refusal ??= { kind, message };
+      conn.refusal ??= { kind, message };
       try {
         ws.close();
       } catch {
@@ -429,7 +638,7 @@ export class AgentBridgeClient {
     };
 
     const onHandshakeMessage = async (msg) => {
-      if (this.ws !== ws || refusal) return;
+      if (conn.ws !== ws || conn.refusal || conn.duplicate) return;
       if (!verified) {
         if (msg.id !== "hello" || msg.method !== undefined) return;
         const answer = msg.result;
@@ -453,6 +662,23 @@ export class AgentBridgeClient {
           return;
         }
         verified = true;
+        // Which chat this is. Bridges before multi-chat support don't say.
+        const bridgeId =
+          typeof answer.bridgeId === "string" && BRIDGE_ID.test(answer.bridgeId)
+            ? answer.bridgeId
+            : `port-${port}`;
+        if (this._connectionTo(bridgeId, conn)) {
+          // Already connected to this chat, through another of its ports
+          conn.duplicate = true;
+          try {
+            ws.close(CLOSE_CODES.PAGE_DISCONNECT, "Already connected");
+          } catch {
+            // already closed
+          }
+          return;
+        }
+        conn.bridgeId = bridgeId;
+        conn.label = cleanLabel(answer.label, conn.label || `Port ${port}`);
         send(
           makeRequest("auth", "bridge.auth", {
             proof: await signProof(
@@ -462,7 +688,7 @@ export class AgentBridgeClient {
               answer.serverNonce,
             ),
             clientId: clientId(),
-            resume: sessionValue(RESUME_KEY) || undefined,
+            resume: resumeFor(bridgeId),
             url: typeof location === "undefined" ? null : location.href,
             project: this.getProject(),
             focused: this._isFocused(),
@@ -477,16 +703,12 @@ export class AgentBridgeClient {
       }
       helloDone = true;
       if (typeof msg.result?.resume === "string") {
-        sessionValue(RESUME_KEY, msg.result.resume);
+        saveResume(conn.bridgeId, msg.result.resume);
       }
-      this.backoffMs = 1000;
-      this.lastProject = JSON.stringify(this.getProject());
-      this._setState({
-        status: "connected",
-        sessionId: msg.result?.sessionId ?? null,
-        error: null,
-        errorKind: null,
-      });
+      conn.connected = true;
+      conn.sessionId = msg.result?.sessionId ?? null;
+      conn.label = cleanLabel(msg.result?.label, conn.label);
+      this._connected(conn);
     };
 
     ws.onopen = () => {
@@ -504,63 +726,21 @@ export class AgentBridgeClient {
         typeof event.data === "string" ? event.data : "",
       );
       if (!msg) return;
-      if (!helloDone) {
-        // In order, and nothing else until the handshake is done
-        handshake = handshake
-          .then(() => onHandshakeMessage(msg))
-          .catch((err) => {
-            console.error("[agent-bridge] handshake failed", err);
-            refuse("bad-proof", badProofMessage(port));
-          });
-        return;
-      }
-      if (msg.method === "tool.call" && msg.id !== undefined) {
-        this._handleToolCall(msg);
-      }
+      // In order, and nothing but the handshake until it's done
+      incoming = incoming
+        .then(() =>
+          helloDone ? this._onMessage(conn, msg) : onHandshakeMessage(msg),
+        )
+        .catch((err) => {
+          console.error("[agent-bridge] handshake failed", err);
+          if (!helloDone) refuse("bad-proof", badProofMessage(port));
+        });
     };
 
     ws.onclose = (event) => {
-      if (this.ws !== ws) return; // superseded by a newer socket
-      this.ws = null;
-      // The call that asked can't be answered any more
-      if (this._confirmation) {
-        this.answerConfirmation(this._confirmation.id, false);
-      }
-      if (!this.settings.enabled) {
-        this._setState({ status: "off", sessionId: null });
-        return;
-      }
-      // The page's own words: the other end isn't trusted to explain itself
-      const code = event?.code;
-      if (!refusal && !helloDone) {
-        if (code === CLOSE_CODES.VERSION_MISMATCH) {
-          refusal = { kind: "old-bridge", message: oldBridgeMessage(port) };
-        } else if (code === CLOSE_CODES.BAD_TOKEN) {
-          refusal = { kind: "bad-proof", message: badProofMessage(port) };
-        }
-      }
-      if (refusal) {
-        this._setState({
-          status: "error",
-          sessionId: null,
-          errorKind: refusal.kind,
-          error: refusal.message,
-        });
-        return; // retrying can't succeed until the bridge or token changes
-      }
-      if (code === CLOSE_CODES.REPLACED) {
-        this._setState({
-          status: "error",
-          sessionId: null,
-          error: "Another connection from this tab replaced this one.",
-        });
-        return;
-      }
-      this._scheduleReconnect(
-        helloDone
-          ? "Lost the connection to the bridge. Reconnecting…"
-          : unreachableMessage(port),
-      );
+      if (conn.ws !== ws) return; // dropped on purpose
+      conn.ws = null;
+      this._closed(conn, event?.code, helloDone);
     };
 
     ws.onerror = () => {
@@ -568,42 +748,197 @@ export class AgentBridgeClient {
     };
   }
 
+  /** The open connection to a bridge, other than `except`. */
+  _connectionTo(bridgeId, except) {
+    for (const c of this.connections) {
+      if (c !== except && c.bridgeId === bridgeId) return c;
+    }
+    return null;
+  }
+
+  _connected(conn) {
+    this.backoffMs = 1000;
+    clearTimeout(this._peerTimers.get(conn.bridgeId));
+    this._peerTimers.delete(conn.bridgeId);
+    this._peerBackoff.delete(conn.bridgeId);
+    this.lastProject = JSON.stringify(this.getProject());
+    this._publishChats();
+  }
+
+  /** After the handshake: requests and notes from a bridge. */
+  _onMessage(conn, msg) {
+    if (msg.method === "tool.call" && msg.id !== undefined) {
+      // Not awaited: reads run alongside other calls
+      this._handleToolCall(conn, msg);
+      return;
+    }
+    if (msg.method === "bridge.peers" && msg.id === undefined) {
+      this._onPeers(msg.params);
+    }
+  }
+
+  /** A bridge listed the bridges running on this computer: connect to each. */
+  _onPeers(params) {
+    const peers = readPeers(params);
+    this.peers = peers;
+    const listed = new Set(peers.map((p) => p.id));
+    // Stop trying chats that have gone
+    for (const [id, timer] of this._peerTimers) {
+      if (listed.has(id)) continue;
+      clearTimeout(timer);
+      this._peerTimers.delete(id);
+      this._peerBackoff.delete(id);
+    }
+    // A chat's name can change once its bridge knows which app it runs in
+    let renamed = false;
+    for (const c of this.connections) {
+      const peer = peers.find((p) => p.id === c.bridgeId);
+      if (peer && peer.label !== c.label) {
+        c.label = peer.label;
+        renamed = true;
+      }
+    }
+    if (renamed) this._publishChats();
+    for (const peer of peers) this._connectPeer(peer);
+  }
+
+  /** A connection closed or never opened. */
+  _closed(conn, code, helloDone, failure) {
+    this.connections.delete(conn);
+    if (conn.duplicate) return; // closed by this tab: nothing changed
+    const wasConnected = conn.connected;
+    // The page's own words: the other end isn't trusted to explain itself
+    let refusal = conn.refusal;
+    if (!refusal && !helloDone) {
+      if (code === CLOSE_CODES.VERSION_MISMATCH) {
+        refusal = { kind: "old-bridge", message: oldBridgeMessage(conn.port) };
+      } else if (code === CLOSE_CODES.BAD_TOKEN) {
+        refusal = { kind: "bad-proof", message: badProofMessage(conn.port) };
+      }
+    }
+    if (!refusal && code === CLOSE_CODES.REPLACED) {
+      refusal = { kind: "replaced", message: REPLACED_MESSAGE };
+    }
+    const id = conn.bridgeId ?? conn.expectedId;
+    if (refusal && id) this.refused.add(id);
+    // The questions it asked can't be answered any more
+    if (conn.bridgeId) this._declineQuestions(conn.bridgeId);
+    if (!this.settings.enabled) return;
+    if (wasConnected) this._publishChats();
+
+    // Other chats stay connected; try this one again while it's listed
+    if (!refusal && id && this.peers.some((p) => p.id === id)) {
+      this._schedulePeerRetry(id);
+    }
+    if (this.connections.size > 0) return;
+
+    // No chat is connected or connecting: start over through the port in
+    // the settings. The list of chats is out of date by now.
+    this._clearPeers();
+    if (refusal) {
+      this._setState({
+        status: "error",
+        sessionId: null,
+        chats: [],
+        errorKind: refusal.kind,
+        error: refusal.message,
+      });
+      return; // retrying can't succeed until the bridge or token changes
+    }
+    this._scheduleReconnect(
+      failure ??
+        (wasConnected
+          ? "Lost the connection to the bridge. Reconnecting…"
+          : unreachableMessage(this.settings.port)),
+    );
+  }
+
+  _schedulePeerRetry(id) {
+    clearTimeout(this._peerTimers.get(id));
+    const delay = this._peerBackoff.get(id) ?? 1000;
+    this._peerBackoff.set(id, Math.min(delay * 2, MAX_BACKOFF_MS));
+    const timer = setTimeout(() => {
+      this._peerTimers.delete(id);
+      const peer = this.peers.find((p) => p.id === id);
+      if (peer) this._connectPeer(peer);
+    }, delay);
+    this._peerTimers.set(id, timer);
+  }
+
+  _clearPeers() {
+    this.peers = [];
+    for (const timer of this._peerTimers.values()) clearTimeout(timer);
+    this._peerTimers.clear();
+    this._peerBackoff.clear();
+  }
+
+  /** Report the connected chats; the first one's session ID stands for the tab. */
+  _publishChats() {
+    const live = [...this.connections].filter((c) => c.connected);
+    const chats = live.map((c) => ({
+      id: c.bridgeId,
+      label: c.label,
+      port: c.port,
+      sessionId: c.sessionId,
+    }));
+    if (!live.length) {
+      // Others may still be connecting; with none, _closed reports the error
+      this._setState({
+        chats,
+        sessionId: null,
+        ...(this.state.status === "connected" ? { status: "connecting" } : {}),
+      });
+      return;
+    }
+    this._setState({
+      status: "connected",
+      error: null,
+      errorKind: null,
+      sessionId: live[0].sessionId,
+      chats,
+    });
+  }
+
   _scheduleReconnect(message) {
-    this._setState({ status: "error", sessionId: null, error: message });
+    this._setState({
+      status: "error",
+      sessionId: null,
+      chats: [],
+      error: message,
+    });
     clearTimeout(this.reconnectTimer);
     this.waitingToRetry = true;
     const delay = this.backoffMs;
     this.backoffMs = Math.min(this.backoffMs * 2, MAX_BACKOFF_MS);
     this.reconnectTimer = setTimeout(() => {
-      if (this.settings.enabled && !this.ws) this._connect();
+      if (this.settings.enabled && !this.connections.size) this._connect();
     }, delay);
   }
 
   _disconnect(status) {
     clearTimeout(this.reconnectTimer);
     this.waitingToRetry = false;
-    const ws = this.ws;
-    this.ws = null;
-    if (this._confirmation)
-      this.answerConfirmation(this._confirmation.id, false);
-    if (ws) {
+    this._clearPeers();
+    this.refused.clear();
+    const connections = [...this.connections];
+    this.connections.clear();
+    for (const conn of connections) {
+      const ws = conn.ws;
+      conn.ws = null;
       try {
-        ws.close(CLOSE_CODES.PAGE_DISCONNECT, "Disconnected by the user");
+        ws?.close(CLOSE_CODES.PAGE_DISCONNECT, "Disconnected by the user");
       } catch {
         // already closed
       }
     }
-    this._setState({ status, sessionId: null, error: null });
-  }
-
-  _send(msg) {
-    const ws = this.ws;
-    if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg));
+    this._declineQuestions(null);
+    this._setState({ status, sessionId: null, error: null, chats: [] });
   }
 
   _sendUpdate(params) {
-    if (this.state.status === "connected") {
-      this._send(makeNotification("session.update", params));
+    const msg = makeNotification("session.update", params);
+    for (const conn of this.connections) {
+      if (conn.connected) conn.send(msg);
     }
   }
 
@@ -619,38 +954,70 @@ export class AgentBridgeClient {
     }
   }
 
-  async _handleToolCall(msg) {
+  /**
+   * Run an edit (or view change) after the ones already waiting, so undo
+   * groups never interleave, telling the chat while it waits.
+   */
+  _queueEdit({ name, chat, progress }, run) {
+    let timer = null;
+    if (this._editsPending > 0) {
+      const tell = () =>
+        progress({ message: waitingMessage(this._currentEdit, chat) });
+      tell();
+      timer = setInterval(tell, WAITING_PROGRESS_MS);
+    }
+    this._editsPending += 1;
+    const start = async () => {
+      clearInterval(timer);
+      this._currentEdit = { tool: name, chat };
+      try {
+        return await run();
+      } finally {
+        this._currentEdit = null;
+        this._editsPending -= 1;
+      }
+    };
+    const promise = this.editQueue.then(start, start);
+    this.editQueue = promise.catch(() => {});
+    return promise;
+  }
+
+  async _handleToolCall(conn, msg) {
     const { name, arguments: args } = msg.params || {};
     const tool = TOOLS_BY_NAME[name];
+    const chat = { id: conn.bridgeId, label: conn.label };
     const progress = (p) =>
-      this._send(makeNotification("tool.progress", { callId: msg.id, ...p }));
+      conn.send(makeNotification("tool.progress", { callId: msg.id, ...p }));
     const run = async () => {
       const runtime = await this.loadRuntime();
-      return runtime.runTool(name, args || {}, { progress });
+      return runtime.runTool(name, args || {}, { progress, chat });
     };
 
-    // Edits and view changes run one at a time so undo groups never interleave.
-    let promise;
-    if (tool && tool.permission !== "read") {
-      promise = this.editQueue.then(run, run);
-      this.editQueue = promise.catch(() => {});
-    } else {
-      promise = run();
-    }
+    // Edits and view changes, from every chat, run one at a time.
+    const promise =
+      tool && tool.permission !== "read"
+        ? this._queueEdit({ name, chat, progress }, run)
+        : run();
 
-    this._setState({ activity: { tool: name, at: Date.now(), ok: null } });
+    const activity = (ok) => ({
+      tool: name,
+      chat: chat.label,
+      at: Date.now(),
+      ok,
+    });
+    this._setState({ activity: activity(null) });
     try {
       const result = await promise;
-      this._send(makeResult(msg.id, result === undefined ? null : result));
-      this._setState({ activity: { tool: name, at: Date.now(), ok: true } });
+      conn.send(makeResult(msg.id, result === undefined ? null : result));
+      this._setState({ activity: activity(true) });
     } catch (err) {
       const code = Number.isInteger(err?.code)
         ? err.code
         : ERROR_CODES.INTERNAL_ERROR;
       if (code === ERROR_CODES.INTERNAL_ERROR)
         console.error(`[agent-bridge] ${name} failed`, err);
-      this._send(makeError(msg.id, code, err?.message || String(err)));
-      this._setState({ activity: { tool: name, at: Date.now(), ok: false } });
+      conn.send(makeError(msg.id, code, err?.message || String(err)));
+      this._setState({ activity: activity(false) });
     }
   }
 }

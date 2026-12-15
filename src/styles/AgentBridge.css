@@ -150,6 +150,15 @@
   color: #f85149;
 }
 
+/* The chats connected to this tab, when there are several */
+.agent-settings-chats {
+  margin: 4px 0 0;
+  padding-left: 20px;
+  font-size: var(--abundance-text-xs);
+  font-family: var(--abundance-font-mono);
+  color: #bdbdbd;
+}
+
 .agent-settings-steps {
   margin: 14px 0;
   padding-left: 24px;
@@ -234,6 +243,15 @@
   margin: 0;
   color: #e0e0e0;
   line-height: 1.5;
+  font-family: "Roboto", sans-serif;
+  overflow-wrap: anywhere;
+}
+
+/* Which chat asked, and how many questions wait behind this one */
+.agent-confirm-chat {
+  margin: 8px 0 0;
+  color: #9e9e9e;
+  font-size: var(--abundance-text-sm);
   font-family: "Roboto", sans-serif;
   overflow-wrap: anywhere;
 }

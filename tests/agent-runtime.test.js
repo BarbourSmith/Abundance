@@ -856,6 +856,116 @@ describe("navigation", () => {
   });
 });
 
+describe("several chats in one tab", () => {
+  const chatA = { ...EDIT, chat: { id: "aaaa1111", label: "Chat A" } };
+  const chatB = { ...EDIT, chat: { id: "bbbb2222", label: "Chat B" } };
+
+  it("undoes only the calling chat's own newest step", async () => {
+    await buildWidthAndDouble();
+    await runTool(
+      "set_param",
+      { atom: D, param: "Current Equation", value: "x * 10" },
+      chatA,
+    );
+    await runTool("add_atom", { type: "Constant", name: "Depth" }, chatB);
+
+    await expectToolError(
+      runTool("undo", {}, chatA),
+      ERROR_CODES.CONFLICT,
+      /made by another chat \(Chat B\)/,
+    );
+    expect(resolveAtom("Depth")).toBeTruthy();
+    const history = await runTool("get_undo_history", {}, chatA);
+    expect(history.steps).toEqual([
+      {
+        description: 'AI: add Constant "Depth"',
+        by_agent: true,
+        by_this_chat: false,
+        chat: "Chat B",
+      },
+      {
+        description: expect.stringMatching(/^AI: set Current Equation on /),
+        by_agent: true,
+        by_this_chat: true,
+      },
+    ]);
+
+    await runTool("undo", {}, chatB);
+    await runTool("undo", {}, chatA);
+    expect(await valueOf(D)).toBe(2);
+    expect(GlobalVariables.undoCommandStack).toHaveLength(0);
+  });
+
+  it("keeps each chat's open molecule for omitted molecule arguments", async () => {
+    await runTool("add_atom", { type: "Molecule", name: "Left" }, EDIT);
+    await runTool("add_atom", { type: "Molecule", name: "Right" }, EDIT);
+    await runTool("open_molecule", { molecule: "Left" }, chatA);
+    await runTool("open_molecule", { molecule: "Right" }, chatB);
+    // The editor shows Right now, but chat A still works in Left
+    expect(GlobalVariables.currentMolecule.name).toBe("Right");
+    await runTool("add_atom", { type: "Constant", name: "FromA" }, chatA);
+    await runTool("add_atom", { type: "Constant", name: "FromB" }, chatB);
+    expect(resolveAtom("Left/FromA")).toBeTruthy();
+    expect(resolveAtom("Right/FromB")).toBeTruthy();
+    expect((await runTool("list_atoms", {}, chatA)).molecule.path).toBe(
+      "Proj/Left",
+    );
+    const project = await runTool("get_project", {}, chatA);
+    expect(project.open_molecule.path).toBe("Proj/Left");
+    expect(project.editor_shows.path).toBe("Proj/Right");
+    expect(
+      (await runTool("get_project", {}, chatB)).editor_shows,
+    ).toBeUndefined();
+
+    // When the user opens a molecule themselves, every chat follows them
+    GlobalVariables.currentMolecule = top;
+    const { id } = await runTool(
+      "add_atom",
+      { type: "Constant", name: "Later" },
+      chatA,
+    );
+    expect(resolveAtom(id).parent).toBe(top);
+    expect((await runTool("list_atoms", {}, chatB)).molecule.path).toBe("Proj");
+  });
+
+  it("uses the user's molecule once a chat's own molecule is deleted", async () => {
+    await runTool("add_atom", { type: "Molecule", name: "Gone" }, EDIT);
+    await runTool("add_atom", { type: "Molecule", name: "Keep" }, EDIT);
+    await runTool("open_molecule", { molecule: "Gone" }, chatA);
+    await runTool("open_molecule", { molecule: "Keep" }, chatB);
+    await runTool("delete_atoms", { atoms: ["Gone"] }, chatB);
+    const { id } = await runTool(
+      "add_atom",
+      { type: "Constant", name: "Orphan" },
+      chatA,
+    );
+    expect(resolveAtom(id).parent).toBe(top);
+  });
+
+  it("names the asking chat in questions to the user", async () => {
+    const questions = [];
+    agentBridge.askUser = async (question) => {
+      questions.push(question);
+      return false;
+    };
+    agentBridge.pullRequestHandler = async () => ({ opened: true });
+    await expectToolError(
+      runTool("open_pull_request", { title: "x" }, chatB),
+      ERROR_CODES.PERMISSION_DENIED,
+    );
+    expect(questions[0].chat).toEqual(chatB.chat);
+  });
+
+  it("says which chat made an edit", async () => {
+    const edits = [];
+    const onEdit = (e) => edits.push(e.detail);
+    window.addEventListener(AGENT_EDIT_EVENT, onEdit);
+    await runTool("add_atom", { type: "Constant", name: "Tagged" }, chatA);
+    window.removeEventListener(AGENT_EDIT_EVENT, onEdit);
+    expect(edits).toEqual([{ tool: "add_atom", chat: "Chat A" }]);
+  });
+});
+
 describe("saving", () => {
   it("refuses when the page can't save", async () => {
     await expectToolError(

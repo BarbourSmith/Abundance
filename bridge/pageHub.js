@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import { EventEmitter } from "node:events";
 import WebSocket, { WebSocketServer } from "ws";
 import {
@@ -9,6 +10,7 @@ import {
   isAllowedOrigin,
   isNonce,
   makeError,
+  makeNotification,
   makeRequest,
   makeResult,
   parseMessage,
@@ -20,11 +22,25 @@ const ACCEPTED_VERSIONS = [PROTOCOL_VERSION, MUTUAL_AUTH_VERSION];
 
 const HEARTBEAT_MS = 20_000;
 
-/** Path another bridge connects to when it takes over the port. */
+/** How often a bridge tries to open the shared port while another program holds it. */
+const SHARED_PORT_RETRY_MS = 3_000;
+
+/**
+ * After handing the shared port to an older bridge, wait this long before
+ * opening it again once it's free, so the older bridge can bind it.
+ */
+const YIELD_COOLDOWN_MS = 30_000;
+
+/** Path an older bridge connects to when it takes over the shared port. */
 const HANDOFF_PATH = "/handoff";
 
-/** Close code for pages dropped because another bridge took over the port. */
+/** Close code for pages dropped because an older bridge took over the shared port. */
 const HANDED_OFF = 4007;
+
+/** A random ID for a bridge: 8 hex digits. */
+export function newBridgeId() {
+  return crypto.randomBytes(4).toString("hex");
+}
 
 /**
  * Accepts WebSocket connections from Abundance pages and relays tool calls to
@@ -35,22 +51,35 @@ const HANDED_OFF = 4007;
  *   "session-closed" (session, code)      a page went away
  *   "session-update" (session)            a page reported new project info
  *   "rejected"       ({ reason, origin })  a connection was refused
- *   "handed-off"     ()                    another bridge took over the port
+ *   "ports"          (ports)              the ports this bridge listens on changed
+ *   "handed-off"     ()                    an older bridge took over the shared port
  *
- * Every MCP client (each Claude chat) runs its own bridge, and only one can
- * hold the port. claim() takes the port from whichever bridge holds it; pages
- * reconnect to the new holder on their own.
+ * Every MCP client (each Claude chat) runs its own bridge, and every bridge
+ * listens on a port of its own. Tabs look for the bridge on one shared port
+ * (`port`, 4455 unless set otherwise), held by whichever bridge got it first:
+ * the others keep trying to open it while it's free. With a registry, each
+ * bridge lists itself in a folder all bridges read and tells its tabs about
+ * the others ("bridge.peers"), so every tab connects to every chat.
+ *
+ * Bridges before this design hold the shared port alone and never share it.
+ * claim() takes it from one of them; such a bridge can also take it back with
+ * its take_over_bridge, and this bridge then keeps working on its own port.
  */
 export class PageHub extends EventEmitter {
   /**
    * @param {object} options
    * @param {string} options.token - pairing token pages must present
-   * @param {number} [options.port]
+   * @param {number} [options.port] - the shared port tabs look for; 0 for none
    * @param {string} [options.host] - always loopback in production
    * @param {string[]} [options.extraOrigins]
    * @param {number} [options.helloTimeoutMs]
    * @param {number} [options.callTimeoutMs] - default per-call timeout
    * @param {string} [options.bridgeVersion]
+   * @param {string} [options.id] - this bridge's ID, told to tabs and other bridges
+   * @param {string} [options.label] - how tabs name this chat
+   * @param {import("./registry.js").BridgeRegistry} [options.registry]
+   * @param {number} [options.sharedPortRetryMs]
+   * @param {number} [options.yieldCooldownMs]
    */
   constructor({
     token,
@@ -60,6 +89,11 @@ export class PageHub extends EventEmitter {
     helloTimeoutMs = 5_000,
     callTimeoutMs = 150_000,
     bridgeVersion = "0.0.0",
+    id = newBridgeId(),
+    label = `Chat ${id.slice(0, 4)}`,
+    registry = null,
+    sharedPortRetryMs = SHARED_PORT_RETRY_MS,
+    yieldCooldownMs = YIELD_COOLDOWN_MS,
   }) {
     super();
     this.token = token;
@@ -69,6 +103,11 @@ export class PageHub extends EventEmitter {
     this.helloTimeoutMs = helloTimeoutMs;
     this.callTimeoutMs = callTimeoutMs;
     this.bridgeVersion = bridgeVersion;
+    this.id = id;
+    this.label = label;
+    this.registry = registry;
+    this.sharedPortRetryMs = sharedPortRetryMs;
+    this.yieldCooldownMs = yieldCooldownMs;
     /** @type {Map<string, Session>} */
     this.sessions = new Map();
     this._nextCallId = 1;
@@ -81,18 +120,190 @@ export class PageHub extends EventEmitter {
     this._clients = new Map();
     /** The tab the last call without a session ID went to. */
     this._lastTargetId = null;
-    this.wss = null;
+    /** Listening servers by port: this bridge's own port, and the shared port while it holds it. */
+    this.servers = new Map();
+    /** The port only this bridge listens on, once started. */
+    this.ownPort = null;
+    /** Why this bridge couldn't open its own port; nothing reaches it then. */
     this.listenError = null;
-    /** True after another bridge took the port from this one. */
+    /** Why this bridge couldn't open the shared port (EADDRINUSE: another program holds it). */
+    this.sharedPortError = null;
+    /** True after an older bridge took the shared port from this one. */
     this.handedOff = false;
+    this._yieldedAt = 0;
+    this._binding = null;
+    this._stopped = false;
+    if (registry) {
+      this._onRegistryChange = () => this._broadcastPeers();
+      registry.on("change", this._onRegistryChange);
+      // Without the folder, tabs just don't hear about other chats
+      registry.on("error", (err) => {
+        if (this.listenerCount("error")) this.emit("error", err);
+      });
+    }
   }
 
-  /** Start listening. Resolves with the bound port. */
-  start() {
+  /** True while any tab can connect to this bridge. */
+  get listening() {
+    return this.servers.size > 0;
+  }
+
+  /** True while this bridge holds the shared port. */
+  get holdsSharedPort() {
+    return !!this.port && this.servers.has(this.port);
+  }
+
+  /** The ports this bridge listens on, its own first. */
+  get ports() {
+    return [...this.servers.keys()].sort((a, b) =>
+      a === this.ownPort ? -1 : b === this.ownPort ? 1 : a - b,
+    );
+  }
+
+  /**
+   * Start listening on a port of this bridge's own, then on the shared port if
+   * it's free (and keep trying while it isn't). Resolves with the own port.
+   */
+  async start() {
+    this._stopped = false;
+    if (this.ownPort === null) {
+      try {
+        this.ownPort = await this._listen(0);
+      } catch (err) {
+        this.listenError = err;
+        throw err;
+      }
+      this.listenError = null;
+      this._heartbeat = setInterval(() => this._pingAll(), HEARTBEAT_MS);
+      this._heartbeat.unref?.();
+    }
+    if (this.port) {
+      await this._openSharedPort();
+      clearInterval(this._sharedPortTimer);
+      this._sharedPortTimer = setInterval(
+        () => this._openSharedPort().catch(() => {}),
+        this.sharedPortRetryMs,
+      );
+      this._sharedPortTimer.unref?.();
+    }
+    if (this.registry && !this.registry.entry) {
+      this.registry.start({
+        ports: this.ports,
+        label: this.label,
+        version: this.bridgeVersion,
+      });
+    }
+    return this.ownPort;
+  }
+
+  async stop() {
+    this._stopped = true;
+    clearInterval(this._heartbeat);
+    clearInterval(this._sharedPortTimer);
+    this.registry?.off("change", this._onRegistryChange);
+    this.registry?.stop();
+    for (const session of this.sessions.values()) {
+      this._failPending(session, "Bridge shutting down");
+      session.ws.terminate();
+    }
+    this.sessions.clear();
+    await Promise.all(
+      [...this.servers.keys()].map((p) => this._closeServer(p)),
+    );
+  }
+
+  /** Rename this chat; tabs see the new name with the next list of bridges. */
+  setLabel(label) {
+    this.label = label;
+    this.registry?.update({ label });
+  }
+
+  /**
+   * Who holds the shared port: this bridge ("self"), another current bridge
+   * ("peer", with its label), another program such as an older bridge
+   * ("other"), nobody yet ("free"), or there is no shared port ("none").
+   * @returns {{ kind: string, label?: string }}
+   */
+  sharedPortHolder() {
+    if (!this.port) return { kind: "none" };
+    if (this.holdsSharedPort) return { kind: "self" };
+    const peer = this.otherBridges().find((b) => b.ports.includes(this.port));
+    if (peer) return { kind: "peer", label: peer.label };
+    if (this.sharedPortError?.code === "EADDRINUSE") return { kind: "other" };
+    return { kind: "free" };
+  }
+
+  /** The other current bridges on this computer (other chats), from the registry. */
+  otherBridges() {
+    return (this.registry?.bridges() || []).filter((b) => b.id !== this.id);
+  }
+
+  /**
+   * Take the shared port from the program holding it, an older bridge that
+   * doesn't share it. Resolves with the port.
+   */
+  async claim() {
+    if (!this.port) {
+      throw new ToolError(
+        ERROR_CODES.CONFLICT,
+        "This bridge was started without a shared port (--port 0), so there is nothing to take over.",
+      );
+    }
+    if (this.ownPort === null) await this.start();
+    if (await this._openSharedPort({ force: true })) return this.port;
+    if (this.sharedPortError?.code !== "EADDRINUSE") throw this.sharedPortError;
+    await requestHandoff({
+      host: this.host,
+      port: this.port,
+      token: this.token,
+    });
+    // The other bridge closes its server after answering; retry until it has.
+    for (let attempt = 0; ; attempt++) {
+      if (await this._openSharedPort({ force: true })) return this.port;
+      if (this.sharedPortError?.code !== "EADDRINUSE" || attempt >= 20) {
+        throw this.sharedPortError;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  }
+
+  /**
+   * Listen on the shared port if it's free. Resolves true once this bridge
+   * holds it. Right after handing it to an older bridge, waits unless forced.
+   */
+  async _openSharedPort({ force = false } = {}) {
+    if (!this.port || this._stopped) return false;
+    if (this.holdsSharedPort) return true;
+    if (!force && Date.now() - this._yieldedAt < this.yieldCooldownMs) {
+      return false;
+    }
+    if (this._binding) return this._binding;
+    this._binding = this._listen(this.port).then(
+      () => {
+        this.sharedPortError = null;
+        this.handedOff = false;
+        this._yieldedAt = 0;
+        this._portsChanged();
+        return true;
+      },
+      (err) => {
+        this.sharedPortError = err;
+        return false;
+      },
+    );
+    try {
+      return await this._binding;
+    } finally {
+      this._binding = null;
+    }
+  }
+
+  /** Listen on a port (0 for any free one). Resolves with the bound port. */
+  _listen(port) {
     return new Promise((resolve, reject) => {
       const wss = new WebSocketServer({
         host: this.host,
-        port: this.port,
+        port,
         maxPayload: 256 * 1024 * 1024,
         verifyClient: (info, done) => {
           const origin = info.origin || info.req.headers.origin;
@@ -110,85 +321,70 @@ export class PageHub extends EventEmitter {
           done(true);
         },
       });
-      const onError = (err) => {
-        this.listenError = err;
-        reject(err);
-      };
-      wss.once("error", onError);
+      wss.once("error", reject);
       wss.once("listening", () => {
-        wss.off("error", onError);
+        wss.off("error", reject);
         wss.on("error", (err) => this.emit("error", err));
-        this.wss = wss;
-        this.port = wss.address().port;
-        this.listenError = null;
-        this.handedOff = false;
-        this._heartbeat = setInterval(() => this._pingAll(), HEARTBEAT_MS);
-        this._heartbeat.unref?.();
-        resolve(this.port);
+        const bound = wss.address().port;
+        if (this._stopped) {
+          wss.close();
+          reject(new Error("The bridge stopped."));
+          return;
+        }
+        this.servers.set(bound, wss);
+        wss.on("connection", (ws, req) => this._onConnection(ws, req, bound));
+        resolve(bound);
       });
-      wss.on("connection", (ws, req) => this._onConnection(ws, req));
     });
   }
 
-  async stop() {
-    clearInterval(this._heartbeat);
-    for (const session of this.sessions.values()) {
-      this._failPending(session, "Bridge shutting down");
-      session.ws.terminate();
-    }
-    this.sessions.clear();
-    await this._closeServer();
+  _portsChanged() {
+    this.registry?.update({ ports: this.ports });
+    this.emit("ports", this.ports);
   }
 
   /**
-   * Listen on the port, taking it from another bridge if one holds it.
-   * Resolves with the bound port.
+   * Give the shared port to an older bridge that asked for it. Tabs that came
+   * in through it reconnect to this bridge on its own port, or to the older one.
    */
-  async claim() {
-    if (this.wss) return this.port;
-    try {
-      return await this.start();
-    } catch (err) {
-      if (err.code !== "EADDRINUSE") throw err;
-    }
-    await requestHandoff({
-      host: this.host,
-      port: this.port,
-      token: this.token,
-    });
-    // The other bridge closes its server after answering; retry until it has.
-    for (let attempt = 0; ; attempt++) {
-      try {
-        return await this.start();
-      } catch (err) {
-        if (err.code !== "EADDRINUSE" || attempt >= 20) throw err;
-        await new Promise((resolve) => setTimeout(resolve, 100));
-      }
-    }
-  }
-
-  /** Give the port to another bridge. Pages reconnect to it on their own. */
   async _handOff() {
-    clearInterval(this._heartbeat);
-    for (const session of this.sessions.values()) {
+    const port = this.port;
+    for (const session of [...this.sessions.values()]) {
+      if (session.port !== port) continue;
+      this.sessions.delete(session.id);
       this._failPending(
         session,
-        "Another Claude chat took over the Abundance bridge.",
+        "An older Abundance bridge in another chat took over the shared port.",
       );
       session.ws.close(HANDED_OFF, "Another bridge took over");
     }
-    this.sessions.clear();
     this.handedOff = true;
-    await this._closeServer();
+    this._yieldedAt = Date.now();
+    await this._closeServer(port);
+    this._portsChanged();
     this.emit("handed-off");
   }
 
-  async _closeServer() {
-    const wss = this.wss;
-    this.wss = null;
+  async _closeServer(port) {
+    const wss = this.servers.get(port);
+    this.servers.delete(port);
     if (!wss) return;
     for (const client of wss.clients) client.terminate();
     await new Promise((resolve) => wss.close(() => resolve()));
+  }
+
+  /** Tell tabs about every current bridge, so they connect to all of them. */
+  _peersNotification() {
+    const bridges = (this.registry?.bridges() || []).map(
+      ({ id, ports, label }) => ({ id, ports, label }),
+    );
+    return makeNotification("bridge.peers", { bridges });
+  }
+
+  _broadcastPeers() {
+    if (!this.registry) return;
+    const msg = this._peersNotification();
+    for (const session of this.sessions.values()) this._send(session.ws, msg);
   }
 
   // ------------------------------------------------------------------ sessions
@@ -300,9 +496,9 @@ export class PageHub extends EventEmitter {
 
   // ------------------------------------------------------------------ internals
 
-  _onConnection(ws, req) {
+  _onConnection(ws, req, port) {
     if (req.url === HANDOFF_PATH) {
-      this._onHandoffConnection(ws);
+      this._onHandoffConnection(ws, port);
       return;
     }
     const origin = req.headers.origin;
@@ -334,7 +530,7 @@ export class PageHub extends EventEmitter {
           }
           const challenge = pendingAuth;
           pendingAuth = null;
-          session = this._handleAuth(ws, msg, challenge, origin);
+          session = this._handleAuth(ws, msg, challenge, origin, port);
           if (session) clearTimeout(helloTimer);
           return;
         }
@@ -342,7 +538,7 @@ export class PageHub extends EventEmitter {
           ws.close(CLOSE_CODES.HELLO_TIMEOUT, "Expected bridge.hello");
           return;
         }
-        const answer = this._handleHello(ws, msg, origin);
+        const answer = this._handleHello(ws, msg, origin, port);
         // The hello timer keeps running until a version 2 page proves itself
         if (answer?.challenge) pendingAuth = answer.challenge;
         else {
@@ -366,12 +562,30 @@ export class PageHub extends EventEmitter {
   }
 
   /**
-   * Another bridge asking for the port. Version 2 requests prove the token
-   * with a nonce exchange; version 1 requests (bridges before 0.2.0) send it.
+   * An older bridge asking for the shared port. Version 2 requests prove the
+   * token with a nonce exchange; version 1 requests (bridges before 0.2.0)
+   * send it. This bridge's own port is never handed over.
    */
-  _onHandoffConnection(ws) {
+  _onHandoffConnection(ws, port) {
     const timer = setTimeout(() => ws.terminate(), this.helloTimeoutMs);
     timer.unref?.();
+    if (port !== this.port) {
+      ws.once("message", (data) => {
+        clearTimeout(timer);
+        const msg = parseMessage(data.toString());
+        this._send(
+          ws,
+          makeError(
+            msg?.id ?? null,
+            ERROR_CODES.CONFLICT,
+            "This port belongs to one bridge and isn't handed over.",
+          ),
+        );
+        ws.close(CLOSE_CODES.HELLO_TIMEOUT, "Not the shared port");
+      });
+      ws.on("error", () => {});
+      return;
+    }
     let challenge = null;
     const refuse = (id) => {
       clearTimeout(timer);
@@ -445,7 +659,7 @@ export class PageHub extends EventEmitter {
    * session. Version 2 carries a nonce: answer with this bridge's proof and
    * return { challenge } to wait for the page's proof in bridge.auth.
    */
-  _handleHello(ws, msg, origin) {
+  _handleHello(ws, msg, origin, port) {
     const params = msg.params || {};
     if (!ACCEPTED_VERSIONS.includes(params.protocolVersion)) {
       const newest = Math.max(...ACCEPTED_VERSIONS);
@@ -479,6 +693,9 @@ export class PageHub extends EventEmitter {
         makeResult(msg.id, {
           protocolVersion: MUTUAL_AUTH_VERSION,
           bridgeVersion: this.bridgeVersion,
+          // Which chat this is, so a tab already connected to it can stop here
+          bridgeId: this.id,
+          label: this.label,
           serverNonce,
           proof: signProof(
             this.token,
@@ -505,7 +722,14 @@ export class PageHub extends EventEmitter {
       this.emit("rejected", { reason: "token", origin });
       return null;
     }
-    return this._openSession(ws, msg.id, params, origin, PROTOCOL_VERSION);
+    return this._openSession(
+      ws,
+      msg.id,
+      params,
+      origin,
+      PROTOCOL_VERSION,
+      port,
+    );
   }
 
   /**
@@ -513,7 +737,7 @@ export class PageHub extends EventEmitter {
    * page's details (clientId, resume, project, url, focused), which it only
    * sends once this bridge has proved itself.
    */
-  _handleAuth(ws, msg, { params, clientNonce, serverNonce }, origin) {
+  _handleAuth(ws, msg, { params, clientNonce, serverNonce }, origin, port) {
     const expected = signProof(this.token, "page", clientNonce, serverNonce);
     if (!tokensMatch(expected, msg.params?.proof)) {
       this._send(
@@ -535,11 +759,12 @@ export class PageHub extends EventEmitter {
       { ...params, ...details },
       origin,
       MUTUAL_AUTH_VERSION,
+      port,
     );
   }
 
   /** Register an authenticated page and answer its handshake. */
-  _openSession(ws, replyId, params, origin, protocolVersion) {
+  _openSession(ws, replyId, params, origin, protocolVersion, port) {
     // A tab that reconnects keeps its session ID and replaces its stale
     // socket. In version 2 it must show the resume secret this bridge gave
     // it; a connection that only repeats the client ID gets a new session.
@@ -573,6 +798,8 @@ export class PageHub extends EventEmitter {
       clientId,
       ws,
       origin,
+      /** The port the tab came in through. */
+      port,
       connectedAt: Date.now(),
       lastFocusAt: params.focused ? Date.now() : 0,
       info: pickInfo(params),
@@ -585,9 +812,12 @@ export class PageHub extends EventEmitter {
         sessionId: id,
         protocolVersion,
         bridgeVersion: this.bridgeVersion,
+        bridgeId: this.id,
+        label: this.label,
         ...(resume ? { resume } : {}),
       }),
     );
+    if (this.registry) this._send(ws, this._peersNotification());
     this.emit("session", session);
     return session;
   }

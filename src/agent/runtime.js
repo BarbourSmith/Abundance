@@ -486,15 +486,16 @@ function ancestors(atom) {
 /**
  * Resolve an atom reference: a unique ID ("id-42") or a slash-separated path
  * of names. The top-level molecule's name may be included or left out. An
- * empty or missing reference means the molecule open in the editor.
+ * empty or missing reference means the calling chat's open molecule (see
+ * defaultMolecule).
  */
-export function resolveAtom(ref, { allowEmpty = true } = {}) {
+export function resolveAtom(ref, { allowEmpty = true, ctx } = {}) {
   const top = topLevel();
   if (ref === undefined || ref === null || String(ref).trim() === "") {
     if (!allowEmpty) {
       throw new ToolError(ERROR_CODES.INVALID_PARAMS, "An atom is required.");
     }
-    return GlobalVariables.currentMolecule || top;
+    return defaultMolecule(ctx);
   }
   const text = String(ref).trim();
 
@@ -559,8 +560,8 @@ export function resolveAtom(ref, { allowEmpty = true } = {}) {
   return current;
 }
 
-function resolveMolecule(ref) {
-  const atom = resolveAtom(ref);
+function resolveMolecule(ref, ctx) {
+  const atom = resolveAtom(ref, { ctx });
   if (!isMolecule(atom)) {
     throw new ToolError(
       ERROR_CODES.INVALID_PARAMS,
@@ -568,6 +569,66 @@ function resolveMolecule(ref) {
     );
   }
   return atom;
+}
+
+// ---------------------------------------------------------------------------
+// Each chat's open molecule
+// ---------------------------------------------------------------------------
+
+/**
+ * The molecule each chat last opened (open_molecule, select_atom), by chat
+ * ID ("" for calls that name no chat). Omitted molecule and atom arguments use
+ * it, so one chat moving the editor doesn't move where another chat's edits
+ * land.
+ */
+const chatMolecules = new Map();
+/** The editor's open molecule as an agent last left it. */
+let agentLeftEditorAt = null;
+/** The molecule the user last opened in the editor themselves. */
+let userMolecule = null;
+
+function chatKey(ctx) {
+  return ctx?.chat?.id ?? "";
+}
+
+/** True while an atom is still part of the open project. */
+function inProject(atom) {
+  const top = topLevel();
+  let a = atom;
+  for (let guard = 0; a && a !== top && guard < 1000; guard++) {
+    const parent = a.parent;
+    if (!parent || !children(parent).includes(a)) return false;
+    a = parent;
+  }
+  return !!a && a === top;
+}
+
+/**
+ * Where a chat's omitted molecule and atom arguments point: the molecule it
+ * last opened, until the user opens another one in the editor, which every
+ * chat then follows. A chat that hasn't opened one follows the user.
+ */
+function defaultMolecule(ctx) {
+  const top = topLevel();
+  const editor = GlobalVariables.currentMolecule || top;
+  if (editor !== agentLeftEditorAt) {
+    // The user opened another molecule since an agent last moved the editor
+    chatMolecules.clear();
+    agentLeftEditorAt = editor;
+    userMolecule = editor;
+  }
+  for (const molecule of [chatMolecules.get(chatKey(ctx)), userMolecule]) {
+    if (molecule && inProject(molecule)) return molecule;
+  }
+  return editor;
+}
+
+/** Open a molecule in the editor for a chat, as that chat's open molecule. */
+function navigateFor(ctx, molecule) {
+  defaultMolecule(ctx); // first notice a molecule the user opened
+  navigateTo(molecule);
+  chatMolecules.set(chatKey(ctx), molecule);
+  agentLeftEditorAt = GlobalVariables.currentMolecule || topLevel();
 }
 
 /** Refuse edits inside imported GitHub molecules: they belong to another repo. */
@@ -1296,11 +1357,15 @@ function refreshPanel(atom) {
 // ---------------------------------------------------------------------------
 
 /**
- * Run `fn` so every undo command it records becomes one CompositeCommand. If
- * `fn` throws, the recorded commands are undone so a failed edit leaves the
- * project as it was. Nested calls (apply_edits) join the outer group.
+ * Run `fn` so every undo command it records becomes one CompositeCommand,
+ * marked with the chat that made it. If `fn` throws, the recorded commands
+ * are undone so a failed edit leaves the project as it was. Nested calls
+ * (apply_edits) join the outer group.
+ * @param {string} description
+ * @param {() => Promise<any>} fn
+ * @param {{ id: string, label?: string } | null} [chat]
  */
-async function withUndoGroup(description, fn) {
+async function withUndoGroup(description, fn, chat = null) {
   if (GlobalVariables.undoCaptureStack) return fn();
   const captured = [];
   GlobalVariables.undoCaptureStack = captured;
@@ -1322,7 +1387,10 @@ async function withUndoGroup(description, fn) {
   }
   if (captured.length) {
     GlobalVariables.pushUndoCommand(
-      new CompositeCommand(captured, `AI: ${description}`, { agent: true }),
+      new CompositeCommand(captured, `AI: ${description}`, {
+        agent: true,
+        chat: chat?.id ? { id: chat.id, label: chat.label || null } : null,
+      }),
     );
   }
   return result;
@@ -1430,9 +1498,11 @@ function deferredReport(count) {
 const handlers = {
   async get_project(_args, ctx) {
     const top = topLevel();
-    const current = GlobalVariables.currentMolecule || top;
+    const current = defaultMolecule(ctx);
+    // Another chat may have moved the editor somewhere else
+    const editor = GlobalVariables.currentMolecule || top;
     const [ready, total] = top.getCompletionTuple?.() ?? [0, 0];
-    const selected = children(current)
+    const selected = children(editor)
       .filter((a) => a.selected)
       .map(atomRef);
     const { errors, deferred, deferred_note } = collectErrors();
@@ -1449,6 +1519,7 @@ const handlers = {
       loading: !!GlobalVariables.projectIsLoading,
       progress: { ready, total },
       open_molecule: atomRef(current),
+      ...(editor !== current ? { editor_shows: atomRef(editor) } : {}),
       selected,
       error_count: errors.length,
       ...(deferred ? { deferred, deferred_note } : {}),
@@ -1459,8 +1530,8 @@ const handlers = {
     };
   },
 
-  async list_atoms({ molecule, depth = 1 }) {
-    const mol = resolveMolecule(molecule);
+  async list_atoms({ molecule, depth = 1 }, ctx) {
+    const mol = resolveMolecule(molecule, ctx);
     return {
       molecule: atomRef(mol),
       atoms: children(mol).map((a) => describeAtomBrief(a, depth)),
@@ -1648,9 +1719,7 @@ const handlers = {
   },
 
   async check_geometry({ atom: ref, part, min_feature }, ctx) {
-    const atom = ref
-      ? resolveAtom(ref)
-      : GlobalVariables.currentMolecule || topLevel();
+    const atom = ref ? resolveAtom(ref) : defaultMolecule(ctx);
     const value = await requireComputedGeometry(atom, ctx);
     const minFeature = minFeatureFor(min_feature);
     if (part !== undefined) partOf(atom, value, part);
@@ -1680,9 +1749,7 @@ const handlers = {
   },
 
   async check_interference({ atom: ref, min_feature }, ctx) {
-    const atom = ref
-      ? resolveAtom(ref)
-      : GlobalVariables.currentMolecule || topLevel();
+    const atom = ref ? resolveAtom(ref) : defaultMolecule(ctx);
     // An Assembly's inputs are compared, so it computes them if deferred
     await computeIfDeferred(atom, ctx);
     const minFeature = minFeatureFor(min_feature);
@@ -1923,9 +1990,7 @@ const handlers = {
     },
     ctx,
   ) {
-    const atom = ref
-      ? resolveAtom(ref)
-      : GlobalVariables.currentMolecule || topLevel();
+    const atom = ref ? resolveAtom(ref) : defaultMolecule(ctx);
     let value = await requireComputedGeometry(atom, ctx);
     if (part !== undefined) value = partOf(atom, value, part);
     // Images, PDF pages and 3D models in the output come with the meshes,
@@ -1972,10 +2037,11 @@ const handlers = {
     };
   },
 
-  async get_reference({ atom: ref, index = 0, pages }) {
+  async get_reference({ atom: ref, index = 0, pages }, ctx) {
     const { atom, item, asset, references } = await requireReference(
       ref,
       index,
+      ctx,
     );
     const result = {
       filename: item.name,
@@ -2014,17 +2080,20 @@ const handlers = {
     return result;
   },
 
-  async trace_reference({
-    atom: ref,
-    index = 0,
-    point,
-    color,
-    tolerance,
-    close_gaps,
-    spacing,
-    smoothing,
-  }) {
-    const { atom, item } = await requireFlatPicture(ref, index);
+  async trace_reference(
+    {
+      atom: ref,
+      index = 0,
+      point,
+      color,
+      tolerance,
+      close_gaps,
+      spacing,
+      smoothing,
+    },
+    ctx,
+  ) {
+    const { atom, item } = await requireFlatPicture(ref, index, ctx);
     let traced;
     try {
       traced = await traceReference(item, {
@@ -2052,15 +2121,11 @@ const handlers = {
     };
   },
 
-  async view_reference({
-    atom: ref,
-    index = 0,
-    region,
-    grid,
-    size = 1024,
-    pixels = false,
-  }) {
-    const { atom, item } = await requireFlatPicture(ref, index);
+  async view_reference(
+    { atom: ref, index = 0, region, grid, size = 1024, pixels = false },
+    ctx,
+  ) {
+    const { atom, item } = await requireFlatPicture(ref, index, ctx);
     if (pixels) {
       const photo = requirePhoto(item);
       const view = {
@@ -2124,7 +2189,7 @@ const handlers = {
     { atom: ref, index = 0, points, focal_px, distance, geometry, size = 1024 },
     ctx,
   ) {
-    const { atom, item } = await requireReference(ref, index);
+    const { atom, item } = await requireReference(ref, index, ctx);
     const photo = requirePhoto(item);
     const [width, height] = photo.pixels;
     const away = photoDistance(distance);
@@ -2199,8 +2264,8 @@ const handlers = {
     };
   },
 
-  async photo_point({ atom: ref, index = 0, pixels, axis, at, distance }) {
-    const { atom, item } = await requireReference(ref, index);
+  async photo_point({ atom: ref, index = 0, pixels, axis, at, distance }, ctx) {
+    const { atom, item } = await requireReference(ref, index, ctx);
     const photo = requirePhoto(item);
     const away = photoDistance(distance);
     const camera = placedPhotoCamera(photo, away);
@@ -2225,8 +2290,8 @@ const handlers = {
     };
   },
 
-  async measure_scan({ atom: ref, index = 0 }) {
-    const { atom, item } = await requireReference(ref, index);
+  async measure_scan({ atom: ref, index = 0 }, ctx) {
+    const { atom, item } = await requireReference(ref, index, ctx);
     if (item.kind !== "model") {
       throw new ToolError(
         ERROR_CODES.INVALID_PARAMS,
@@ -2309,9 +2374,7 @@ const handlers = {
     },
     ctx,
   ) {
-    const atom = ref
-      ? resolveAtom(ref)
-      : GlobalVariables.currentMolecule || topLevel();
+    const atom = ref ? resolveAtom(ref) : defaultMolecule(ctx);
     const value = await requireComputedGeometry(atom, ctx);
     const layers = [];
     const counts = {};
@@ -2397,9 +2460,7 @@ const handlers = {
   },
 
   async export_geometry({ atom: ref, format }, ctx) {
-    const atom = ref
-      ? resolveAtom(ref)
-      : GlobalVariables.currentMolecule || topLevel();
+    const atom = ref ? resolveAtom(ref) : defaultMolecule(ctx);
     const value = await requireComputedGeometry(atom, ctx);
     if (!hasShapes(value)) {
       throw new ToolError(
@@ -2476,24 +2537,32 @@ const handlers = {
     };
   },
 
-  async get_undo_history() {
+  async get_undo_history(_args, ctx) {
     const stack = GlobalVariables.undoCommandStack || [];
     return {
-      steps: [...stack].reverse().map((cmd) => ({
-        description: cmd.description || cmd.constructor?.name || "change",
-        by_agent: !!cmd.isAgentCommand,
-      })),
+      steps: [...stack].reverse().map((cmd) => {
+        const step = {
+          description: cmd.description || cmd.constructor?.name || "change",
+          by_agent: !!cmd.isAgentCommand,
+        };
+        if (cmd.isAgentCommand && cmd.agentChat?.id) {
+          step.by_this_chat = cmd.agentChat.id === ctx?.chat?.id;
+          if (!step.by_this_chat)
+            step.chat = cmd.agentChat.label || "another chat";
+        }
+        return step;
+      }),
     };
   },
 
-  async select_atom({ atom: ref }) {
+  async select_atom({ atom: ref }, ctx) {
     const atom = resolveAtom(ref, { allowEmpty: false });
     if (!atom.parent) {
-      navigateTo(atom);
+      navigateFor(ctx, atom);
       requestActiveAtom(atom);
       return { selected: atomRef(atom), open_molecule: atomRef(atom) };
     }
-    navigateTo(atom.parent);
+    navigateFor(ctx, atom.parent);
     children(atom.parent).forEach((a) => {
       a.selected = false;
     });
@@ -2504,12 +2573,12 @@ const handlers = {
     return { selected: atomRef(atom), open_molecule: atomRef(atom.parent) };
   },
 
-  async open_molecule({ molecule }) {
+  async open_molecule({ molecule }, ctx) {
     // "" means the top level here, not "the molecule already open".
     const text = String(molecule).trim();
     const mol =
-      text === "" || text === "/" ? topLevel() : resolveMolecule(molecule);
-    navigateTo(mol);
+      text === "" || text === "/" ? topLevel() : resolveMolecule(molecule, ctx);
+    navigateFor(ctx, mol);
     mol.selected = true;
     requestActiveAtom(mol);
     return { open_molecule: atomRef(mol) };
@@ -2864,9 +2933,9 @@ const handlers = {
     return { molecule: atomRef(root), renamed };
   },
 
-  async add_github_molecule({ repo, molecule, x, y, ref }) {
+  async add_github_molecule({ repo, molecule, x, y, ref }, ctx) {
     const { owner, repoName } = parseRepo(repo);
-    const mol = resolveMolecule(molecule);
+    const mol = resolveMolecule(molecule, ctx);
     assertEditableContainer(mol);
 
     // The source record the editor keeps on a GitHub molecule (used for
@@ -2945,9 +3014,12 @@ const handlers = {
     };
   },
 
-  async import_file({ url, path, molecule, x, y, file_base64, file_name }) {
+  async import_file(
+    { url, path, molecule, x, y, file_base64, file_name },
+    ctx,
+  ) {
     if (file_base64 !== undefined) {
-      return importLocalFile({ file_base64, file_name, molecule, x, y });
+      return importLocalFile({ file_base64, file_name, molecule, x, y }, ctx);
     }
     if (path !== undefined) {
       throw new ToolError(
@@ -2962,7 +3034,7 @@ const handlers = {
       );
     }
     const file = parseGitHubFileUrl(url);
-    const mol = resolveMolecule(molecule);
+    const mol = resolveMolecule(molecule, ctx);
     assertEditableContainer(mol);
     try {
       await fetchers.publicFile(file);
@@ -3013,8 +3085,11 @@ const handlers = {
     };
   },
 
-  async add_atom({ type, molecule, name, x, y, reason, ref, params, inputs }) {
-    const mol = resolveMolecule(molecule);
+  async add_atom(
+    { type, molecule, name, x, y, reason, ref, params, inputs },
+    ctx,
+  ) {
+    const mol = resolveMolecule(molecule, ctx);
     assertEditableContainer(mol);
     const wanted = String(type).toLowerCase();
     const entry = Object.entries(GlobalVariables.availableTypes || {}).find(
@@ -3415,7 +3490,7 @@ const handlers = {
     }
   },
 
-  async undo() {
+  async undo(_args, ctx) {
     const stack = GlobalVariables.undoCommandStack || [];
     const topCmd = stack[stack.length - 1];
     if (!topCmd) {
@@ -3425,6 +3500,15 @@ const handlers = {
       throw new ToolError(
         ERROR_CODES.CONFLICT,
         `The newest undo step ("${topCmd.description}") was made by the user, so the agent won't undo it.`,
+      );
+    }
+    // Undo is one history for the whole tab: only the newest step can go,
+    // and it must be this chat's own
+    const by = topCmd.agentChat;
+    if (by?.id && ctx?.chat?.id && by.id !== ctx.chat.id) {
+      throw new ToolError(
+        ERROR_CODES.CONFLICT,
+        `The newest undo step ("${topCmd.description}") was made by another chat (${by.label || "unnamed"}), and undo only takes back this chat's own newest step. Undo your change with edits instead, or ask the user.`,
       );
     }
     const done = await topLevel().undo();
@@ -3441,7 +3525,7 @@ const handlers = {
     return agentBridge.saveHandler(reason || "Saved by the AI agent");
   },
 
-  async open_pull_request({ title, description }) {
+  async open_pull_request({ title, description }, ctx) {
     if (!canOpenPullRequest()) {
       throw new ToolError(
         ERROR_CODES.CONFLICT,
@@ -3455,6 +3539,8 @@ const handlers = {
         parent ? ` to ${parent}` : ""
       }${title ? ` titled "${title}"` : ""}. Its owner will see your changes.`,
       allowLabel: "Open pull request",
+      chat: ctx?.chat || null,
+      progress: ctx?.progress || null,
     });
     if (!allowed) {
       throw new ToolError(
@@ -3689,10 +3775,8 @@ function carriesOwnPicks(value, spec) {
  * The reference file numbered `index` in an atom's output (default: the open
  * molecule's), loaded in the page.
  */
-async function requireReference(ref, index) {
-  const atom = ref
-    ? resolveAtom(ref)
-    : GlobalVariables.currentMolecule || topLevel();
+async function requireReference(ref, index, ctx) {
+  const atom = ref ? resolveAtom(ref) : defaultMolecule(ctx);
   const value = await requireComputedValue(atom);
   const references = isGeometryValue(value) ? referencesOf(value) : [];
   if (!references.length) {
@@ -3746,8 +3830,8 @@ async function loadReferenceFiles(atom, item) {
 }
 
 /** requireReference, for an image or PDF page: something with pixels. */
-async function requireFlatPicture(ref, index) {
-  const found = await requireReference(ref, index);
+async function requireFlatPicture(ref, index, ctx) {
+  const found = await requireReference(ref, index, ctx);
   if (found.item.kind === "model") {
     throw new ToolError(
       ERROR_CODES.INVALID_PARAMS,
@@ -3867,7 +3951,10 @@ function formatBytes(n) {
   return `${(n / 1024 / 1024).toFixed(1)} MB`;
 }
 
-async function importLocalFile({ file_base64, file_name, molecule, x, y }) {
+async function importLocalFile(
+  { file_base64, file_name, molecule, x, y },
+  ctx,
+) {
   const name = String(file_name || "")
     .split(/[\\/]/)
     .pop();
@@ -3884,7 +3971,7 @@ async function importLocalFile({ file_base64, file_name, molecule, x, y }) {
       "Importing a file from disk uploads it to the project's GitHub repository, which needs the project open in the editor by a user who can write to it. Import it from a GitHub url instead.",
     );
   }
-  const mol = resolveMolecule(molecule);
+  const mol = resolveMolecule(molecule, ctx);
   assertEditableContainer(mol);
   const bytes = Uint8Array.from(atob(file_base64), (c) => c.charCodeAt(0));
   const repo = `${node.owner}/${node.repoName}`;
@@ -3896,6 +3983,8 @@ async function importLocalFile({ file_base64, file_name, molecule, x, y }) {
     title: "Upload a file from this computer?",
     message: `The AI agent wants to upload ${name} (${formatBytes(bytes.length)}) from your computer to ${repo}. ${visibility}`,
     allowLabel: "Upload",
+    chat: ctx?.chat || null,
+    progress: ctx?.progress || null,
   });
   if (!allowed) {
     throw new ToolError(
@@ -4163,7 +4252,9 @@ function describeEdit(name, args) {
  * Run one tool call from the bridge.
  * @param {string} name
  * @param {object} args
- * @param {{ progress?: (p: object) => void }} ctx
+ * @param {{ progress?: (p: object) => void, chat?: { id: string, label?: string } }} ctx
+ *   chat: which chat called (each chat has its own bridge); its edits are
+ *   marked with it, and its omitted molecule arguments use its open molecule.
  */
 export async function runTool(name, args = {}, ctx = {}) {
   const tool = TOOLS_BY_NAME[name];
@@ -4172,6 +4263,7 @@ export async function runTool(name, args = {}, ctx = {}) {
     throw new ToolError(ERROR_CODES.METHOD_NOT_FOUND, `Unknown tool ${name}.`);
   }
   validateArgs(tool, args);
+  const chat = ctx.chat?.id ? ctx.chat : null;
 
   if (
     tool.permission !== "edit" ||
@@ -4180,15 +4272,23 @@ export async function runTool(name, args = {}, ctx = {}) {
     name === "open_pull_request"
   ) {
     const result = await impl(args, ctx);
-    if (name === "undo") notifyEdit({ tool: name });
+    if (name === "undo") notifyEdit({ tool: name, chat: chat?.label ?? null });
     return result;
   }
 
-  const result = await withUndoGroup(describeEdit(name, args), () =>
-    impl(args, ctx),
+  const result = await withUndoGroup(
+    describeEdit(name, args),
+    () => impl(args, ctx),
+    chat,
   );
-  notifyEdit({ tool: name });
+  notifyEdit({ tool: name, chat: chat?.label ?? null });
   return result;
 }
 
-export const __test__ = { handlers, collectParams, withUndoGroup, fetchers };
+export const __test__ = {
+  handlers,
+  collectParams,
+  withUndoGroup,
+  fetchers,
+  defaultMolecule,
+};
