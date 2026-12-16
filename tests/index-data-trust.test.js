@@ -5,7 +5,7 @@
  *
  * Run: npx vitest run --config=vitest.headless.config.ts tests/index-data-trust.test.js
  */
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import "../src/prototypes/attachmentpoint.js";
 import Molecule from "../src/molecules/molecule.js";
 import GlobalVariables from "../src/js/globalvariables.js";
@@ -93,8 +93,12 @@ describe("Reload from Github", () => {
     setSignedInOctokit(
       fakeOctokit({ name: "real-parent", owner: { login: "original" } }),
     );
-    await top.reloadFork();
-    await new Promise((r) => setTimeout(r, 0));
+    // reloadFork resolves only when the reload finishes, and getContent never
+    // settles here, so don't await it: wait until getContent has been called.
+    top.reloadFork();
+    await vi.waitFor(() => {
+      expect(calls.some((c) => c[0] === "getContent")).toBe(true);
+    });
 
     expect(calls[0]).toEqual([
       "request",
