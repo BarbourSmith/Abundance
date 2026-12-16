@@ -22,6 +22,7 @@ import { useProgressBar } from "../secondary/ProgressBarManager.jsx";
 import {
   syncHeadWithBase,
   pullRequestBody,
+  pullRequestHeadMismatch,
   NO_CACHE,
 } from "../../js/pullRequestSync.js";
 import { describeConflictValue, mergeProjects } from "../../js/projectMerge.js";
@@ -84,7 +85,9 @@ function fetchGithubProjectSerialzed(owner, repo) {
  * names for up to five minutes, which would show a stale project right after
  * a save or update. Falls back to both branch tips if the GitHub API fails,
  * returning the error as fallbackError. conflicts lists values changed on both
- * sides; the preview shows the head's value for those.
+ * sides; the preview shows the head's value for those. headSha and headBranch
+ * say which commit the head preview shows; the fallback has neither, since it
+ * loads branch names that may be cached.
  */
 async function fetchComparisonProjects(
   baseOwner,
@@ -150,13 +153,15 @@ async function fetchComparisonProjects(
           ? null
           : fetchProjectAt(baseOwner, baseRepo, mergeBaseSha),
       ]);
-      if (!mergeBaseProject) return { baseProject, headProject, conflicts: [] };
+      const previewed = { headSha, headBranch: branch };
+      if (!mergeBaseProject)
+        return { baseProject, headProject, conflicts: [], ...previewed };
       const { merged, conflicts } = mergeProjects(
         mergeBaseProject,
         baseProject,
         headProject,
       );
-      return { baseProject, headProject: merged, conflicts };
+      return { baseProject, headProject: merged, conflicts, ...previewed };
     } catch (err) {
       // Try the next branch name, then fall back to the tips below.
       // Report the first error: "main" is the usual branch.
@@ -470,6 +475,10 @@ function PullMode({ setProcessing }) {
   const [isCheckingPR, setIsCheckingPR] = useState(false);
   const [mergeHasConflicts, setMergeHasConflicts] = useState(false);
   const [isSyncingPR, setIsSyncingPR] = useState(false);
+  // The head commit and branch the preview shows: { sha, branch }, or null
+  // while loading or when the preview couldn't be tied to a commit. Merging
+  // is only allowed when the pull request's head is exactly this commit.
+  const [previewedHead, setPreviewedHead] = useState(null);
   // Values changed on both sides: { conflicts, choices, resolve }
   const [conflictPrompt, setConflictPrompt] = useState(null);
 
@@ -581,6 +590,7 @@ function PullMode({ setProcessing }) {
 
     // Fetch both GitHub projects and create template
     let cancelled = false;
+    setPreviewedHead(null);
     fetchComparisonProjects(
       baseOwner,
       baseRepo,
@@ -588,35 +598,48 @@ function PullMode({ setProcessing }) {
       headRepo,
       authorizedUserOcto,
     )
-      .then(({ baseProject, headProject, fallbackError, conflicts }) => {
-        // A newer run of this effect (e.g. after login finished) replaced this one
-        if (cancelled) return;
-        if (fallbackError) {
-          setNotification(
-            `Couldn't find where ${headOwner}/${headRepo} branched from ${baseOwner}/${baseRepo} (${fallbackError.message}), so this preview compares their latest versions and may include changes made in ${baseOwner}/${baseRepo}.`,
-            "error",
-            10000,
-          );
-        } else if (conflicts?.length > 0) {
-          setNotification(
-            `${conflicts.length} value(s) were changed in both ${baseOwner}/${baseRepo} and ${headOwner}/${headRepo}; this preview shows ${headOwner}'s version. You'll be asked which to keep when the pull request is updated.`,
-            "notice",
-            10000,
-          );
-        }
-
-        // Create template with GitHub molecules embedded
-        const templateProject = createPullModeTemplate(
+      .then(
+        ({
           baseProject,
           headProject,
-        );
+          fallbackError,
+          conflicts,
+          headSha,
+          headBranch,
+        }) => {
+          // A newer run of this effect (e.g. after login finished) replaced this one
+          if (cancelled) return;
+          setPreviewedHead(
+            headSha && headBranch ? { sha: headSha, branch: headBranch } : null,
+          );
+          if (fallbackError) {
+            setNotification(
+              `Couldn't find where ${headOwner}/${headRepo} branched from ${baseOwner}/${baseRepo} (${fallbackError.message}), so this preview compares their latest versions and may include changes made in ${baseOwner}/${baseRepo}.`,
+              "error",
+              10000,
+            );
+          } else if (conflicts?.length > 0) {
+            setNotification(
+              `${conflicts.length} value(s) were changed in both ${baseOwner}/${baseRepo} and ${headOwner}/${headRepo}; this preview shows ${headOwner}'s version. You'll be asked which to keep when the pull request is updated.`,
+              "notice",
+              10000,
+            );
+          }
 
-        // Deserialize entire template into the workspace
-        const deserializeResult = GlobalVariables.topLevelMolecule.deserialize(
-          templateProject.topLevelMolecule,
-        );
-        return Promise.resolve(deserializeResult);
-      })
+          // Create template with GitHub molecules embedded
+          const templateProject = createPullModeTemplate(
+            baseProject,
+            headProject,
+          );
+
+          // Deserialize entire template into the workspace
+          const deserializeResult =
+            GlobalVariables.topLevelMolecule.deserialize(
+              templateProject.topLevelMolecule,
+            );
+          return Promise.resolve(deserializeResult);
+        },
+      )
       .then(() => {
         if (cancelled) return;
         // Enable all molecules
@@ -696,10 +719,20 @@ function PullMode({ setProcessing }) {
   /**
    * Merges the base's latest changes into the head fork so the pull request
    * has no conflicts. Returns the head's commit afterwards, or null if the
-   * user cancelled.
+   * user cancelled. With expectedHeadSha, refuses if the head has moved past
+   * that commit.
    */
-  const syncWithBase = async () => {
-    const options = { baseOwner, baseRepo, headOwner, headRepo };
+  const syncWithBase = async (expectedHeadSha) => {
+    const options = {
+      baseOwner,
+      baseRepo,
+      headOwner,
+      headRepo,
+      ...(expectedHeadSha && {
+        branch: previewedHead?.branch,
+        expectedHeadSha,
+      }),
+    };
     let result = await syncHeadWithBase(authorizedUserOcto, options);
     if (result.status === "conflicts") {
       const resolutions = await askForResolutions(result.conflicts);
@@ -905,9 +938,28 @@ function PullMode({ setProcessing }) {
     };
   }
 
+  /** The pull request's head compared to what this page previewed. */
+  const headMismatch = (pr) =>
+    pullRequestHeadMismatch(pr, {
+      headOwner,
+      headRepo,
+      branch: previewedHead?.branch,
+      headSha: previewedHead?.sha,
+    });
+
+  const showMergeError = (message) => {
+    setMergeErrorMessage(message);
+    setShowMergeErrorDialog(true);
+  };
+
   const mergePullRequest = async () => {
     try {
-      const { hasConflicts } = await fetchPRStatus(pullNumber);
+      const { pr, hasConflicts } = await fetchPRStatus(pullNumber);
+      const mismatch = headMismatch(pr);
+      if (mismatch) {
+        showMergeError(mismatch);
+        return;
+      }
       setMergeHasConflicts(hasConflicts);
       setShowMergeConfirm(true);
     } catch (error) {
@@ -935,10 +987,19 @@ function PullMode({ setProcessing }) {
       `Merging pull request from ${headOwner}/${headRepo} into ${baseOwner}/${baseRepo}`,
     );
     try {
+      // Check again: the head may have moved while the dialog was open
+      const { pr } = await fetchPRStatus(pullNumber);
+      const mismatch = headMismatch(pr);
+      if (mismatch) throw new Error(mismatch);
+
+      // The commit to merge: GitHub refuses the merge if the head isn't it
+      let mergeSha = previewedHead.sha;
+
       // Bring the base's latest changes into the PR so GitHub can merge it
       if (mergeHasConflicts) {
-        const headSha = await syncWithBase();
+        const headSha = await syncWithBase(previewedHead.sha);
         if (!headSha) return;
+        mergeSha = headSha;
         const { hasConflicts } = await fetchPRStatus(pullNumber, headSha);
         if (hasConflicts) {
           throw new Error(
@@ -953,6 +1014,7 @@ function PullMode({ setProcessing }) {
           owner: baseOwner,
           repo: baseRepo,
           pull_number: pullNumber,
+          sha: mergeSha,
           commit_title: "Merge pull request from " + headOwner + "/" + headRepo,
           commit_message: "Add a new value to the merge_method enum",
           headers: {
@@ -1039,6 +1101,7 @@ function PullMode({ setProcessing }) {
         mergePullRequest={mergePullRequest}
         closePullRequest={closePullRequest}
         isMergeSuccessful={isMergeSuccessful}
+        canMerge={previewedHead !== null}
         isCreatingPR={isCreatingPR}
       />
 
