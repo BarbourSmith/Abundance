@@ -324,7 +324,9 @@ export function ProjectProvider({ children, cad, loadProject }) {
 
           if (!awsNodeResponse.ok) {
             const error = new Error(
-              `Failed to fetch project from AWS: ${awsNodeResponse.statusText}`,
+              awsNodeResponse.status === 404
+                ? `Project not found: ${owner}/${repoName}`
+                : `Couldn't load the project's details (error ${awsNodeResponse.status})`,
             );
             error.status = awsNodeResponse.status;
             throw error;
@@ -332,7 +334,7 @@ export function ProjectProvider({ children, cad, loadProject }) {
 
           const awsData = await awsNodeResponse.json();
           if (!awsData.item) {
-            throw new Error("Project not found in AWS");
+            throw new Error(`Project not found: ${owner}/${repoName}`);
           }
           awsNode = awsData.item;
         }
@@ -350,9 +352,10 @@ export function ProjectProvider({ children, cad, loadProject }) {
         // into topLevelMolecule in Step 2b. For fresh loads, create an
         // empty molecule that App.jsx loadProject() will populate.
         if (loadSource === "fresh-url") {
+          // The index may store the name in a different case than the URL
           GlobalVariables.topLevelMolecule = new Molecule({
-            owner: owner,
-            repoName: repoName,
+            owner: awsNode.owner || owner,
+            repoName: awsNode.repoName || repoName,
           });
           GlobalVariables.currentMolecule = GlobalVariables.topLevelMolecule;
         }

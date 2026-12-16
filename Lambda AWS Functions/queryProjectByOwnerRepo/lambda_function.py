@@ -7,6 +7,20 @@ import decimal
 from github_auth import may_see_private, require_visible, token_from_headers
 
 
+def owner_project_named(table, owner, repoName):
+    """The owner's project whose name matches repoName ignoring case, as a list."""
+    wanted = repoName.lower()
+    args = {'KeyConditionExpression': Key('owner').eq(owner)}
+    while True:
+        page = table.query(**args)
+        for item in page.get('Items', []):
+            if str(item.get('repoName', '')).lower() == wanted:
+                return [item]
+        if not page.get('LastEvaluatedKey'):
+            return []
+        args['ExclusiveStartKey'] = page['LastEvaluatedKey']
+
+
 def lambda_handler(event, context):
     # Helper class to convert a DynamoDB item to JSON.
     class DecimalEncoder(json.JSONEncoder):
@@ -51,11 +65,19 @@ def lambda_handler(event, context):
         )
         items = response.get('Items', [])
         if not items:
+            # GitHub treats repository names as case-insensitive, so links
+            # and typed URLs often differ in case from the stored name.
+            # Look through this owner's projects for one that matches
+            # ignoring case; the same private rule applies below.
+            items = owner_project_named(table, owner, repoName)
+        if not items:
             response_to_return = build_response(
                 404, {"error": "No matching item found"})
             print("RESPONSE:", response_to_return)
             return response_to_return
         item = items[0]
+        # From here on, use the stored name (it may differ in case).
+        repoName = item['repoName']
         # A private project's details only go to callers who can see the
         # repository on GitHub. Others get just enough for the site to ask
         # them to sign in with access to private repositories.
