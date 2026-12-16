@@ -11,6 +11,7 @@ import {
 } from "../js/undoCommands.js";
 
 import { Octokit, getSignedInOctokit } from "../js/githubClient.js";
+import { describeForkStatus } from "../js/forkStatus.js";
 import {
   AFFILIATE_DISCLOSURE,
   BOMEntry,
@@ -241,7 +242,15 @@ export default class Molecule extends Atom {
       : null;
   }
 
-  createInputParams(setInputChanged) {
+  /**
+   * @param {Function} setInputChanged - Rebuilds the panel
+   * @param {object} [_octokit] - Unused here; passed by the panel
+   * @param {Array} [_userScopes] - Unused here; passed by the panel
+   * @param {object} [forkPanel] - For a forked project's top molecule: how it
+   *   compares with its parent and what Sync and Open pull request do (see
+   *   useForkStatus). Left out where those rows shouldn't show.
+   */
+  createInputParams(setInputChanged, _octokit, _userScopes, forkPanel) {
     let inputParams = { ...super.createInputParams(setInputChanged) };
 
     inputParams["molecule name" + this.uniqueID] = {
@@ -267,8 +276,14 @@ export default class Molecule extends Atom {
         label: "Reload from Github",
         // Rebuild the panel once reloaded so Last Reloaded shows the new time
         onClick: () =>
-          this.reloadFork().then(() => setInputChanged?.(Date.now())),
+          this.reloadFork().then(() => {
+            setInputChanged?.(Date.now());
+            forkPanel?.refresh();
+          }),
       };
+      if (forkPanel) {
+        Object.assign(inputParams, this.createForkStatusParams(forkPanel));
+      }
     }
     // Add README text if this molecule has compiled README content
     if (
@@ -291,6 +306,46 @@ export default class Molecule extends Atom {
     }
 
     return inputParams;
+  }
+
+  /**
+   * Rows showing how a fork compares with its parent, with Sync and Open pull
+   * request buttons while they differ.
+   */
+  createForkStatusParams({ status, error, busy, onSync, onOpenPullRequest }) {
+    const params = {};
+    let statusText = "Checking…";
+    if (error) statusText = "Couldn't check";
+    else if (status) statusText = describeForkStatus(status);
+    params["Fork Status"] = {
+      type: "string",
+      label: "Compared With Parent",
+      value: statusText,
+      disabled: true,
+    };
+    if (!status || (status.aheadBy === 0 && status.behindBy === 0)) {
+      return params;
+    }
+    const parentName = `${status.parentOwner}/${status.parentRepo}`;
+    if (status.behindBy > 0 && status.canPush) {
+      params["Sync Fork"] = {
+        type: "button",
+        label: busy ? "Syncing…" : "Sync",
+        title: `Bring the latest changes from ${parentName} into this project`,
+        disabled: busy,
+        onClick: () => onSync(),
+      };
+    }
+    if (status.aheadBy > 0) {
+      params["Open Fork Pull Request"] = {
+        type: "button",
+        label: "Open pull request",
+        title: `Compare this project with ${parentName}`,
+        disabled: busy,
+        onClick: () => onOpenPullRequest(),
+      };
+    }
+    return params;
   }
 
   previewHandler(atom) {
@@ -434,11 +489,24 @@ export default class Molecule extends Atom {
       );
       return;
     }
+    return this.replaceProjectFromGithub(octokit, {
+      owner: parent.owner.login,
+      repo: parent.name,
+    });
+  }
+
+  /**
+   * Replaces the open project with the project.abundance in a GitHub repo.
+   * @param {object} octokit - Octokit instance to read the repo with
+   * @param {object} source - owner, repo and optionally ref (a commit or branch)
+   */
+  async replaceProjectFromGithub(octokit, { owner, repo, ref }) {
     return octokit.rest.repos
       .getContent({
-        owner: parent.owner.login,
-        repo: parent.name,
+        owner,
+        repo,
         path: "project.abundance",
+        ...(ref ? { ref } : {}),
       })
       .then(async (response) => {
         // Set loading flag before clearing atoms to prevent saves during the clear+reload window

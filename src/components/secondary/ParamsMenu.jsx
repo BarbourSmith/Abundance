@@ -1,10 +1,14 @@
 import React from "react";
-import { useState, useMemo } from "react";
+import { useState, useMemo, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import { SimpleControlPanel } from "./SimpleControlPanel";
+import SyncForkConfirmDialog from "./SyncForkConfirmDialog.jsx";
 import { useControls } from "../../hooks/useControls";
 import { useAppState } from "../../contexts/index.js";
 import { useAuth } from "../../contexts/AuthContext";
 import { unitAbbreviation } from "../../js/units.js";
+import GlobalVariables from "../../js/globalvariables.js";
+import { useForkStatus } from "../../hooks/useForkStatus.js";
 
 /** An atom's controls when the project can be looked at but not changed. */
 function readOnlyControls(params) {
@@ -61,6 +65,34 @@ export default function ParamsMenu({
   const { authorizedUserOcto, userScopes } = useAuth();
 
   const [inputChanged, setInputChanged] = useState("");
+  const navigate = useNavigate();
+
+  // A forked project's top molecule shows how it compares with its parent
+  const showsForkStatus = Boolean(
+    activeAtom?.topLevel && GlobalVariables.currentAWSnode?.parentRepo != null,
+  );
+  const fork = useForkStatus(authorizedUserOcto, showsForkStatus);
+  const [confirmingSync, setConfirmingSync] = useState(false);
+  const closeSyncDialog = useCallback(() => setConfirmingSync(false), []);
+  const confirmSync = useCallback(() => {
+    setConfirmingSync(false);
+    fork.sync();
+  }, [fork.sync]);
+  const forkPanel =
+    showsForkStatus && authorizedUserOcto
+      ? {
+          status: fork.status,
+          error: fork.error,
+          busy: fork.busy,
+          refresh: fork.refresh,
+          onSync: () => setConfirmingSync(true),
+          // The Pull Request page compares a fork (head) with its parent (base)
+          onOpenPullRequest: () => {
+            const { parentOwner, parentRepo, owner, repo } = fork.status;
+            navigate(`/pull/${parentOwner}/${parentRepo}/${owner}/${repo}`);
+          },
+        }
+      : undefined;
 
   let inputParams = {};
   let predictedParams = {};
@@ -70,6 +102,7 @@ export default function ParamsMenu({
       setInputChanged,
       authorizedUserOcto,
       userScopes,
+      forkPanel,
     );
     //inputParams = unusedDefault;
     if (readOnly) inputParams = readOnlyControls(inputParams);
@@ -84,7 +117,13 @@ export default function ParamsMenu({
     values,
     setControlValue,
     { controls, registerControl, removeControl },
-  ] = useControls(inputParamsConfig, [activeAtom, inputChanged]);
+  ] = useControls(inputParamsConfig, [
+    activeAtom,
+    inputChanged,
+    fork.status,
+    fork.error,
+    fork.busy,
+  ]);
 
   const screenHeight = window.innerHeight;
 
@@ -122,6 +161,17 @@ export default function ParamsMenu({
         collapsedIcon={AtomIcon}
         activeAtom={activeAtom}
         badge={unitsBadge}
+      />
+      <SyncForkConfirmDialog
+        isOpen={confirmingSync && Boolean(fork.status)}
+        onClose={closeSyncDialog}
+        onConfirm={confirmSync}
+        parentName={
+          fork.status
+            ? `${fork.status.parentOwner}/${fork.status.parentRepo}`
+            : ""
+        }
+        behindBy={fork.status?.behindBy ?? 0}
       />
       {/* <button onClick={handleAddControl} style={{ marginTop: 16 }}>
         Add Custom Control
