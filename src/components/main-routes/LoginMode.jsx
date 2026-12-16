@@ -911,7 +911,7 @@ const getYouTubeThumbnail = (youtubeUrl) => {
 };
 
 /* to add: if current user is null show this next part */
-const ShowProjects = ({
+export const ShowProjects = ({
   projectToShow,
   setExportPopUp,
   setProjectsToShow,
@@ -949,6 +949,11 @@ const ShowProjects = ({
 
     return fetch(url, { signal }).then((res) => res.json());
   };
+  // Your own and liked lists can include private projects, which the index
+  // only returns with your GitHub token. Wait until the sign-in is ready
+  // before asking, and key the cache on who is signed in, so a list fetched
+  // without the token isn't reused once it arrives.
+  const signedInAs = user && authorizedUserOcto ? user : null;
   const fetchUserRepos = async ({ signal }) => {
     return fetch(
       "https://hg5gsgv9te.execute-api.us-east-2.amazonaws.com/abundance-stage/scan-search-abundance?" +
@@ -959,7 +964,7 @@ const ShowProjects = ({
         GlobalVariables.currentUser +
         "&mode=user" +
         lastKeyQuery,
-      { signal, headers: await githubAuthHeaders() },
+      { signal, headers: await githubAuthHeaders(authorizedUserOcto) },
     ).then((res) => res.json());
   };
   // Fetches featured projects from the feature endpoint which returns projects with high user (likes+forks) ratings.
@@ -979,7 +984,7 @@ const ShowProjects = ({
     return fetch(
       "https://hg5gsgv9te.execute-api.us-east-2.amazonaws.com/abundance-stage/queryLikedProjects?user=" +
         user,
-      { signal, headers: await githubAuthHeaders() },
+      { signal, headers: await githubAuthHeaders(authorizedUserOcto) },
     )
       .then((res) => res.json())
       .then((data) => {
@@ -1001,8 +1006,9 @@ const ShowProjects = ({
     isLoading: isLoadingUser,
     isError: isErrorUser,
   } = useQuery({
-    queryKey: ["userRepos", normalizedSearchTerm],
+    queryKey: ["userRepos", signedInAs, normalizedSearchTerm],
     queryFn: fetchUserRepos,
+    enabled: Boolean(signedInAs),
   });
 
   const {
@@ -1019,8 +1025,9 @@ const ShowProjects = ({
     isLoading: isLoadingLiked,
     isError: isErrorLiked,
   } = useQuery({
-    queryKey: ["likedRepos", debouncedSearchTerm],
+    queryKey: ["likedRepos", signedInAs, debouncedSearchTerm],
     queryFn: fetchLikedRepos,
+    enabled: Boolean(signedInAs),
   });
 
   const requestedTab = useLocation().state?.projectTab;
