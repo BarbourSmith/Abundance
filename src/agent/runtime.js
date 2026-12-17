@@ -2530,6 +2530,9 @@ const handlers = {
             units,
             atom.getContext(),
             tolerance,
+            undefined,
+            undefined,
+            atom.name || "export",
           );
     const buffer = await blob.arrayBuffer();
     return {

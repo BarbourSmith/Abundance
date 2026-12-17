@@ -285,6 +285,10 @@ export default class Export extends Atom {
               units,
               this.getContext(),
               stlTolerance,
+              undefined,
+              undefined,
+              // A STEP file names its part, and slicers show that name
+              partName,
             );
 
       saveAs(result, partName + "." + fileType.toLowerCase());

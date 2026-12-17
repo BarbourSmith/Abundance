@@ -255,6 +255,7 @@ function visExport(
  * @param {number} [stlTolerance] - Max chordal deviation, in project units, when meshing for STL export
  * @param {boolean} [stlBinary] - Write the STL in its binary form instead of as text. The triangles are the same and the file is about a sixth of the size. Kiri:Moto must be given this form (see the Gcode atom).
  * @param {number} [stlAngularTolerance] - Largest angle, in radians, the mesh may turn through between facets of a curved face when meshing for STL export. On tight curves this, not stlTolerance, decides how many facets there are. replicad's default (0.1) if not given.
+ * @param {string} [partName] - The part's name, written into a STEP file as its product name, which slicers and CAD programs show for the imported part. OpenCascade's default if not given.
  * @returns {Promise<Blob>} A promise that resolves to a Blob containing the exported file data
  */
 async function downExport(
@@ -266,6 +267,7 @@ async function downExport(
   stlTolerance?: number,
   stlBinary?: boolean,
   stlAngularTolerance?: number,
+  partName?: string,
 ): Promise<Blob> {
   await started;
   // TXT export
@@ -345,8 +347,74 @@ async function downExport(
       throw new Error("STEP export requires 3D geometry");
     }
     const stepShape = geom.clone();
-    return (mmScale === 1 ? stepShape : stepShape.scale(mmScale)).blobSTEP();
+    return await stepFile(
+      mmScale === 1 ? stepShape : stepShape.scale(mmScale),
+      partName,
+    );
   }
+}
+
+/** OpenCascade's setting for the name of the product a STEP file describes. */
+const STEP_PRODUCT_NAME = "write.step.product.name";
+
+/** Stands in for the part's name while OpenCascade writes a STEP file. */
+const STEP_NAME_MARKER = "AbundancePartName";
+
+/**
+ * A shape as a STEP file whose product is named `name`. Slicers and CAD
+ * programs (Bambu Studio, PrusaSlicer, Fusion) show that name for the part
+ * they import, not the file's name. Without it, OpenCascade names the product
+ * "Open CASCADE STEP translator" and its version.
+ *
+ * OpenCascade numbers the products it writes, counting every export since the
+ * worker started ("Bracket 7"), and writes letters outside ASCII as they are
+ * rather than encoded as STEP files require, so it writes a stand-in that the
+ * name then replaces.
+ */
+async function stepFile(shape: AnyShape, name?: string): Promise<Blob> {
+  const text = String(name ?? "").trim();
+  if (!text) return shape.blobSTEP();
+  const oc = replicad.getOC();
+  // OpenCascade adds its STEP settings when the first STEP writer is made;
+  // until then there is no setting to change
+  new oc.STEPControl_Writer().delete();
+  const before = oc.Interface_Static.CVal(STEP_PRODUCT_NAME);
+  let blob: Blob;
+  oc.Interface_Static.SetCVal(STEP_PRODUCT_NAME, STEP_NAME_MARKER);
+  try {
+    blob = shape.blobSTEP();
+  } finally {
+    // The setting applies to everything the worker writes afterwards
+    oc.Interface_Static.SetCVal(STEP_PRODUCT_NAME, before);
+  }
+  const encoded = `'${stepString(text)}'`;
+  const step = (await blob.text()).replace(
+    new RegExp(`'${STEP_NAME_MARKER}(?: [0-9.]+)?'`, "g"),
+    () => encoded,
+  );
+  return new Blob([step], { type: blob.type });
+}
+
+/**
+ * `text` written as the contents of a string in a STEP file (ISO 10303-21):
+ * quotes and backslashes doubled, other characters outside printable ASCII
+ * as their Unicode code points.
+ */
+export function stepString(text: string): string {
+  let out = "";
+  for (const char of text) {
+    const code = char.codePointAt(0)!;
+    if (char === "'") out += "''";
+    else if (char === "\\") out += "\\\\";
+    else if (code >= 0x20 && code <= 0x7e) out += char;
+    else if (code < 0x20 || code === 0x7f) out += " ";
+    else if (code <= 0xffff) {
+      out += `\\X2\\${code.toString(16).toUpperCase().padStart(4, "0")}\\X0\\`;
+    } else {
+      out += `\\X4\\${code.toString(16).toUpperCase().padStart(8, "0")}\\X0\\`;
+    }
+  }
+  return out;
 }
 
 /**
