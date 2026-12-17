@@ -1273,6 +1273,8 @@ async function computeIfDeferred(atom, ctx, timeoutMs = 120000) {
       atom.status === Status.WAITING ||
       atom.status === Status.PROCESSING
     ) {
+      // It may be waiting on the molecule open in the editor
+      passOnOpenMoleculeChange();
       const now = Date.now();
       if (now - started >= timeoutMs) break;
       // Waiting with nothing left computing: it can't go further
@@ -1454,9 +1456,21 @@ function enterMolecule(molecule) {
   GlobalVariables.resetView?.();
   GlobalVariables.currentMolecule = molecule;
   molecule.enableAllChildren();
-  molecule.valueWhenNavigatedIn = molecule.value;
   molecule.selected = false;
   molecule.getOutputAtom?.()?.sendToRender?.();
+}
+
+/**
+ * The molecule open in the editor keeps what changes inside it from the atoms
+ * that use it until the editor leaves it (Molecule.propagateChange). Agents
+ * read, export, and wait on the whole project wherever the editor is, so pass
+ * that on before they do: otherwise they see those atoms' old results, ready.
+ */
+function passOnOpenMoleculeChange() {
+  const open = GlobalVariables.currentMolecule;
+  if (GlobalVariables.topLevelMolecule && open && inProject(open)) {
+    open.passOnHeldChange?.();
+  }
 }
 
 function navigateTo(molecule) {
@@ -1916,6 +1930,9 @@ const handlers = {
     };
 
     for (;;) {
+      // A result that arrives at the molecule open in the editor stops there:
+      // pass it on, so the atoms using that molecule are waited for too
+      passOnOpenMoleculeChange();
       const now = Date.now();
       const epoch = ObservableEntity.statusEpoch;
       const { processing, inFlight } = busyCount();
@@ -4353,6 +4370,8 @@ export async function runTool(name, args = {}, ctx = {}) {
   }
   validateArgs(tool, args);
   const chat = ctx.chat?.id ? ctx.chat : null;
+  // Every tool sees, and edits, the project with that passed on
+  passOnOpenMoleculeChange();
 
   if (
     tool.permission !== "edit" ||
