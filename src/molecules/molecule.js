@@ -535,9 +535,6 @@ export default class Molecule extends Atom {
       GlobalVariables.currentMolecule = this; //set this to be the currently displayed molecule
       this.enableAllChildren();
 
-      // Store the current output value so we can detect changes when navigating out
-      this.valueWhenNavigatedIn = this.value;
-
       /**
        * Deselects Atom
        * @type {boolean}
@@ -1150,14 +1147,58 @@ export default class Molecule extends Atom {
   }
 
   propagateChange() {
-    if (this == GlobalVariables.currentMolecule) {
+    if (this == GlobalVariables.currentMolecule && !this.passingOn) {
       // This is the output of the currently focused molecule
       // don't dispatch changes upstream because those entities aren't
-      // shown.
+      // shown. They hear of it when the editor leaves this molecule, or when
+      // an agent works on the project (see passOnHeldChange).
       this.selfSubscriber();
       return;
     }
+    // What the atoms using this molecule last heard
+    this.told = { status: this.status, value: this.value };
     super.propagateChange();
+  }
+
+  /**
+   * Whether the atoms using this molecule haven't heard its current status
+   * or result: it changed while it was open in the editor (see
+   * propagateChange).
+   * @returns {boolean}
+   */
+  hasHeldChange() {
+    if (!this.parent || this.status === Status.DISABLED) return false;
+    return (
+      !this.told ||
+      this.told.status !== this.status ||
+      this.told.value !== this.value
+    );
+  }
+
+  /**
+   * Tell the atoms using this molecule what changed while it was open in the
+   * editor, so they compute with its current result. Called when the editor
+   * leaves it, and before an agent reads or waits on the project.
+   * @returns {boolean} Whether there was a change to pass on
+   */
+  passOnHeldChange() {
+    if (!this.hasHeldChange()) return false;
+    const { status, value } = this;
+    this.passingOn = true;
+    try {
+      if (status === Status.READY) {
+        // Everything using this waits first, so an atom it reaches by two
+        // paths computes once, with both changed (as setStatus does for a
+        // new result)
+        this.setWaiting();
+        this.setReady(value);
+      } else {
+        this.propagateChange(); // It failed, or is still computing
+      }
+    } finally {
+      this.passingOn = false;
+    }
+    return true;
   }
 
   changeUnits(newUnitsIndex) {
@@ -1177,20 +1218,9 @@ export default class Molecule extends Atom {
       GlobalVariables.currentMolecule = GlobalVariables.currentMolecule.parent; //set parent this to be the currently displayed molecule
       GlobalVariables.currentMolecule.enableAllChildren();
 
-      // Only force propagation if the molecule's output value actually changed while inside it.
-      // If no changes occurred, don't trigger unnecessary recomputation.
-      const currentValue = this.value;
-      const valueChanged = currentValue !== this.valueWhenNavigatedIn;
-
-      if (valueChanged) {
-        // Force propagation upstream since intermediate changes have been withheld.
-        this.setWaiting();
-        if (currentValue !== null && currentValue !== undefined) {
-          this.setReady(currentValue);
-        } else {
-          this.onUpstreamChange(); // No value: it failed, or is still computing
-        }
-      }
+      // What uses this molecule is shown now: tell it what changed in here.
+      // Nothing recomputes if nothing changed, or an agent passed it on.
+      this.passOnHeldChange();
 
       // What the molecule left behind has inside that nothing else needs
       // stops computing until it's opened again (see js/demand.js)
