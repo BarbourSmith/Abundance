@@ -766,6 +766,17 @@ async function recursiveCut(
   };
 }
 
+/**
+ * A part that a cut left in disconnected pieces, as a branch with one leaf
+ * per piece.
+ *
+ * The pieces are still one part, so its bill-of-materials items go on the
+ * branch only. The BOM adds up the items of every node, branches included,
+ * so copying them onto each piece as well counted a part cut in two three
+ * times. A branch's items stand for everything under it, as when Add BOM Tag
+ * is applied to an assembly: later cuts, moves and Extract Tag keep them on
+ * the branch while any of its pieces remain.
+ */
 async function splitCompSolid(
   part: AbundanceLeaf,
   context: RequestContext,
@@ -784,7 +795,7 @@ async function splitCompSolid(
       geometry: id,
       tags: part.tags,
       color: part.color,
-      bom: part.bom,
+      bom: [],
       plane: part.plane,
       metadata: part.metadata,
       geometryType: part.geometryType,
