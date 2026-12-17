@@ -34,3 +34,23 @@ export function comparisonGeometry(comparison, shown) {
   );
   return { ...EMPTY_ASSEMBLY, boundingBox: undefined, geometry: leaves };
 }
+
+/**
+ * What to say about a comparison: null when the colors say it all.
+ * @param {{added: object[], removed: object[], unchanged: object[], uncut: number}} comparison
+ * @returns {{text: string}|null}
+ */
+export function describeComparison({ added, removed, unchanged, uncut }) {
+  if (uncut > 0) {
+    return {
+      text: "So many parts changed that some are shown whole, not just what's different about them.",
+    };
+  }
+  if (added.length > 0 || removed.length > 0) return null;
+  return {
+    text:
+      unchanged.length > 0
+        ? "The shape is the same in both versions."
+        : "Neither version has a shape to show.",
+  };
+}
