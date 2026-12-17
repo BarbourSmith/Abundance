@@ -20,6 +20,80 @@ import { openBugReport, OPEN_BUG_REPORT_EVENT } from "../../js/bugReport.js";
 import { arrangeOpenMolecule } from "../../js/arrangeAtoms.js";
 
 import "../../styles/TopMenu.css";
+
+// Defined outside TopMenu so TopMenu's re-renders (recompute progress updates
+// while a project builds) don't remount it and swallow clicks on the button.
+const Navbar = memo(function Navbar({ currentMoleculeTop, navItems }) {
+  const ref = useRef();
+  const [navbarOpen, setNavbarOpen] = useState(false);
+
+  useEffect(() => {
+    const handler = (event) => {
+      if (ref.current && !ref.current.contains(event.target)) {
+        setNavbarOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handler);
+    return () => {
+      // Cleanup the event listener
+      document.removeEventListener("mousedown", handler);
+    };
+  }, []);
+
+  return (
+    <nav ref={ref} className="navbar">
+      <button
+        id="top-menu-button"
+        className="toggle menu-nav-button"
+        onClick={() => setNavbarOpen((open) => !open)}
+      >
+        {navbarOpen ? (
+          <img
+            className={`thumnail-logo nav-img ${
+              !currentMoleculeTop ? " rotati-right" : ""
+            }`}
+            src={import.meta.env.VITE_APP_PATH_FOR_PICS + "/imgs/three-menu.svg"}
+          />
+        ) : (
+          <img
+            className={`thumnail-logo nav-img  ${
+              !currentMoleculeTop ? " rotati-plus " : "rotati"
+            }`}
+            src={import.meta.env.VITE_APP_PATH_FOR_PICS + "/imgs/three-menu.svg"}
+          />
+        )}
+      </button>
+
+      <div className={`menu-nav${navbarOpen ? " show-menu" : ""}`}>
+        {navItems.map((item) => (
+          <button
+            key={item.id}
+            className="menu-nav-button"
+            onClick={() => {
+              item.buttonFunc();
+              setNavbarOpen(false);
+            }}
+          >
+            <img
+              className=" thumnail-logo"
+              alt={item}
+              src={
+                import.meta.env.VITE_APP_PATH_FOR_PICS +
+                "/imgs/" +
+                item.id +
+                ".svg"
+              }
+              key={item.id}
+              title={item.id + "-button"}
+            />
+            <span className="nav-text">{item.id}</span>
+          </button>
+        ))}
+      </div>
+    </nav>
+  );
+});
+
 function TopMenu({
   savePopUp,
   setSavePopUp,
@@ -193,13 +267,6 @@ function TopMenu({
       setTimeout(() => {
         window.location.reload();
       }, 100);
-    }
-  };
-
-  const closeNavbar = () => {
-    if (navbarOpenRef.current) {
-      navbarOpenRef.current = false;
-      setNavbarRenderTrigger((prev) => prev + 1);
     }
   };
 
@@ -403,100 +470,6 @@ function TopMenu({
     ],
   );
 
-  /*{nav bar toggle component}*/
-  // Use a ref to persist navbar state across re-renders without triggering them
-  const navbarOpenRef = useRef(false);
-  const [navbarRenderTrigger, setNavbarRenderTrigger] = useState(0);
-
-  const Navbar = memo(({ currentMoleculeTop, renderTrigger }) => {
-    const ref = useRef();
-    const navbarOpen = navbarOpenRef.current;
-
-    useEffect(() => {
-      const handler = (event) => {
-        if (
-          navbarOpenRef.current &&
-          ref.current &&
-          !ref.current.contains(event.target)
-        ) {
-          navbarOpenRef.current = false;
-          setNavbarRenderTrigger((prev) => prev + 1);
-        }
-      };
-      document.addEventListener("mousedown", handler);
-      return () => {
-        // Cleanup the event listener
-        document.removeEventListener("mousedown", handler);
-      };
-    }, []);
-
-    const toggleNavbar = () => {
-      navbarOpenRef.current = !navbarOpenRef.current;
-      setNavbarRenderTrigger((prev) => prev + 1);
-    };
-
-    return (
-      <>
-        <nav ref={ref} className="navbar">
-          <button
-            id="top-menu-button"
-            className="toggle menu-nav-button"
-            onClick={toggleNavbar}
-          >
-            {navbarOpen ? (
-              <img
-                className={`thumnail-logo nav-img ${
-                  !currentMoleculeTop ? " rotati-right" : ""
-                }`}
-                src={
-                  import.meta.env.VITE_APP_PATH_FOR_PICS +
-                  "/imgs/three-menu.svg"
-                }
-              />
-            ) : (
-              <img
-                className={`thumnail-logo nav-img  ${
-                  !currentMoleculeTop ? " rotati-plus " : "rotati"
-                }`}
-                src={
-                  import.meta.env.VITE_APP_PATH_FOR_PICS +
-                  "/imgs/three-menu.svg"
-                }
-              />
-            )}
-          </button>
-
-          <div className={`menu-nav${navbarOpen ? " show-menu" : ""}`}>
-            {navItems.map((item, index) => (
-              <button
-                key={item.id}
-                className="menu-nav-button"
-                onClick={() => {
-                  item.buttonFunc();
-                  closeNavbar();
-                }}
-              >
-                <img
-                  className=" thumnail-logo"
-                  alt={item}
-                  src={
-                    import.meta.env.VITE_APP_PATH_FOR_PICS +
-                    "/imgs/" +
-                    item.id +
-                    ".svg"
-                  }
-                  key={item.id}
-                  title={item.id + "-button"}
-                />
-                <span className="nav-text">{item.id}</span>
-              </button>
-            ))}
-          </div>
-        </nav>
-      </>
-    );
-  });
-
   return (
     <>
       {settingsPopUp ? (
@@ -560,7 +533,7 @@ function TopMenu({
         />
       ) : null}
       {currentMoleculeTop ? <GoUpLevelButton /> : null}
-      <Navbar {...{ currentMoleculeTop, renderTrigger: navbarRenderTrigger }} />
+      <Navbar currentMoleculeTop={currentMoleculeTop} navItems={navItems} />
     </>
   );
 }
