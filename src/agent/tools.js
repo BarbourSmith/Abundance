@@ -28,6 +28,16 @@ const OPTIONAL_ATOM_REF = {
     " Omit to use this chat's open molecule: the one it last opened with open_molecule or select_atom, or else the one the user has open in the editor.",
 };
 
+/** Where a new atom goes on the canvas: normally left to the layout. */
+const POSITION_X = {
+  type: "number",
+  minimum: 0,
+  maximum: 1,
+  description:
+    "Leave out x and y: atoms you add are laid out so wires run left to right. Give them only to put the atom where the user asked, as fractions of the canvas width (x, 0 = left) and height (y, 0 = top).",
+};
+const POSITION_Y = { type: "number", minimum: 0, maximum: 1 };
+
 const PART_INDEX = {
   type: "integer",
   minimum: 0,
@@ -868,8 +878,8 @@ export const TOOLS = [
           description:
             "A handle for this molecule within the current apply_edits batch. It does not change the molecule's name, which comes from its project and can't be changed.",
         },
-        x: { type: "number", minimum: 0, maximum: 1 },
-        y: { type: "number", minimum: 0, maximum: 1 },
+        x: POSITION_X,
+        y: POSITION_Y,
       },
       required: ["repo"],
     },
@@ -898,8 +908,8 @@ export const TOOLS = [
           description:
             'A handle for this atom within the current apply_edits batch, e.g. "arm". It does not change the atom\'s name.',
         },
-        x: { type: "number", minimum: 0, maximum: 1 },
-        y: { type: "number", minimum: 0, maximum: 1 },
+        x: POSITION_X,
+        y: POSITION_Y,
       },
     },
   },
@@ -907,7 +917,7 @@ export const TOOLS = [
     name: "add_atom",
     permission: "edit",
     description:
-      "Add a new built-in atom to a molecule, optionally setting its params and wiring its inputs in the same call. Returns its ID and path; a new Molecule also returns its Output atom. Positions are fractions of the canvas (0 to 1); omit them to place it to the right of the existing atoms. Each physical part (a board, panel, bracket) goes in a Molecule of its own, named for the part; keep molecules to about 8 atoms, adding a named Molecule for new work beyond that. Build parts from built-in atoms: a box is Rectangle → Extrude → Move, a cylinder along any axis is Circle → Extrude → Rotate → Move, and holes are cut with Difference. Code atoms are a last resort: use built-in atoms and library molecules where they can do the job (search_molecules finds standard hardware such as bolts and nuts), and never have one Code atom build several parts or cut a part's holes and pockets. The bridge refuses add_atom until get_modeling_guide has been read, and a Code atom until list_atom_types and list_library_molecules have been checked.",
+      "Add a new built-in atom to a molecule, optionally setting its params and wiring its inputs in the same call. Returns its ID and path; a new Molecule also returns its Output atom. Leave out x and y: when the edit is done, the atoms you added are laid out so wires run left to right without crossing, around the user's own atoms (which stay put, moving right only to make room). Each physical part (a board, panel, bracket) goes in a Molecule of its own, named for the part; keep molecules to about 8 atoms, adding a named Molecule for new work beyond that. Build parts from built-in atoms: a box is Rectangle → Extrude → Move, a cylinder along any axis is Circle → Extrude → Rotate → Move, and holes are cut with Difference. Code atoms are a last resort: use built-in atoms and library molecules where they can do the job (search_molecules finds standard hardware such as bolts and nuts), and never have one Code atom build several parts or cut a part's holes and pockets. The bridge refuses add_atom until get_modeling_guide has been read, and a Code atom until list_atom_types and list_library_molecules have been checked.",
     inputSchema: {
       type: "object",
       properties: {
@@ -926,8 +936,8 @@ export const TOOLS = [
           description:
             'A handle for this atom within the current apply_edits batch, e.g. "blade". Later edits in the batch can use it in place of an ID, and for a Molecule as the start of a path such as "blade/Output". It does not change the atom\'s name.',
         },
-        x: { type: "number", minimum: 0, maximum: 1 },
-        y: { type: "number", minimum: 0, maximum: 1 },
+        x: POSITION_X,
+        y: POSITION_Y,
         params: {
           type: "object",
           description:
@@ -1008,10 +1018,28 @@ export const TOOLS = [
           description:
             "One of the atoms, to wire to the new molecule's Output. Default: the one atom whose connections leave the group, if there is just one.",
         },
-        x: { type: "number", minimum: 0, maximum: 1 },
+        x: {
+          type: "number",
+          minimum: 0,
+          maximum: 1,
+          description:
+            "Where the new molecule goes, as fractions of the canvas width (x) and height (y). Default: where the atoms were. Inside it, the atoms are laid out left to right.",
+        },
         y: { type: "number", minimum: 0, maximum: 1 },
       },
       required: ["atoms"],
+    },
+  },
+  {
+    name: "arrange_atoms",
+    permission: "edit",
+    description:
+      "Lay out every atom in a molecule so wires run left to right without crossing, as the editor's Arrange Atoms command does: atoms in columns by what feeds what, Inputs left, Output right. The atoms you add are laid out this way already, around the user's own atoms; this also moves the user's, so use it when they ask to tidy a molecule. One undo step. Returns how many atoms moved and, before and after, the wires running right to left, wires crossing, wires drawn behind an atom, and atoms drawn on top of each other.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        molecule: OPTIONAL_ATOM_REF,
+      },
     },
   },
   {

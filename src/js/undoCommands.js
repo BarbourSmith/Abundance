@@ -168,6 +168,45 @@ export class ValueChangeCommand {
 }
 
 /**
+ * Put an atom at a position on the flow canvas (fractions of its width and
+ * height). Its wires follow at once: their ends otherwise only catch up with
+ * the atom when the mouse next moves over the canvas.
+ * @param {object} atom
+ * @param {number} x
+ * @param {number} y
+ */
+export function setAtomPosition(atom, x, y) {
+  atom.x = x;
+  atom.y = y;
+  atom.inputs?.forEach((ap) => ap.unexpand?.());
+  atom.output?.unexpand?.();
+}
+
+/**
+ * Command that puts atoms back where they were before they were arranged.
+ * @param {{ id: string, x: number, y: number }[]} moves - each moved atom's
+ *   position before the move
+ * @param {object} parentMolecule - the molecule the atoms are in
+ * @param {string} description - label shown in the undo notification
+ */
+export class MoveAtomsCommand {
+  constructor(moves, parentMolecule, description = "Arrange atoms") {
+    this.moves = moves;
+    this.parentMolecule = parentMolecule;
+    this.description = description;
+  }
+
+  async undo() {
+    for (const { id, x, y } of this.moves) {
+      const atom = this.parentMolecule.nodesOnTheScreen.find(
+        (a) => String(a.uniqueID) === String(id),
+      );
+      if (atom) setAtomPosition(atom, x, y);
+    }
+  }
+}
+
+/**
  * Several undo commands recorded as one step, undone newest-first. Used by the
  * local AI agent bridge so that one agent request (which may add atoms, wire
  * them, and set values) is a single entry in the user's undo history.

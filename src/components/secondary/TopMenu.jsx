@@ -17,6 +17,7 @@ import { useProgressBar } from "./ProgressBarManager.jsx";
 import { openAgentDialog } from "./AgentBridge.jsx";
 import BugReportDialog from "./BugReportDialog.jsx";
 import { openBugReport, OPEN_BUG_REPORT_EVENT } from "../../js/bugReport.js";
+import { arrangeOpenMolecule } from "../../js/arrangeAtoms.js";
 
 import "../../styles/TopMenu.css";
 function TopMenu({
@@ -338,6 +339,16 @@ function TopMenu({
         id: "ExportGit",
         buttonFunc: () => {
           setExportPopUp(true);
+        },
+      },
+      {
+        /**
+         * Lay out the open molecule's atoms (or the selected ones) so wires
+         * run left to right without crossing. Undo puts them back.
+         */
+        id: "Arrange Atoms",
+        buttonFunc: () => {
+          arrangeOpenMolecule();
         },
       },
       {

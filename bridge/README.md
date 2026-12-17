@@ -71,11 +71,13 @@ npm publish
 | Read | `get_project`, `list_atoms`, `get_atom`, `list_atom_types`, `list_library_molecules`, `search_molecules`, `get_errors`, `wait_for_settle`, `get_state_report`, `get_worker_logs`, `get_bom`, `get_readme`, `check_geometry`, `check_interference`, `render_image`, `trace_reference`, `view_reference`, `locate_photo`, `photo_point`, `measure_scan`, `section_view`, `get_undo_history` |
 | Read, and write a file to the output folder | `get_reference`, `export_geometry`, `get_gcode` |
 | View | `select_atom`, `open_molecule` |
-| Edit | `set_param`, `set_code`, `add_atom`, `add_github_molecule`, `import_file`, `connect`, `disconnect`, `delete_atoms`, `group_atoms`, `apply_edits`, `undo`, `save_project`, `open_pull_request` |
+| Edit | `set_param`, `set_code`, `add_atom`, `add_github_molecule`, `import_file`, `connect`, `disconnect`, `delete_atoms`, `group_atoms`, `arrange_atoms`, `apply_edits`, `undo`, `save_project`, `open_pull_request` |
 
 The tool list and schemas live in `src/agent/tools.js`, shared by the page and the bridge. The page-side implementations are in `src/agent/runtime.js`.
 
 Atoms are addressed by path, such as `Wall-Anchor/Bolt/Rotate`, or by the unique ID any tool returns. When two atoms in a molecule share a name, the error lists their IDs.
+
+Agents can't see the canvas, so atoms they add without an `x` and `y` are laid out when each edit finishes, with wires running left to right and as few crossings as possible (`src/js/atomLayout.js`, shared with the editor's Arrange Atoms command). A molecule made of the agent's atoms is laid out whole; in one the user arranged, only the agent's atoms are placed, and the user's move right only to make room. An atom the user drags is theirs from then on. `arrange_atoms` lays out a whole molecule when the user asks for it.
 
 `set_param` changes the same fields the properties panel shows, through the same handlers, so equations and atom-specific behavior work as they do for a person. Equation atoms rename themselves to their equation. When that happens the result reports the new name.
 
