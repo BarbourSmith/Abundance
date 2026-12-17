@@ -817,12 +817,21 @@ export default class Atom extends ObservableEntity {
     let yInPixels = GlobalVariables.heightToPixels(this.y);
     let radiusInPixels = GlobalVariables.widthToPixels(this.radius);
     if (this.isMoving == true) {
+      const [wasX, wasY] = [this.x, this.y];
       if (this.atomType == "Input") {
         // Input atoms are locked to the left side, only update y position
         this.y = GlobalVariables.pixelsToHeight(y);
       } else {
         this.x = GlobalVariables.pixelsToWidth(x);
         this.y = GlobalVariables.pixelsToHeight(y);
+      }
+      if (this.x !== wasX || this.y !== wasY) {
+        /**
+         * The user has dragged this atom, so the AI agent's automatic layout
+         * leaves it where they put it. Not saved.
+         * @type {boolean}
+         */
+        this.movedByHand = true;
       }
     }
 
