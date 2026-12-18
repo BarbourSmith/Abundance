@@ -387,6 +387,15 @@ describe("an earlier version", () => {
     expect(computed).toEqual(["c"]);
   });
 
+  it("can leave the project open in the editor out, as the pull request view does", async () => {
+    await openInEditor(round(10));
+    const session = new VersionSession("tester", "Box", { openProject: false });
+    expect(session.live).toBeNull();
+    const output = await session.outputOf("base", get(round(4)), neverAborted);
+    expect(output.geometry).toBe("circle-4");
+    expect(GlobalVariables.topLevelMolecule).not.toBe(live);
+  });
+
   it("has no output when nothing is connected to it", async () => {
     const session = begin();
     const empty = project([circle("c", 4)]);

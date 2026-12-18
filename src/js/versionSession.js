@@ -144,13 +144,23 @@ const deselectAll = (molecule) =>
     atom.selected = false;
   });
 
+/**
+ * The versions of a project shown or compared on one page. The pull request
+ * view uses it too, to compute the two sides of a pull request.
+ */
 export class VersionSession {
-  /** Takes note of the open project; nothing changes until begin(). */
-  constructor(owner, repoName) {
+  /**
+   * Takes note of the open project; nothing changes until begin().
+   * @param {string} owner
+   * @param {string} repoName
+   * @param {{openProject?: boolean}} [options] - With openProject false, the
+   *   project open in the editor plays no part, even if it's this one
+   */
+  constructor(owner, repoName, { openProject = true } = {}) {
     this.owner = owner;
     this.repoName = repoName;
     /** The project the user was editing, or null if none was open. */
-    this.live = findOpenProject(owner, repoName);
+    this.live = openProject ? findOpenProject(owner, repoName) : null;
     // Geometry is stored under the top-level molecule's ID. Loading every
     // version under the same one lets them share what they have in common.
     this.projectId = this.live?.top.uniqueID;

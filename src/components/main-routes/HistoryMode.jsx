@@ -13,7 +13,10 @@ import {
   updateIndexAfterRevert,
   versionName,
 } from "../../js/projectVersions.js";
-import { comparisonGeometry } from "../../js/versionComparison.js";
+import {
+  comparisonGeometry,
+  describeComparison,
+} from "../../js/versionComparison.js";
 import { VersionSession, whenComputed } from "../../js/versionSession.js";
 import { Status } from "../../prototypes/observableEntity.js";
 import CodeWindow from "../secondary/codeWindow.jsx";
@@ -94,21 +97,6 @@ function describeResult({ value, failure, stuck }) {
     return { text: `It didn't finish computing. ${stuck}`, isError: true };
   }
   return { text: "Nothing is connected to its output, so there's no shape." };
-}
-
-function describeComparison({ added, removed, unchanged, uncut }) {
-  if (uncut > 0) {
-    return {
-      text: "So many parts changed that some are shown whole, not just what's different about them.",
-    };
-  }
-  if (added.length > 0 || removed.length > 0) return null;
-  return {
-    text:
-      unchanged.length > 0
-        ? "The shape is the same in both versions."
-        : "Neither version has a shape to show.",
-  };
 }
 
 /**

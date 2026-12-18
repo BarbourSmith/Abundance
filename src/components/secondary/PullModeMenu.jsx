@@ -1,10 +1,15 @@
-import { useState, useEffect, useMemo } from "react";
+import { useEffect } from "react";
 import { SimpleControlPanel } from "./SimpleControlPanel";
 import { useControls } from "../../hooks/useControls";
-import { useRendering } from "../../contexts/RenderingContext.jsx";
 import { useAppState } from "../../contexts/index.js";
+import { COMPARISON_PARTS } from "../../js/versionComparison.js";
 
-import GlobalVariables from "../../js/globalvariables.js";
+/** What each part of the comparison is called here: what merging would do. */
+const PART_LABELS = {
+  added: "Adding",
+  removed: "Removing",
+  unchanged: "Unchanged",
+};
 
 // Pull Request icon for PullModeMenu
 const PullRequestIcon = ({ size = 22 }) => (
@@ -39,76 +44,36 @@ export default function PullModeMenu({
   isMergeSuccessful,
   canMerge = true,
   isCreatingPR,
+  shown = null, // which parts of the comparison show; null until there is one
+  onShownChange,
+  status = null, // what's going on: { text, isError? } or null
 }) {
   const { activeAtom } = useAppState();
-  const [inputChanged, setInputChanged] = useState("");
-
-  const [availableTags, setAvailableTags] = useState([]);
-
-  const { activeTags, setActiveTags } = useRendering();
 
   // Ensure the menu is expanded when opened
   useEffect(() => {
     setContentCollapsed(false);
   }, []);
 
-  // Sync available tags from molecule and keep activeTags in sync
-  useEffect(() => {
-    // Get available tags from cached molecule
-    const currentAvailableTags =
-      GlobalVariables.topLevelMolecule?.projectAvailableTags || [];
-    setAvailableTags(currentAvailableTags);
-
-    // Sync activeTags to match available tags (add new ones, remove old ones)
-    if (currentAvailableTags.length > 0) {
-      const availableTagsSet = new Set(currentAvailableTags);
-      const updatedActiveTags = new Set(availableTagsSet);
-
-      const tagsToAdd = currentAvailableTags.filter(
-        (tag) => !activeTags.has(tag),
-      );
-      const tagsToRemove = Array.from(activeTags).filter(
-        (tag) => !availableTagsSet.has(tag),
-      );
-
-      if (tagsToAdd.length > 0 || tagsToRemove.length > 0) {
-        setActiveTags(updatedActiveTags);
-      } else if (activeTags.size === 0) {
-        // First load: initialize with all available tags
-        setActiveTags(availableTagsSet);
-      }
-    }
-  }, [GlobalVariables.topLevelMolecule?.projectAvailableTags]);
-
   const baseBranch = "main";
   const baseUser = baseRepo.split("/")[0];
   const headUser = headRepo.split("/")[0];
   const headBranch = "main";
 
-  // Create tag toggle controls for menu
-  const tagControls = {};
-
-  if (activeAtom?.topLevel) {
-    availableTags
-      .filter(
-        (tag) => tag === "Adding" || tag === "Removing" || tag === "Unchanged",
-      )
-      .forEach((tag) => {
-        tagControls[`tag-${tag}`] = {
-          type: "boolean",
-          label: tag,
-          value: activeTags.has(tag),
-          onChange: (isActive) => {
-            const newActiveTags = new Set(activeTags);
-            if (isActive) {
-              newActiveTags.add(tag);
-            } else {
-              newActiveTags.delete(tag);
-            }
-            setActiveTags(newActiveTags);
-          },
-        };
-      });
+  // What's going on, then a toggle for each part of the comparison
+  const statusControls = status?.text
+    ? { status: { type: "note", value: status.text } }
+    : {};
+  const partControls = {};
+  if (shown) {
+    COMPARISON_PARTS.forEach(({ key }) => {
+      partControls[`part-${key}`] = {
+        type: "boolean",
+        label: PART_LABELS[key],
+        value: shown[key],
+        onChange: (isShown) => onShownChange({ ...shown, [key]: isShown }),
+      };
+    });
   }
   const labelControls = {
     "label-Head": {
@@ -185,36 +150,41 @@ export default function PullModeMenu({
     },
   };
 
-  const inputParamsConfig = useMemo(() => {
-    // Show merge options only if prOwner is specified (indicating this is the base repo owner)
-    const prButtons = prOwner ? { ...prBaseButtons } : { ...prHeadButtons };
-    return { ...labelControls, ...tagControls, spacer, ...prButtons };
-  }, [
-    labelControls,
-    tagControls,
+  // Show merge options only if prOwner is specified (indicating this is the base repo owner)
+  const prButtons = prOwner ? { ...prBaseButtons } : { ...prHeadButtons };
+  const inputParamsConfig = {
+    ...labelControls,
+    ...statusControls,
+    ...partControls,
+    spacer,
+    ...prButtons,
+  };
+
+  // The controls are made again from inputParamsConfig when any of these change
+  const [, , { controls }] = useControls(inputParamsConfig, [
+    activeAtom,
+    status?.text,
+    shown,
     prOwner,
     isMergeSuccessful,
     canMerge,
-    inputChanged,
   ]);
 
-  const [values, setControlValue, { controls }] = useControls(
-    inputParamsConfig,
-    [availableTags, activeAtom, inputChanged, activeTags],
-  );
-
   const screenHeight = window.innerHeight;
+  const place = position || { top: screenHeight / 2 - 10, left: 10 };
 
   return (
     <div>
       <SimpleControlPanel
         controls={controls}
         id={id}
-        position={position || { top: screenHeight / 2 - 10, left: 10 }}
+        position={place}
         title={"Pull Request Comparison"}
         minWidth={280}
         initialCollapsed={false}
-        maxHeight={screenHeight / 2}
+        // Down to the window's bottom edge: with the status, the toggles and
+        // the owner's buttons, half the window hid Merge and Close
+        maxHeight={screenHeight - place.top - 30}
         contentCollapsed={contentCollapsed}
         setContentCollapsed={setContentCollapsed}
         closeMenu={closeMenu}
