@@ -215,3 +215,50 @@ it("leaves out keep-outs", async () => {
   const { meshes } = await parseGLB(await blob.arrayBuffer());
   expect(meshes).toHaveLength(1);
 });
+
+it("leaves out parts marked by the Keep Out atom", async () => {
+  const part = await box();
+  const keepOut = await add("KeepOut");
+  await connect(await box(), keepOut, "geometry");
+  const assembly = await add("Assembly");
+  await connect(part, assembly, "Shape1");
+  await connect(keepOut, assembly, "Shape2");
+  await setParam(assembly, "makeDisjoint", false);
+  await settle();
+  const atom = resolveAtom(assembly);
+  const blob = await exportGeometryAsGLB(
+    atom.value,
+    "MM",
+    atom.getContext(),
+    0.05,
+  );
+  const { meshes } = await parseGLB(await blob.arrayBuffer());
+  expect(meshes).toHaveLength(1);
+});
+
+it("writes metal and glass as glTF materials", async () => {
+  const metal = await colored(await box(), "Grey");
+  await setParam(metal, "Material", "Metal");
+  const glass = await colored(await box(), "White");
+  await setParam(glass, "Material", "Glass");
+  const move = await add("Move");
+  await connect(glass, move, "geometry");
+  await setParam(move, "xDist", 100);
+  const assembly = await add("Assembly");
+  await connect(metal, assembly, "Shape1");
+  await connect(move, assembly, "Shape2");
+  await setParam(assembly, "makeDisjoint", false);
+  await settle();
+  const atom = resolveAtom(assembly);
+  const blob = await exportGeometryAsGLB(
+    atom.value,
+    "MM",
+    atom.getContext(),
+    0.05,
+  );
+  const { meshes } = await parseGLB(await blob.arrayBuffer());
+  expect(meshes).toHaveLength(2);
+  const [first, second] = meshes;
+  expect(first.material.metalness).toBe(1);
+  expect(second.material.transmission).toBeGreaterThan(0.5);
+});

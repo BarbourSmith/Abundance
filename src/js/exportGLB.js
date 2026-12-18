@@ -1,17 +1,52 @@
-import { BufferGeometry, Group, Mesh, MeshStandardMaterial } from "three";
+import {
+  BufferGeometry,
+  Group,
+  Mesh,
+  MeshPhysicalMaterial,
+  MeshStandardMaterial,
+} from "three";
 import { GLTFExporter } from "three/examples/jsm/exporters/GLTFExporter.js";
 import { syncFaces } from "./displayMeshGeometry.js";
 import GlobalVariables from "./globalvariables.js";
+import { displayMaterialOf } from "./materials.js";
 
-/** Keep-out regions are clearance volumes, not parts, so they're left out. */
-const KEEP_OUT_COLOR = "#D9544D";
+/**
+ * A glTF material for a part, by its material (see materials.js). Glass is
+ * written with glTF's transmission extension, which three.js exports from a
+ * MeshPhysicalMaterial.
+ */
+function gltfMaterial(part) {
+  const material = part.material ?? displayMaterialOf(part);
+  if (material === "glass") {
+    return new MeshPhysicalMaterial({
+      color: part.color,
+      roughness: 0.05,
+      metalness: 0,
+      transmission: 0.9,
+      ior: 1.5,
+    });
+  }
+  if (material === "metal") {
+    return new MeshStandardMaterial({
+      color: part.color,
+      roughness: 0.35,
+      metalness: 1,
+    });
+  }
+  return new MeshStandardMaterial({
+    color: part.color,
+    roughness: 0.8,
+    metalness: 0,
+  });
+}
 
 /**
  * Build a binary glTF (GLB) with one colored mesh per part. The CAD data is
  * Z-up and glTF is Y-up, so the model is rotated to stand upright in glTF
  * viewers.
  *
- * @param {Array<{faces: object, color: string}>} parts - replicad face meshes
+ * @param {Array<{faces: object, color: string, material?: string}>} parts -
+ *   replicad face meshes
  * @param {object} [options]
  * @param {boolean} [options.keepNormals=true] - Store vertex normals. Viewers
  *   other than ours need them to shade the model smoothly.
@@ -35,14 +70,7 @@ export async function partMeshesToGLB(
     // exporter writes one primitive per part.
     body.clearGroups();
     if (!keepNormals) body.deleteAttribute("normal");
-    const mesh = new Mesh(
-      body,
-      new MeshStandardMaterial({
-        color: part.color,
-        roughness: 0.8,
-        metalness: 0,
-      }),
-    );
+    const mesh = new Mesh(body, gltfMaterial(part));
     mesh.name = `part-${index}`;
     root.add(mesh);
   });
@@ -74,7 +102,9 @@ export async function partMeshesToGLB(
  */
 export async function displayMeshesToGLB(displayMeshes) {
   const parts = (displayMeshes || []).filter(
-    (part) => part.color !== KEEP_OUT_COLOR && part.faces,
+    // Keep-out regions are clearance volumes, not parts, so they're left out
+    (part) =>
+      (part.material ?? displayMaterialOf(part)) !== "keepout" && part.faces,
   );
   if (parts.length === 0) {
     throw new Error("Nothing is displayed to export.");

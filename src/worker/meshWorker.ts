@@ -8,6 +8,8 @@ import type { AbundanceLeaf, AbundanceObject } from "./util";
 import * as util from "./util";
 import { meshFaces } from "./boundedMesh";
 import { releaseShape } from "./occtWorkarounds";
+// @ts-ignore: plain JS module shared with the main thread
+import { displayMaterialOf } from "../js/materials.js";
 import { calculateZoom } from "../js/cameraZoom.js";
 import {
   ReferenceInfo,
@@ -38,6 +40,9 @@ type DisplayMesh = {
     }[];
   };
   color: string;
+  // How the part is drawn apart from its colour: "keepout", "glass",
+  // "metal" or "default" (see src/js/materials.js)
+  material?: string;
   point?: [number, number, number];
   // Per-vertex RGB triples in [0,1], aligned with faces.vertices. Set
   // when an atom supplies a pre-baked metadata.meshOverride. Plain array
@@ -593,7 +598,10 @@ async function generateDisplayMesh(
       for (const [geometryId, shape] of shapes) {
         for (const part of partsWith.get(geometryId) ?? []) {
           try {
-            meshesOf[part] = meshPart(flattened[part], shape, cameraZoom);
+            const material = displayMaterialOf(flattened[part]);
+            meshesOf[part] = meshPart(flattened[part], shape, cameraZoom).map(
+              (mesh) => ({ ...mesh, material }),
+            );
           } catch (e) {
             const msg = e instanceof Error ? e.message : String(e);
             console.error(

@@ -29,9 +29,12 @@ import {
 } from "../../js/displayMeshGeometry.js";
 import {
   disposeMerged,
+  KEEP_OUT_COLOR,
+  entryMaterial,
   mergeDisplayMeshes,
   raycastParts,
 } from "../../js/mergedDisplayGeometry.js";
+import { matcapFor } from "../../js/matcaps.js";
 import { Wireframe } from "@react-three/drei";
 import { useRendering } from "../../contexts/index.js";
 
@@ -220,15 +223,17 @@ export default React.memo(
         const thisBody = body;
         const thisLines = lines;
         const thisColor = m.color;
+        const material = entryMaterial(m);
         // Wire has edges but no faces — render as lines only
         const isWireType = !m.faces && !!m.edges;
-        // If the color is keep out or glass make it transparent
-        if (thisColor == "#D9544D" || thisColor == "#E6F3FF") {
+        // Keep outs and glass are see-through
+        if (material === "keepout" || material === "glass") {
           meshArray.push({
             index,
             body: thisBody,
             lines: thisLines,
             color: thisColor,
+            material,
             solid: false,
             isWire: isWireType,
             hasVertexColors: !!m.vertexColors,
@@ -241,6 +246,7 @@ export default React.memo(
             body: thisBody,
             lines: thisLines,
             color: thisColor,
+            material,
             solid: isSolid,
             isWire: isWireType,
             hasVertexColors: !!m.vertexColors,
@@ -505,15 +511,19 @@ export default React.memo(
 
     return (
       <>
-        {merged?.bodies.map(({ color, geometry }) => (
+        {merged?.bodies.map(({ material, geometry }) => (
           <mesh
-            key={"merged" + color}
+            key={"merged" + material}
             geometry={geometry}
             raycast={raycastParts}
           >
-            {/*the offsets are here to avoid z fighting between the mesh and the lines*/}
+            {/* Each part's colour is on its points (see mergeDisplayMeshes).
+                The offsets are here to avoid z fighting between the mesh and
+                the lines. */}
             <meshMatcapMaterial
-              color={color}
+              key={"matcap" + material}
+              vertexColors
+              matcap={matcapFor(material)}
               polygonOffset
               polygonOffsetFactor={2.0}
               polygonOffsetUnits={1.0}
@@ -800,15 +810,17 @@ export default React.memo(
                           polygonOffsetFactor={2.0}
                           polygonOffsetUnits={1.0}
                         />
-                      ) : m.color != "#D9544D" && m.color != "#E6F3FF" ? (
+                      ) : m.material !== "keepout" &&
+                        m.material !== "glass" ? (
                         <meshMatcapMaterial
                           color={m.color}
-                          key={"material" + index}
+                          matcap={matcapFor(m.material)}
+                          key={"material" + m.material + index}
                           polygonOffset
                           polygonOffsetFactor={2.0}
                           polygonOffsetUnits={1.0}
                         />
-                      ) : m.color == "#E6F3FF" ? (
+                      ) : m.material === "glass" ? (
                         <meshPhysicalMaterial
                           color={m.color}
                           transparent={true}
@@ -821,11 +833,12 @@ export default React.memo(
                           ior={1.5}
                         />
                       ) : (
+                        // A keep out, in keep-out red whatever its colour
                         <meshBasicMaterial
                           geometry={m.body}
                           transparent={true}
                           opacity={0.3}
-                          color={m.color}
+                          color={KEEP_OUT_COLOR}
                         >
                           <Wireframe geometry={m.body} {...wireframeProps} />
                         </meshBasicMaterial>

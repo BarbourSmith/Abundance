@@ -18,6 +18,7 @@ const ATOM_PREDICTIONS = {
   Readme: [],
   "Add-BOM-Tag": ["Assembly", "Color"],
   Color: ["Assembly", "Move", "Tag"],
+  KeepOut: ["Assembly", "Move", "Difference"],
   Tag: ["Assembly", "Color", "Move"],
   ExtractTag: ["Export", "Fusion", "Assembly"],
   CutLayout: ["Export", "Gcode", "Tag"],
