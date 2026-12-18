@@ -68,8 +68,11 @@ export default function ParamsMenu({
   const navigate = useNavigate();
 
   // A forked project's top molecule shows how it compares with its parent
+  // (not on a read-only page such as the version history)
   const showsForkStatus = Boolean(
-    activeAtom?.topLevel && GlobalVariables.currentAWSnode?.parentRepo != null,
+    !readOnly &&
+    activeAtom?.topLevel &&
+    GlobalVariables.currentAWSnode?.parentRepo != null,
   );
   const fork = useForkStatus(authorizedUserOcto, showsForkStatus);
   // Which fork update the user is being asked to confirm: "sync" or "reset"

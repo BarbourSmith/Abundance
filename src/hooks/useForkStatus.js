@@ -7,7 +7,7 @@ import {
 } from "../js/forkStatus.js";
 import { getGitHubRateLimitReset } from "../js/githubRateLimit.js";
 import { loadNextAt } from "../js/projectVersions.js";
-import { useProject } from "../contexts/ProjectContext.jsx";
+import { useOptionalProject } from "../contexts/ProjectContext.jsx";
 
 // The panel is rebuilt often (every selection change), so a status is reused
 // for a minute instead of asking GitHub each time.
@@ -34,7 +34,9 @@ export function useForkStatus(octo, enabled) {
   const owner = GlobalVariables.currentAWSnode?.owner;
   const repo = GlobalVariables.currentAWSnode?.repoName;
   const key = owner && repo ? `${owner}/${repo}` : null;
-  const active = Boolean(enabled && octo && key);
+  const project = useOptionalProject();
+  const hasProject = project !== null;
+  const active = Boolean(enabled && octo && key && hasProject);
 
   const [state, setState] = useState({ status: null, error: null });
   const [busy, setBusy] = useState(false);
@@ -73,7 +75,10 @@ export function useForkStatus(octo, enabled) {
     setRefreshCount((n) => n + 1);
   }, [key]);
 
-  const { loadProjectManager, waitForSave } = useProject();
+  // Syncing reopens the project, which needs the editor's project context.
+  // Pages without one (the version history) never show the fork rows.
+  const loadProjectManager = project?.loadProjectManager;
+  const waitForSave = project?.waitForSave;
 
   /**
    * Changes the fork on GitHub with `update` (sync or reset), then opens the
@@ -82,7 +87,7 @@ export function useForkStatus(octo, enabled) {
   const updateFork = useCallback(
     async (update, done, failed) => {
       const status = state.status;
-      if (!status || busy) return;
+      if (!status || busy || !hasProject) return;
       setBusy(true);
       // No saves until the updated project is open: a save landing after the
       // update would commit the old project over it

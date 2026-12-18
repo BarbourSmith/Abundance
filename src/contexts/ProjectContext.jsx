@@ -2090,6 +2090,14 @@ export function ProjectProvider({ children, cad, loadProject }) {
 }
 
 /**
+ * The ProjectContext, or null outside a ProjectProvider (the version history
+ * page has none), for components that work with or without one.
+ */
+export function useOptionalProject() {
+  return useContext(ProjectContext) ?? null;
+}
+
+/**
  * Hook to use the ProjectContext
  */
 export function useProject() {
