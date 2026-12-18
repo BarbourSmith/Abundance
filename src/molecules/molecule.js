@@ -262,14 +262,8 @@ export default class Molecule extends Atom {
       },
     };
     if (GlobalVariables.currentAWSnode.parentRepo != null && this.topLevel) {
-      inputParams["Last Reloaded"] = {
-        type: "string",
-        label: "Last Reloaded From GitHub",
-        value: this.lastReloadedFromGithubAt
-          ? new Date(this.lastReloadedFromGithubAt).toLocaleString()
-          : "Unknown",
-        disabled: true,
-      };
+      // No "last reloaded" date here: the fork status (commits behind and
+      // ahead of the parent) says whether a reload or sync is needed
       inputParams["Reload from Github"] = {
         type: "button",
         label: "Reload from Github",
@@ -282,7 +276,7 @@ export default class Molecule extends Atom {
             forkPanel.onReset();
             return;
           }
-          // Rebuild the panel once reloaded so Last Reloaded shows the new time
+          // Rebuild the panel and recheck the status once reloaded
           this.reloadFork().then(() => {
             setInputChanged?.(Date.now());
             forkPanel?.refresh();
