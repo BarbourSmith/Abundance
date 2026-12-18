@@ -74,8 +74,10 @@ export function useForkStatus(octo, enabled) {
     const status = state.status;
     if (!status || busy) return;
     setBusy(true);
+    let synced = false;
     try {
       const headSha = await syncForkWithParent(octo, status);
+      synced = true;
       // Load exactly the synced commit: the branch name can return the
       // previous project for a while after it moves.
       const top = GlobalVariables.topLevelMolecule;
@@ -99,7 +101,12 @@ export function useForkStatus(octo, enabled) {
       );
     } catch (error) {
       console.error("Sync with parent failed:", error);
-      notify(`Sync failed: ${error.message || error}`, "error");
+      notify(
+        synced
+          ? `Synced with ${status.parentOwner}/${status.parentRepo}, but the updated project couldn't be loaded (${error.message || error}). Reload the page to open it.`
+          : `Sync failed: ${error.message || error}`,
+        "error",
+      );
     } finally {
       setBusy(false);
       refresh();

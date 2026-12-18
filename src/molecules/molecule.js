@@ -479,48 +479,40 @@ export default class Molecule extends Atom {
    * @param {object} source - owner, repo and optionally ref (a commit or branch)
    */
   async replaceProjectFromGithub(octokit, { owner, repo, ref }) {
-    return octokit.rest.repos
-      .getContent({
-        owner,
-        repo,
-        path: "project.abundance",
-        ...(ref ? { ref } : {}),
-      })
-      .then(async (response) => {
-        // Set loading flag before clearing atoms to prevent saves during the clear+reload window
-        GlobalVariables.projectIsLoading = true;
-        try {
-          // Clear the nodesOnTheScreen array before deserialization to avoid doubling
-          GlobalVariables.topLevelMolecule.nodesOnTheScreen.forEach((atom) => {
-            atom.deleteNode();
-          });
-          GlobalVariables.topLevelMolecule.nodesOnTheScreen = []; // <-- clear the array
-          const rawFileContent = await fetchGitHubFileContent(response.data, {
-            octokit,
-          });
+    // Download and parse the new project before touching the open one, so a
+    // failed download (large projects take a second request) leaves the
+    // current project on screen instead of an empty canvas.
+    const response = await octokit.rest.repos.getContent({
+      owner,
+      repo,
+      path: "project.abundance",
+      ...(ref ? { ref } : {}),
+    });
+    const rawFileContent = await fetchGitHubFileContent(response.data, {
+      octokit,
+    });
+    const rawFile = await this.asyncJsonParse(rawFileContent);
 
-          let rawFile;
-          try {
-            rawFile = await this.asyncJsonParse(rawFileContent); // Use the async parser from previous answer
-          } catch (err) {
-            console.error("Failed to parse project.abundance:", err);
-            return;
-          }
-          // Reset ID counter to avoid collisions with existing IDs
-          GlobalVariables.resetIdCounter(rawFile);
-          // Only call deserialize after rawFile is ready
-          if (rawFile.filetypeVersion == 1) {
-            await GlobalVariables.topLevelMolecule.deserialize(rawFile, {
-              lastReloadedFromGithubAt: Date.now(),
-            });
-          }
-          GlobalVariables.currentMolecule.selected = true;
-        } finally {
-          // Ensure flag is cleared even if fetch/parse/deserialize fails
-          // (deserialize's own .finally() also clears the flag when it runs)
-          GlobalVariables.projectIsLoading = false;
-        }
+    // Set loading flag before clearing atoms to prevent saves during the clear+reload window
+    GlobalVariables.projectIsLoading = true;
+    try {
+      // Clear the nodesOnTheScreen array before deserialization to avoid doubling
+      GlobalVariables.topLevelMolecule.nodesOnTheScreen.forEach((atom) => {
+        atom.deleteNode();
       });
+      GlobalVariables.topLevelMolecule.nodesOnTheScreen = [];
+      // Reset ID counter to avoid collisions with existing IDs
+      GlobalVariables.resetIdCounter(rawFile);
+      // Older file versions are deserialized the same way, as on page load
+      await GlobalVariables.topLevelMolecule.deserialize(rawFile, {
+        lastReloadedFromGithubAt: Date.now(),
+      });
+      GlobalVariables.currentMolecule.selected = true;
+    } finally {
+      // Ensure flag is cleared even if deserialize fails
+      // (deserialize's own .finally() also clears the flag when it runs)
+      GlobalVariables.projectIsLoading = false;
+    }
   }
 
   asyncJsonParse(str) {
