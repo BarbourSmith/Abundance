@@ -320,7 +320,7 @@ export default class AttachmentPoint extends ObservableEntity {
    */
   clickDown(x, y, clickProcessed) {
     if (this.isCloseEnoughToTarget(x, y) && !clickProcessed) {
-      if (this.type == "output") {
+      if (this.type == "output" && !GlobalVariables.readOnlyReason) {
         //begin to extend a connector from this if it is an output
         new Connector({
           parentMolecule: this.parentMolecule,

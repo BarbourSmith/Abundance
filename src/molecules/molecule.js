@@ -19,7 +19,11 @@ import {
 } from "../js/BOM";
 
 import { ObservableEntity, Status } from "../prototypes/observableEntity.js";
-import { deferUnneeded, offeredSinks } from "../js/demand.js";
+import {
+  deferUnneeded,
+  isUselessDownload,
+  offeredSinks,
+} from "../js/demand.js";
 import { saveAs } from "file-saver";
 import { extractBomList, walkAssembly } from "../worker/util";
 import {
@@ -70,6 +74,12 @@ export default class Molecule extends Atom {
      * @type {boolean}
      */
     this.topLevel = false;
+    /**
+     * Whether this is the top level of an earlier version of the project,
+     * loaded to look at (see js/versionSession.js). Not saved.
+     * @type {boolean}
+     */
+    this.isPastVersion = false;
     /**
      * A flag to indicate if this molecule is currently processing.
      * @type {boolean}
@@ -558,7 +568,7 @@ export default class Molecule extends Atom {
    */
   enableAllChildren() {
     this.nodesOnTheScreen.forEach((atom) => {
-      if (atom.status === Status.DISABLED) {
+      if (atom.status === Status.DISABLED && !isUselessDownload(atom)) {
         atom.enable();
       }
     });

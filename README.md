@@ -191,6 +191,16 @@ Notice that the "input" atoms of your project are rendered as user-modifiable va
 
 Additionally, from here other users of Abundance can fork your project to make deeper modifications. See the section on Forking and Pull Requests below.
 
+## Version History
+
+Every save adds a version of your project on GitHub. Choose **Version History** from the menu in Create Mode to go through them.
+
+- **View** shows the model and its atoms as they were in the version you pick. You can look inside molecules and at each atom's settings, but nothing can be changed there.
+- **Compare** shows what changed between any two versions you check in the list: what was added in green, what was removed in see-through red, and what stayed the same in gray. Use the boxes below the list to hide any of the three.
+- **Revert to This Version** makes an earlier version the current one. It goes on top of the others as a new version, so nothing is lost and you can always go back.
+
+Changes you haven't saved yet are waiting in the editor when you go back to it. If you revert, they're saved as a version first.
+
 
 # Working with an AI Agent
 

@@ -1,0 +1,346 @@
+/* Styles for HistoryMode (src/components/main-routes/HistoryMode.jsx) and its
+   panel (src/components/secondary/VersionHistoryPanel.jsx). */
+
+.history-mode {
+  /* PANEL_WIDTH in HistoryMode.jsx */
+  --version-panel-width: 320px;
+}
+
+/* The editor's own pieces, kept clear of the panel */
+.history-editor {
+  position: relative;
+}
+.history-mode .go-up-button {
+  right: calc(var(--version-panel-width) + 10px);
+}
+.history-mode .code-window-div {
+  right: auto;
+  width: calc(100% - var(--version-panel-width));
+}
+
+/* Over the model, so the list stays in view. In a narrow window it reaches
+   the panel, and goes on top. */
+.share-dialog.version-confirm {
+  left: calc((100% - var(--version-panel-width)) / 2);
+  max-width: calc(100vw - var(--version-panel-width) - 40px);
+  z-index: var(--abundance-z-modal);
+}
+
+.version-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: var(--abundance-z-panel);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: var(--version-panel-width);
+  border-left: 1px solid var(--panel-separator);
+  background: var(--panel-background);
+  color: var(--panel-foreground);
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-sm);
+  text-align: left;
+}
+
+.version-panel button {
+  font-family: inherit;
+}
+.version-panel button:not(:disabled) {
+  cursor: pointer;
+}
+.version-panel button:focus-visible,
+.version-panel input:focus-visible {
+  outline: 2px solid var(--abundance-color-brightPurple);
+  outline-offset: -2px;
+}
+
+.version-panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--abundance-space-2);
+  padding: var(--abundance-space-3) var(--abundance-space-4);
+  background: var(--panel-header-background);
+}
+.version-panel-header h2 {
+  margin: 0;
+  color: var(--abundance-color-lightPurple);
+  font-size: var(--abundance-text-base);
+  font-weight: 600;
+}
+.version-back {
+  padding: 6px 10px;
+  border: 1px solid var(--abundance-color-lightPurple);
+  border-radius: var(--abundance-radius-sm);
+  background: transparent;
+  color: inherit;
+  font-size: var(--abundance-text-xs);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.version-back:hover {
+  background: var(--abundance-color-primaryWashStrong);
+}
+
+/* View | Compare */
+.version-modes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin: var(--abundance-space-3) var(--abundance-space-4);
+  border: 1px solid var(--panel-separator);
+  border-radius: var(--abundance-radius-sm);
+  overflow: hidden;
+}
+.version-modes button {
+  padding: 7px 0;
+  border: none;
+  background: transparent;
+  color: var(--control-text-muted);
+  font-size: var(--abundance-text-sm);
+  font-weight: 600;
+}
+.version-modes button[aria-pressed="true"] {
+  background: var(--abundance-color-primary);
+  color: #ffffff;
+}
+.version-modes button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.version-list {
+  flex: 1;
+  min-height: 0;
+  padding-bottom: var(--abundance-space-3);
+  overflow-y: auto;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+.version-list h3 {
+  margin: 0;
+  padding: var(--abundance-space-3) var(--abundance-space-4)
+    var(--abundance-space-1);
+  color: var(--control-text-muted);
+  font-size: var(--abundance-text-xs);
+  font-weight: 600;
+}
+.version-list-note {
+  margin: 0;
+  padding: var(--abundance-space-3) var(--abundance-space-4);
+  color: var(--control-text-muted);
+}
+
+.version-row,
+.version-fold {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--abundance-space-2) var(--abundance-space-4);
+  padding-left: calc(var(--abundance-space-4) - 3px);
+  border: none;
+  border-left: 3px solid transparent;
+  background: transparent;
+  color: inherit;
+  font-size: var(--abundance-text-sm);
+  text-align: left;
+}
+.version-row:hover,
+.version-fold:hover {
+  background: var(--panel-background-hover);
+}
+.version-row.is-selected {
+  border-left-color: var(--abundance-color-lightPurple);
+  background: var(--abundance-color-primaryWashStrong);
+}
+.version-row-text {
+  flex: 1;
+  min-width: 0;
+}
+.version-row-title {
+  display: -webkit-box;
+  overflow: hidden;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.version-row-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+  color: var(--control-text-muted);
+  font-size: var(--abundance-text-xs);
+}
+
+.version-badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--abundance-color-primary);
+  color: #ffffff;
+  font-size: var(--abundance-text-2xs);
+  font-weight: 600;
+}
+.version-badge.is-quiet {
+  background: var(--panel-separator);
+  color: var(--panel-foreground);
+}
+
+/* The box beside a version that can be checked to compare */
+.version-check {
+  flex: none;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+  border: 1.5px solid var(--control-text-muted);
+  border-radius: 3px;
+}
+.version-row.is-selected .version-check {
+  border-color: var(--abundance-color-lightPurple);
+  background: var(--abundance-color-lightPurple)
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 6.2l2.4 2.4 4.6-5' fill='none' stroke='%23232832' stroke-width='2'/%3E%3C/svg%3E")
+    center / 12px no-repeat;
+}
+
+/* Auto saves in a row, folded into one line */
+.version-fold {
+  align-items: center;
+  color: var(--control-text-muted);
+}
+.version-fold::before {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: 0 5px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  transform: rotate(-45deg);
+}
+.version-fold[aria-expanded="true"]::before {
+  transform: rotate(45deg);
+}
+.version-fold-rows .version-row {
+  padding-left: var(--abundance-space-6);
+}
+
+.version-more {
+  display: block;
+  margin: var(--abundance-space-3) auto 0;
+  padding: 7px 14px;
+  border: 1px solid var(--panel-separator);
+  border-radius: var(--abundance-radius-sm);
+  background: transparent;
+  color: inherit;
+  font-size: var(--abundance-text-xs);
+  font-weight: 600;
+}
+.version-more:hover {
+  background: var(--panel-background-hover);
+}
+
+.version-footer {
+  max-height: 40%;
+  padding: var(--abundance-space-3) var(--abundance-space-4)
+    var(--abundance-space-4);
+  border-top: 1px solid var(--panel-separator);
+  overflow-y: auto;
+}
+.version-footer p {
+  margin: 0;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.version-details-date {
+  font-weight: 600;
+}
+.version-details-author {
+  color: var(--control-text-muted);
+  font-size: var(--abundance-text-xs);
+}
+.version-details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--abundance-space-3);
+}
+.version-footer .version-status {
+  color: var(--control-text-muted);
+  font-size: var(--abundance-text-xs);
+}
+.version-footer .version-status:not(:empty) {
+  margin-top: var(--abundance-space-2);
+}
+.version-list-note.is-error,
+.version-footer .version-status.is-error {
+  color: #ff9d9d;
+}
+
+.version-parts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--abundance-space-2);
+  margin-top: var(--abundance-space-2);
+}
+.version-part {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: var(--abundance-text-xs);
+  cursor: pointer;
+}
+.version-part input {
+  margin: 0;
+  accent-color: var(--abundance-color-primary);
+}
+.version-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+/* A narrow window: the panel goes below the model. The width is NARROW_WINDOW
+   and the height NARROW_PANEL_SHARE in HistoryMode.jsx. */
+@media (max-width: 699.98px) {
+  .history-mode {
+    --version-panel-width: 0px;
+  }
+  .version-panel {
+    top: auto;
+    left: 0;
+    width: 100%;
+    height: 45%;
+    border-top: 1px solid var(--panel-separator);
+    border-left: none;
+  }
+  .version-panel-header {
+    padding-block: var(--abundance-space-2);
+  }
+  .version-modes {
+    margin-block: var(--abundance-space-2);
+  }
+  /* Leave the room there is to the list */
+  .version-footer {
+    padding-block: var(--abundance-space-2);
+  }
+  .version-details {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .version-details .version-details-message {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 1;
+  }
+  .version-details .abundance-button {
+    flex: none;
+    padding: 8px 12px;
+    font-size: var(--abundance-text-xs);
+  }
+}

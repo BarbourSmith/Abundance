@@ -168,6 +168,7 @@ export default function ReactCodeEditorWithApiAutocomplete(props: {
   activeAtom?: { saveCode: () => void } | null;
   /** 0 = JavaScript (default, backwards-compatible). 1 = TypeScript (strict). */
   interpreterVersion?: number;
+  readOnly?: boolean;
   /** Called once the Monaco editor has mounted, so callers can use the
    *  TypeScript worker (e.g. to transpile TS → JS at save time). */
   onEditorReady?: (editor: any, monaco: Monaco) => void;
@@ -179,6 +180,7 @@ export default function ReactCodeEditorWithApiAutocomplete(props: {
     abundanceJson,
     activeAtom,
     interpreterVersion = 0,
+    readOnly = false,
     onEditorReady,
   } = props;
   const language = interpreterVersion >= 1 ? "typescript" : "javascript";
@@ -508,6 +510,7 @@ export default function ReactCodeEditorWithApiAutocomplete(props: {
         parameterHints: { enabled: true },
         formatOnPaste: true,
         scrollbar: { vertical: "auto" },
+        readOnly,
       }}
     />
   );

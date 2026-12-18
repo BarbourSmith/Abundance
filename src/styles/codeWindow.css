@@ -70,6 +70,10 @@
   color: #fff;
 }
 
+.code-close-btn {
+  margin-left: auto;
+}
+
 .code-version-btn.active {
   background: var(--abundance-color-primary);
   border-color: var(--abundance-color-lightPurple);

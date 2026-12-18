@@ -6,6 +6,17 @@ import { useAppState } from "../../contexts/index.js";
 import { useAuth } from "../../contexts/AuthContext";
 import { unitAbbreviation } from "../../js/units.js";
 
+/** An atom's controls when the project can be looked at but not changed. */
+function readOnlyControls(params) {
+  const controls = Object.entries(params).map(([key, control]) => [
+    key,
+    { ...control, disabled: key !== "Edit Code" && key !== "Close Editor" },
+  ]);
+  const readOnly = Object.fromEntries(controls);
+  if (readOnly["Edit Code"]) readOnly["Edit Code"].label = "View Code";
+  return readOnly;
+}
+
 export default function ParamsMenu({
   position,
   id,
@@ -15,6 +26,7 @@ export default function ParamsMenu({
   closeMenu,
   initialCollapsed = false,
   collapsedOffset = [0, 0],
+  readOnly = false,
 }) {
   // Molecule icon: large circle with a smaller center circle
   const AtomIcon = ({ size = 20 }) => (
@@ -60,7 +72,8 @@ export default function ParamsMenu({
       userScopes,
     );
     //inputParams = unusedDefault;
-    predictedParams = activeAtom.createPredictedParams();
+    if (readOnly) inputParams = readOnlyControls(inputParams);
+    else predictedParams = activeAtom.createPredictedParams();
   }
 
   const inputParamsConfig = useMemo(() => {

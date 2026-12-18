@@ -81,6 +81,10 @@ export function ProjectProvider({ children, cad, loadProject }) {
   // Prevent concurrent save operations from racing on GitHub file SHAs.
   const saveInProgress = useRef(false);
 
+  // Settles when the save that's running, or the last one, is over.
+  const lastSave = useRef(Promise.resolve());
+  const waitForSave = useCallback(() => lastSave.current, []);
+
   // Values already reported as too large to save, so autosave doesn't repeat
   // the same warning every interval.
   const reportedDroppedValues = useRef(new Set());
@@ -220,7 +224,12 @@ export function ProjectProvider({ children, cad, loadProject }) {
         // Only skip loading entirely if we're returning to the exact same project.
         if (loadSource === "return" && GlobalVariables.currentAWSnode) {
           const currentProjectKey = `${GlobalVariables.currentAWSnode.owner}/${GlobalVariables.currentAWSnode.repoName}`;
-          if (currentProjectKey === projectKey) {
+          const inMemory = GlobalVariables.topLevelMolecule;
+          if (
+            currentProjectKey === projectKey &&
+            inMemory &&
+            (inMemory.loadedProjectKey ?? projectKey) === projectKey
+          ) {
             // Same project - skip loading entirely
             setLoadingProject(false);
 
@@ -1728,6 +1737,7 @@ export function ProjectProvider({ children, cad, loadProject }) {
       };
 
       let saveLockAcquired = false;
+      let saveIsOver;
       try {
         // Reset progress tracker for this save operation
         currentSaveProgress.current = 0;
@@ -1745,6 +1755,9 @@ export function ProjectProvider({ children, cad, loadProject }) {
 
         saveInProgress.current = true;
         saveLockAcquired = true;
+        lastSave.current = new Promise((resolve) => {
+          saveIsOver = resolve;
+        });
 
         // Block the save if the project is still loading/deserializing to prevent
         // saving an incomplete project structure that would wipe out atoms on load
@@ -2026,6 +2039,7 @@ export function ProjectProvider({ children, cad, loadProject }) {
       } finally {
         if (saveLockAcquired) {
           saveInProgress.current = false;
+          saveIsOver();
         }
       }
     },
@@ -2044,6 +2058,7 @@ export function ProjectProvider({ children, cad, loadProject }) {
     renameProject,
     searchGithubMolecules,
     saveProject,
+    waitForSave,
     // Phase 2: Loading orchestration exports
     loadingProject,
     setLoadingProject,

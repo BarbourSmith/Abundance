@@ -19,6 +19,7 @@ import {
   displayOrientation,
   clearRotateCache,
 } from "./cutlayout";
+import { compareShapes, stopComparing } from "./compare";
 import { RequestContext } from "./geometryProvider";
 import { reportCadProgress } from "./progress";
 import { outlineProjection } from "./projectionOutline";
@@ -1096,6 +1097,8 @@ if (
     displayOrientation,
     createAndDisplayDefaultLayout,
     intersect,
+    compareShapes,
+    stopComparing,
     assembly,
     loftShapes,
     text,
@@ -1180,6 +1183,7 @@ export {
   clearCache,
   clearRotateCache,
   code,
+  compareShapes,
   createAndDisplayDefaultLayout,
   difference,
   displayLayout,

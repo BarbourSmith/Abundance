@@ -360,6 +360,28 @@ describe("project save no-op handling", () => {
     expect(git.createTree).toHaveBeenCalledTimes(2);
   });
 
+  it("tells those who wait for a save when it's over, however it ends", async () => {
+    await context.waitForSave(); // nothing to wait for yet
+    let failTree;
+    const started = new Promise((resolve) => {
+      git.createTree.mockImplementationOnce(() => {
+        resolve();
+        return new Promise((_, fail) => {
+          failTree = fail;
+        });
+      });
+    });
+    save();
+    await started;
+    const over = vi.fn();
+    const waiting = context.waitForSave().then(over);
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(over).not.toHaveBeenCalled();
+    failTree(new Error("GitHub unavailable"));
+    await waiting;
+    expect(over).toHaveBeenCalled();
+  });
+
   it("surfaces an AWS HTTP failure rather than reporting success", async () => {
     git.createTree.mockResolvedValue({ data: { sha: "new-tree" } });
     vi.mocked(fetch).mockResolvedValue({

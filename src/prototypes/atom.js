@@ -739,7 +739,7 @@ export default class Atom extends ObservableEntity {
       GlobalVariables.distBetweenPoints(x, xInPixels, y, yInPixels) <
         radiusInPixels
     ) {
-      this.isMoving = true;
+      this.isMoving = !GlobalVariables.readOnlyReason;
       this.selected = true;
       atomSelected = this;
       this.sendToRender();

@@ -37,7 +37,8 @@ function TopMenu({
   recomputeProgress,
   setRecomputeProgress,
 }) {
-  const { authorizedUserOcto, authRedirectHandler } = useAuth();
+  const { authorizedUserOcto, authRedirectHandler, setIsReturningFromMode } =
+    useAuth();
   const {
     activeAtom,
     setActiveAtom,
@@ -56,7 +57,8 @@ function TopMenu({
     setWire,
     setSolid,
   } = useRendering();
-  const { duplicateProject, renameProject, loadProject } = useProject();
+  const { duplicateProject, renameProject, loadProject, waitForSave } =
+    useProject();
 
   let [shareDialog, setShareDialog] = useState(false);
   let [dialogContent, setDialog] = useState("");
@@ -196,6 +198,23 @@ function TopMenu({
     }
   };
 
+  const openVersionHistory = async () => {
+    if (GlobalVariables.projectIsLoading) {
+      setNotification(
+        "Wait for the project to finish loading, then open its version history.",
+        "warning",
+      );
+      return;
+    }
+    const { pathname } = window.location;
+    await waitForSave(); // a save works from the open project until it's done
+    if (window.location.pathname !== pathname) return; // left in the meantime
+    // The project stays open in the background, so coming back is instant
+    setIsReturningFromMode(true);
+    const { owner, repoName } = GlobalVariables.currentAWSnode;
+    navigate(`/history/${owner}/${repoName}`);
+  };
+
   const closeNavbar = () => {
     if (navbarOpenRef.current) {
       navbarOpenRef.current = false;
@@ -260,6 +279,13 @@ function TopMenu({
             setSavePopUp(true),
           );
         },
+      },
+      {
+        /**
+         * Look at, compare and go back to earlier versions of the project.
+         */
+        id: "Version History",
+        buttonFunc: openVersionHistory,
       },
       {
         id: "Duplicate Project",

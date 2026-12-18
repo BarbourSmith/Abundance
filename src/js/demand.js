@@ -19,6 +19,8 @@
  *
  * GitHub molecules offer nothing: the project's download list and README stop
  * at them, so their Export, Gcode and Readme atoms wait until they're opened.
+ * Neither does an earlier version shown in the version history, where nothing
+ * can be downloaded: its Export and Gcode atoms aren't computed at all.
  */
 import { Status } from "../prototypes/observableEntity.js";
 import GlobalVariables from "./globalvariables.js";
@@ -34,13 +36,24 @@ export function isSink(atom) {
 
 /**
  * Whether the downloads and README text in this molecule are offered: they
- * aren't inside a GitHub molecule.
+ * aren't inside a GitHub molecule or an earlier version of the project.
  */
 export function offersSinks(molecule) {
   for (let m = molecule; m; m = m.parent) {
-    if (m.atomType === "GitHubMolecule") return false;
+    if (m.atomType === "GitHubMolecule" || m.isPastVersion) return false;
   }
   return true;
+}
+
+/**
+ * Whether this atom makes a file nobody can download: it's in an earlier
+ * version of the project. Preparing one can take minutes.
+ */
+export function isUselessDownload(atom) {
+  if (atom.atomType !== "Export" && atom.atomType !== "Gcode") return false;
+  let top = atom;
+  while (top.parent) top = top.parent;
+  return Boolean(top.isPastVersion);
 }
 
 /**
