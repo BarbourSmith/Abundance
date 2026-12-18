@@ -72,12 +72,15 @@ export default function ParamsMenu({
     activeAtom?.topLevel && GlobalVariables.currentAWSnode?.parentRepo != null,
   );
   const fork = useForkStatus(authorizedUserOcto, showsForkStatus);
-  const [confirmingSync, setConfirmingSync] = useState(false);
-  const closeSyncDialog = useCallback(() => setConfirmingSync(false), []);
-  const confirmSync = useCallback(() => {
-    setConfirmingSync(false);
-    fork.sync();
-  }, [fork.sync]);
+  // Which fork update the user is being asked to confirm: "sync" or "reset"
+  const [confirming, setConfirming] = useState(null);
+  const closeForkDialog = useCallback(() => setConfirming(null), []);
+  const confirmForkUpdate = useCallback(() => {
+    const action = confirming;
+    setConfirming(null);
+    if (action === "sync") fork.sync();
+    else if (action === "reset") fork.reset();
+  }, [confirming, fork.sync, fork.reset]);
   const forkPanel =
     showsForkStatus && authorizedUserOcto
       ? {
@@ -85,7 +88,8 @@ export default function ParamsMenu({
           error: fork.error,
           busy: fork.busy,
           refresh: fork.refresh,
-          onSync: () => setConfirmingSync(true),
+          onSync: () => setConfirming("sync"),
+          onReset: () => setConfirming("reset"),
           // The Pull Request page compares a fork (head) with its parent (base)
           onOpenPullRequest: () => {
             const { parentOwner, parentRepo, owner, repo } = fork.status;
@@ -163,15 +167,17 @@ export default function ParamsMenu({
         badge={unitsBadge}
       />
       <SyncForkConfirmDialog
-        isOpen={confirmingSync && Boolean(fork.status)}
-        onClose={closeSyncDialog}
-        onConfirm={confirmSync}
+        isOpen={confirming !== null && Boolean(fork.status)}
+        mode={confirming}
+        onClose={closeForkDialog}
+        onConfirm={confirmForkUpdate}
         parentName={
           fork.status
             ? `${fork.status.parentOwner}/${fork.status.parentRepo}`
             : ""
         }
         behindBy={fork.status?.behindBy ?? 0}
+        aheadBy={fork.status?.aheadBy ?? 0}
       />
       {/* <button onClick={handleAddControl} style={{ marginTop: 16 }}>
         Add Custom Control

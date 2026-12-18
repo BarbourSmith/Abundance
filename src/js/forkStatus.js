@@ -63,6 +63,7 @@ export async function fetchForkStatus(octo, { owner, repo }) {
     owner: repoData.owner.login,
     repo: repoData.name,
     branch,
+    parentBranch: parent.default_branch || branch,
     canPush: Boolean(repoData.permissions?.push),
   };
 }
@@ -98,4 +99,35 @@ export async function syncForkWithParent(octo, status) {
     }
   }
   return result.headSha;
+}
+
+/**
+ * Makes the fork's branch point at its parent's latest commit, as GitHub's
+ * "Discard commits" does: the fork ends up identical to its parent, and its
+ * own commits are no longer on the branch. Only call this once the user has
+ * agreed to lose them.
+ *
+ * @param {object} octo - Authorized Octokit instance
+ * @param {object} status - A result of fetchForkStatus
+ * @returns {Promise<string>} The fork branch's commit afterwards
+ */
+export async function resetForkToParent(octo, status) {
+  const { data: parentRef } = await octo.request(
+    "GET /repos/{owner}/{repo}/git/ref/{ref}",
+    {
+      owner: status.parentOwner,
+      repo: status.parentRepo,
+      ref: `heads/${status.parentBranch || status.branch}`,
+      headers: NO_CACHE,
+    },
+  );
+  const sha = parentRef.object.sha;
+  await octo.request("PATCH /repos/{owner}/{repo}/git/refs/{ref}", {
+    owner: status.owner,
+    repo: status.repo,
+    ref: `heads/${status.branch}`,
+    sha,
+    force: true,
+  });
+  return sha;
 }

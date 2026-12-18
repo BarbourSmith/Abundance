@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import GlobalVariables from "../js/globalvariables.js";
-import { fetchForkStatus, syncForkWithParent } from "../js/forkStatus.js";
+import {
+  fetchForkStatus,
+  resetForkToParent,
+  syncForkWithParent,
+} from "../js/forkStatus.js";
 import { getGitHubRateLimitReset } from "../js/githubRateLimit.js";
 import { loadNextAt } from "../js/projectVersions.js";
 import { useProject } from "../contexts/ProjectContext.jsx";
@@ -21,8 +25,9 @@ function notify(message, type) {
  * panel. Does nothing unless enabled (the top molecule of a fork is shown) and
  * the user is signed in.
  *
- * @returns {{status, error, busy, refresh: Function, sync: Function}}
- *   sync() brings the parent's changes into the fork and reloads the project;
+ * @returns {{status, error, busy, refresh: Function, sync: Function, reset: Function}}
+ *   sync() brings the parent's changes into the fork and reopens the project;
+ *   reset() makes the fork identical to its parent and reopens it;
  *   ask the user first.
  */
 export function useForkStatus(octo, enabled) {
@@ -70,51 +75,84 @@ export function useForkStatus(octo, enabled) {
 
   const { loadProjectManager, waitForSave } = useProject();
 
-  const sync = useCallback(async () => {
-    const status = state.status;
-    if (!status || busy) return;
-    setBusy(true);
-    // No saves until the synced project is open: a save landing after the
-    // merge would commit the old project over it
-    GlobalVariables.forkSyncInProgress = true;
-    let synced = false;
-    try {
-      await waitForSave();
-      const headSha = await syncForkWithParent(octo, status);
-      synced = true;
-      // Open the project afresh, as a revert does: a new top molecule, the old
-      // project's unfinished work cancelled, and the opened state recorded as
-      // saved. Read the merge commit itself, since the branch can still return
-      // the previous project for a while after it moves.
-      loadNextAt(`${owner}/${repo}`, headSha);
-      await loadProjectManager(owner, repo);
-      notify(
-        `Synced with ${status.parentOwner}/${status.parentRepo}.`,
-        "success",
-      );
-    } catch (error) {
-      console.error("Sync with parent failed:", error);
-      notify(
-        synced
-          ? `Synced with ${status.parentOwner}/${status.parentRepo}, but the updated project couldn't be opened (${error.message || error}). Reload the page to open it.`
-          : `Sync failed: ${error.message || error}`,
-        "error",
-      );
-    } finally {
-      GlobalVariables.forkSyncInProgress = false;
-      setBusy(false);
-      refresh();
-    }
-  }, [
-    octo,
-    owner,
-    repo,
-    state.status,
+  /**
+   * Changes the fork on GitHub with `update` (sync or reset), then opens the
+   * project afresh at the commit it returns.
+   */
+  const updateFork = useCallback(
+    async (update, done, failed) => {
+      const status = state.status;
+      if (!status || busy) return;
+      setBusy(true);
+      // No saves until the updated project is open: a save landing after the
+      // update would commit the old project over it
+      GlobalVariables.forkSyncInProgress = true;
+      let updated = false;
+      const parentName = `${status.parentOwner}/${status.parentRepo}`;
+      try {
+        await waitForSave();
+        const headSha = await update(octo, status);
+        updated = true;
+        // Open the project afresh, as a revert does: a new top molecule, the
+        // old project's unfinished work cancelled, and the opened state
+        // recorded as saved. Read that exact commit, since the branch can
+        // still return the previous project for a while after it moves.
+        loadNextAt(`${owner}/${repo}`, headSha);
+        await loadProjectManager(owner, repo);
+        notify(done(parentName), "success");
+      } catch (error) {
+        console.error(`${failed} failed:`, error);
+        const reason = error.message || error;
+        notify(
+          updated
+            ? `${done(parentName)} The updated project couldn't be opened (${reason}). Reload the page to open it.`
+            : `${failed} failed: ${reason}`,
+          "error",
+        );
+      } finally {
+        GlobalVariables.forkSyncInProgress = false;
+        setBusy(false);
+        refresh();
+      }
+    },
+    [
+      octo,
+      owner,
+      repo,
+      state.status,
+      busy,
+      refresh,
+      loadProjectManager,
+      waitForSave,
+    ],
+  );
+
+  const sync = useCallback(
+    () =>
+      updateFork(
+        syncForkWithParent,
+        (parentName) => `Synced with ${parentName}.`,
+        "Sync",
+      ),
+    [updateFork],
+  );
+
+  const reset = useCallback(
+    () =>
+      updateFork(
+        resetForkToParent,
+        (parentName) => `Reloaded from ${parentName}.`,
+        "Reload",
+      ),
+    [updateFork],
+  );
+
+  return {
+    status: state.status,
+    error: state.error,
     busy,
     refresh,
-    loadProjectManager,
-    waitForSave,
-  ]);
-
-  return { status: state.status, error: state.error, busy, refresh, sync };
+    sync,
+    reset,
+  };
 }

@@ -273,12 +273,21 @@ export default class Molecule extends Atom {
       inputParams["Reload from Github"] = {
         type: "button",
         label: "Reload from Github",
-        // Rebuild the panel once reloaded so Last Reloaded shows the new time
-        onClick: () =>
+        disabled: Boolean(forkPanel?.busy),
+        onClick: () => {
+          // Where the user can push to the fork, reset it to its parent on
+          // GitHub (after asking), so the fork really matches it: copying the
+          // parent's project in and saving it left the fork's history behind.
+          if (forkPanel?.status?.canPush) {
+            forkPanel.onReset();
+            return;
+          }
+          // Rebuild the panel once reloaded so Last Reloaded shows the new time
           this.reloadFork().then(() => {
             setInputChanged?.(Date.now());
             forkPanel?.refresh();
-          }),
+          });
+        },
       };
       if (forkPanel) {
         Object.assign(inputParams, this.createForkStatusParams(forkPanel));
