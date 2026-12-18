@@ -171,17 +171,20 @@ export default function PullModeMenu({
   ]);
 
   const screenHeight = window.innerHeight;
+  const place = position || { top: screenHeight / 2 - 10, left: 10 };
 
   return (
     <div>
       <SimpleControlPanel
         controls={controls}
         id={id}
-        position={position || { top: screenHeight / 2 - 10, left: 10 }}
+        position={place}
         title={"Pull Request Comparison"}
         minWidth={280}
         initialCollapsed={false}
-        maxHeight={screenHeight / 2}
+        // Down to the window's bottom edge: with the status, the toggles and
+        // the owner's buttons, half the window hid Merge and Close
+        maxHeight={screenHeight - place.top - 30}
         contentCollapsed={contentCollapsed}
         setContentCollapsed={setContentCollapsed}
         closeMenu={closeMenu}
