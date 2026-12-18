@@ -496,8 +496,10 @@ export default class Molecule extends Atom {
     // Set loading flag before clearing atoms to prevent saves during the clear+reload window
     GlobalVariables.projectIsLoading = true;
     try {
-      // Clear the nodesOnTheScreen array before deserialization to avoid doubling
-      GlobalVariables.topLevelMolecule.nodesOnTheScreen.forEach((atom) => {
+      // Clear the nodesOnTheScreen array before deserialization to avoid
+      // doubling. deleteNode removes the atom from this array, so loop over a
+      // copy, or every other atom would be skipped.
+      [...GlobalVariables.topLevelMolecule.nodesOnTheScreen].forEach((atom) => {
         atom.deleteNode();
       });
       GlobalVariables.topLevelMolecule.nodesOnTheScreen = [];

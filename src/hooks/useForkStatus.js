@@ -2,10 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import GlobalVariables from "../js/globalvariables.js";
 import { fetchForkStatus, syncForkWithParent } from "../js/forkStatus.js";
 import { getGitHubRateLimitReset } from "../js/githubRateLimit.js";
-import {
-  loadSavedBom,
-  serializeProjectForChangeDetection,
-} from "../js/projectSaveBaseline.js";
+import { loadNextAt } from "../js/projectVersions.js";
+import { useProject } from "../contexts/ProjectContext.jsx";
 
 // The panel is rebuilt often (every selection change), so a status is reused
 // for a minute instead of asking GitHub each time.
@@ -70,31 +68,26 @@ export function useForkStatus(octo, enabled) {
     setRefreshCount((n) => n + 1);
   }, [key]);
 
+  const { loadProjectManager, waitForSave } = useProject();
+
   const sync = useCallback(async () => {
     const status = state.status;
     if (!status || busy) return;
     setBusy(true);
+    // No saves until the synced project is open: a save landing after the
+    // merge would commit the old project over it
+    GlobalVariables.forkSyncInProgress = true;
     let synced = false;
     try {
+      await waitForSave();
       const headSha = await syncForkWithParent(octo, status);
       synced = true;
-      // Load exactly the synced commit: the branch name can return the
-      // previous project for a while after it moves.
-      const top = GlobalVariables.topLevelMolecule;
-      await top.replaceProjectFromGithub(octo, {
-        owner: status.owner,
-        repo: status.repo,
-        ref: headSha,
-      });
-      // What's open now is what GitHub has, so there's nothing to save. Without
-      // this the next autosave would commit it again.
-      if (GlobalVariables.topLevelMolecule === top) {
-        GlobalVariables.lastSavedProject = {
-          projectKey: `${status.owner}/${status.repo}`,
-          json: serializeProjectForChangeDetection(top),
-          bom: await loadSavedBom(octo, status.owner, status.repo, headSha),
-        };
-      }
+      // Open the project afresh, as a revert does: a new top molecule, the old
+      // project's unfinished work cancelled, and the opened state recorded as
+      // saved. Read the merge commit itself, since the branch can still return
+      // the previous project for a while after it moves.
+      loadNextAt(`${owner}/${repo}`, headSha);
+      await loadProjectManager(owner, repo);
       notify(
         `Synced with ${status.parentOwner}/${status.parentRepo}.`,
         "success",
@@ -103,15 +96,25 @@ export function useForkStatus(octo, enabled) {
       console.error("Sync with parent failed:", error);
       notify(
         synced
-          ? `Synced with ${status.parentOwner}/${status.parentRepo}, but the updated project couldn't be loaded (${error.message || error}). Reload the page to open it.`
+          ? `Synced with ${status.parentOwner}/${status.parentRepo}, but the updated project couldn't be opened (${error.message || error}). Reload the page to open it.`
           : `Sync failed: ${error.message || error}`,
         "error",
       );
     } finally {
+      GlobalVariables.forkSyncInProgress = false;
       setBusy(false);
       refresh();
     }
-  }, [octo, state.status, busy, refresh]);
+  }, [
+    octo,
+    owner,
+    repo,
+    state.status,
+    busy,
+    refresh,
+    loadProjectManager,
+    waitForSave,
+  ]);
 
   return { status: state.status, error: state.error, busy, refresh, sync };
 }

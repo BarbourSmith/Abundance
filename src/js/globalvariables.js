@@ -248,6 +248,12 @@ class GlobalVariables {
      */
     this.projectIsLoading = false;
     /**
+     * Whether a forked project is being synced with its parent. Saves wait
+     * until the synced project has been opened (see useForkStatus).
+     * @type {boolean}
+     */
+    this.forkSyncInProgress = false;
+    /**
      * The project as last loaded from or committed to GitHub, used to skip
      * saves when nothing has changed. `json` compares authored state, not the
      * full saved payload; `bom` is remote text, null if absent, or unknown.
