@@ -41,6 +41,10 @@ jobs:
       - name: Runtime tests (headless browser)
         run: npx vitest run --config=vitest.headless.config.ts tests/agent-runtime.test.js
       - name: Build
+        # Node's default heap, about 2 GB here, is too small for this build:
+        # without more it often dies of "JavaScript heap out of memory".
+        env:
+          NODE_OPTIONS: "--max-old-space-size=4096"
         run: npm run build
       # The production build, as the live site serves it. The dev server
       # re-bundles dependencies it finds partway through the first page load
