@@ -11,7 +11,6 @@ import {
 } from "../js/undoCommands.js";
 
 import { Octokit, getSignedInOctokit } from "../js/githubClient.js";
-import { describeForkStatus } from "../js/forkStatus.js";
 import {
   AFFILIATE_DISCLOSURE,
   BOMEntry,
@@ -309,43 +308,22 @@ export default class Molecule extends Atom {
   }
 
   /**
-   * Rows showing how a fork compares with its parent, with Sync and Open pull
-   * request buttons while they differ.
+   * The row showing how a fork compares with its parent, with Sync and Open
+   * pull request buttons while they apply (see ForkStatusRow).
    */
   createForkStatusParams({ status, error, busy, onSync, onOpenPullRequest }) {
-    const params = {};
-    let statusText = "Checking…";
-    if (error) statusText = "Couldn't check";
-    else if (status) statusText = describeForkStatus(status);
-    params["Fork Status"] = {
-      type: "string",
-      label: "Compared With Parent",
-      value: statusText,
-      disabled: true,
+    return {
+      "Fork Status": {
+        type: "forkStatus",
+        label: "Compared With Parent",
+        parentName: status ? `${status.parentOwner}/${status.parentRepo}` : "",
+        status,
+        error,
+        busy,
+        onSync,
+        onOpenPullRequest,
+      },
     };
-    if (!status || (status.aheadBy === 0 && status.behindBy === 0)) {
-      return params;
-    }
-    const parentName = `${status.parentOwner}/${status.parentRepo}`;
-    if (status.behindBy > 0 && status.canPush) {
-      params["Sync Fork"] = {
-        type: "button",
-        label: busy ? "Syncing…" : "Sync",
-        title: `Bring the latest changes from ${parentName} into this project`,
-        disabled: busy,
-        onClick: () => onSync(),
-      };
-    }
-    if (status.aheadBy > 0) {
-      params["Open Fork Pull Request"] = {
-        type: "button",
-        label: "Open pull request",
-        title: `Compare this project with ${parentName}`,
-        disabled: busy,
-        onClick: () => onOpenPullRequest(),
-      };
-    }
-    return params;
   }
 
   previewHandler(atom) {

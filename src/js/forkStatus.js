@@ -67,14 +67,6 @@ export async function fetchForkStatus(octo, { owner, repo }) {
   };
 }
 
-/** "Up to date", "3 behind", "1 ahead" or "3 behind, 1 ahead". */
-export function describeForkStatus({ aheadBy, behindBy }) {
-  const parts = [];
-  if (behindBy > 0) parts.push(`${behindBy} behind`);
-  if (aheadBy > 0) parts.push(`${aheadBy} ahead`);
-  return parts.length > 0 ? parts.join(", ") : "Up to date";
-}
-
 /**
  * Brings the parent's changes into the fork with the same merge the Pull
  * Request page uses. Where the fork and its parent changed the same value, the

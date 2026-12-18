@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import GlobalVariables from "../src/js/globalvariables.js";
 import {
-  describeForkStatus,
   fetchForkStatus,
   syncForkWithParent,
 } from "../src/js/forkStatus.js";
@@ -32,20 +31,6 @@ function fakeOcto({ repo = FORK_REPO, aheadBy = 0, behindBy = 0 } = {}) {
   };
   return { octo, requests };
 }
-
-describe("describeForkStatus", () => {
-  it("says when the fork matches its parent", () => {
-    expect(describeForkStatus({ aheadBy: 0, behindBy: 0 })).toBe("Up to date");
-  });
-
-  it("counts commits behind and ahead", () => {
-    expect(describeForkStatus({ aheadBy: 0, behindBy: 3 })).toBe("3 behind");
-    expect(describeForkStatus({ aheadBy: 1, behindBy: 0 })).toBe("1 ahead");
-    expect(describeForkStatus({ aheadBy: 1, behindBy: 3 })).toBe(
-      "3 behind, 1 ahead",
-    );
-  });
-});
 
 describe("fetchForkStatus", () => {
   beforeEach(() => {
