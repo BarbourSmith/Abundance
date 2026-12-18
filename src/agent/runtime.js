@@ -1590,6 +1590,9 @@ const handlers = {
       atoms,
       ...(codeAtomAdvice(atoms) ? { advice: codeAtomAdvice(atoms) } : {}),
       can_save: canSave(),
+      ...(GlobalVariables.readOnlyReason
+        ? { read_only: GlobalVariables.readOnlyReason }
+        : {}),
       page: typeof window !== "undefined" ? window.location.pathname : null,
     };
   },
@@ -4369,6 +4372,12 @@ export async function runTool(name, args = {}, ctx = {}) {
     throw new ToolError(ERROR_CODES.METHOD_NOT_FOUND, `Unknown tool ${name}.`);
   }
   validateArgs(tool, args);
+  if (tool.permission === "edit" && GlobalVariables.readOnlyReason) {
+    throw new ToolError(
+      ERROR_CODES.PERMISSION_DENIED,
+      `Nothing was changed. ${GlobalVariables.readOnlyReason} Ask the user to do that, then try again.`,
+    );
+  }
   const chat = ctx.chat?.id ? ctx.chat : null;
   // Every tool sees, and edits, the project with that passed on
   passOnOpenMoleculeChange();

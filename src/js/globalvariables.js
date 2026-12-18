@@ -328,6 +328,14 @@ class GlobalVariables {
     this.isUndoing = false;
 
     /**
+     * Why the project on screen can't be changed, or null when it can. While
+     * it's set, atoms can be selected and opened but not moved, wired,
+     * deleted or edited.
+     * @type {string|null}
+     */
+    this.readOnlyReason = null;
+
+    /**
      * A counter for generating short, sequential unique IDs instead of long UUIDs.
      * This significantly reduces project file sizes.
      * @type {number}
@@ -496,6 +504,15 @@ class GlobalVariables {
         }),
       );
     }
+  }
+
+  /**
+   * Make `molecule` the top-level molecule without switching off the one it
+   * replaces, so that one can come back later with everything it computed.
+   */
+  swapTopLevelMolecule(molecule) {
+    this._topLevelMolecule = null; // the setter switches off what it replaces
+    this.topLevelMolecule = molecule;
   }
 
   /**

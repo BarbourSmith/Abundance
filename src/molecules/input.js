@@ -1127,10 +1127,17 @@ export default class Input extends Atom {
     const filePath = this.fileName;
     const repoOwner = this.repoOwner;
     const repoName = this.repoName;
+    // Set while an earlier version of the project is shown
+    const ref = this.gitRef || undefined;
 
     // Use authenticated fetch if available (required for private repos)
     if (GlobalVariables.fetchFileContent) {
-      return GlobalVariables.fetchFileContent(repoOwner, repoName, filePath);
+      return GlobalVariables.fetchFileContent(
+        repoOwner,
+        repoName,
+        filePath,
+        ref,
+      );
     }
 
     const octokit = new Octokit({
@@ -1140,6 +1147,7 @@ export default class Input extends Atom {
       owner: repoOwner,
       repo: repoName,
       path: filePath,
+      ...(ref ? { ref } : {}),
     });
   };
 

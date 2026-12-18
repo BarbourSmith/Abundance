@@ -15,6 +15,7 @@ import {
   loadSavedBom,
   serializeProjectForChangeDetection,
 } from "./js/projectSaveBaseline.js";
+import { takeNextLoad } from "./js/projectVersions.js";
 import { filterGeometryByTags } from "./utils/geometryFilterByTags.js";
 import {
   CadWorkerManager,
@@ -30,6 +31,7 @@ import RunMode from "./components/main-routes/RunMode.jsx";
 import PullMode from "./components/main-routes/PullMode.jsx";
 import CreateMode from "./components/main-routes/CreateMode.jsx";
 import PreviewCreateMode from "./components/main-routes/PreviewCreateMode.jsx";
+import HistoryMode from "./components/main-routes/HistoryMode.jsx";
 import UserGuidePage from "./components/main-routes/UserGuidePage.jsx";
 import cadWorker from "./worker/worker.ts?worker";
 import RenderURL from "./worker/meshWorker.ts?url&worker";
@@ -322,6 +324,9 @@ function AppContent() {
   const initialProjectLoadRef = useRef(
     Boolean(GlobalVariables.topLevelMolecule),
   );
+  // A project loading into its molecule gives it a new ID, and another
+  // version of a project is another molecule with the same ID.
+  const currentTopLevelMoleculeRef = useRef(GlobalVariables.topLevelMolecule);
   const currentTopLevelMoleculeIdRef = useRef(
     GlobalVariables.topLevelMolecule?.uniqueID || null,
   );
@@ -330,7 +335,11 @@ function AppContent() {
     const refreshUiNow = () => {
       const topLevelMolecule = GlobalVariables.topLevelMolecule;
       const topLevelMoleculeId = topLevelMolecule?.uniqueID || null;
-      if (topLevelMoleculeId !== currentTopLevelMoleculeIdRef.current) {
+      if (
+        topLevelMolecule !== currentTopLevelMoleculeRef.current ||
+        topLevelMoleculeId !== currentTopLevelMoleculeIdRef.current
+      ) {
+        currentTopLevelMoleculeRef.current = topLevelMolecule;
         currentTopLevelMoleculeIdRef.current = topLevelMoleculeId;
         initialProjectLoadRef.current = Boolean(topLevelMoleculeId);
       }
@@ -826,6 +835,8 @@ function AppContent() {
         headers: { "X-GitHub-Api-Version": "2022-11-28" },
       });
     }
+    const ref = takeNextLoad(projectKey); // set right after a revert
+
     // Sets the current repo information from node data
     octokit.rest.repos
       .get({
@@ -843,6 +854,7 @@ function AppContent() {
         owner: project.owner,
         repo: project.repoName,
         path: "project.abundance",
+        ...(ref ? { ref } : {}),
       })
       .then(async (response) => {
         let rawFileContent = await fetchGitHubFileContent(response.data, {
@@ -898,6 +910,7 @@ function AppContent() {
           octokit,
           project.owner,
           project.repoName,
+          ref,
         );
         // The BOM request may finish after navigation to a different project.
         if (GlobalVariables.topLevelMolecule !== targetMolecule) {
@@ -1064,6 +1077,7 @@ function AppContent() {
             </ProjectProvider>
           }
         />
+        <Route path="/history/:owner/:repoName" element={<HistoryMode />} />
         <Route
           path="/preview/:owner/:repoName"
           element={

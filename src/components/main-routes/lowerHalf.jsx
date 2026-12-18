@@ -9,7 +9,14 @@ import NonReplicadMesh from "../render/NonReplicadMesh.jsx";
 import ReferenceMeshes from "../render/ReferenceMeshes.jsx";
 import { threeDViewHeight } from "../../js/editorLayout.js";
 
-const LowerHalf = forwardRef(function LowerHalf({ windowSize }, ref) {
+const LowerHalf = forwardRef(function LowerHalf(
+  { windowSize, fullHeight = false },
+  ref,
+) {
+  // With the flow canvas hidden, the 3D view gets the whole window
+  const viewHeight = fullHeight
+    ? windowSize.height
+    : threeDViewHeight(windowSize.height);
   const { mesh, wireMesh, wireParam, solidParam, isViewingOutputMesh, computingLabel, selectionModeAtom } =
     useRendering();
 
@@ -33,14 +40,14 @@ const LowerHalf = forwardRef(function LowerHalf({ windowSize }, ref) {
         className="jscad-container"
         style={{
           width: windowSize.width * 1,
-          height: threeDViewHeight(windowSize.height),
+          height: viewHeight,
         }}
       >
         <section
           id="threeDView"
           style={{
             width: windowSize.width * 1,
-            height: threeDViewHeight(windowSize.height),
+            height: viewHeight,
             position: "relative",
           }}
         >
