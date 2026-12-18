@@ -107,13 +107,15 @@ async function show(props) {
 describe("the viewport's parts", () => {
   afterEach(cleanup);
 
-  it("are drawn together by colour when nothing is being picked", async () => {
+  it("are drawn together when nothing is being picked", async () => {
     const view = await show({ mesh: MODEL });
-    await vi.waitFor(() => expect(view.scene().bodies).toHaveLength(2));
+    await vi.waitFor(() => expect(view.scene().bodies).toHaveLength(1));
     const { bodies, glass, lines, points } = view.scene();
-    // One mesh for the two blue parts and one for the red
-    expect(bodies.map((b) => b.geometry.userData.parts.length)).toEqual([2, 1]);
-    expect(bodies.map((b) => b.geometry.index.count)).toEqual([6, 3]);
+    // One mesh for the blue and red parts, coloured by its points
+    expect(bodies[0].geometry.userData.parts).toHaveLength(3);
+    expect(bodies[0].geometry.index.count).toBe(9);
+    expect(bodies[0].material.vertexColors).toBe(true);
+    expect(bodies[0].geometry.attributes.color.count).toBe(9);
     // Glass and points keep a material of their own
     expect(glass).toHaveLength(1);
     expect(points).toHaveLength(1);
@@ -156,7 +158,7 @@ describe("the viewport's parts", () => {
       toggleLeafIndex() {},
     };
     const view = await show({ mesh: MODEL });
-    await vi.waitFor(() => expect(view.scene().bodies).toHaveLength(2));
+    await vi.waitFor(() => expect(view.scene().bodies).toHaveLength(1));
     const freed = vi.fn();
     view
       .scene()
@@ -165,16 +167,16 @@ describe("the viewport's parts", () => {
     await view.update({ picking });
     await vi.waitFor(() => expect(view.scene().bodies).toHaveLength(4));
     // The merged geometry is released, not left on the GPU
-    expect(freed).toHaveBeenCalledTimes(2);
+    expect(freed).toHaveBeenCalledTimes(1);
 
     await view.update({ picking: null });
-    await vi.waitFor(() => expect(view.scene().bodies).toHaveLength(2));
+    await vi.waitFor(() => expect(view.scene().bodies).toHaveLength(1));
     expect(view.scene().lines).toHaveLength(2);
   });
 
   it("follow the model as it changes", async () => {
     const view = await show({ mesh: MODEL });
-    await vi.waitFor(() => expect(view.scene().bodies).toHaveLength(2));
+    await vi.waitFor(() => expect(view.scene().bodies).toHaveLength(1));
     await view.update({ mesh: [part(0, RED), part(2, RED), part(4, RED)] });
     await vi.waitFor(() => {
       const { bodies, glass, points } = view.scene();

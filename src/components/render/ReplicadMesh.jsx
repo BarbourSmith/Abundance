@@ -505,15 +505,13 @@ export default React.memo(
 
     return (
       <>
-        {merged?.bodies.map(({ color, geometry }) => (
-          <mesh
-            key={"merged" + color}
-            geometry={geometry}
-            raycast={raycastParts}
-          >
-            {/*the offsets are here to avoid z fighting between the mesh and the lines*/}
+        {merged?.bodies.map(({ geometry }, i) => (
+          <mesh key={"merged" + i} geometry={geometry} raycast={raycastParts}>
+            {/* Each part's colour is on its points (see mergeDisplayMeshes).
+                The offsets are here to avoid z fighting between the mesh and
+                the lines. */}
             <meshMatcapMaterial
-              color={color}
+              vertexColors
               polygonOffset
               polygonOffsetFactor={2.0}
               polygonOffsetUnits={1.0}

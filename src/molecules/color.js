@@ -2,6 +2,29 @@ import Atom from "../prototypes/atom";
 
 import GlobalVariables from "../js/globalvariables.js";
 import { actOnLeafsSync } from "../worker/util";
+
+/** The choice in the Color list that uses the picker's colour. */
+export const CUSTOM_COLOR = "Custom";
+
+/** Colours the viewport and cut tools treat as materials, not colours. */
+const SPECIAL_COLORS = ["#E6F3FF", "#D9544D"]; // Glass, Keep Out
+
+/**
+ * A "#rrggbb" colour from the picker, kept off the colours that mean Glass or
+ * Keep Out so a picked colour never turns a part into one of those.
+ * @param {string} hex
+ * @returns {string|null} null if `hex` isn't a "#rrggbb" colour.
+ */
+export function customHex(hex) {
+  if (typeof hex !== "string" || !/^#[0-9a-f]{6}$/i.test(hex)) return null;
+  const upper = hex.toUpperCase();
+  if (!SPECIAL_COLORS.includes(upper)) return hex.toLowerCase();
+  // One step off in blue looks the same
+  const blue = parseInt(upper.slice(5), 16);
+  return (
+    upper.slice(0, 5) + (blue ^ 1).toString(16).padStart(2, "0")
+  ).toLowerCase();
+}
 /**
  * This class creates the color atom which can be used to give a part a color.
  */
@@ -34,6 +57,12 @@ export default class Color extends Atom {
      * @type {number}
      */
     this.selectedColorIndex = 0;
+
+    /**
+     * The colour picked when the choice is Custom; null for a named colour.
+     * @type {string|null}
+     */
+    this.customColor = null;
 
     /**
      * The color options to choose from
@@ -80,9 +109,7 @@ export default class Color extends Atom {
     super.draw(); //Super call to draw the rest
 
     GlobalVariables.c.beginPath();
-    GlobalVariables.c.fillStyle = Object.values(this.colorOptions)[
-      this.selectedColorIndex
-    ];
+    GlobalVariables.c.fillStyle = this.currentColor();
 
     GlobalVariables.c.arc(
       GlobalVariables.widthToPixels(this.x),
@@ -96,11 +123,21 @@ export default class Color extends Atom {
     GlobalVariables.c.closePath();
   }
 
+  /** The hex colour this atom gives its geometry. */
+  currentColor() {
+    return (
+      this.customColor ??
+      Object.values(this.colorOptions)[this.selectedColorIndex]
+    );
+  }
+
   /**
    * Compute & return a promise of the colored geometry
    */
   compute(inputs) {
-    const color = Object.values(this.colorOptions)[this.selectedColorIndex];
+    const color =
+      this.customColor ??
+      Object.values(this.colorOptions)[this.selectedColorIndex];
 
     return Promise.resolve(
       actOnLeafsSync(inputs.geometry, (leaf) => {
@@ -130,11 +167,36 @@ export default class Color extends Atom {
 
     inputParams[this.uniqueID + "color"] = {
       type: "select",
-      value: Object.keys(this.colorOptions)[this.selectedColorIndex],
+      value: this.customColor
+        ? CUSTOM_COLOR
+        : Object.keys(this.colorOptions)[this.selectedColorIndex],
       label: "Color",
-      options: Object.keys(this.colorOptions),
+      options: [...Object.keys(this.colorOptions), CUSTOM_COLOR],
       onChange: (value) => {
-        this.selectedColorIndex = Object.keys(this.colorOptions).indexOf(value);
+        if (value === CUSTOM_COLOR) {
+          // Start the picker from the colour already shown
+          if (!this.customColor) {
+            this.customColor = customHex(this.currentColor()) ?? "#aad7f2";
+          }
+        } else {
+          this.customColor = null;
+          this.selectedColorIndex = Math.max(
+            0,
+            Object.keys(this.colorOptions).indexOf(value),
+          );
+        }
+        this.onUpstreamChange();
+      },
+    };
+    // Any colour: picking one makes the choice Custom
+    inputParams[this.uniqueID + "picker"] = {
+      type: "color",
+      value: this.currentColor().toLowerCase(),
+      label: "Pick",
+      onChange: (value) => {
+        const hex = customHex(value);
+        if (!hex || hex === this.customColor) return;
+        this.customColor = hex;
         this.onUpstreamChange();
       },
     };
@@ -198,7 +260,17 @@ export default class Color extends Atom {
 
     // Handle backwards compatibility for color selection
     // Prefer the new selectedColor format over the old selectedColorIndex
-    if (values.selectedColor !== undefined) {
+    if (values.selectedColor === CUSTOM_COLOR) {
+      // A picked colour, saved as its hex value
+      this.customColor = customHex(values.customColor);
+      if (!this.customColor) {
+        console.warn(
+          `Custom color "${values.customColor}" isn't a #rrggbb color, defaulting to first color`,
+        );
+        this.selectedColorIndex = 0;
+      }
+    } else if (values.selectedColor !== undefined) {
+      this.customColor = null;
       // New format: selectedColor contains the color name (e.g., "Orange", "Keep Out", "Glass")
       const colorNames = Object.keys(this.colorOptions);
       const colorIndex = colorNames.indexOf(values.selectedColor);
@@ -214,6 +286,7 @@ export default class Color extends Atom {
         this.selectedColorIndex = 0;
       }
     } else if (this.selectedColorIndex !== undefined) {
+      this.customColor = null;
       // Old format: selectedColorIndex was already set by super.setValues()
       // Validate it's within range
       const maxIndex = Object.keys(this.colorOptions).length - 1;
@@ -238,6 +311,12 @@ export default class Color extends Atom {
       this.selectedColorIndex
     ];
     superSerialObject.selectedColor = selectedColorName;
+    if (this.customColor) {
+      // A picked colour: older versions of the app, which don't know Custom,
+      // fall back to the first colour
+      superSerialObject.selectedColor = CUSTOM_COLOR;
+      superSerialObject.customColor = this.customColor;
+    }
 
     return superSerialObject;
   }

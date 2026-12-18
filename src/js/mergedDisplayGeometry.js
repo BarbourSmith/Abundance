@@ -6,9 +6,10 @@
  * with a few thousand parts those calls, not the triangles, set the frame
  * rate: Sauna-Trailer-Barge (1,658 parts) took about 100 ms a frame.
  *
- * Here parts that are drawn alike share one geometry: one mesh for each
- * colour, and one set of edge lines. A part's own triangles and edges are
- * copied unchanged, so the picture is the same.
+ * Here parts that are drawn alike share one geometry: one mesh for all of
+ * them, with each part's colour stored on its points, and one set of edge
+ * lines. A part's own triangles and edges are copied unchanged, so the
+ * picture is the same, and any number of colours costs one draw call.
  *
  * Each merged geometry lists where every part is in it and the box around
  * it (`userData.parts`), for what used to rely on one object per part:
@@ -16,7 +17,14 @@
  * and framing a thumbnail (partBoxes).
  */
 
-import { Box3, BufferAttribute, BufferGeometry, Matrix4, Ray } from "three";
+import {
+  Box3,
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  Matrix4,
+  Ray,
+} from "three";
 import { syncFaces, syncLinesFromFaces } from "./displayMeshGeometry.js";
 
 /** Colours drawn with a material of their own (see src/molecules/color.js). */
@@ -97,12 +105,32 @@ function finish(geometry, parts) {
   return geometry;
 }
 
+/** Linear RGB of a CSS colour, as three.js wants for vertex colours. */
+const rgbOf = new Map();
+function linearRgb(css) {
+  let rgb = rgbOf.get(css);
+  if (!rgb) {
+    const color = new Color();
+    try {
+      color.setStyle(css || "#ffffff");
+    } catch {
+      color.set(0xffffff);
+    }
+    rgb = [color.r, color.g, color.b];
+    rgbOf.set(css, rgb);
+  }
+  return rgb;
+}
+
 /**
  * One geometry holding the triangles of every entry.
  * @param {object[]} entries Display mesh entries with faces.
+ * @param {{colors?: boolean}} [options] With `colors`, each point also
+ *   gets its entry's `color` as a "color" attribute, for a material with
+ *   `vertexColors`.
  * @returns {BufferGeometry}
  */
-export function mergeFaces(entries) {
+export function mergeFaces(entries, { colors = false } = {}) {
   let vertexCount = 0;
   let indexCount = 0;
   for (const { faces } of entries) {
@@ -112,14 +140,23 @@ export function mergeFaces(entries) {
   const positions = new Float32Array(vertexCount * 3);
   const normals = new Float32Array(vertexCount * 3);
   const indices = new Uint32Array(indexCount);
+  const vertexColors = colors ? new Float32Array(vertexCount * 3) : null;
   const parts = [];
   let vertex = 0;
   let index = 0;
-  for (const { faces } of entries) {
+  for (const { faces, color } of entries) {
     const count = Math.floor(faces.vertices.length / 3);
     const { triangles } = faces;
     copyInto(positions, faces.vertices, vertex * 3, count * 3);
     copyInto(normals, normalsOf(faces), vertex * 3, count * 3);
+    if (vertexColors) {
+      const [r, g, b] = linearRgb(color);
+      for (let i = vertex * 3; i < (vertex + count) * 3; i += 3) {
+        vertexColors[i] = r;
+        vertexColors[i + 1] = g;
+        vertexColors[i + 2] = b;
+      }
+    }
     // A part numbers its points from zero
     for (let i = 0; i < triangles.length; i++) {
       indices[index + i] = triangles[i] + vertex;
@@ -135,6 +172,9 @@ export function mergeFaces(entries) {
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(positions, 3));
   geometry.setAttribute("normal", new BufferAttribute(normals, 3));
+  if (vertexColors) {
+    geometry.setAttribute("color", new BufferAttribute(vertexColors, 3));
+  }
   geometry.setIndex(new BufferAttribute(indices, 1));
   return finish(geometry, parts);
 }
@@ -168,17 +208,17 @@ export function mergeEdges(entries) {
 
 /**
  * Sorts display mesh entries into what the viewport draws when nothing is
- * being picked: a merged mesh for each colour, one set of merged edge lines,
- * and the entries left to be drawn by themselves.
+ * being picked: one merged mesh for every body, coloured by its points, one
+ * set of merged edge lines, and the entries left to be drawn by themselves.
  * @param {object[]} entries
  * @returns {{
- *   bodies: {color: string, geometry: BufferGeometry}[],
+ *   bodies: {geometry: BufferGeometry, vertexColors: true}[],
  *   lines: BufferGeometry | null,
  *   own: number[],
- * }} `own` holds positions in `entries`.
+ * }} `bodies` holds one mesh, or none. `own` holds positions in `entries`.
  */
 export function mergeDisplayMeshes(entries) {
-  const byColor = new Map();
+  const solid = [];
   const edged = [];
   const own = [];
   entries.forEach((entry, i) => {
@@ -188,16 +228,18 @@ export function mergeDisplayMeshes(entries) {
       return;
     }
     edged.push(entry);
-    if (kind !== "body") return;
-    const sameColor = byColor.get(entry.color);
-    if (sameColor) sameColor.push(entry);
-    else byColor.set(entry.color, [entry]);
+    if (kind === "body") solid.push(entry);
   });
   return {
-    bodies: Array.from(byColor, ([color, list]) => ({
-      color,
-      geometry: mergeFaces(list),
-    })),
+    bodies:
+      solid.length > 0
+        ? [
+            {
+              geometry: mergeFaces(solid, { colors: true }),
+              vertexColors: true,
+            },
+          ]
+        : [],
     lines: edged.length > 0 ? mergeEdges(edged) : null,
     own,
   };
