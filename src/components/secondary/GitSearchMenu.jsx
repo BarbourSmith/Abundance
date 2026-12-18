@@ -414,6 +414,7 @@ export default function GitSearchMenu({
       "Add-BOM-Tag": "/imgs/Bom.png",
       Readme: "/imgs/readme.png",
       Color: "/imgs/Color.png",
+      KeepOut: "/imgs/Color.png",
       ExtractTag: "/imgs/extracttag.png",
       CutLayout: "/imgs/cutlayout.png",
       CutOrient: "/imgs/cutorient.png",

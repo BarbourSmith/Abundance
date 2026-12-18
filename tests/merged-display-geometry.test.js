@@ -272,6 +272,23 @@ describe("mergeDisplayMeshes", () => {
     disposeMerged(merged);
   });
 
+  it("makes a mesh for each material", () => {
+    const merged = mergeDisplayMeshes([
+      cube([0, 0, 0], { color: "#aad7f2" }),
+      cube([2, 0, 0], { color: "#888888", material: "metal" }),
+      cube([4, 0, 0], { color: "#fc1010" }),
+      cube([6, 0, 0], { color: "#ffffff", material: "glass" }),
+      cube([8, 0, 0], { color: "#123456", material: "keepout" }),
+    ]);
+    expect(merged.bodies.map((b) => b.material)).toEqual(["default", "metal"]);
+    expect(merged.bodies.map((b) => b.geometry.userData.parts.length)).toEqual([
+      2, 1,
+    ]);
+    // Glass and keep outs by their material, whatever their colour
+    expect(merged.own).toEqual([3, 4]);
+    disposeMerged(merged);
+  });
+
   it("leaves points, glass, keep outs and heat maps to be drawn alone", () => {
     const merged = mergeDisplayMeshes(entries);
     expect(merged.own).toEqual([1, 3, 6, 7]);

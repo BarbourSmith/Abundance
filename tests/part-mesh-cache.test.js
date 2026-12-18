@@ -143,6 +143,24 @@ describe("PartMeshes", () => {
     expect(again.mesh[0].faces).toBe(again.mesh[2].faces);
   });
 
+  it("gives a held shape the material of the part it shows", async () => {
+    const worker = fakeWorker();
+    const meshes = new PartMeshes(worker.exec);
+    await meshes.exec("generateDisplayMesh", [assembly([leaf("p1")]), context]);
+    const metal = assembly([
+      leaf("p1", { metadata: { material: "metal" } }),
+      leaf("p1", { tags: ["keepout"] }),
+      leaf("p1"),
+    ]);
+    const shown = await meshes.exec("generateDisplayMesh", [metal, context]);
+    expect(worker.calls).toHaveLength(1);
+    expect(shown.mesh.map((m) => m.material)).toEqual([
+      "metal",
+      "keepout",
+      "default",
+    ]);
+  });
+
   it("passes everything else straight to the worker", async () => {
     const worker = fakeWorker();
     const meshes = new PartMeshes(worker.exec);

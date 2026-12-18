@@ -26,16 +26,24 @@ import {
   Ray,
 } from "three";
 import { syncFaces, syncLinesFromFaces } from "./displayMeshGeometry.js";
+import { GLASS_COLOR, KEEP_OUT_COLOR, displayMaterialOf } from "./materials.js";
 
-/** Colours drawn with a material of their own (see src/molecules/color.js). */
-export const KEEP_OUT_COLOR = "#D9544D";
-export const GLASS_COLOR = "#E6F3FF";
+export { GLASS_COLOR, KEEP_OUT_COLOR };
+
+/**
+ * A display mesh entry's material: set by the worker, or worked out from its
+ * colour for entries made without one.
+ */
+export function entryMaterial(entry) {
+  return entry?.material ?? displayMaterialOf(entry);
+}
 
 /**
  * How a display mesh entry is drawn when nothing is being picked:
  * "body" for a solid or filled sketch in the usual material, "wire" for
  * edge lines alone, and "own" for what is drawn by itself (a point, glass,
- * a keep out, a heat map).
+ * a keep out, a heat map). Bodies of every material but glass and keep out
+ * are merged, one mesh for each material.
  * @param {object} entry
  * @returns {"body" | "wire" | "own"}
  */
@@ -43,7 +51,8 @@ export function mergeKind(entry) {
   if (!entry || entry.point) return "own";
   if (!entry.faces) return entry.edges ? "wire" : "own";
   if (entry.vertexColors) return "own";
-  if (entry.color == KEEP_OUT_COLOR || entry.color == GLASS_COLOR) return "own";
+  const material = entryMaterial(entry);
+  if (material === "keepout" || material === "glass") return "own";
   return "body";
 }
 
@@ -208,17 +217,19 @@ export function mergeEdges(entries) {
 
 /**
  * Sorts display mesh entries into what the viewport draws when nothing is
- * being picked: one merged mesh for every body, coloured by its points, one
- * set of merged edge lines, and the entries left to be drawn by themselves.
+ * being picked: one merged mesh for each material, coloured by its points,
+ * one set of merged edge lines, and the entries left to be drawn by
+ * themselves.
  * @param {object[]} entries
  * @returns {{
- *   bodies: {geometry: BufferGeometry, vertexColors: true}[],
+ *   bodies: {material: string, geometry: BufferGeometry}[],
  *   lines: BufferGeometry | null,
  *   own: number[],
- * }} `bodies` holds one mesh, or none. `own` holds positions in `entries`.
+ * }} `bodies` holds a mesh for each material in use, with the colours on
+ *   its points. `own` holds positions in `entries`.
  */
 export function mergeDisplayMeshes(entries) {
-  const solid = [];
+  const byMaterial = new Map();
   const edged = [];
   const own = [];
   entries.forEach((entry, i) => {
@@ -228,18 +239,17 @@ export function mergeDisplayMeshes(entries) {
       return;
     }
     edged.push(entry);
-    if (kind === "body") solid.push(entry);
+    if (kind !== "body") return;
+    const material = entryMaterial(entry);
+    const same = byMaterial.get(material);
+    if (same) same.push(entry);
+    else byMaterial.set(material, [entry]);
   });
   return {
-    bodies:
-      solid.length > 0
-        ? [
-            {
-              geometry: mergeFaces(solid, { colors: true }),
-              vertexColors: true,
-            },
-          ]
-        : [],
+    bodies: Array.from(byMaterial, ([material, list]) => ({
+      material,
+      geometry: mergeFaces(list, { colors: true }),
+    })),
     lines: edged.length > 0 ? mergeEdges(edged) : null,
     own,
   };

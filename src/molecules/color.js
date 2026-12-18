@@ -2,12 +2,25 @@ import Atom from "../prototypes/atom";
 
 import GlobalVariables from "../js/globalvariables.js";
 import { actOnLeafsSync } from "../worker/util";
+import {
+  GLASS_COLOR,
+  KEEP_OUT_COLOR,
+  KEEP_OUT_TAG,
+  MATERIALS,
+} from "../js/materials.js";
 
 /** The choice in the Color list that uses the picker's colour. */
 export const CUSTOM_COLOR = "Custom";
 
+/**
+ * Colours older projects used to mean glass or a keep out. They're now the
+ * Material choice and the Keep Out atom, so the list offers them only to
+ * an atom already set to one; such an atom works as it always did.
+ */
+export const LEGACY_COLORS = ["Glass", "Keep Out"];
+
 /** Colours the viewport and cut tools treat as materials, not colours. */
-const SPECIAL_COLORS = ["#E6F3FF", "#D9544D"]; // Glass, Keep Out
+const SPECIAL_COLORS = [GLASS_COLOR, KEEP_OUT_COLOR];
 
 /**
  * A "#rrggbb" colour from the picker, kept off the colours that mean Glass or
@@ -50,7 +63,8 @@ export default class Color extends Atom {
      * A description of this atom
      * @type {string}
      */
-    this.description = "Changes the color of the shape.";
+    this.description =
+      "Sets the color and material (Default, Metal or Glass) of the shape.";
 
     /**
      * The index of the currently selected color option.
@@ -65,7 +79,16 @@ export default class Color extends Atom {
     this.customColor = null;
 
     /**
-     * The color options to choose from
+     * How the shape is drawn: a key of MATERIALS ("default", "metal",
+     * "glass").
+     * @type {string}
+     */
+    this.material = "default";
+
+    /**
+     * The color options to choose from. Saved projects refer to these by
+     * name, and the oldest by position, so keep the order and add new ones
+     * at the end.
      * @type {array}
      */
     this.colorOptions = {
@@ -138,6 +161,8 @@ export default class Color extends Atom {
     const color =
       this.customColor ??
       Object.values(this.colorOptions)[this.selectedColorIndex];
+    const material =
+      this.material && this.material !== "default" ? this.material : null;
 
     return Promise.resolve(
       actOnLeafsSync(inputs.geometry, (leaf) => {
@@ -146,13 +171,18 @@ export default class Color extends Atom {
         // would reach every other atom that reads it, and change the ids
         // their results are cached under depending on which ran first.
         const tags = [...(leaf.tags || [])];
-        if (color == "#D9544D") {
-          tags.push("keepout");
+        if (color == KEEP_OUT_COLOR) {
+          // The old "Keep Out" colour, from before the Keep Out atom
+          tags.push(KEEP_OUT_TAG);
         }
+        // The material replaces any given earlier, as the colour does
+        const { material: _earlier, ...metadata } = leaf.metadata || {};
+        if (material) metadata.material = material;
         return {
           ...leaf,
           color: color,
           tags: [...new Set(tags)],
+          ...(leaf.metadata || material ? { metadata } : {}),
         };
       }),
     );
@@ -165,13 +195,19 @@ export default class Color extends Atom {
     let inputParams = {};
     /** Runs through active atom inputs and adds IO parameters to default param*/
 
+    const colorName = this.customColor
+      ? CUSTOM_COLOR
+      : Object.keys(this.colorOptions)[this.selectedColorIndex];
     inputParams[this.uniqueID + "color"] = {
       type: "select",
-      value: this.customColor
-        ? CUSTOM_COLOR
-        : Object.keys(this.colorOptions)[this.selectedColorIndex],
+      value: colorName,
       label: "Color",
-      options: [...Object.keys(this.colorOptions), CUSTOM_COLOR],
+      options: [
+        ...Object.keys(this.colorOptions).filter(
+          (name) => !LEGACY_COLORS.includes(name) || name === colorName,
+        ),
+        CUSTOM_COLOR,
+      ],
       onChange: (value) => {
         if (value === CUSTOM_COLOR) {
           // Start the picker from the colour already shown
@@ -197,6 +233,21 @@ export default class Color extends Atom {
         const hex = customHex(value);
         if (!hex || hex === this.customColor) return;
         this.customColor = hex;
+        this.onUpstreamChange();
+      },
+    };
+    inputParams[this.uniqueID + "material"] = {
+      type: "select",
+      value: MATERIALS[this.material]?.label ?? MATERIALS.default.label,
+      label: "Material",
+      options: Object.values(MATERIALS).map((m) => m.label),
+      onChange: (value) => {
+        const key =
+          Object.keys(MATERIALS).find(
+            (k) => MATERIALS[k].label === value || k === value,
+          ) ?? "default";
+        if (key === this.material) return;
+        this.material = key;
         this.onUpstreamChange();
       },
     };
@@ -258,6 +309,11 @@ export default class Color extends Atom {
     // Call parent setValues first to set all properties
     super.setValues(values);
 
+    // A material saved by name; projects from before materials have none
+    if (values && "material" in values) {
+      this.material = MATERIALS[values.material] ? values.material : "default";
+    }
+
     // Handle backwards compatibility for color selection
     // Prefer the new selectedColor format over the old selectedColorIndex
     if (values.selectedColor === CUSTOM_COLOR) {
@@ -316,6 +372,9 @@ export default class Color extends Atom {
       // fall back to the first colour
       superSerialObject.selectedColor = CUSTOM_COLOR;
       superSerialObject.customColor = this.customColor;
+    }
+    if (this.material && this.material !== "default") {
+      superSerialObject.material = this.material;
     }
 
     return superSerialObject;

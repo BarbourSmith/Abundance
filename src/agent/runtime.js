@@ -19,6 +19,7 @@ import {
 } from "../js/undoCommands.js";
 import { meshKey, splitDisplayMesh } from "../js/displayScheduler.js";
 import { exportGeometryAsGLB } from "../js/exportGLB.js";
+import { displayMaterialOf } from "../js/materials.js";
 import {
   extractBase64FromDataURL,
   generateMeshPNG,
@@ -1089,12 +1090,18 @@ async function summarizeGeometry(atom) {
         ).length;
         const tags = new Set();
         const colors = new Set();
+        const materials = new Set();
         leaves.forEach((leaf) => {
           (leaf.tags || []).forEach((t) => tags.add(t));
           if (leaf.color) colors.add(leaf.color);
+          // Keep outs show as their tag; default isn't worth listing
+          const material = displayMaterialOf(leaf);
+          if (material === "glass" || material === "metal")
+            materials.add(material);
         });
         if (tags.size) summary.tags = [...tags].slice(0, 50);
         if (colors.size) summary.colors = [...colors].slice(0, 20);
+        if (materials.size) summary.materials = [...materials];
       }),
     );
   }

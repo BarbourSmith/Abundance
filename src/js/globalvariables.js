@@ -8,6 +8,7 @@ import {
 import Assembly from "../molecules/assembly.js";
 import Circle from "../molecules/circle.js";
 import Color from "../molecules/color.js";
+import KeepOut from "../molecules/keepout.js";
 import CutLayout from "../molecules/cutlayout.js";
 import CutOrient from "../molecules/cutOrient.js";
 import ShrinkWrap from "../molecules/shrinkWrap.js";
@@ -100,6 +101,7 @@ class GlobalVariables {
         atomCategory: "Tags",
       },
       color: { creator: Color, atomType: "Color", atomCategory: "Tags" },
+      keepout: { creator: KeepOut, atomType: "KeepOut", atomCategory: "Tags" },
       tag: { creator: Tag, atomType: "Tag", atomCategory: "Tags" },
       extracttag: {
         creator: ExtractTag,

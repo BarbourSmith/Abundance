@@ -1,5 +1,5 @@
 /** How the difference between two versions of a model is shown. */
-import { KEEP_OUT_COLOR } from "./mergedDisplayGeometry.js";
+import { KEEP_OUT_COLOR, KEEP_OUT_TAG } from "./materials.js";
 import { EMPTY_ASSEMBLY } from "../worker/util";
 
 /**
@@ -26,11 +26,15 @@ export function comparisonGeometry(comparison, shown) {
     added,
     removed,
     // A keep out would hide the parts it's around, and says nothing new
-    unchanged: unchanged.filter((leaf) => !leaf.tags.includes("keepout")),
+    unchanged: unchanged.filter((leaf) => !leaf.tags.includes(KEEP_OUT_TAG)),
   };
   const leaves = COMPARISON_PARTS.filter(({ key }) => shown[key]).flatMap(
     ({ key, color }) =>
-      parts[key].map((leaf) => ({ ...leaf, color, tags: [], bom: [] })),
+      parts[key].map((leaf) => {
+        // Drawn flat in the comparison's colour, whatever its material
+        const { material: _material, ...metadata } = leaf.metadata || {};
+        return { ...leaf, color, tags: [], bom: [], metadata };
+      }),
   );
   return { ...EMPTY_ASSEMBLY, boundingBox: undefined, geometry: leaves };
 }

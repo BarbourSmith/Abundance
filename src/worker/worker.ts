@@ -42,6 +42,8 @@ import {
   referenceBaseId,
 } from "./references";
 import { rotationXYZ, transformId } from "./lazyTransform";
+// @ts-ignore: plain JS module shared with the main thread
+import { displayMaterialOf } from "../js/materials.js";
 
 // --- Type Definitions ---
 const started: Promise<boolean> = util.init();
@@ -430,7 +432,7 @@ async function exportMeshes(
   input: AbundanceObject,
   context: RequestContext,
   tolerance?: number,
-): Promise<{ faces: replicad.ShapeMesh; color: string }[]> {
+): Promise<{ faces: replicad.ShapeMesh; color: string; material: string }[]> {
   await started;
   if (!util.isAbundanceObject(input)) {
     throw new Error("GLB export requires 3D geometry");
@@ -460,6 +462,7 @@ async function exportMeshes(
         angularTolerance: 0.5,
       }),
       color: leaf.color,
+      material: displayMaterialOf(leaf),
     });
   }
   if (meshes.length === 0) {
