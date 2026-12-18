@@ -369,7 +369,6 @@ export class VersionSession {
     if (molecule.parent) this.enterMolecule(molecule.parent);
     GlobalVariables.currentMolecule = molecule;
     molecule.enableAllChildren();
-    molecule.valueWhenNavigatedIn = molecule.value;
   }
 
   display(molecule) {
