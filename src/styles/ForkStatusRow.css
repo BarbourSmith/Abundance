@@ -1,0 +1,73 @@
+/* A forked project's standing against its parent (ForkStatusRow) */
+.fork-status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--abundance-space-2);
+  width: 100%;
+  min-width: 0;
+}
+
+.fork-status__line {
+  display: flex;
+  align-items: center;
+  gap: var(--abundance-space-3);
+  min-width: 0;
+  color: var(--control-text-muted);
+}
+
+.fork-status__parent {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.fork-status__parent svg,
+.fork-status__count svg,
+.fork-status__button svg {
+  flex: none;
+}
+
+.fork-status__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fork-status__counts {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--abundance-space-3);
+}
+
+.fork-status__count {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--control-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.fork-status__note {
+  font-weight: 400;
+}
+
+.fork-status__actions {
+  display: flex;
+  gap: var(--abundance-space-2);
+}
+
+.fork-status__button {
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px var(--abundance-space-2);
+  white-space: nowrap;
+}
+.fork-status__button:focus-visible {
+  outline: 2px solid var(--abundance-color-brightPurple);
+  outline-offset: 2px;
+}

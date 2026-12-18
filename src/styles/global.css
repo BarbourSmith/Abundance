@@ -325,6 +325,14 @@
   opacity: 0.85;
 }
 
+/* Something the action will destroy, e.g. a fork's own commits */
+.dialog-shell .dialog-warning {
+  padding: var(--abundance-space-2) var(--abundance-space-3);
+  border-left: 3px solid #d97706;
+  border-radius: var(--abundance-radius-sm);
+  background: rgba(217, 119, 6, 0.12);
+}
+
 .dialog-shell label {
   margin-bottom: 5px;
   font-weight: 500;

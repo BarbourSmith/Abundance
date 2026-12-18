@@ -1759,6 +1759,18 @@ export function ProjectProvider({ children, cad, loadProject }) {
           saveIsOver = resolve;
         });
 
+        // A fork sync is replacing the project on GitHub and will reopen it;
+        // saving the old project now would undo the sync
+        if (GlobalVariables.forkSyncInProgress) {
+          if (typeSave !== "Auto Save") {
+            setNotification(
+              "Save blocked: syncing with the original project. Try again once it has reloaded.",
+              "error",
+            );
+          }
+          return;
+        }
+
         // Block the save if the project is still loading/deserializing to prevent
         // saving an incomplete project structure that would wipe out atoms on load
         if (GlobalVariables.projectIsLoading) {
@@ -2075,6 +2087,14 @@ export function ProjectProvider({ children, cad, loadProject }) {
   return (
     <ProjectContext.Provider value={value}>{children}</ProjectContext.Provider>
   );
+}
+
+/**
+ * The ProjectContext, or null outside a ProjectProvider (the version history
+ * page has none), for components that work with or without one.
+ */
+export function useOptionalProject() {
+  return useContext(ProjectContext) ?? null;
 }
 
 /**
