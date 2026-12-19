@@ -20,6 +20,7 @@ import {
 import { VersionSession, whenComputed } from "../../js/versionSession.js";
 import { Status } from "../../prototypes/observableEntity.js";
 import { TOP_BAR_HEIGHT } from "../../js/editorLayout.js";
+import ReadmePanel from "../secondary/ReadmePanel.jsx";
 import CodeWindow from "../secondary/codeWindow.jsx";
 import ParamsMenu from "../secondary/ParamsMenu.jsx";
 import { useProgressBar } from "../secondary/ProgressBarManager.jsx";
@@ -449,6 +450,17 @@ function ProjectHistory({ owner, repoName }) {
           initialCollapsed={true}
           collapsedOffset={[45, 0]}
           readOnly
+        />
+        <ReadmePanel
+          activeAtom={activeAtom}
+          id="history-readme-panel"
+          position={{ top: modelArea.height / 2 + 35, left: 10 }}
+          contentCollapsed={expandedMenu !== "readme"}
+          setContentCollapsed={() => setExpandedMenu("readme")}
+          closeMenu={() => setExpandedMenu("none")}
+          initialCollapsed={true}
+          maxHeight={modelArea.height / 2}
+          collapsedOffset={[45, -45]}
         />
         <CodeWindow activeAtom={activeAtom} readOnly />
         <FlowCanvas

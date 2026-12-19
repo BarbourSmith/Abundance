@@ -114,13 +114,13 @@ const canvasBasics: TutorialStep[] = [
   {
     id: " Other parameters menus",
     message:
-      "These buttons will open other menus where you can adjust additional settings like toggle the grid or your project context, or search for github molecules.",
+      "These buttons will open other menus where you can adjust additional settings like toggle the grid or your project context, search for github molecules, or read the README.",
     overlay: "highlight",
     action: "click",
     target: "other-params-panels",
     messagePosition: { top: -200, left: 300 },
 
-    offset: { top: 300, left: 100, width: 50, height: 200 },
+    offset: { top: 300, left: 100, width: 50, height: 230 },
     messageArrow: "left",
   },
   {

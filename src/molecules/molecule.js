@@ -261,15 +261,18 @@ export default class Molecule extends Atom {
   createInputParams(setInputChanged, _octokit, _userScopes, forkPanel) {
     let inputParams = { ...super.createInputParams(setInputChanged) };
 
-    inputParams["molecule name" + this.uniqueID] = {
-      type: "string",
-      value: this.name,
-      label: "Molecule Name",
-      disabled: this.topLevel || this.atomType === "GitHubMolecule",
-      onChange: (value) => {
-        this.name = value;
-      },
-    };
+    // The project's own name is the panel's title, and can't be changed here
+    if (!this.topLevel) {
+      inputParams["molecule name" + this.uniqueID] = {
+        type: "string",
+        value: this.name,
+        label: "Molecule Name",
+        disabled: this.atomType === "GitHubMolecule",
+        onChange: (value) => {
+          this.name = value;
+        },
+      };
+    }
     if (GlobalVariables.currentAWSnode.parentRepo != null && this.topLevel) {
       // No "last reloaded" date here: the fork status (commits behind and
       // ahead of the parent) says whether a reload or sync is needed
@@ -296,26 +299,6 @@ export default class Molecule extends Atom {
         Object.assign(inputParams, this.createForkStatusParams(forkPanel));
       }
     }
-    // Add README text if this molecule has compiled README content
-    if (
-      this.compiledReadme &&
-      Array.isArray(this.compiledReadme) &&
-      this.compiledReadme.length > 0
-    ) {
-      // Combine all readme text into a single display
-      const combinedReadmeText = this.compiledReadme
-        .map((item) => item.readMeText)
-        .join("\n\n");
-
-      inputParams["readme-text-" + this.uniqueID] = {
-        label: "Molecule Readme",
-        type: "markdown",
-        value: "README\n\n" + combinedReadmeText,
-        maxHeight: "300px",
-        disabled: true,
-      };
-    }
-
     return inputParams;
   }
 
@@ -1597,7 +1580,7 @@ export default class Molecule extends Atom {
         // Issue: README atoms were not part of molecule's propagation chain
         // Solution: When a README atom's text changes (via setReady()), propagate that change
         // to trigger the molecule's requestReadme() and update compiledReadme.
-        // This ensures that the README content in the molecule's input panel and saved README
+        // This ensures that the README menu and the saved README
         // files stays in sync with the actual README atom values.
         this.nodesOnTheScreen.forEach((atom) => {
           if (atom.atomType === "Readme") {
@@ -1608,7 +1591,7 @@ export default class Molecule extends Atom {
                   .then((readme) => {
                     this.compiledReadme = readme;
                     // Note: setInputChanged is not called here as it's only used for BOM updates
-                    // README changes are reflected automatically in the properties panel
+                    // README changes are reflected automatically in the README menu
                     // through the compiledReadme property
                   })
                   .catch((err) => {

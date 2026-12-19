@@ -5,6 +5,7 @@ import { AgentButton } from "../secondary/AgentBridge.jsx";
 import TopMenu from "../secondary/TopMenu.jsx";
 import FlowCanvas from "./flowCanvas.jsx";
 import LowerHalf from "./lowerHalf.jsx";
+import ReadmePanel from "../secondary/ReadmePanel.jsx";
 import CodeWindow from "../secondary/codeWindow.jsx";
 import { useParams, useNavigate } from "react-router-dom";
 import ProjectLoadError from "../secondary/ProjectLoadError.jsx";
@@ -672,6 +673,17 @@ function CreateMode() {
             gitRef: gitRef,
             setUserNotification,
           }}
+        />
+        <ReadmePanel
+          activeAtom={activeAtom}
+          id="atom-readme-panel"
+          position={{ top: screenHeight / 2 + 170, left: 10 }}
+          contentCollapsed={expandedMenu !== "readme"}
+          setContentCollapsed={() => setExpandedMenu("readme")}
+          closeMenu={() => setExpandedMenu("none")}
+          initialCollapsed={true}
+          maxHeight={screenHeight / 2}
+          collapsedOffset={[45, -180]}
         />
         {exportPopUp ? (
           <NewProjectPopUp

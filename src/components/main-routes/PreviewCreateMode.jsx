@@ -3,6 +3,7 @@ import GlobalVariables from "../../js/globalvariables.js";
 import ChangeMode from "../secondary/ChangeMode.jsx";
 import FlowCanvas from "./flowCanvas.jsx";
 import LowerHalf from "./lowerHalf.jsx";
+import ReadmePanel from "../secondary/ReadmePanel.jsx";
 import CodeWindow from "../secondary/codeWindow.jsx";
 import { useParams, useNavigate } from "react-router-dom";
 import TopBar from "../secondary/TopBar.jsx";
@@ -276,6 +277,17 @@ function PreviewCreateMode() {
         closeMenu={() => setExpandedMenu("none")}
         initialCollapsed={true}
         collapsedOffset={[45, 0]}
+      />
+      <ReadmePanel
+        activeAtom={activeAtom}
+        id="atom-readme-panel"
+        position={{ top: screenHeight / 2 + 35, left: 10 }}
+        contentCollapsed={expandedMenu !== "readme"}
+        setContentCollapsed={() => setExpandedMenu("readme")}
+        closeMenu={() => setExpandedMenu("none")}
+        initialCollapsed={true}
+        maxHeight={screenHeight / 2}
+        collapsedOffset={[45, -45]}
       />
       <ChangeMode
         setActiveAtom={setActiveAtom}
