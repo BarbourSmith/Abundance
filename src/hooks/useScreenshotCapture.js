@@ -8,7 +8,8 @@ import { partBoxes } from "../js/mergedDisplayGeometry.js";
  * Must be used inside a Canvas component from @react-three/fiber.
  *
  * @param {function} onCaptureCallback - Callback function called when screenshot is captured. Receives { dataUrl, projectName }
- * @returns {object} Object containing captureHighResScreenshot function
+ * @returns {object} captureHighResScreenshot, which passes the screenshot to
+ *   the callback, and takeScreenshot, which returns it
  *
  * Usage:
  *   const { captureHighResScreenshot } = useScreenshotCapture(onScreenshotCallback);
@@ -48,7 +49,12 @@ export function visibleBoundsInView(scene, camera) {
 export function useScreenshotCapture(onCaptureCallback) {
   const { scene, camera } = useThree();
 
-  const captureHighResScreenshot = (width = 1000, height = 1000) => {
+  /**
+   * Draw what the 3D view shows, without the grid and axes.
+   * @returns {string|null} A PNG data URL with a transparent background, or
+   *   null if it failed
+   */
+  const takeScreenshot = (width = 1000, height = 1000) => {
     try {
       // Step 1: Save visibility state and hide UI helper objects by name
       const visibilityState = new Map();
@@ -123,18 +129,25 @@ export function useScreenshotCapture(onCaptureCallback) {
       // link.click();
       // document.body.removeChild(link);
 
-      // Step 7: Cleanup and trigger dialog via callback
+      // Step 7: Cleanup. The scene's geometry keeps this renderer in memory, so
+      // release its WebGL context here: the browser allows about 16, and drops
+      // the oldest one, the 3D view's, to make room for another.
       tempRenderer.dispose();
+      tempRenderer.forceContextLoss();
 
-      // Call the callback with the screenshot data
-      if (onCaptureCallback) {
-        onCaptureCallback(dataURL);
-      }
+      return dataURL;
     } catch (error) {
-      console.error("Error in captureHighResScreenshot:", error);
+      console.error("Error in takeScreenshot:", error);
       return null;
     }
   };
 
-  return { captureHighResScreenshot };
+  const captureHighResScreenshot = (width, height) => {
+    const dataURL = takeScreenshot(width, height);
+    if (dataURL && onCaptureCallback) {
+      onCaptureCallback(dataURL);
+    }
+  };
+
+  return { captureHighResScreenshot, takeScreenshot };
 }
