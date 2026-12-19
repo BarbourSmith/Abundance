@@ -74,6 +74,8 @@ export function serializeProjectForChangeDetection(
       snapshot.allAtoms = saved.allAtoms.map((child) => {
         const liveChild = childrenById.get(child.uniqueID);
         if (!liveChild) {
+          // Kept as saved because this version of the app can't create it
+          if (atom.unknownAtoms?.includes(child)) return child;
           throw new Error(
             `Cannot compare project: atom ${child.uniqueID} is missing`,
           );
