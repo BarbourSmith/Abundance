@@ -30,6 +30,7 @@ import { TOP_BAR_HEIGHT } from "../../js/editorLayout.js";
 import { useDevSettings } from "../../contexts/DevSettingsContext.jsx";
 import { agentBridge } from "../../agent/bridgeClient.js";
 import { openPullRequest } from "../../js/pullRequestSync.js";
+import { arrangeOpenMolecule } from "../../js/arrangeAtoms.js";
 import "../../styles/CreateMode.css";
 /**
  * Create mode component appears displays flow canvas, renderer and sidebar when
@@ -252,6 +253,7 @@ function CreateMode() {
     "(CTRL+SHIFT)+U": "Go-Up",
     "(CTRL+SHIFT)+W": "Wireframe",
     "(CTRL+SHIFT)+A": "Show-Top-Level-Mesh",
+    "(CTRL+SHIFT)+L": "Arrange-Atoms",
     //"(CTRL+SHIFT)+D": "Dev-Settings", Hidden
   };
 
@@ -468,6 +470,12 @@ function CreateMode() {
         key: "A",
         action: () => {
           setShowTopLevelWireframe(!showTopLevelWireframeRef.current);
+        },
+      },
+      {
+        key: "L",
+        action: () => {
+          arrangeOpenMolecule();
         },
       },
     ];

@@ -19,6 +19,7 @@ import {
 } from "../js/undoCommands.js";
 import { meshKey, splitDisplayMesh } from "../js/displayScheduler.js";
 import { exportGeometryAsGLB } from "../js/exportGLB.js";
+import { displayMaterialOf } from "../js/materials.js";
 import {
   extractBase64FromDataURL,
   generateMeshPNG,
@@ -69,6 +70,8 @@ import {
 } from "./scanMeasure.js";
 import { millimetersPerUnit, unitAbbreviation } from "../js/units.js";
 import { addOrDeletePorts } from "../js/alwaysOneFreeInput.js";
+import { arrangeAtoms, layoutView, moleculeGraph } from "../js/arrangeAtoms.js";
+import { layoutQuality } from "../js/atomLayout.js";
 import { MAX_SAVED_VALUE_LENGTH } from "../js/savedValueLimit.js";
 import { isTranspilerReady } from "../molecules/code.js";
 import { fetchGitHubFileContent } from "../js/githubFileUtils.js";
@@ -1087,12 +1090,18 @@ async function summarizeGeometry(atom) {
         ).length;
         const tags = new Set();
         const colors = new Set();
+        const materials = new Set();
         leaves.forEach((leaf) => {
           (leaf.tags || []).forEach((t) => tags.add(t));
           if (leaf.color) colors.add(leaf.color);
+          // Keep outs show as their tag; default isn't worth listing
+          const material = displayMaterialOf(leaf);
+          if (material === "glass" || material === "metal")
+            materials.add(material);
         });
         if (tags.size) summary.tags = [...tags].slice(0, 50);
         if (colors.size) summary.colors = [...colors].slice(0, 20);
+        if (materials.size) summary.materials = [...materials];
       }),
     );
   }
@@ -1271,6 +1280,8 @@ async function computeIfDeferred(atom, ctx, timeoutMs = 120000) {
       atom.status === Status.WAITING ||
       atom.status === Status.PROCESSING
     ) {
+      // It may be waiting on the molecule open in the editor
+      passOnOpenMoleculeChange();
       const now = Date.now();
       if (now - started >= timeoutMs) break;
       // Waiting with nothing left computing: it can't go further
@@ -1353,6 +1364,54 @@ function refreshPanel(atom) {
 }
 
 // ---------------------------------------------------------------------------
+// Arranging the atoms agents add
+// ---------------------------------------------------------------------------
+
+/**
+ * Atoms an agent added without a position. The layout may keep moving them
+ * as later edits rewire them, until the user drags one (atom.movedByHand).
+ * Atoms the user placed, or an agent placed at a given x and y, stay put.
+ */
+const agentPlaced = new WeakSet();
+
+/** Molecules the edit in progress changed, to arrange when it's done. */
+let editedMolecules = null;
+
+function noteEdited(molecule) {
+  if (molecule) editedMolecules?.add(molecule);
+}
+
+/** Note an atom an agent just added; with no x or y the layout places it. */
+function noteAdded(atom, mol, x, y) {
+  if (x === undefined && y === undefined) agentPlaced.add(atom);
+  noteEdited(mol);
+}
+
+/**
+ * Lay out the agent-placed atoms in each molecule an edit changed: the whole
+ * molecule when the agent placed all of it, otherwise just its atoms, around
+ * the user's (which move right only to make room). The moves join the edit's
+ * undo step. A failure here never fails the edit: the atoms stay where they
+ * were put.
+ */
+function arrangeEdited(molecules) {
+  // Skip molecules the edit deleted
+  const inProject = (mol) =>
+    mol.topLevel ||
+    (!!mol.parent?.nodesOnTheScreen?.includes(mol) && inProject(mol.parent));
+  for (const mol of molecules) {
+    try {
+      if (!inProject(mol)) continue;
+      arrangeAtoms(mol, {
+        free: (atom) => agentPlaced.has(atom) && !atom.movedByHand,
+      });
+    } catch (err) {
+      console.error("[agent] arranging atoms failed", err);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Undo grouping
 // ---------------------------------------------------------------------------
 
@@ -1404,9 +1463,21 @@ function enterMolecule(molecule) {
   GlobalVariables.resetView?.();
   GlobalVariables.currentMolecule = molecule;
   molecule.enableAllChildren();
-  molecule.valueWhenNavigatedIn = molecule.value;
   molecule.selected = false;
   molecule.getOutputAtom?.()?.sendToRender?.();
+}
+
+/**
+ * The molecule open in the editor keeps what changes inside it from the atoms
+ * that use it until the editor leaves it (Molecule.propagateChange). Agents
+ * read, export, and wait on the whole project wherever the editor is, so pass
+ * that on before they do: otherwise they see those atoms' old results, ready.
+ */
+function passOnOpenMoleculeChange() {
+  const open = GlobalVariables.currentMolecule;
+  if (GlobalVariables.topLevelMolecule && open && inProject(open)) {
+    open.passOnHeldChange?.();
+  }
 }
 
 function navigateTo(molecule) {
@@ -1526,6 +1597,9 @@ const handlers = {
       atoms,
       ...(codeAtomAdvice(atoms) ? { advice: codeAtomAdvice(atoms) } : {}),
       can_save: canSave(),
+      ...(GlobalVariables.readOnlyReason
+        ? { read_only: GlobalVariables.readOnlyReason }
+        : {}),
       page: typeof window !== "undefined" ? window.location.pathname : null,
     };
   },
@@ -1866,6 +1940,9 @@ const handlers = {
     };
 
     for (;;) {
+      // A result that arrives at the molecule open in the editor stops there:
+      // pass it on, so the atoms using that molecule are waited for too
+      passOnOpenMoleculeChange();
       const now = Date.now();
       const epoch = ObservableEntity.statusEpoch;
       const { processing, inFlight } = busyCount();
@@ -2480,6 +2557,9 @@ const handlers = {
             units,
             atom.getContext(),
             tolerance,
+            undefined,
+            undefined,
+            atom.name || "export",
           );
     const buffer = await blob.arrayBuffer();
     return {
@@ -2864,6 +2944,29 @@ const handlers = {
     return result;
   },
 
+  async arrange_atoms({ molecule }, ctx) {
+    const mol = resolveMolecule(molecule, ctx);
+    assertEditableContainer(mol);
+    const view = layoutView();
+    const measure = () => {
+      const q = layoutQuality(
+        moleculeGraph(mol, () => false),
+        view,
+      );
+      return {
+        wires_right_to_left: q.backward,
+        wires_crossing: q.crossings,
+        wires_behind_atoms: q.hidden,
+        atoms_overlapping: q.overlaps,
+      };
+    };
+    const before = measure();
+    const moved = arrangeAtoms(mol, {
+      description: `Arrange atoms in ${mol.name}`,
+    });
+    return { molecule: atomRef(mol), moved, before, after: measure() };
+  },
+
   async reset_atom_names({ molecule }) {
     const root = molecule ? resolveMolecule(molecule) : topLevel();
     assertEditableContainer(root);
@@ -3003,6 +3106,7 @@ const handlers = {
     GlobalVariables.pushUndoCommand(
       new AddAtomCommand(atom.uniqueID, mol, `Add ${owner}/${repoName}`),
     );
+    noteAdded(atom, mol, x, y);
     atom.enable?.();
     return {
       ...atomRef(atom),
@@ -3075,6 +3179,7 @@ const handlers = {
     GlobalVariables.pushUndoCommand(
       new AddAtomCommand(atom.uniqueID, mol, `Import ${file.name}`),
     );
+    noteAdded(atom, mol, x, y);
     atom.enable?.();
     return {
       ...atomRef(atom),
@@ -3153,6 +3258,7 @@ const handlers = {
     GlobalVariables.pushUndoCommand(
       new AddAtomCommand(atom.uniqueID, mol, `Add ${atom.atomType}`),
     );
+    noteAdded(atom, mol, x, y);
     atom.enable?.();
 
     // Params before inputs: a connected input locks its param. Every edit
@@ -3230,6 +3336,7 @@ const handlers = {
         `The editor refused to connect ${atomPath(source)} to "${ap.name}" on ${atomPath(target)}.`,
       );
     }
+    noteEdited(target.parent);
     const result = {
       from: atomRef(source),
       to: atomRef(target),
@@ -3266,6 +3373,7 @@ const handlers = {
       ),
     );
     ap.deleteConnector(connector);
+    noteEdited(atom.parent);
     return { atom: atomRef(atom), input: ap.name, was_from: atomRef(source) };
   },
 
@@ -3358,8 +3466,12 @@ const handlers = {
     // at once, and an Assembly that checks its inputs before its connections
     // are placed deletes the empty ones (Shape2 and up)
     for (const atomData of copied.allAtoms) {
-      await target.placeAtom(atomData, false);
+      const copy = await target.placeAtom(atomData, false);
+      // Where they sat in the parent means nothing in the new molecule, so
+      // the layout arranges them there
+      if (copy) agentPlaced.add(copy);
     }
+    noteEdited(target);
     copied.allConnectors.forEach((data) => target.placeConnector(data, true));
     if (source) target.connectAtomByIDToOutput(newID.get(source.uniqueID));
     // Atoms placed in a molecule that isn't open start disabled
@@ -3475,6 +3587,7 @@ const handlers = {
     );
     const deleted = atoms.map(atomRef);
     atoms.forEach((atom) => atom.deleteNode());
+    noteEdited(parent);
     if (GlobalVariables.currentMolecule === parent) requestActiveAtom(parent);
     return { deleted };
   },
@@ -4020,6 +4133,7 @@ async function importLocalFile(
   GlobalVariables.pushUndoCommand(
     new AddAtomCommand(atom.uniqueID, mol, `Import ${name}`),
   );
+  noteAdded(atom, mol, x, y);
   let uploaded;
   try {
     uploaded = await GlobalVariables.uploadFile(file, atom);
@@ -4231,6 +4345,8 @@ function describeEdit(name, args) {
     }
     case "reset_atom_names":
       return "restore standard atom names";
+    case "arrange_atoms":
+      return `arrange atoms in ${args.molecule ? nameFor(args.molecule) : "the open molecule"}`;
     case "set_project_description":
       return "update the project description";
     case "compute_cut_layout":
@@ -4263,7 +4379,15 @@ export async function runTool(name, args = {}, ctx = {}) {
     throw new ToolError(ERROR_CODES.METHOD_NOT_FOUND, `Unknown tool ${name}.`);
   }
   validateArgs(tool, args);
+  if (tool.permission === "edit" && GlobalVariables.readOnlyReason) {
+    throw new ToolError(
+      ERROR_CODES.PERMISSION_DENIED,
+      `Nothing was changed. ${GlobalVariables.readOnlyReason} Ask the user to do that, then try again.`,
+    );
+  }
   const chat = ctx.chat?.id ? ctx.chat : null;
+  // Every tool sees, and edits, the project with that passed on
+  passOnOpenMoleculeChange();
 
   if (
     tool.permission !== "edit" ||
@@ -4278,11 +4402,27 @@ export async function runTool(name, args = {}, ctx = {}) {
 
   const result = await withUndoGroup(
     describeEdit(name, args),
-    () => impl(args, ctx),
+    () => withArranging(() => impl(args, ctx)),
     chat,
   );
   notifyEdit({ tool: name, chat: chat?.label ?? null });
   return result;
+}
+
+/**
+ * Run an edit, then lay out the atoms the agent placed in the molecules it
+ * changed, as part of the same undo step.
+ */
+async function withArranging(fn) {
+  if (editedMolecules) return fn();
+  editedMolecules = new Set();
+  try {
+    const result = await fn();
+    arrangeEdited(editedMolecules);
+    return result;
+  } finally {
+    editedMolecules = null;
+  }
 }
 
 export const __test__ = {

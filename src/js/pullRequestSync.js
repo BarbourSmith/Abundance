@@ -92,6 +92,40 @@ async function compareBranches(
 }
 
 /**
+ * Why a pull request can't be merged from a page that previewed `headSha` of
+ * `headOwner/headRepo`'s `branch`, or null if the pull request's head is
+ * exactly that commit. Merging is only safe when it merges what was shown.
+ *
+ * @param {object} pr - The pull request, as GitHub's API returns it
+ * @param {object} previewed
+ * @param {string} previewed.headOwner
+ * @param {string} previewed.headRepo
+ * @param {string} [previewed.branch] - Branch the preview was loaded from
+ * @param {string} [previewed.headSha] - Commit the preview was loaded from
+ * @returns {string | null}
+ */
+export function pullRequestHeadMismatch(
+  pr,
+  { headOwner, headRepo, branch, headSha },
+) {
+  if (!headSha || !branch) {
+    return "This page couldn't load the exact version of the changes, so they can't be merged from here. Reload the page to try again, or merge on GitHub.";
+  }
+  const shown = `${headOwner}/${headRepo}`;
+  const prRepo = pr?.head?.repo?.full_name;
+  if (!prRepo || prRepo.toLowerCase() !== shown.toLowerCase()) {
+    return `This pull request comes from ${prRepo ?? "a repository that no longer exists"}, but this page shows ${shown}. Open the pull request from its own link to review it.`;
+  }
+  if (pr.head.ref !== branch) {
+    return `This pull request comes from the "${pr.head.ref}" branch of ${shown}, but this page shows its "${branch}" branch. Review it on GitHub instead.`;
+  }
+  if (pr.head.sha !== headSha) {
+    return `${shown} has changed since this page loaded. Reload the page to review the latest changes before merging.`;
+  }
+  return null;
+}
+
+/**
  * @param {object} octo - Authorized Octokit instance
  * @param {object} options
  * @param {string} options.baseOwner
@@ -100,6 +134,8 @@ async function compareBranches(
  * @param {string} options.headRepo
  * @param {string} [options.branch] - Branch name on both sides
  * @param {object} [options.resolutions] - Conflict id -> "main" | "head", from a previous "conflicts" result
+ * @param {string} [options.expectedHeadSha] - Refuse (throw) unless the head
+ *   branch is still at this commit, so nothing newer is merged unseen
  * @returns {Promise<{status: "up-to-date" | "synced" | "conflicts", headSha?: string, conflicts?: Array}>}
  *   headSha is the head branch's commit afterwards.
  *   "conflicts" means nothing was written: ask the user which value to keep
@@ -107,7 +143,15 @@ async function compareBranches(
  */
 export async function syncHeadWithBase(
   octo,
-  { baseOwner, baseRepo, headOwner, headRepo, branch = "main", resolutions },
+  {
+    baseOwner,
+    baseRepo,
+    headOwner,
+    headRepo,
+    branch = "main",
+    resolutions,
+    expectedHeadSha,
+  },
 ) {
   const { baseSha, headSha, compare } = await compareBranches(octo, {
     baseOwner,
@@ -116,6 +160,11 @@ export async function syncHeadWithBase(
     headRepo,
     branch,
   });
+  if (expectedHeadSha && headSha !== expectedHeadSha) {
+    throw new Error(
+      `${headOwner}/${headRepo} has changed since this page loaded. Reload the page to review the latest changes before merging.`,
+    );
+  }
   if (compare.behind_by === 0) return { status: "up-to-date", headSha };
 
   const updateHeadRef = (sha) =>

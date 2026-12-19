@@ -18,6 +18,7 @@
  */
 
 import { calculateZoom } from "./cameraZoom.js";
+import { displayMaterialOf } from "./materials.js";
 
 // The id GeometryProvider gives a shape with nothing in it; the mesh worker
 // skips these parts.
@@ -216,7 +217,13 @@ export class PartMeshes {
     items.forEach((item, i) => {
       for (const entry of item.entries) {
         if (entry.reference) references.push({ ...entry, cameraZoom });
-        else meshes.push({ ...entry, color: parts[i].color, cameraZoom });
+        else
+          meshes.push({
+            ...entry,
+            color: parts[i].color,
+            material: displayMaterialOf(parts[i]),
+            cameraZoom,
+          });
       }
     });
     // Parts in the assembly's order, then the references, as the worker
@@ -274,9 +281,13 @@ export class PartMeshes {
       const entries = missing.map(() => []);
       const boxes = missing.map(() => []);
       result.mesh.forEach((entry, i) => {
-        // Colour and zoom are added per assembly; a reference keeps its own.
+        // Colour, material and zoom are added per assembly; a reference
+        // keeps its own. The same shape can be a part of any colour.
         const { cameraZoom: _zoom, ...kept } = entry;
-        if (!entry.reference) delete kept.color;
+        if (!entry.reference) {
+          delete kept.color;
+          delete kept.material;
+        }
         entries[result.parts[i]].push(kept);
         boxes[result.parts[i]].push(result.boxes[i]);
       });

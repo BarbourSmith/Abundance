@@ -82,6 +82,10 @@ jobs:
       - name: Install Puppeteer Chromium
         run: npx puppeteer install
       - name: build
+        # Node's default heap, about 2 GB here, is too small for this build:
+        # without more it often dies of "JavaScript heap out of memory".
+        env:
+          NODE_OPTIONS: "--max-old-space-size=4096"
         run: npm run build
       # The production build, as the live site serves it. The dev server
       # re-bundles dependencies it finds partway through the first page load
@@ -297,9 +301,16 @@ jobs:
             base/package-lock.json
       - name: Build base
         working-directory: base
+        # Node's default heap, about 2 GB here, is too small for this build:
+        # without more it often dies of "JavaScript heap out of memory".
+        env:
+          NODE_OPTIONS: "--max-old-space-size=4096"
         run: npm ci --legacy-peer-deps && npm run build
       - name: Build PR
         working-directory: pr
+        # More heap, as for the base build
+        env:
+          NODE_OPTIONS: "--max-old-space-size=4096"
         run: npm ci --legacy-peer-deps && npm run build
       - name: Install Puppeteer Chromium
         working-directory: pr

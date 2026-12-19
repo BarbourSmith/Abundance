@@ -145,6 +145,7 @@ export default function CodeWindow(props) {
    * @param {number} version - 0 = JavaScript, 1 = TypeScript
    */
   function handleVersionChange(version) {
+    if (props.readOnly) return;
     setInterpreterVersion(version);
     if (props.activeAtom) {
       props.activeAtom.updateInterpreterVersion(version);
@@ -157,7 +158,7 @@ export default function CodeWindow(props) {
    * the atom itself now — see Code#updateCode in molecules/code.js.
    */
   async function handleSave() {
-    if (!props.activeAtom) return;
+    if (!props.activeAtom || props.readOnly) return;
     await props.activeAtom.updateCode(docvalue);
   }
 
@@ -254,6 +255,14 @@ export default function CodeWindow(props) {
             >
               TypeScript - <b>BETA</b>
             </button>
+            {props.readOnly && (
+              <button
+                className="code-version-btn code-close-btn"
+                onClick={closeEditor}
+              >
+                Close
+              </button>
+            )}
           </div>
           <Suspense fallback={null}>
             <ReactCodeEditorWithApiAutocomplete
@@ -263,6 +272,7 @@ export default function CodeWindow(props) {
               abundanceJson={abundanceJson}
               activeAtom={props.activeAtom}
               interpreterVersion={interpreterVersion}
+              readOnly={props.readOnly}
               onEditorReady={(editor, monaco) => {
                 setMonacoInstance(monaco);
               }}

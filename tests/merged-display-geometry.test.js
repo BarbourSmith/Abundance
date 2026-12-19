@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   Box3,
   BufferGeometry,
+  Color,
   LineSegments,
   Mesh,
   OrthographicCamera,
@@ -141,6 +142,21 @@ describe("mergeKind", () => {
 });
 
 describe("mergeFaces", () => {
+  it("adds colours only when asked", () => {
+    const plain = mergeFaces([cube([0, 0, 0])]);
+    expect(plain.attributes.color).toBeUndefined();
+    const colored = mergeFaces(
+      [
+        cube([0, 0, 0], { color: "#ff0000" }),
+        cube([2, 0, 0], { color: "#00ff00" }),
+      ],
+      { colors: true },
+    );
+    const c = colored.attributes.color;
+    expect([c.getX(0), c.getY(0), c.getZ(0)]).toEqual([1, 0, 0]);
+    expect([c.getX(8), c.getY(8), c.getZ(8)]).toEqual([0, 1, 0]);
+  });
+
   it("holds the triangles of every part, as each part alone has them", () => {
     const entries = [
       cube([0, 0, 0]),
@@ -231,15 +247,45 @@ describe("mergeDisplayMeshes", () => {
     cube([10, 0, 0], { vertexColors: new Array(24).fill(0.5) }),
   ];
 
-  it("makes one mesh a colour and one set of lines", () => {
+  it("makes one mesh for every colour and one set of lines", () => {
     const merged = mergeDisplayMeshes(entries);
-    expect(merged.bodies.map((b) => b.color)).toEqual(["#aad7f2", "#fc1010"]);
-    expect(merged.bodies[0].geometry.userData.parts).toHaveLength(2);
-    expect(merged.bodies[1].geometry.userData.parts).toHaveLength(1);
+    expect(merged.bodies).toHaveLength(1);
+    const { geometry } = merged.bodies[0];
+    expect(geometry.userData.parts).toHaveLength(3);
+    // Each cube's eight corners carry its colour, in the order they came
+    const colors = geometry.attributes.color;
+    expect(colors.count).toBe(24);
+    const at = (i) =>
+      new Color(colors.getX(i), colors.getY(i), colors.getZ(i)).getHexString();
+    expect([0, 7, 8, 15, 16, 23].map(at)).toEqual([
+      "aad7f2",
+      "aad7f2",
+      "fc1010",
+      "fc1010",
+      "aad7f2",
+      "aad7f2",
+    ]);
     // Three cubes' edges and the wire, in the order they came
     const lineParts = merged.lines.userData.parts;
     expect(lineParts.map((p) => p.count)).toEqual([24, 24, 24, 2]);
     expect(lineParts[3].box.min.toArray()).toEqual([0, 0, 9]);
+    disposeMerged(merged);
+  });
+
+  it("makes a mesh for each material", () => {
+    const merged = mergeDisplayMeshes([
+      cube([0, 0, 0], { color: "#aad7f2" }),
+      cube([2, 0, 0], { color: "#888888", material: "metal" }),
+      cube([4, 0, 0], { color: "#fc1010" }),
+      cube([6, 0, 0], { color: "#ffffff", material: "glass" }),
+      cube([8, 0, 0], { color: "#123456", material: "keepout" }),
+    ]);
+    expect(merged.bodies.map((b) => b.material)).toEqual(["default", "metal"]);
+    expect(merged.bodies.map((b) => b.geometry.userData.parts.length)).toEqual([
+      2, 1,
+    ]);
+    // Glass and keep outs by their material, whatever their colour
+    expect(merged.own).toEqual([3, 4]);
     disposeMerged(merged);
   });
 

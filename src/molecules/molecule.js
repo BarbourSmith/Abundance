@@ -19,7 +19,11 @@ import {
 } from "../js/BOM";
 
 import { ObservableEntity, Status } from "../prototypes/observableEntity.js";
-import { deferUnneeded, offeredSinks } from "../js/demand.js";
+import {
+  deferUnneeded,
+  isUselessDownload,
+  offeredSinks,
+} from "../js/demand.js";
 import { saveAs } from "file-saver";
 import { extractBomList, walkAssembly } from "../worker/util";
 import {
@@ -70,6 +74,12 @@ export default class Molecule extends Atom {
      * @type {boolean}
      */
     this.topLevel = false;
+    /**
+     * Whether this is the top level of an earlier version of the project,
+     * loaded to look at (see js/versionSession.js). Not saved.
+     * @type {boolean}
+     */
+    this.isPastVersion = false;
     /**
      * A flag to indicate if this molecule is currently processing.
      * @type {boolean}
@@ -231,7 +241,15 @@ export default class Molecule extends Atom {
       : null;
   }
 
-  createInputParams(setInputChanged) {
+  /**
+   * @param {Function} setInputChanged - Rebuilds the panel
+   * @param {object} [_octokit] - Unused here; passed by the panel
+   * @param {Array} [_userScopes] - Unused here; passed by the panel
+   * @param {object} [forkPanel] - For a forked project's top molecule: how it
+   *   compares with its parent and what Sync and Open pull request do (see
+   *   useForkStatus). Left out where those rows shouldn't show.
+   */
+  createInputParams(setInputChanged, _octokit, _userScopes, forkPanel) {
     let inputParams = { ...super.createInputParams(setInputChanged) };
 
     inputParams["molecule name" + this.uniqueID] = {
@@ -244,21 +262,30 @@ export default class Molecule extends Atom {
       },
     };
     if (GlobalVariables.currentAWSnode.parentRepo != null && this.topLevel) {
-      inputParams["Last Reloaded"] = {
-        type: "string",
-        label: "Last Reloaded From GitHub",
-        value: this.lastReloadedFromGithubAt
-          ? new Date(this.lastReloadedFromGithubAt).toLocaleString()
-          : "Unknown",
-        disabled: true,
-      };
+      // No "last reloaded" date here: the fork status (commits behind and
+      // ahead of the parent) says whether a reload or sync is needed
       inputParams["Reload from Github"] = {
         type: "button",
         label: "Reload from Github",
-        // Rebuild the panel once reloaded so Last Reloaded shows the new time
-        onClick: () =>
-          this.reloadFork().then(() => setInputChanged?.(Date.now())),
+        disabled: Boolean(forkPanel?.busy),
+        onClick: () => {
+          // Where the user can push to the fork, reset it to its parent on
+          // GitHub (after asking), so the fork really matches it: copying the
+          // parent's project in and saving it left the fork's history behind.
+          if (forkPanel?.status?.canPush) {
+            forkPanel.onReset();
+            return;
+          }
+          // Rebuild the panel and recheck the status once reloaded
+          this.reloadFork().then(() => {
+            setInputChanged?.(Date.now());
+            forkPanel?.refresh();
+          });
+        },
       };
+      if (forkPanel) {
+        Object.assign(inputParams, this.createForkStatusParams(forkPanel));
+      }
     }
     // Add README text if this molecule has compiled README content
     if (
@@ -281,6 +308,25 @@ export default class Molecule extends Atom {
     }
 
     return inputParams;
+  }
+
+  /**
+   * The row showing how a fork compares with its parent, with Sync and Open
+   * pull request buttons while they apply (see ForkStatusRow).
+   */
+  createForkStatusParams({ status, error, busy, onSync, onOpenPullRequest }) {
+    return {
+      "Fork Status": {
+        type: "forkStatus",
+        label: "Compared With Parent",
+        parentName: status ? `${status.parentOwner}/${status.parentRepo}` : "",
+        status,
+        error,
+        busy,
+        onSync,
+        onOpenPullRequest,
+      },
+    };
   }
 
   previewHandler(atom) {
@@ -424,47 +470,54 @@ export default class Molecule extends Atom {
       );
       return;
     }
-    return octokit.rest.repos
-      .getContent({
-        owner: parent.owner.login,
-        repo: parent.name,
-        path: "project.abundance",
-      })
-      .then(async (response) => {
-        // Set loading flag before clearing atoms to prevent saves during the clear+reload window
-        GlobalVariables.projectIsLoading = true;
-        try {
-          // Clear the nodesOnTheScreen array before deserialization to avoid doubling
-          GlobalVariables.topLevelMolecule.nodesOnTheScreen.forEach((atom) => {
-            atom.deleteNode();
-          });
-          GlobalVariables.topLevelMolecule.nodesOnTheScreen = []; // <-- clear the array
-          const rawFileContent = await fetchGitHubFileContent(response.data, {
-            octokit,
-          });
+    return this.replaceProjectFromGithub(octokit, {
+      owner: parent.owner.login,
+      repo: parent.name,
+    });
+  }
 
-          let rawFile;
-          try {
-            rawFile = await this.asyncJsonParse(rawFileContent); // Use the async parser from previous answer
-          } catch (err) {
-            console.error("Failed to parse project.abundance:", err);
-            return;
-          }
-          // Reset ID counter to avoid collisions with existing IDs
-          GlobalVariables.resetIdCounter(rawFile);
-          // Only call deserialize after rawFile is ready
-          if (rawFile.filetypeVersion == 1) {
-            await GlobalVariables.topLevelMolecule.deserialize(rawFile, {
-              lastReloadedFromGithubAt: Date.now(),
-            });
-          }
-          GlobalVariables.currentMolecule.selected = true;
-        } finally {
-          // Ensure flag is cleared even if fetch/parse/deserialize fails
-          // (deserialize's own .finally() also clears the flag when it runs)
-          GlobalVariables.projectIsLoading = false;
-        }
+  /**
+   * Replaces the open project with the project.abundance in a GitHub repo.
+   * @param {object} octokit - Octokit instance to read the repo with
+   * @param {object} source - owner, repo and optionally ref (a commit or branch)
+   */
+  async replaceProjectFromGithub(octokit, { owner, repo, ref }) {
+    // Download and parse the new project before touching the open one, so a
+    // failed download (large projects take a second request) leaves the
+    // current project on screen instead of an empty canvas.
+    const response = await octokit.rest.repos.getContent({
+      owner,
+      repo,
+      path: "project.abundance",
+      ...(ref ? { ref } : {}),
+    });
+    const rawFileContent = await fetchGitHubFileContent(response.data, {
+      octokit,
+    });
+    const rawFile = await this.asyncJsonParse(rawFileContent);
+
+    // Set loading flag before clearing atoms to prevent saves during the clear+reload window
+    GlobalVariables.projectIsLoading = true;
+    try {
+      // Clear the nodesOnTheScreen array before deserialization to avoid
+      // doubling. deleteNode removes the atom from this array, so loop over a
+      // copy, or every other atom would be skipped.
+      [...GlobalVariables.topLevelMolecule.nodesOnTheScreen].forEach((atom) => {
+        atom.deleteNode();
       });
+      GlobalVariables.topLevelMolecule.nodesOnTheScreen = [];
+      // Reset ID counter to avoid collisions with existing IDs
+      GlobalVariables.resetIdCounter(rawFile);
+      // Older file versions are deserialized the same way, as on page load
+      await GlobalVariables.topLevelMolecule.deserialize(rawFile, {
+        lastReloadedFromGithubAt: Date.now(),
+      });
+      GlobalVariables.currentMolecule.selected = true;
+    } finally {
+      // Ensure flag is cleared even if deserialize fails
+      // (deserialize's own .finally() also clears the flag when it runs)
+      GlobalVariables.projectIsLoading = false;
+    }
   }
 
   asyncJsonParse(str) {
@@ -535,9 +588,6 @@ export default class Molecule extends Atom {
       GlobalVariables.currentMolecule = this; //set this to be the currently displayed molecule
       this.enableAllChildren();
 
-      // Store the current output value so we can detect changes when navigating out
-      this.valueWhenNavigatedIn = this.value;
-
       /**
        * Deselects Atom
        * @type {boolean}
@@ -558,7 +608,7 @@ export default class Molecule extends Atom {
    */
   enableAllChildren() {
     this.nodesOnTheScreen.forEach((atom) => {
-      if (atom.status === Status.DISABLED) {
+      if (atom.status === Status.DISABLED && !isUselessDownload(atom)) {
         atom.enable();
       }
     });
@@ -1150,14 +1200,58 @@ export default class Molecule extends Atom {
   }
 
   propagateChange() {
-    if (this == GlobalVariables.currentMolecule) {
+    if (this == GlobalVariables.currentMolecule && !this.passingOn) {
       // This is the output of the currently focused molecule
       // don't dispatch changes upstream because those entities aren't
-      // shown.
+      // shown. They hear of it when the editor leaves this molecule, or when
+      // an agent works on the project (see passOnHeldChange).
       this.selfSubscriber();
       return;
     }
+    // What the atoms using this molecule last heard
+    this.told = { status: this.status, value: this.value };
     super.propagateChange();
+  }
+
+  /**
+   * Whether the atoms using this molecule haven't heard its current status
+   * or result: it changed while it was open in the editor (see
+   * propagateChange).
+   * @returns {boolean}
+   */
+  hasHeldChange() {
+    if (!this.parent || this.status === Status.DISABLED) return false;
+    return (
+      !this.told ||
+      this.told.status !== this.status ||
+      this.told.value !== this.value
+    );
+  }
+
+  /**
+   * Tell the atoms using this molecule what changed while it was open in the
+   * editor, so they compute with its current result. Called when the editor
+   * leaves it, and before an agent reads or waits on the project.
+   * @returns {boolean} Whether there was a change to pass on
+   */
+  passOnHeldChange() {
+    if (!this.hasHeldChange()) return false;
+    const { status, value } = this;
+    this.passingOn = true;
+    try {
+      if (status === Status.READY) {
+        // Everything using this waits first, so an atom it reaches by two
+        // paths computes once, with both changed (as setStatus does for a
+        // new result)
+        this.setWaiting();
+        this.setReady(value);
+      } else {
+        this.propagateChange(); // It failed, or is still computing
+      }
+    } finally {
+      this.passingOn = false;
+    }
+    return true;
   }
 
   changeUnits(newUnitsIndex) {
@@ -1177,20 +1271,9 @@ export default class Molecule extends Atom {
       GlobalVariables.currentMolecule = GlobalVariables.currentMolecule.parent; //set parent this to be the currently displayed molecule
       GlobalVariables.currentMolecule.enableAllChildren();
 
-      // Only force propagation if the molecule's output value actually changed while inside it.
-      // If no changes occurred, don't trigger unnecessary recomputation.
-      const currentValue = this.value;
-      const valueChanged = currentValue !== this.valueWhenNavigatedIn;
-
-      if (valueChanged) {
-        // Force propagation upstream since intermediate changes have been withheld.
-        this.setWaiting();
-        if (currentValue !== null && currentValue !== undefined) {
-          this.setReady(currentValue);
-        } else {
-          this.onUpstreamChange(); // No value: it failed, or is still computing
-        }
-      }
+      // What uses this molecule is shown now: tell it what changed in here.
+      // Nothing recomputes if nothing changed, or an agent passed it on.
+      this.passOnHeldChange();
 
       // What the molecule left behind has inside that nothing else needs
       // stops computing until it's opened again (see js/demand.js)

@@ -3,6 +3,7 @@ import React from "react";
 // Outline icons for the top bar and its menus, from Lucide (ISC licence).
 const PATHS = {
   arrowUp: ["m5 12 7-7 7 7", "M12 19V5"],
+  arrange: ["M3 3h6v6H3z", "M15 15h6v6h-6z", "M6 9v6a3 3 0 0 0 3 3h6"],
   book: [
     "M12 7v14",
     "M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z",
@@ -40,6 +41,11 @@ const PATHS = {
     "M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0z",
     "M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3",
     "M12 17h.01",
+  ],
+  history: [
+    "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8",
+    "M3 3v5h5",
+    "M12 7v5l4 2",
   ],
   link: [
     "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71",

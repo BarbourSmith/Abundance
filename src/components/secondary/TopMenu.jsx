@@ -18,6 +18,7 @@ import BarMenu from "./BarMenu.jsx";
 import MenuIcon from "../icons/MenuIcons.jsx";
 import BugReportDialog from "./BugReportDialog.jsx";
 import { openBugReport, OPEN_BUG_REPORT_EVENT } from "../../js/bugReport.js";
+import { arrangeOpenMolecule } from "../../js/arrangeAtoms.js";
 
 /**
  * The editor's top bar with its menus (Project, Share, Help) and buttons (Save,
@@ -39,7 +40,8 @@ function TopMenu({
   recomputeProgress,
   setRecomputeProgress,
 }) {
-  const { authorizedUserOcto, authRedirectHandler } = useAuth();
+  const { authorizedUserOcto, authRedirectHandler, setIsReturningFromMode } =
+    useAuth();
   const {
     activeAtom,
     setActiveAtom,
@@ -58,7 +60,8 @@ function TopMenu({
     setWire,
     setSolid,
   } = useRendering();
-  const { duplicateProject, renameProject, loadProject } = useProject();
+  const { duplicateProject, renameProject, loadProject, waitForSave } =
+    useProject();
 
   let [shareDialog, setShareDialog] = useState(false);
   let [dialogContent, setDialog] = useState("");
@@ -198,6 +201,23 @@ function TopMenu({
     }
   };
 
+  const openVersionHistory = async () => {
+    if (GlobalVariables.projectIsLoading) {
+      setNotification(
+        "Wait for the project to finish loading, then open its version history.",
+        "warning",
+      );
+      return;
+    }
+    const { pathname } = window.location;
+    await waitForSave(); // a save works from the open project until it's done
+    if (window.location.pathname !== pathname) return; // left in the meantime
+    // The project stays open in the background, so coming back is instant
+    setIsReturningFromMode(true);
+    const { owner, repoName } = GlobalVariables.currentAWSnode;
+    navigate(`/history/${owner}/${repoName}`);
+  };
+
   const save = () =>
     saveProject(setSaveState, "User Save", false, () => setSavePopUp(true));
 
@@ -266,6 +286,13 @@ function TopMenu({
         onClick: handleRenameProject,
         disabled,
       },
+      {
+        label: "Version history",
+        icon: "history",
+        onClick: openVersionHistory,
+      },
+      // The selected atoms, or all of them. Undo puts them back.
+      { label: "Arrange atoms", icon: "arrange", onClick: arrangeOpenMolecule },
       { label: "Recompute", icon: "refresh", onClick: recomputeProject },
       {
         // GitHub asks for confirmation there

@@ -12,6 +12,69 @@ function withCacheBust(url) {
 }
 
 /**
+ * A fetch that always goes to GitHub. Otherwise the browser answers a request
+ * to GitHub's API from its cache for a minute, going by the address alone: it
+ * ignores which form of the answer (`Accept`) the request asks for.
+ */
+export const uncachedFetch = (url, options) =>
+  fetch(url, { ...options, cache: "no-store" });
+
+/**
+ * Whether `data` is the contents API's description of a file (its name, size,
+ * sha and links) and not what the file holds.
+ */
+export function isFileDescription(data) {
+  return (
+    data !== null &&
+    typeof data === "object" &&
+    data.type === "file" &&
+    typeof data.git_url === "string"
+  );
+}
+
+/** What a request for a file's raw content returned, as text. */
+function rawText(data) {
+  if (typeof data === "string") return data;
+  if (isFileDescription(data)) {
+    throw new Error(
+      "GitHub sent a description of the file in place of its contents",
+    );
+  }
+  if (data instanceof ArrayBuffer) return new TextDecoder().decode(data);
+  // Octokit parses a body served as JSON. Every caller parses the text again,
+  // so writing it back out loses nothing.
+  return JSON.stringify(data);
+}
+
+/**
+ * A file's text as it is at a branch, tag or commit, in one request whatever
+ * its size (up to GitHub's limit of 100 MB).
+ *
+ * @param {object} octokit - An Octokit instance.
+ * @param {object} file
+ * @param {string} file.owner
+ * @param {string} file.repo
+ * @param {string} file.path
+ * @param {string} [file.ref] - Defaults to the repository's default branch.
+ * @returns {Promise<string>}
+ */
+export async function fetchRawFileAt(octokit, { owner, repo, path, ref }) {
+  const { data } = await octokit.request(
+    "GET /repos/{owner}/{repo}/contents/{path}",
+    {
+      owner,
+      repo,
+      path,
+      ...(ref ? { ref } : {}),
+      mediaType: { format: "raw" },
+      // The description of the file has the same address: see uncachedFetch
+      request: { fetch: uncachedFetch },
+    },
+  );
+  return rawText(data);
+}
+
+/**
  * Fetches a file's body through the GitHub contents API using the `raw` media
  * type.  This is the preferred path for files too large to be inlined: it works
  * up to 100 MB and authenticates with the caller's OAuth token.
@@ -30,15 +93,14 @@ async function fetchRawThroughApi(octokit, responseData, bustCache) {
   // `responseData.url` is the contents API URL for this exact file, including
   // the `?ref=` it was originally fetched at.
   const url = bustCache ? withCacheBust(responseData.url) : responseData.url;
+  // A file asked for at a commit has that `?ref=` in the address its
+  // description was fetched from, too. The browser would answer this request
+  // with its cached copy of the description, so it must not use the cache.
   const rawResponse = await octokit.request(`GET ${url}`, {
     mediaType: { format: "raw" },
+    request: { fetch: uncachedFetch },
   });
-  // Octokit parses the body by content-type, so a JSON file can come back as an
-  // already-parsed object.  Every caller re-parses the text anyway, so handing
-  // back a re-stringified version is lossless here.
-  return typeof rawResponse.data === "string"
-    ? rawResponse.data
-    : JSON.stringify(rawResponse.data);
+  return rawText(rawResponse.data);
 }
 
 /**

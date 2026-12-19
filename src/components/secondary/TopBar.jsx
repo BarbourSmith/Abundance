@@ -73,8 +73,10 @@ function MoleculePath() {
 /**
  * The bar across the top of the editor: the logo, the open molecule's path,
  * the status area (progress, notifications) and the buttons, passed as children.
+ * `tag` says how the project is open when it can't be edited, and `onLeave`
+ * replaces what the logo does.
  */
-export default function TopBar({ isPreview = false, children }) {
+export default function TopBar({ tag, showPath = true, onLeave, children }) {
   const { userScopes } = useAuth();
   const { computingLabel } = useRendering();
   const setSlot = useSetTopBarSlot();
@@ -86,7 +88,7 @@ export default function TopBar({ isPreview = false, children }) {
       <button
         type="button"
         className="top-bar-logo"
-        onClick={() => navigate("/")}
+        onClick={onLeave ?? (() => navigate("/"))}
         aria-label="Back to projects"
         title={
           privateAccess
@@ -102,8 +104,8 @@ export default function TopBar({ isPreview = false, children }) {
           alt=""
         />
       </button>
-      <MoleculePath />
-      {isPreview && <span className="top-bar-tag">Preview</span>}
+      {showPath && <MoleculePath />}
+      {tag && <span className="top-bar-tag">{tag}</span>}
       <div className="top-bar-status">
         {computingLabel && (
           <span className="top-bar-computing" title={computingLabel}>

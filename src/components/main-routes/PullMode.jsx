@@ -7,8 +7,12 @@ import WireframeMesh from "../render/WireframeMesh.jsx";
 import GlobalVariables from "../../js/globalvariables.js";
 
 import ChangeMode from "../secondary/ChangeMode.jsx";
-import Molecule from "../../molecules/molecule.js";
 import PullModeMenu from "../secondary/PullModeMenu.jsx";
+import {
+  comparisonGeometry,
+  describeComparison,
+} from "../../js/versionComparison.js";
+import { VersionSession } from "../../js/versionSession.js";
 import { useNavigate, useParams, useLocation } from "react-router-dom";
 
 // Import contexts
@@ -22,6 +26,7 @@ import { useProgressBar } from "../secondary/ProgressBarManager.jsx";
 import {
   syncHeadWithBase,
   pullRequestBody,
+  pullRequestHeadMismatch,
   NO_CACHE,
 } from "../../js/pullRequestSync.js";
 import { describeConflictValue, mergeProjects } from "../../js/projectMerge.js";
@@ -84,7 +89,9 @@ function fetchGithubProjectSerialzed(owner, repo) {
  * names for up to five minutes, which would show a stale project right after
  * a save or update. Falls back to both branch tips if the GitHub API fails,
  * returning the error as fallbackError. conflicts lists values changed on both
- * sides; the preview shows the head's value for those.
+ * sides; the preview shows the head's value for those. headSha and headBranch
+ * say which commit the head preview shows; the fallback has neither, since it
+ * loads branch names that may be cached.
  */
 async function fetchComparisonProjects(
   baseOwner,
@@ -150,13 +157,15 @@ async function fetchComparisonProjects(
           ? null
           : fetchProjectAt(baseOwner, baseRepo, mergeBaseSha),
       ]);
-      if (!mergeBaseProject) return { baseProject, headProject, conflicts: [] };
+      const previewed = { headSha, headBranch: branch };
+      if (!mergeBaseProject)
+        return { baseProject, headProject, conflicts: [], ...previewed };
       const { merged, conflicts } = mergeProjects(
         mergeBaseProject,
         baseProject,
         headProject,
       );
-      return { baseProject, headProject: merged, conflicts };
+      return { baseProject, headProject: merged, conflicts, ...previewed };
     } catch (err) {
       // Try the next branch name, then fall back to the tips below.
       // Report the first error: "main" is the usual branch.
@@ -172,234 +181,40 @@ async function fetchComparisonProjects(
 }
 
 /**
- * Creates a serialized template for pull request comparison
- * Merges baseProject and headProject into a single 3-shape assembly
- * - Shape 1: Removing (red)
- * - Shape 2: Adding (green)
- * - Shape 3: Intersection (neutral gray)
+ * A side's output, computed on its own as the version history computes a
+ * version: null if nothing is connected to it. Throws saying which side
+ * couldn't be computed and why.
+ * @param {VersionSession} session
+ * @param {{id: string, name: string, project: object}} side
+ * @param {AbortSignal} signal
  */
-function createPullModeTemplate(baseProject, headProject) {
-  // Generate unique IDs for scaffolding atoms
-  const outputId = GlobalVariables.generateUniqueID();
-  const assemblyId = GlobalVariables.generateUniqueID();
-  const colorHeadId = GlobalVariables.generateUniqueID();
-  const colorBaseId = GlobalVariables.generateUniqueID();
-  const tagHeadId = GlobalVariables.generateUniqueID();
-  const tagBaseId = GlobalVariables.generateUniqueID();
-  const intersectId = GlobalVariables.generateUniqueID();
-  const colorIntersectId = GlobalVariables.generateUniqueID();
-  const tagIntersectId = GlobalVariables.generateUniqueID();
-
-  // Extract GitHub molecules from their projects
-  // The fetched project IS the serialized molecule (not nested under topLevelMolecule)
-  const baseGithubMolecule = { ...baseProject } || {};
-  const headGithubMolecule = { ...headProject } || {};
-
-  // Generate NEW unique IDs for the GitHub molecules to avoid conflicts
-  const baseGithubId = GlobalVariables.generateUniqueID();
-  const headGithubId = GlobalVariables.generateUniqueID();
-
-  // Assign new IDs to the molecules
-  baseGithubMolecule.uniqueID = baseGithubId;
-  headGithubMolecule.uniqueID = headGithubId;
-
-  // SAFETY CHECK: Make sure both GitHub molecules exist
-  if (!baseGithubId || !headGithubId) {
-    throw new Error(
-      `Failed to extract GitHub molecules. Base ID: ${baseGithubId}, Head ID: ${headGithubId}`,
-    );
+async function outputOfSide(session, { id, name, project }, signal) {
+  try {
+    return await session.outputOf(id, async () => project, signal);
+  } catch (error) {
+    signal.throwIfAborted();
+    throw new Error(`${name} couldn't be computed. ${error.message}`);
   }
+}
 
-  // Build scaffolding atoms
-  const scaffoldingAtoms = [
-    {
-      atomType: "Output",
-      uniqueID: outputId,
-      name: "Output",
-      x: 0.98,
-      y: 0.5,
-      ioValues: [
-        {
-          name: "number or geometry",
-          ioValue: "__GEOMETRY_INPUT__",
-        },
-      ],
-    },
-    {
-      atomType: "Assembly",
-      uniqueID: assemblyId,
-      name: "Assembly",
-      x: 0.85,
-      y: 0.5,
-      selectedColorIndex: 0,
-      // Pre-populate inputs so connectors can reference them during deserialization
-      ioValues: [
-        {
-          name: "Shape 1",
-          ioValue: "__GEOMETRY_INPUT__",
-        },
-        {
-          name: "Shape 2",
-          ioValue: "__GEOMETRY_INPUT__",
-        },
-        {
-          name: "Shape 3",
-          ioValue: "__GEOMETRY_INPUT__",
-        },
-      ],
-    },
-    {
-      atomType: "Color",
-      uniqueID: colorHeadId,
-      name: "Color Adding",
-      x: 0.7,
-      y: 0.6,
-      selectedColorIndex: 7, // Grey
-    },
-    {
-      atomType: "Color",
-      uniqueID: colorBaseId,
-      name: "Color Removing",
-      x: 0.7,
-      y: 0.4,
-      selectedColorIndex: 22, // Transparent (can't use keepout color, creates tag conflict)
-    },
-    {
-      atomType: "Tag",
-      uniqueID: tagHeadId,
-      name: "Adding",
-      x: 0.55,
-      y: 0.6,
-      tags: ["Adding"],
-    },
-    {
-      atomType: "Tag",
-      uniqueID: tagBaseId,
-      name: "Removing",
-      x: 0.55,
-      y: 0.4,
-      tags: ["Removing"],
-    },
-    {
-      atomType: "Intersection",
-      uniqueID: intersectId,
-      name: "Intersection",
-      x: 0.4,
-      y: 0.5,
-    },
-    {
-      atomType: "Color",
-      uniqueID: colorIntersectId,
-      name: "Color Intersect",
-      x: 0.25,
-      y: 0.5,
-      selectedColorIndex: 19, // Grey
-    },
-    {
-      atomType: "Tag",
-      uniqueID: tagIntersectId,
-      name: "Unchanged",
-      x: 0.1,
-      y: 0.5,
-      tags: ["Unchanged"],
-    },
-  ];
-
-  // Build connectors with explicit IDs (no dynamic finding)
-  const connectors = [
-    // Adding: GitHub → Color Adding
-    {
-      ap1ID: headGithubId,
-      ap2ID: colorHeadId,
-      ap2Name: "geometry",
-    },
-    // Adding: Color Adding → Tag Adding
-    {
-      ap1ID: colorHeadId,
-      ap2ID: tagHeadId,
-      ap2Name: "geometry",
-    },
-    // Adding: Tag Adding → Assembly (Shape 2)
-    {
-      ap1ID: tagHeadId,
-      ap2ID: assemblyId,
-      ap2Name: "Shape 2",
-    },
-    // Adding: Color Adding (untagged) → Intersect (geometry1)
-    {
-      ap1ID: colorHeadId,
-      ap2ID: intersectId,
-      ap2Name: "geometry1",
-    },
-
-    // Removing: GitHub → Color Removing
-    {
-      ap1ID: baseGithubId,
-      ap2ID: colorBaseId,
-      ap2Name: "geometry",
-    },
-    // Removing: Color Removing → Tag Removing
-    {
-      ap1ID: colorBaseId,
-      ap2ID: tagBaseId,
-      ap2Name: "geometry",
-    },
-    // Removing: Tag Removing → Assembly (Shape 1)
-    {
-      ap1ID: tagBaseId,
-      ap2ID: assemblyId,
-      ap2Name: "Shape 1",
-    },
-    // Removing: Color Removing (untagged) → Intersect (geometry2)
-    {
-      ap1ID: colorBaseId,
-      ap2ID: intersectId,
-      ap2Name: "geometry2",
-    },
-
-    // Intersect: Intersection → Color Intersect
-    {
-      ap1ID: intersectId,
-      ap2ID: colorIntersectId,
-      ap2Name: "geometry",
-    },
-    // Intersect: Color Intersect → Tag Unchanged
-    {
-      ap1ID: colorIntersectId,
-      ap2ID: tagIntersectId,
-      ap2Name: "geometry",
-    },
-    // Intersect: Tag Unchanged → Assembly (Shape 3)
-    {
-      ap1ID: tagIntersectId,
-      ap2ID: assemblyId,
-      ap2Name: "Shape 3",
-    },
-
-    // Output: Assembly → Output
-    {
-      ap1ID: assemblyId,
-      ap2ID: outputId,
-      ap2Name: "number or geometry",
-    },
-  ];
-
-  // Build complete molecule structure
-  const templateProject = {
-    fileTypeVersion: 1,
-    topLevelMolecule: {
-      atomType: "Molecule",
-      uniqueID: GlobalVariables.generateUniqueID(),
-      name: "Pull Request Comparison",
-      x: 0,
-      y: 0,
-      topLevel: true,
-      allAtoms: [...scaffoldingAtoms, baseGithubMolecule, headGithubMolecule],
-      allConnectors: connectors,
-    },
+/**
+ * What to say once the two sides are compared, if anything: which side has no
+ * shape, or else what the comparison found.
+ * @param {{name: string, output: object|null}[]} sides
+ * @param {object} comparison - What compareShapes found
+ * @returns {{text: string}|null}
+ */
+function describeSides(sides, comparison) {
+  const empty = sides.filter(({ output }) => !output);
+  if (empty.length === 0) return describeComparison(comparison);
+  return {
+    text: empty
+      .map(
+        ({ name }) =>
+          `${name} has nothing connected to its output, so it has no shape.`,
+      )
+      .join(" "),
   };
-
-  return templateProject;
 }
 
 function PullMode({ setProcessing }) {
@@ -470,8 +285,24 @@ function PullMode({ setProcessing }) {
   const [isCheckingPR, setIsCheckingPR] = useState(false);
   const [mergeHasConflicts, setMergeHasConflicts] = useState(false);
   const [isSyncingPR, setIsSyncingPR] = useState(false);
+  // The head commit and branch the preview shows: { sha, branch }, or null
+  // while loading or when the preview couldn't be tied to a commit. Merging
+  // is only allowed when the pull request's head is exactly this commit.
+  const [previewedHead, setPreviewedHead] = useState(null);
   // Values changed on both sides: { conflicts, choices, resolve }
   const [conflictPrompt, setConflictPrompt] = useState(null);
+  // What compareShapes found (result), and the project its geometry is
+  // stored under (projectId), or null until both sides are compared
+  const [comparison, setComparison] = useState(null);
+  // Which parts of the comparison show: the Adding, Removing and Unchanged
+  // toggles
+  const [shown, setShown] = useState({
+    added: true,
+    removed: true,
+    unchanged: true,
+  });
+  // What's going on, for the menu: { text, isError?, isBusy? } or null
+  const [status, setStatus] = useState(null);
 
   // Handle keyboard events for merge confirmation dialog
   useEffect(() => {
@@ -524,10 +355,10 @@ function PullMode({ setProcessing }) {
     };
   }, [uploadFile, deleteFile]);
 
-  // Register render progress bar
+  // Register render progress bar. A side with no output never reaches 100%.
   useProgressBar(
     "render-empty",
-    renderBarVisible,
+    renderBarVisible && Boolean(status?.isBusy),
     renderProgress,
     renderStage || "Rendering",
     true,
@@ -565,74 +396,91 @@ function PullMode({ setProcessing }) {
     GlobalVariables.canvas = canvasRef;
     GlobalVariables.c = canvasRef.current.getContext("2d");
 
-    // Create blank molecule
-    GlobalVariables.topLevelMolecule = new Molecule({
-      x: 0,
-      y: 0,
-      topLevel: true,
-      atomType: "Molecule",
-      name: "Pull Request Comparison",
-      uniqueID: GlobalVariables.generateUniqueID(),
-    });
-    GlobalVariables.currentMolecule = GlobalVariables.topLevelMolecule;
-    GlobalVariables.currentMolecule.selected = true;
+    // No project is open here: each side is loaded in turn below
+    GlobalVariables.topLevelMolecule = null;
+    GlobalVariables.currentMolecule = null;
     GlobalVariables.currentAWSnode = null;
     GlobalVariables.currentRepo = null;
 
-    // Fetch both GitHub projects and create template
-    let cancelled = false;
-    fetchComparisonProjects(
-      baseOwner,
-      baseRepo,
-      headOwner,
-      headRepo,
-      authorizedUserOcto,
-    )
-      .then(({ baseProject, headProject, fallbackError, conflicts }) => {
-        // A newer run of this effect (e.g. after login finished) replaced this one
-        if (cancelled) return;
-        if (fallbackError) {
-          setNotification(
-            `Couldn't find where ${headOwner}/${headRepo} branched from ${baseOwner}/${baseRepo} (${fallbackError.message}), so this preview compares their latest versions and may include changes made in ${baseOwner}/${baseRepo}.`,
-            "error",
-            10000,
-          );
-        } else if (conflicts?.length > 0) {
-          setNotification(
-            `${conflicts.length} value(s) were changed in both ${baseOwner}/${baseRepo} and ${headOwner}/${headRepo}; this preview shows ${headOwner}'s version. You'll be asked which to keep when the pull request is updated.`,
-            "notice",
-            10000,
-          );
-        }
+    const controller = new AbortController();
+    const { signal } = controller;
+    setPreviewedHead(null);
+    setComparison(null);
+    setStatus({ text: "Loading both projects…", isBusy: true });
 
-        // Create template with GitHub molecules embedded
-        const templateProject = createPullModeTemplate(
-          baseProject,
-          headProject,
+    const compare = async () => {
+      const {
+        baseProject,
+        headProject,
+        fallbackError,
+        conflicts,
+        headSha,
+        headBranch,
+      } = await fetchComparisonProjects(
+        baseOwner,
+        baseRepo,
+        headOwner,
+        headRepo,
+        authorizedUserOcto,
+      );
+      // A newer run of this effect (e.g. after login finished) replaced this one
+      signal.throwIfAborted();
+      setPreviewedHead(
+        headSha && headBranch ? { sha: headSha, branch: headBranch } : null,
+      );
+      if (fallbackError) {
+        setNotification(
+          `Couldn't find where ${headOwner}/${headRepo} branched from ${baseOwner}/${baseRepo} (${fallbackError.message}), so this preview compares their latest versions and may include changes made in ${baseOwner}/${baseRepo}.`,
+          "error",
+          10000,
         );
+      } else if (conflicts?.length > 0) {
+        setNotification(
+          `${conflicts.length} value(s) were changed in both ${baseOwner}/${baseRepo} and ${headOwner}/${headRepo}; this preview shows ${headOwner}'s version. You'll be asked which to keep when the pull request is updated.`,
+          "notice",
+          10000,
+        );
+      }
 
-        // Deserialize entire template into the workspace
-        const deserializeResult = GlobalVariables.topLevelMolecule.deserialize(
-          templateProject.topLevelMolecule,
-        );
-        return Promise.resolve(deserializeResult);
-      })
-      .then(() => {
-        if (cancelled) return;
-        // Enable all molecules
-        GlobalVariables.currentMolecule.enable();
-        GlobalVariables.currentMolecule.enableAllChildren();
-        setActiveAtom(GlobalVariables.currentMolecule);
-      })
-      .catch((err) => {
-        if (cancelled) return;
-        setNotification(`Failed to set up pull mode: ${err.message}`, "error");
+      // Each side is computed on its own, one after the other, as the version
+      // history computes a version: only what its output uses, under one
+      // project ID so the head reuses the base's geometry where they match.
+      // Then only the parts that differ are cut against each other, where
+      // cutting one whole side by the other stalled the CAD worker.
+      const session = new VersionSession(baseOwner, baseRepo, {
+        openProject: false,
       });
+      const sides = [
+        { id: "base", name: `${baseOwner}/${baseRepo}`, project: baseProject },
+        { id: "head", name: `${headOwner}/${headRepo}`, project: headProject },
+      ];
+      for (const side of sides) {
+        setStatus({ text: `Computing ${side.name}…`, isBusy: true });
+        side.output = await outputOfSide(session, side, signal);
+      }
+      setStatus({ text: "Comparing the two versions…", isBusy: true });
+      const [base, head] = sides;
+      const result = await session.compare(base.output, head.output, signal);
+      signal.throwIfAborted();
+      setComparison({ result, projectId: session.projectId });
+      setStatus(describeSides(sides, result));
+    };
 
-    // Cleanup function: reset global state when leaving PullMode
-    // This prevents PullMode's template from being mistaken for a loaded project in CreateMode
+    compare().catch((error) => {
+      if (signal.aborted) return;
+      console.error("Couldn't compare the pull request:", error);
+      setStatus({ text: error.message, isError: true });
+      setNotification(
+        `Couldn't compare the pull request: ${error.message}`,
+        "error",
+      );
+    });
+
+    // Cleanup function: reset global state when leaving PullMode, so a side
+    // loaded here can't be mistaken for a loaded project in CreateMode
     return () => {
-      cancelled = true;
+      // Stops a comparison that's still going, which would hold up what's next
+      controller.abort();
       GlobalVariables.topLevelMolecule = null;
       GlobalVariables.currentMolecule = null;
       GlobalVariables.currentAWSnode = null;
@@ -696,10 +544,20 @@ function PullMode({ setProcessing }) {
   /**
    * Merges the base's latest changes into the head fork so the pull request
    * has no conflicts. Returns the head's commit afterwards, or null if the
-   * user cancelled.
+   * user cancelled. With expectedHeadSha, refuses if the head has moved past
+   * that commit.
    */
-  const syncWithBase = async () => {
-    const options = { baseOwner, baseRepo, headOwner, headRepo };
+  const syncWithBase = async (expectedHeadSha) => {
+    const options = {
+      baseOwner,
+      baseRepo,
+      headOwner,
+      headRepo,
+      ...(expectedHeadSha && {
+        branch: previewedHead?.branch,
+        expectedHeadSha,
+      }),
+    };
     let result = await syncHeadWithBase(authorizedUserOcto, options);
     if (result.status === "conflicts") {
       const resolutions = await askForResolutions(result.conflicts);
@@ -896,18 +754,38 @@ function PullMode({ setProcessing }) {
     }
   };
 
-  if (activeAtom) {
-    activeAtom.onStatusChange = (status) => {
-      if (status === "waiting") {
-        setOutdatedMesh(true);
-        setProcessing(true);
-      }
-    };
-  }
+  // Draw the comparison with the parts the toggles show. Its parts carry no
+  // tags of their own, so nothing else can show or hide them.
+  useEffect(() => {
+    if (!comparison) return;
+    GlobalVariables.writeToDisplay(
+      comparisonGeometry(comparison.result, shown),
+      { project: comparison.projectId },
+    );
+  }, [comparison, shown]);
+
+  /** The pull request's head compared to what this page previewed. */
+  const headMismatch = (pr) =>
+    pullRequestHeadMismatch(pr, {
+      headOwner,
+      headRepo,
+      branch: previewedHead?.branch,
+      headSha: previewedHead?.sha,
+    });
+
+  const showMergeError = (message) => {
+    setMergeErrorMessage(message);
+    setShowMergeErrorDialog(true);
+  };
 
   const mergePullRequest = async () => {
     try {
-      const { hasConflicts } = await fetchPRStatus(pullNumber);
+      const { pr, hasConflicts } = await fetchPRStatus(pullNumber);
+      const mismatch = headMismatch(pr);
+      if (mismatch) {
+        showMergeError(mismatch);
+        return;
+      }
       setMergeHasConflicts(hasConflicts);
       setShowMergeConfirm(true);
     } catch (error) {
@@ -935,10 +813,19 @@ function PullMode({ setProcessing }) {
       `Merging pull request from ${headOwner}/${headRepo} into ${baseOwner}/${baseRepo}`,
     );
     try {
+      // Check again: the head may have moved while the dialog was open
+      const { pr } = await fetchPRStatus(pullNumber);
+      const mismatch = headMismatch(pr);
+      if (mismatch) throw new Error(mismatch);
+
+      // The commit to merge: GitHub refuses the merge if the head isn't it
+      let mergeSha = previewedHead.sha;
+
       // Bring the base's latest changes into the PR so GitHub can merge it
       if (mergeHasConflicts) {
-        const headSha = await syncWithBase();
+        const headSha = await syncWithBase(previewedHead.sha);
         if (!headSha) return;
+        mergeSha = headSha;
         const { hasConflicts } = await fetchPRStatus(pullNumber, headSha);
         if (hasConflicts) {
           throw new Error(
@@ -953,6 +840,7 @@ function PullMode({ setProcessing }) {
           owner: baseOwner,
           repo: baseRepo,
           pull_number: pullNumber,
+          sha: mergeSha,
           commit_title: "Merge pull request from " + headOwner + "/" + headRepo,
           commit_message: "Add a new value to the merge_method enum",
           headers: {
@@ -1039,7 +927,11 @@ function PullMode({ setProcessing }) {
         mergePullRequest={mergePullRequest}
         closePullRequest={closePullRequest}
         isMergeSuccessful={isMergeSuccessful}
+        canMerge={previewedHead !== null}
         isCreatingPR={isCreatingPR}
+        shown={comparison ? shown : null}
+        onShownChange={setShown}
+        status={status}
       />
 
       {/* Merge Confirmation Dialog (hidden while choosing conflicting values) */}

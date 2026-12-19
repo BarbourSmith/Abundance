@@ -81,6 +81,10 @@ export function ProjectProvider({ children, cad, loadProject }) {
   // Prevent concurrent save operations from racing on GitHub file SHAs.
   const saveInProgress = useRef(false);
 
+  // Settles when the save that's running, or the last one, is over.
+  const lastSave = useRef(Promise.resolve());
+  const waitForSave = useCallback(() => lastSave.current, []);
+
   // Values already reported as too large to save, so autosave doesn't repeat
   // the same warning every interval.
   const reportedDroppedValues = useRef(new Set());
@@ -220,7 +224,12 @@ export function ProjectProvider({ children, cad, loadProject }) {
         // Only skip loading entirely if we're returning to the exact same project.
         if (loadSource === "return" && GlobalVariables.currentAWSnode) {
           const currentProjectKey = `${GlobalVariables.currentAWSnode.owner}/${GlobalVariables.currentAWSnode.repoName}`;
-          if (currentProjectKey === projectKey) {
+          const inMemory = GlobalVariables.topLevelMolecule;
+          if (
+            currentProjectKey === projectKey &&
+            inMemory &&
+            (inMemory.loadedProjectKey ?? projectKey) === projectKey
+          ) {
             // Same project - skip loading entirely
             setLoadingProject(false);
 
@@ -324,7 +333,9 @@ export function ProjectProvider({ children, cad, loadProject }) {
 
           if (!awsNodeResponse.ok) {
             const error = new Error(
-              `Failed to fetch project from AWS: ${awsNodeResponse.statusText}`,
+              awsNodeResponse.status === 404
+                ? `Project not found: ${owner}/${repoName}`
+                : `Couldn't load the project's details (error ${awsNodeResponse.status})`,
             );
             error.status = awsNodeResponse.status;
             throw error;
@@ -332,7 +343,7 @@ export function ProjectProvider({ children, cad, loadProject }) {
 
           const awsData = await awsNodeResponse.json();
           if (!awsData.item) {
-            throw new Error("Project not found in AWS");
+            throw new Error(`Project not found: ${owner}/${repoName}`);
           }
           awsNode = awsData.item;
         }
@@ -350,9 +361,10 @@ export function ProjectProvider({ children, cad, loadProject }) {
         // into topLevelMolecule in Step 2b. For fresh loads, create an
         // empty molecule that App.jsx loadProject() will populate.
         if (loadSource === "fresh-url") {
+          // The index may store the name in a different case than the URL
           GlobalVariables.topLevelMolecule = new Molecule({
-            owner: owner,
-            repoName: repoName,
+            owner: awsNode.owner || owner,
+            repoName: awsNode.repoName || repoName,
           });
           GlobalVariables.currentMolecule = GlobalVariables.topLevelMolecule;
         }
@@ -1725,6 +1737,7 @@ export function ProjectProvider({ children, cad, loadProject }) {
       };
 
       let saveLockAcquired = false;
+      let saveIsOver;
       try {
         // Reset progress tracker for this save operation
         currentSaveProgress.current = 0;
@@ -1742,6 +1755,21 @@ export function ProjectProvider({ children, cad, loadProject }) {
 
         saveInProgress.current = true;
         saveLockAcquired = true;
+        lastSave.current = new Promise((resolve) => {
+          saveIsOver = resolve;
+        });
+
+        // A fork sync is replacing the project on GitHub and will reopen it;
+        // saving the old project now would undo the sync
+        if (GlobalVariables.forkSyncInProgress) {
+          if (typeSave !== "Auto Save") {
+            setNotification(
+              "Save blocked: syncing with the original project. Try again once it has reloaded.",
+              "error",
+            );
+          }
+          return;
+        }
 
         // Block the save if the project is still loading/deserializing to prevent
         // saving an incomplete project structure that would wipe out atoms on load
@@ -2023,6 +2051,7 @@ export function ProjectProvider({ children, cad, loadProject }) {
       } finally {
         if (saveLockAcquired) {
           saveInProgress.current = false;
+          saveIsOver();
         }
       }
     },
@@ -2041,6 +2070,7 @@ export function ProjectProvider({ children, cad, loadProject }) {
     renameProject,
     searchGithubMolecules,
     saveProject,
+    waitForSave,
     // Phase 2: Loading orchestration exports
     loadingProject,
     setLoadingProject,
@@ -2057,6 +2087,14 @@ export function ProjectProvider({ children, cad, loadProject }) {
   return (
     <ProjectContext.Provider value={value}>{children}</ProjectContext.Provider>
   );
+}
+
+/**
+ * The ProjectContext, or null outside a ProjectProvider (the version history
+ * page has none), for components that work with or without one.
+ */
+export function useOptionalProject() {
+  return useContext(ProjectContext) ?? null;
 }
 
 /**

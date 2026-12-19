@@ -70,6 +70,11 @@ const FAQ_LIST = [
       "Your work is synced with your connected GitHub repository. There is an auto-save feature that saves every 5 minutes, or you can manually save your work using the 'Save' button or Ctrl+S.",
   },
   {
+    question: "Can I go back to an earlier version of my design?",
+    answer:
+      "Yes. Every save is kept. Choose Version history from the Project menu in the editor to look at the design as it was, see what changed between two versions, or revert to an earlier one.",
+  },
+  {
     question: "How can I access my designs later or on another device?",
     answer:
       "Simply log in to Abundance again using your GitHub account. All your projects will be available through the project/repository browser.",

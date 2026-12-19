@@ -6,9 +6,10 @@
  * with a few thousand parts those calls, not the triangles, set the frame
  * rate: Sauna-Trailer-Barge (1,658 parts) took about 100 ms a frame.
  *
- * Here parts that are drawn alike share one geometry: one mesh for each
- * colour, and one set of edge lines. A part's own triangles and edges are
- * copied unchanged, so the picture is the same.
+ * Here parts that are drawn alike share one geometry: one mesh for all of
+ * them, with each part's colour stored on its points, and one set of edge
+ * lines. A part's own triangles and edges are copied unchanged, so the
+ * picture is the same, and any number of colours costs one draw call.
  *
  * Each merged geometry lists where every part is in it and the box around
  * it (`userData.parts`), for what used to rely on one object per part:
@@ -16,18 +17,33 @@
  * and framing a thumbnail (partBoxes).
  */
 
-import { Box3, BufferAttribute, BufferGeometry, Matrix4, Ray } from "three";
+import {
+  Box3,
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  Matrix4,
+  Ray,
+} from "three";
 import { syncFaces, syncLinesFromFaces } from "./displayMeshGeometry.js";
+import { GLASS_COLOR, KEEP_OUT_COLOR, displayMaterialOf } from "./materials.js";
 
-/** Colours drawn with a material of their own (see src/molecules/color.js). */
-export const KEEP_OUT_COLOR = "#D9544D";
-export const GLASS_COLOR = "#E6F3FF";
+export { GLASS_COLOR, KEEP_OUT_COLOR };
+
+/**
+ * A display mesh entry's material: set by the worker, or worked out from its
+ * colour for entries made without one.
+ */
+export function entryMaterial(entry) {
+  return entry?.material ?? displayMaterialOf(entry);
+}
 
 /**
  * How a display mesh entry is drawn when nothing is being picked:
  * "body" for a solid or filled sketch in the usual material, "wire" for
  * edge lines alone, and "own" for what is drawn by itself (a point, glass,
- * a keep out, a heat map).
+ * a keep out, a heat map). Bodies of every material but glass and keep out
+ * are merged, one mesh for each material.
  * @param {object} entry
  * @returns {"body" | "wire" | "own"}
  */
@@ -35,7 +51,8 @@ export function mergeKind(entry) {
   if (!entry || entry.point) return "own";
   if (!entry.faces) return entry.edges ? "wire" : "own";
   if (entry.vertexColors) return "own";
-  if (entry.color == KEEP_OUT_COLOR || entry.color == GLASS_COLOR) return "own";
+  const material = entryMaterial(entry);
+  if (material === "keepout" || material === "glass") return "own";
   return "body";
 }
 
@@ -97,12 +114,32 @@ function finish(geometry, parts) {
   return geometry;
 }
 
+/** Linear RGB of a CSS colour, as three.js wants for vertex colours. */
+const rgbOf = new Map();
+function linearRgb(css) {
+  let rgb = rgbOf.get(css);
+  if (!rgb) {
+    const color = new Color();
+    try {
+      color.setStyle(css || "#ffffff");
+    } catch {
+      color.set(0xffffff);
+    }
+    rgb = [color.r, color.g, color.b];
+    rgbOf.set(css, rgb);
+  }
+  return rgb;
+}
+
 /**
  * One geometry holding the triangles of every entry.
  * @param {object[]} entries Display mesh entries with faces.
+ * @param {{colors?: boolean}} [options] With `colors`, each point also
+ *   gets its entry's `color` as a "color" attribute, for a material with
+ *   `vertexColors`.
  * @returns {BufferGeometry}
  */
-export function mergeFaces(entries) {
+export function mergeFaces(entries, { colors = false } = {}) {
   let vertexCount = 0;
   let indexCount = 0;
   for (const { faces } of entries) {
@@ -112,14 +149,23 @@ export function mergeFaces(entries) {
   const positions = new Float32Array(vertexCount * 3);
   const normals = new Float32Array(vertexCount * 3);
   const indices = new Uint32Array(indexCount);
+  const vertexColors = colors ? new Float32Array(vertexCount * 3) : null;
   const parts = [];
   let vertex = 0;
   let index = 0;
-  for (const { faces } of entries) {
+  for (const { faces, color } of entries) {
     const count = Math.floor(faces.vertices.length / 3);
     const { triangles } = faces;
     copyInto(positions, faces.vertices, vertex * 3, count * 3);
     copyInto(normals, normalsOf(faces), vertex * 3, count * 3);
+    if (vertexColors) {
+      const [r, g, b] = linearRgb(color);
+      for (let i = vertex * 3; i < (vertex + count) * 3; i += 3) {
+        vertexColors[i] = r;
+        vertexColors[i + 1] = g;
+        vertexColors[i + 2] = b;
+      }
+    }
     // A part numbers its points from zero
     for (let i = 0; i < triangles.length; i++) {
       indices[index + i] = triangles[i] + vertex;
@@ -135,6 +181,9 @@ export function mergeFaces(entries) {
   const geometry = new BufferGeometry();
   geometry.setAttribute("position", new BufferAttribute(positions, 3));
   geometry.setAttribute("normal", new BufferAttribute(normals, 3));
+  if (vertexColors) {
+    geometry.setAttribute("color", new BufferAttribute(vertexColors, 3));
+  }
   geometry.setIndex(new BufferAttribute(indices, 1));
   return finish(geometry, parts);
 }
@@ -168,17 +217,19 @@ export function mergeEdges(entries) {
 
 /**
  * Sorts display mesh entries into what the viewport draws when nothing is
- * being picked: a merged mesh for each colour, one set of merged edge lines,
- * and the entries left to be drawn by themselves.
+ * being picked: one merged mesh for each material, coloured by its points,
+ * one set of merged edge lines, and the entries left to be drawn by
+ * themselves.
  * @param {object[]} entries
  * @returns {{
- *   bodies: {color: string, geometry: BufferGeometry}[],
+ *   bodies: {material: string, geometry: BufferGeometry}[],
  *   lines: BufferGeometry | null,
  *   own: number[],
- * }} `own` holds positions in `entries`.
+ * }} `bodies` holds a mesh for each material in use, with the colours on
+ *   its points. `own` holds positions in `entries`.
  */
 export function mergeDisplayMeshes(entries) {
-  const byColor = new Map();
+  const byMaterial = new Map();
   const edged = [];
   const own = [];
   entries.forEach((entry, i) => {
@@ -189,14 +240,15 @@ export function mergeDisplayMeshes(entries) {
     }
     edged.push(entry);
     if (kind !== "body") return;
-    const sameColor = byColor.get(entry.color);
-    if (sameColor) sameColor.push(entry);
-    else byColor.set(entry.color, [entry]);
+    const material = entryMaterial(entry);
+    const same = byMaterial.get(material);
+    if (same) same.push(entry);
+    else byMaterial.set(material, [entry]);
   });
   return {
-    bodies: Array.from(byColor, ([color, list]) => ({
-      color,
-      geometry: mergeFaces(list),
+    bodies: Array.from(byMaterial, ([material, list]) => ({
+      material,
+      geometry: mergeFaces(list, { colors: true }),
     })),
     lines: edged.length > 0 ? mergeEdges(edged) : null,
     own,

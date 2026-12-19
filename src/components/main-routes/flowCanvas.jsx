@@ -115,12 +115,9 @@ export default memo(function FlowCanvas({
   }, [GlobalVariables.currentAWSnode]);
 
   const draw = () => {
-    GlobalVariables.c.clearRect(
-      0,
-      0,
-      GlobalVariables.canvas.current.width,
-      GlobalVariables.canvas.current.height,
-    );
+    const canvas = GlobalVariables.canvasElement;
+    if (!canvas) return; // this view is going away, or the next one coming up
+    GlobalVariables.c.clearRect(0, 0, canvas.width, canvas.height);
 
     GlobalVariables.currentMolecule?.nodesOnTheScreen.forEach((atom) => {
       atom.update();
@@ -196,6 +193,7 @@ export default memo(function FlowCanvas({
   };
 
   const keyDown = async (e) => {
+    if (GlobalVariables.readOnlyReason) return;
     if (e.key == "Backspace" || e.key == "Delete") {
       e.stopPropagation();
 
@@ -374,9 +372,10 @@ export default memo(function FlowCanvas({
 
       // Start a long press timer for touch events (700ms is a common duration for long press)
       longPressTimer.current = setTimeout(() => {
+        longPressTimer.current = null;
+        if (isPreview) return; // as for a right click below
         // When timer completes, show the circular menu at touch position
         cmenu.show([touchStartPos.current.x, touchStartPos.current.y], false);
-        longPressTimer.current = null;
       }, 500);
     } else {
       // For mouse events, don't start a long press timer
@@ -466,7 +465,11 @@ export default memo(function FlowCanvas({
       }
       //
       //Draw the selection box
-      if (!clickHandledByMolecule && GlobalVariables.ctrlDown) {
+      if (
+        !clickHandledByMolecule &&
+        GlobalVariables.ctrlDown &&
+        !GlobalVariables.readOnlyReason
+      ) {
         GlobalVariables.currentMolecule
           .placeAtom(
             {

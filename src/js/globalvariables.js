@@ -8,6 +8,7 @@ import {
 import Assembly from "../molecules/assembly.js";
 import Circle from "../molecules/circle.js";
 import Color from "../molecules/color.js";
+import KeepOut from "../molecules/keepout.js";
 import CutLayout from "../molecules/cutlayout.js";
 import CutOrient from "../molecules/cutOrient.js";
 import ShrinkWrap from "../molecules/shrinkWrap.js";
@@ -100,6 +101,7 @@ class GlobalVariables {
         atomCategory: "Tags",
       },
       color: { creator: Color, atomType: "Color", atomCategory: "Tags" },
+      keepout: { creator: KeepOut, atomType: "KeepOut", atomCategory: "Tags" },
       tag: { creator: Tag, atomType: "Tag", atomCategory: "Tags" },
       extracttag: {
         creator: ExtractTag,
@@ -248,6 +250,12 @@ class GlobalVariables {
      */
     this.projectIsLoading = false;
     /**
+     * Whether a forked project is being synced with its parent. Saves wait
+     * until the synced project has been opened (see useForkStatus).
+     * @type {boolean}
+     */
+    this.forkSyncInProgress = false;
+    /**
      * The project as last loaded from or committed to GitHub, used to skip
      * saves when nothing has changed. `json` compares authored state, not the
      * full saved payload; `bom` is remote text, null if absent, or unknown.
@@ -326,6 +334,14 @@ class GlobalVariables {
      * @type {boolean}
      */
     this.isUndoing = false;
+
+    /**
+     * Why the project on screen can't be changed, or null when it can. While
+     * it's set, atoms can be selected and opened but not moved, wired,
+     * deleted or edited.
+     * @type {string|null}
+     */
+    this.readOnlyReason = null;
 
     /**
      * A counter for generating short, sequential unique IDs instead of long UUIDs.
@@ -496,6 +512,15 @@ class GlobalVariables {
         }),
       );
     }
+  }
+
+  /**
+   * Make `molecule` the top-level molecule without switching off the one it
+   * replaces, so that one can come back later with everything it computed.
+   */
+  swapTopLevelMolecule(molecule) {
+    this._topLevelMolecule = null; // the setter switches off what it replaces
+    this.topLevelMolecule = molecule;
   }
 
   /**

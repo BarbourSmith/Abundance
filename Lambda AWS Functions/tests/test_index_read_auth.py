@@ -203,6 +203,23 @@ class SingleProject(ReadBase):
         _, body = self.call({"owner": "alice", "repoName": "secret"}, mode="log", github=self.gh(), token=None)
         self.assertEqual(body["item"]["description"], "hidden")
 
+    def test_name_in_any_case_finds_the_project(self):
+        result, body = self.call({"owner": "alice", "repoName": "BOX"}, token=None, github=no_github)
+        self.assertEqual(result["statusCode"], 200)
+        self.assertEqual(body["item"]["repoName"], "box")
+        self.assertEqual(body["item"]["description"], "open")
+
+    def test_private_project_in_any_case_still_restricted(self):
+        expected = {"owner": "alice", "repoName": "secret", "privateRepo": True, "restricted": True}
+        _, body = self.call({"owner": "alice", "repoName": "Secret"}, github=self.gh(), token=None)
+        self.assertEqual(body["item"], expected)
+        _, body = self.call({"owner": "alice", "repoName": "SECRET"}, github=self.gh())
+        self.assertEqual(body["item"]["description"], "hidden")
+
+    def test_unknown_name_is_still_not_found(self):
+        result, _ = self.call({"owner": "alice", "repoName": "nothing"}, token=None, github=no_github)
+        self.assertEqual(result["statusCode"], 404)
+
     def test_token_and_private_data_not_printed(self):
         with mock.patch("builtins.print") as printed:
             self.call({"owner": "alice", "repoName": "secret"}, github=self.gh())

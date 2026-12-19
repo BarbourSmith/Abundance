@@ -31,6 +31,7 @@ import { useControls } from "../../hooks/useControls";
 import ReactMarkdown from "react-markdown";
 import TrashCanIcon from "../icons/TrashCanIcon";
 import FileRow from "./FileRow.jsx";
+import ForkStatusRow from "./ForkStatusRow.jsx";
 import { jogValue, restoreCaret } from "../../utils/caretJog";
 import { max } from "mathjs";
 import "../../styles/SimpleControlPanel.css";
@@ -1505,6 +1506,12 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                             },
                           }}
                         />
+                      </div>
+                    );
+                  case "forkStatus":
+                    return (
+                      <div key={key} className="scp-row">
+                        <ForkStatusRow {...config} />
                       </div>
                     );
                   case "buttongroup":

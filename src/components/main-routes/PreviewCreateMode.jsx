@@ -266,7 +266,7 @@ function PreviewCreateMode() {
 
   return (
     <>
-      <TopBar isPreview />
+      <TopBar tag="Preview" />
       <ParamsMenu
         position={{ top: screenHeight / 2 - 10, left: 10 }}
         id={"atom-create-params-panel"}
