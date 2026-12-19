@@ -34,6 +34,7 @@ import FileRow from "./FileRow.jsx";
 import ForkStatusRow from "./ForkStatusRow.jsx";
 import { jogValue, restoreCaret } from "../../utils/caretJog";
 import { max } from "mathjs";
+import useMoreBelow from "../../hooks/useMoreBelow.js";
 import "../../styles/SimpleControlPanel.css";
 
 // SVG icons (Settings, X, CaretDown)
@@ -230,6 +231,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
   });
   const panelRef = React.useRef();
   const contentRef = React.useRef();
+  const [moreBelow, scrollDown] = useMoreBelow(contentRef);
   const resizingRef = React.useRef(false);
   const lastMousePos = React.useRef({ x: 0, y: 0 });
   // Stores registered listener references so unmount cleanup removes the right functions
@@ -1743,6 +1745,19 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
             </div>
           )}
         </>
+      )}
+      {/* In the same strip as the resize handle, so it covers no control */}
+      {!collapsed && !contentCollapsed && moreBelow && (
+        <button
+          type="button"
+          className="scp-more"
+          onClick={scrollDown}
+          aria-label="Scroll down for more"
+          title="Scroll down for more"
+          tabIndex={-1}
+        >
+          <CaretDownIcon size={32} />
+        </button>
       )}
       {/* Resize handle: bottom-right corner, inside the strip below the list */}
       {!collapsed && (
