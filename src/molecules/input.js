@@ -877,6 +877,47 @@ export default class Input extends Atom {
   }
 
   /**
+   * Size the atom to show its whole name. One too long to leave room for
+   * anything else is cut off at half the canvas, and shown in a tooltip.
+   */
+  measure() {
+    const { c, canvasFont, canvasElement } = GlobalVariables;
+    const radius = GlobalVariables.widthToPixels(
+      GlobalVariables.atomSize * 1.3,
+    );
+    // Canvas font is e.g. "12px Work Sans Bold"; 7px of padding above and below
+    this.height = (parseInt(canvasFont) || 12) + 14;
+
+    c.font = canvasFont;
+    const padding = 15; // 5px on the left, 10px on the right
+    const minWidth = radius * 2.5;
+    const maxWidth = Math.max(minWidth, canvasElement.width / 2);
+    this.width = Math.max(
+      minWidth,
+      Math.min(maxWidth, c.measureText(this.name).width + padding),
+    );
+  }
+
+  /**
+   * The point of the atom's arrow, where its wires start, as a fraction of the
+   * canvas width.
+   */
+  get tipX() {
+    const { c, canvasElement, atomSize } = GlobalVariables;
+    if (!c || !canvasElement?.width) return atomSize * 3.9;
+    this.measure();
+    return GlobalVariables.pixelsToWidth(this.width) + atomSize * 0.65;
+  }
+
+  /** Whether a point on the canvas, in pixels, is on this atom. */
+  isUnder(x, y) {
+    const yInPixels = GlobalVariables.heightToPixels(this.y);
+    return (
+      x >= 0 && x <= this.width && Math.abs(y - yInPixels) <= this.height / 2
+    );
+  }
+
+  /**
    * Draws the atom on the screen.
    */
   draw() {
@@ -893,27 +934,10 @@ export default class Input extends Atom {
     this.x = GlobalVariables.atomSize * 1.65;
     this.radius = GlobalVariables.atomSize * 1.3;
 
-    let xInPixels = GlobalVariables.widthToPixels(this.x);
     let yInPixels = GlobalVariables.heightToPixels(this.y);
     let radiusInPixels = GlobalVariables.widthToPixels(this.radius);
 
-    /**
-     * Relates height to radius
-     * @type {number}
-     */
-    // Reduce height to be just enough for text with padding
-    // Extract font size from canvasFont (e.g., "12px Work Sans Bold" -> 12)
-    const fontSize = parseInt(GlobalVariables.canvasFont) || 12;
-    this.height = fontSize + 14; // Font size + padding (7px top + 7px bottom)
-
-    // Calculate width based on text length with min and max constraints
-    // Set font first to measure text accurately
-    GlobalVariables.c.font = GlobalVariables.canvasFont;
-    const textWidth = GlobalVariables.c.measureText(this.name).width;
-    const padding = 15; // Left padding (5) + right padding (10) to give some breathing room
-    const minWidth = radiusInPixels * 2.5; // Minimum width based on original design
-    const maxWidth = radiusInPixels * 3; // Maximum width to prevent overly wide atoms
-    this.width = Math.max(minWidth, Math.min(maxWidth, textWidth + padding));
+    this.measure();
 
     //Check if the name has been updated
     if (this.name != this.oldName) {
@@ -961,6 +985,8 @@ export default class Input extends Atom {
 
     // Draw the output
     if (this.output) {
+      // Its wires follow the tip as the name or the canvas changes
+      if (!this.output.isVisible) this.output.unexpand();
       this.output.draw();
     }
   }
@@ -1082,19 +1108,7 @@ export default class Input extends Atom {
       return;
     }
 
-    // Adjust hit area to match left-aligned drawing (drawn from x=0 to x=width)
-    let xInPixels = GlobalVariables.widthToPixels(this.x);
-    let yInPixels = GlobalVariables.heightToPixels(this.y);
-    // The shape is drawn from x=0 to x=width, so hit area is from xInPixels to xInPixels+width
-    const width = this.width || 100;
-    const height = this.height || 30;
-    const isOverAtom =
-      x >= xInPixels &&
-      x <= xInPixels + width &&
-      y >= yInPixels - height / 2 &&
-      y <= yInPixels + height / 2;
-
-    if (isOverAtom) {
+    if (this.isUnder(x, y)) {
       // Mouse is over the atom
       if (!this.tooltipTimer) {
         // Start timer for delayed tooltip

@@ -2463,7 +2463,7 @@ export default class Molecule extends Atom {
       // Update output attachment point position
       outputAttachmentPoint.y = outputAttachmentPoint.parentMolecule.y;
       if (outputAttachmentPoint.parentMolecule.atomType == "Input") {
-        outputAttachmentPoint.x = GlobalVariables.atomSize * 3.5;
+        outputAttachmentPoint.x = outputAttachmentPoint.parentMolecule.tipX;
       } else {
         outputAttachmentPoint.x =
           outputAttachmentPoint.parentMolecule.x +
