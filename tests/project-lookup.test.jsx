@@ -84,3 +84,19 @@ it("ignores an answer for a project that has since been left", async () => {
   expect(loadProject).toHaveBeenCalledTimes(1);
   expect(GlobalVariables.currentAWSnode.repoName).toBe("Chair");
 });
+
+it("offers to try again when the project file doesn't arrive", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => answer("Box")),
+  );
+  loadProject
+    .mockRejectedValueOnce(new DOMException("stalled", "TimeoutError"))
+    .mockResolvedValue();
+  await act(() => project.loadProjectManager("me", "Box"));
+  expect(screen.getByRole("alert").textContent).toContain("too long");
+
+  await act(async () => screen.getByText("Try again").click());
+  await vi.waitFor(() => expect(loadProject).toHaveBeenCalledTimes(2));
+  expect(screen.queryByRole("alert")).toBe(null);
+});

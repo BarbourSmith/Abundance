@@ -18,6 +18,7 @@ import {
 } from "./js/projectSaveBaseline.js";
 import { takeNextLoad } from "./js/projectVersions.js";
 import { unknownAtomsMessage } from "./js/unknownAtoms.js";
+import { fetchUnlessStalled, isWorthRetrying } from "./js/patientFetch.js";
 import { filterGeometryByTags } from "./utils/geometryFilterByTags.js";
 import {
   CadWorkerManager,
@@ -304,6 +305,7 @@ function AppContent() {
     setAuthorizedUserOcto,
     authRedirectHandler,
     userScopes,
+    sessionCheckFailed,
   } = useAuth();
 
   const {
@@ -320,6 +322,15 @@ function AppContent() {
   const navigate = useNavigate();
 
   const [size, setSize] = useState(5);
+
+  useEffect(() => {
+    if (!sessionCheckFailed) return;
+    setErrorNotification(
+      "Couldn't reach GitHub to check your sign-in, so this page treats you as signed out. Reload it to try again.",
+      "warning",
+      15000,
+    );
+  }, [sessionCheckFailed, setErrorNotification]);
 
   useEffect(() => {
     const element = document.querySelector("html");
@@ -745,6 +756,14 @@ function AppContent() {
     GlobalVariables.partMeshes = partMeshes;
     GlobalVariables.displayScheduler = displayScheduler;
 
+    cad.onStartFailureCallback = () => {
+      setErrorNotification(
+        "The geometry engine couldn't start, so nothing can be computed. Reload the page to try again.",
+        "error",
+        10 * 60 * 1000,
+      );
+    };
+
     // Wire up worker restart notification so the user sees a warning banner
     // if the CAD worker hangs and has to be automatically restarted.
     cad.onRestartCallback = (message) => {
@@ -867,6 +886,7 @@ function AppContent() {
         repo: project.repoName,
         path: "project.abundance",
         ...(ref ? { ref } : {}),
+        request: { fetch: fetchUnlessStalled },
       })
       .then(async (response) => {
         let rawFileContent = await fetchGitHubFileContent(response.data, {
@@ -909,14 +929,6 @@ function AppContent() {
           setActiveAtom(targetMolecule);
           return;
         }
-        const savedBom = await loadSavedBom(
-          octokit,
-          project.owner,
-          project.repoName,
-          ref,
-        );
-        // The BOM request may finish after navigation to a different project.
-        if (isSuperseded()) return;
         targetMolecule.loadedProjectKey = projectKey;
 
         // Cancel any in-flight CAD calls from the previous project so their
@@ -928,11 +940,20 @@ function AppContent() {
         if (isSuperseded()) return;
         // Remember the loaded state so saves can skip when nothing changed.
         // Compare authored state; computation can continue after deserialization.
-        GlobalVariables.lastSavedProject = {
+        const baseline = {
           projectKey,
           json: serializeProjectForChangeDetection(targetMolecule),
-          bom: savedBom,
+          bom: undefined,
         };
+        GlobalVariables.lastSavedProject = baseline;
+        // The saved BOM only serves to notice changes, so the project doesn't
+        // wait for it.
+        loadSavedBom(octokit, project.owner, project.repoName, ref).then(
+          (bom) => {
+            baseline.bom = bom;
+          },
+          (error) => console.warn("Couldn't read the saved BOM:", error),
+        );
         GlobalVariables.currentMolecule = targetMolecule;
         GlobalVariables.currentMolecule.selected = true;
         setActiveAtom(GlobalVariables.currentMolecule);
@@ -946,6 +967,8 @@ function AppContent() {
           console.warn("Ignoring a failed load of a project since left:", e);
           return;
         }
+        // The project's page offers to try again
+        if (isWorthRetrying(e)) throw e;
         // If error is about bad credentials, trigger re-authentication
         if (
           e?.status === 401 ||

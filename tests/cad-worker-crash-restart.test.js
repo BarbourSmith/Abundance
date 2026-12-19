@@ -5,7 +5,7 @@
 // Its memory may be corrupt, so the manager replaces it and replays every
 // pending call, including the one that crashed, on the fresh worker.
 
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 
 vi.mock("comlink", () => ({
   wrap: (rawWorker) => rawWorker.__proxy,
@@ -31,6 +31,7 @@ class FakeWorker {
   }
   addEventListener(type, listener) {
     if (type === "message") this.listeners.add(listener);
+    if (type === "error") this.onError = listener;
   }
   removeEventListener(type, listener) {
     if (type === "message") this.listeners.delete(listener);
@@ -39,6 +40,10 @@ class FakeWorker {
     this.terminated = true;
   }
   postMessage() {}
+  /** Simulate the worker's script not loading. */
+  failToStart() {
+    this.onError({ type: "error" });
+  }
   /** Simulate the worker reporting an OpenCascade crash. */
   crash(message = "index out of bounds") {
     for (const listener of [...this.listeners]) {
@@ -115,5 +120,58 @@ describe("CadWorkerManager crash restart", () => {
       /crashed 3 times.*indirect call to null/,
     );
     expect(created).toHaveLength(4);
+  });
+});
+
+describe("CadWorkerManager start failure", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("tries again and replays the calls", async () => {
+    vi.useFakeTimers();
+    const { WorkerFactory, created } = makeFactory([
+      () => new Promise(() => {}),
+      (method) => Promise.resolve(`done:${method}`),
+    ]);
+    const cad = new CadWorkerManager(WorkerFactory, 60_000);
+    cad.onRestartCallback = vi.fn();
+    const call = cad.circle("a");
+    created[0].failToStart();
+    const later = cad.move("b"); // made while it waits to try again
+    await vi.advanceTimersByTimeAsync(1000);
+    await expect(call).resolves.toBe("done:circle");
+    await expect(later).resolves.toBe("done:move");
+    expect(cad.onRestartCallback).not.toHaveBeenCalled();
+  });
+
+  it("gives up after a few tries without failing the calls", async () => {
+    vi.useFakeTimers();
+    const { WorkerFactory, created } = makeFactory([
+      () => new Promise(() => {}),
+    ]);
+    const cad = new CadWorkerManager(WorkerFactory, 60_000);
+    cad.onStartFailureCallback = vi.fn();
+    const settled = vi.fn();
+    cad.circle("a").then(settled, settled);
+    for (let i = 0; i < 3; i++) {
+      created[i].failToStart();
+      await vi.advanceTimersByTimeAsync(5000);
+    }
+    cad.move("b").then(settled, settled);
+    await vi.advanceTimersByTimeAsync(200_000);
+    expect(created).toHaveLength(3);
+    expect(cad.onStartFailureCallback).toHaveBeenCalledTimes(1);
+    expect(settled).not.toHaveBeenCalled();
+  });
+
+  it("leaves an error in a worker that has started alone", () => {
+    const { WorkerFactory, created } = makeFactory([
+      () => new Promise(() => {}),
+    ]);
+    new CadWorkerManager(WorkerFactory, 60_000);
+    created[0].listeners.forEach((listener) => listener({ data: {} }));
+    vi.useFakeTimers();
+    created[0].failToStart();
+    vi.advanceTimersByTime(10_000);
+    expect(created).toHaveLength(1);
   });
 });

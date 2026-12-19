@@ -12,6 +12,9 @@ import {
  */
 const MAX_CRASH_REPLAYS = 2;
 
+/** Waits before each new try at a worker that failed to start. */
+const START_RETRY_DELAYS_MS = [1000, 3000];
+
 /**
  * Worker methods whose calls from the same atom supersede one another. A Code
  * atom makes one `code` call per compute and ignores the result of all but its
@@ -99,6 +102,21 @@ export class CadWorkerManager {
     this.onRestartCallback = null;
 
     /**
+     * Optional callback invoked when the worker can't be started at all, for
+     * example because its script can't be downloaded. Calls then stay pending:
+     * nothing is wrong with the atoms that made them.
+     * @type {(() => void) | null}
+     */
+    this.onStartFailureCallback = null;
+    /** Whether the live worker has sent anything, which shows it started. */
+    this._workerStarted = false;
+    /** Workers in a row that failed before they started. */
+    this._startFailures = 0;
+    this._startRetryTimer = null;
+    /** True once no more tries are made. */
+    this._gaveUpStarting = false;
+
+    /**
      * Ring buffer of the most recent log lines forwarded from the worker
      * thread (console.error/warn + uncaught errors/rejections). Worker-thread
      * logs are otherwise invisible to the main-thread console interceptor, so
@@ -162,6 +180,7 @@ export class CadWorkerManager {
 
   _createWorker() {
     this._workerEpoch += 1;
+    this._workerStarted = false;
     this._rawWorker = new this._WorkerFactory();
     this._proxy = wrap(this._rawWorker);
     // Listen for intra-operation progress messages posted by the worker
@@ -169,6 +188,7 @@ export class CadWorkerManager {
     // `cad-worker-task-progress` CustomEvents. Comlink ignores them because
     // they do not match its request/response protocol.
     this._rawWorker.addEventListener("message", this._onWorkerMessage);
+    this._rawWorker.addEventListener("error", this._onWorkerError);
     // Seed the fresh worker with the known-hanging cuts so it skips them
     // (surfacing the two parts in red) instead of hanging again.
     this._injectBadCuts();
@@ -232,7 +252,36 @@ export class CadWorkerManager {
     this._saveBadCuts();
   }
 
+  /**
+   * The worker's script couldn't be loaded, or failed as it ran. An error in a
+   * worker that has started is left to the call it belongs to.
+   */
+  _onWorkerError = (event) => {
+    if (this._workerStarted || this._startRetryTimer || this._gaveUpStarting) {
+      return;
+    }
+    console.error(
+      "[CadWorkerManager] CAD worker failed to start:",
+      event?.message || "its script couldn't be loaded",
+    );
+    // Nothing is running, so nothing can be stalling
+    this._pendingCalls.forEach((entry) => clearTimeout(entry.timeoutId));
+    const delay = START_RETRY_DELAYS_MS[this._startFailures];
+    this._startFailures += 1;
+    if (delay === undefined) {
+      this._gaveUpStarting = true;
+      this.onStartFailureCallback?.();
+      return;
+    }
+    this._startRetryTimer = setTimeout(() => {
+      this._startRetryTimer = null;
+      this._restartWorker("start");
+    }, delay);
+  };
+
   _onWorkerMessage = (event) => {
+    this._workerStarted = true;
+    this._startFailures = 0;
     const data = event?.data;
     if (!data) {
       return;
@@ -394,6 +443,7 @@ export class CadWorkerManager {
     if (entry.timeoutId) {
       clearTimeout(entry.timeoutId);
     }
+    if (this._startRetryTimer || this._gaveUpStarting) return;
     // A shorter delay means the entry has already been silent for the rest.
     entry.lastActivityAt = Date.now() - (this._timeoutMs - delayMs);
     entry.timeoutId = setTimeout(() => {
@@ -829,18 +879,23 @@ export class CadWorkerManager {
    * worker ran out of memory, which any call could have tipped over, so all of
    * them are replayed. A call caught in more than `MAX_CRASH_REPLAYS` crashes
    * is failed instead.
-   * @param {"timeout" | "crash"} [reason]
+   * A worker that failed to start ran nothing, so all calls are replayed.
+   * @param {"timeout" | "crash" | "start"} [reason]
    * @param {string} [crashMessage] - What the crash reported, for "crash".
    */
   _restartWorker(reason = "timeout", crashMessage = "") {
+    const problem = {
+      crash: `crashed (${crashMessage})`,
+      timeout: "appears hung",
+      start: "failed to start",
+    }[reason];
     console.warn(
-      reason === "crash"
-        ? `[CadWorkerManager] CAD worker crashed (${crashMessage}) — terminating and restarting.`
-        : "[CadWorkerManager] CAD worker appears hung — terminating and restarting.",
+      `[CadWorkerManager] CAD worker ${problem} — terminating and restarting.`,
     );
 
     try {
       this._rawWorker.removeEventListener("message", this._onWorkerMessage);
+      this._rawWorker.removeEventListener("error", this._onWorkerError);
       this._rawWorker.terminate();
     } catch (e) {
       console.error("[CadWorkerManager] Error while terminating worker:", e);
@@ -916,7 +971,7 @@ export class CadWorkerManager {
       reason,
     });
 
-    if (this.onRestartCallback) {
+    if (this.onRestartCallback && reason !== "start") {
       this.onRestartCallback(
         reason === "crash"
           ? "The geometry worker crashed, probably by running out of memory. It was restarted and the unfinished work resumed automatically."
