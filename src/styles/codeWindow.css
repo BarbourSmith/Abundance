@@ -20,10 +20,6 @@
     width: 50%;
     height: calc(100dvh - 44px);
   }
-  .history-mode .code-window-div {
-    left: calc((100% - var(--version-panel-width)) / 2);
-    width: calc((100% - var(--version-panel-width)) / 2);
-  }
 }
 
 .code-window-div.code-off {

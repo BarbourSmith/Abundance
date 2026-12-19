@@ -343,3 +343,23 @@
     font-size: var(--abundance-text-xs);
   }
 }
+
+/* A phone on its side: the panel covers the canvas, beside the 3D view
+   (isSideBySide in editorLayout.js) */
+@media (max-height: 500px) and (min-aspect-ratio: 6/5) {
+  .history-mode {
+    --version-panel-width: 50%;
+  }
+  .version-panel {
+    top: 44px;
+    left: auto;
+    width: 50%;
+    height: auto;
+    border-top: none;
+    border-left: 1px solid var(--panel-separator);
+  }
+  .share-dialog.version-confirm {
+    left: 50%;
+    max-width: calc(100vw - 40px);
+  }
+}

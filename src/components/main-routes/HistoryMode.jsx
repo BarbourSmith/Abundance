@@ -19,7 +19,11 @@ import {
 } from "../../js/versionComparison.js";
 import { VersionSession, whenComputed } from "../../js/versionSession.js";
 import { Status } from "../../prototypes/observableEntity.js";
-import { sideMenuSpot, TOP_BAR_HEIGHT } from "../../js/editorLayout.js";
+import {
+  isSideBySide,
+  sideMenuSpot,
+  TOP_BAR_HEIGHT,
+} from "../../js/editorLayout.js";
 import ReadmePanel from "../secondary/ReadmePanel.jsx";
 import CodeWindow from "../secondary/codeWindow.jsx";
 import ParamsMenu from "../secondary/ParamsMenu.jsx";
@@ -57,10 +61,14 @@ const KEPT_PROJECT_FILES = 6;
 const noop = () => {};
 const NO_SHORTCUTS = {};
 
-/** The size of the window, less the panel. */
+/**
+ * The size of the window, less the panel. On a phone on its side the panel
+ * covers the canvas half instead, so nothing is taken off.
+ */
 function useModelArea() {
   const measure = () => {
     const { innerWidth: width, innerHeight: height } = window;
+    if (isSideBySide({ width, height })) return { width, height };
     return width < NARROW_WINDOW
       ? { width, height: height * (1 - NARROW_PANEL_SHARE) }
       : { width: width - PANEL_WIDTH, height };
@@ -140,6 +148,7 @@ function ProjectHistory({ owner, repoName }) {
   const [expandedMenu, setExpandedMenu] = useState("none");
 
   const modelArea = useModelArea();
+  const canvasCovered = isSideBySide(modelArea);
   const meshRef = useRef();
   const isOwner =
     authorizedUserOcto != null &&
@@ -484,10 +493,16 @@ function ProjectHistory({ owner, repoName }) {
         <LowerHalf
           windowSize={
             comparing
-              ? { ...modelArea, height: modelArea.height - TOP_BAR_HEIGHT }
+              ? {
+                  width: canvasCovered
+                    ? Math.ceil(modelArea.width / 2)
+                    : modelArea.width,
+                  height: modelArea.height - TOP_BAR_HEIGHT,
+                }
               : modelArea
           }
           fullHeight={comparing}
+          canExpand={!canvasCovered}
           ref={meshRef}
         />
       </div>

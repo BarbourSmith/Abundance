@@ -12,7 +12,7 @@ import { useViewExpanded } from "../../hooks/useViewExpanded.js";
 import ExpandViewButton from "../secondary/ExpandViewButton.jsx";
 
 const LowerHalf = forwardRef(function LowerHalf(
-  { windowSize, fullHeight = false, dockHeight = 0 },
+  { windowSize, fullHeight = false, dockHeight = 0, canExpand = true },
   ref,
 ) {
   // With the flow canvas hidden, the 3D view gets the whole window
@@ -23,7 +23,7 @@ const LowerHalf = forwardRef(function LowerHalf(
   const { mesh, wireMesh, wireParam, solidParam, isViewingOutputMesh, selectionModeAtom } =
     useRendering();
 
-  // Where the buttons over the 3D view go (.switch in CreateMode.css): from
+  // Where the buttons over the 3D view go (AgentButton in CreateMode.jsx): from
   // the window's right side, and from its top
   const { buttonsTop } = pane;
   const right = windowSize.width - pane.width;
@@ -73,7 +73,7 @@ const LowerHalf = forwardRef(function LowerHalf(
             position: "relative",
           }}
         >
-          {!fullHeight && <ExpandViewButton />}
+          {!fullHeight && canExpand && <ExpandViewButton />}
           {selectionModeAtom && (
             <div
               style={{
