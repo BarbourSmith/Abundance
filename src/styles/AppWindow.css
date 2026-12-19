@@ -1,5 +1,5 @@
 /* Styles for AppWindow (src/components/secondary/AppWindow.jsx), the frame of
-   the settings and new project windows. Matches the settings window in the
+   the windows opened from the top bar. Matches the settings window in the
    Maslow machine UI, and stays dark in both themes like the other panels. */
 
 .app-window-overlay {
@@ -42,6 +42,10 @@
   width: min(560px, 100%);
   height: auto;
   max-height: 100%;
+}
+
+.app-window-compact {
+  width: min(460px, 100%);
 }
 
 .app-window-head {
@@ -114,8 +118,23 @@
 .app-window-foot {
   display: flex;
   justify-content: flex-end;
+  gap: 10px;
   padding: 12px 16px;
   border-top: 1px solid var(--panel-separator);
+}
+
+.app-window-body > p {
+  margin: 12px 0 0;
+}
+
+.app-window-body a {
+  color: var(--control-accent);
+  overflow-wrap: anywhere;
+}
+
+.app-window-note {
+  color: var(--control-text-muted);
+  font-size: var(--abundance-text-sm);
 }
 
 /* One field per row */
@@ -127,6 +146,12 @@
   margin: 0;
   padding: 14px 0;
   border-bottom: 1px solid var(--panel-separator);
+}
+
+.app-window-row.is-stacked {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 12px 0 0;
+  border-bottom: none;
 }
 
 .app-window-body > .app-window-row:last-child {
@@ -327,6 +352,14 @@
   cursor: pointer;
 }
 
+.app-window-foot .app-window-button {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  font-size: var(--abundance-text-md);
+  text-decoration: none;
+}
+
 .app-window-button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
@@ -379,6 +412,17 @@
     grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
     width: 100%;
     max-height: none;
+  }
+
+  .app-window-overlay:has(.app-window-compact) {
+    padding: var(--abundance-space-4);
+  }
+
+  .app-window-compact {
+    height: auto;
+    max-height: 100%;
+    border: 1px solid var(--panel-separator);
+    border-radius: 16px;
   }
 
   .app-window-nav {

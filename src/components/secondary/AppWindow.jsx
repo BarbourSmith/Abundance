@@ -11,8 +11,17 @@ import "../../styles/AppWindow.css";
  * it. It leaves the editor's top bar uncovered.
  * @prop {boolean} single - One column sized to its contents, with no sections
  *   down the side
+ * @prop {boolean} compact - A smaller `single`, for a question or one field,
+ *   which doesn't fill a phone's screen
  */
-export default function AppWindow({ id, title, onClose, single, children }) {
+export default function AppWindow({
+  id,
+  title,
+  onClose,
+  single,
+  compact,
+  children,
+}) {
   const hasTopBar = !!useTopBarSlot();
   const panel = useRef(null);
 
@@ -23,16 +32,33 @@ export default function AppWindow({ id, title, onClose, single, children }) {
     return () => opener?.focus?.();
   }, []);
 
+  // A focused button that's disabled while it works drops the focus, and the
+  // window would stop hearing Escape
+  useEffect(() => {
+    const focused = document.activeElement;
+    if (focused === document.body || focused?.disabled) panel.current.focus();
+  });
+
   return createPortal(
     <div className={`app-window-overlay${hasTopBar ? " has-top-bar" : ""}`}>
       <div
         ref={panel}
         id={id}
-        className={`app-window${single ? " app-window-single" : ""}`}
+        className={
+          "app-window" +
+          (single || compact ? " app-window-single" : "") +
+          (compact ? " app-window-compact" : "")
+        }
         role="dialog"
         aria-labelledby={`${id}-title`}
         tabIndex={-1}
         onKeyDown={(event) => {
+          // The editor's shortcuts listen on the window, and would act on
+          // what's behind. Nor should the browser save the page.
+          event.stopPropagation();
+          if ((event.ctrlKey || event.metaKey) && event.key === "s") {
+            event.preventDefault();
+          }
           // An open list inside handles its own Escape
           if (event.key === "Escape" && !event.defaultPrevented) onClose();
         }}
@@ -56,10 +82,10 @@ export default function AppWindow({ id, title, onClose, single, children }) {
   );
 }
 
-/** A field's name and hint, with its control beside it. */
-export function Row({ label, htmlFor, hint, hintId, children }) {
+/** A field's name and hint, with its control beside it, or below if `stacked`. */
+export function Row({ label, htmlFor, hint, hintId, stacked, children }) {
   return (
-    <div className="app-window-row">
+    <div className={`app-window-row${stacked ? " is-stacked" : ""}`}>
       <div className="app-window-label">
         {htmlFor ? (
           <label htmlFor={htmlFor}>{label}</label>

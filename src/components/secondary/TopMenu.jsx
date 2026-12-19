@@ -1,9 +1,8 @@
 import React, { memo, useEffect, useState } from "react";
 import GlobalVariables from "../../js/globalvariables.js";
 import ShareDialog from "./ShareDialog.jsx";
-import DuplicateProjectDialog from "./DuplicateProjectDialog.jsx";
 import DuplicateCompleteDialog from "./DuplicateCompleteDialog.jsx";
-import RenameProjectDialog from "./RenameProjectDialog.jsx";
+import ProjectNameDialog from "./ProjectNameDialog.jsx";
 import { useNavigate } from "react-router-dom";
 import SettingsPopUp from "./SettingsPopUp.jsx";
 import {
@@ -43,7 +42,6 @@ function TopMenu({
   const { authorizedUserOcto, authRedirectHandler, setIsReturningFromMode } =
     useAuth();
   const {
-    activeAtom,
     setActiveAtom,
     shortCutsOn,
     setShortCuts,
@@ -64,7 +62,6 @@ function TopMenu({
     useProject();
 
   let [shareDialog, setShareDialog] = useState(false);
-  let [dialogContent, setDialog] = useState("");
   let [duplicateProgress, setDuplicateProgress] = useState(0);
   let [duplicatingProject, setDuplicatingProject] = useState(false);
   let [duplicateCompleteDialog, setDuplicateCompleteDialog] = useState(false);
@@ -312,10 +309,8 @@ function TopMenu({
       {
         label: "Share link",
         icon: "link",
-        onClick: () => {
-          setDialog("share");
-          setShareDialog(true);
-        },
+        onClick: () => setShareDialog(true),
+        disabled,
       },
       {
         label: "Pull request",
@@ -418,29 +413,28 @@ function TopMenu({
         />
       ) : null}
       {shareDialog ? (
-        <ShareDialog
-          {...{ shareDialog, setShareDialog, dialogContent, activeAtom }}
-        />
+        <ShareDialog onClose={() => setShareDialog(false)} />
       ) : null}
       {duplicateDialog ? (
-        <DuplicateProjectDialog
-          isOpen={duplicateDialog}
+        <ProjectNameDialog
+          title="Duplicate project"
+          action="Duplicate"
+          initialName={GlobalVariables.currentRepo?.name + "-copy"}
           onClose={() => setDuplicateDialog(false)}
           onConfirm={executeDuplication}
-          defaultName={GlobalVariables.currentRepo?.name + "-copy"}
         />
       ) : null}
       {renameDialog ? (
-        <RenameProjectDialog
-          isOpen={renameDialog}
+        <ProjectNameDialog
+          title="Rename project"
+          action="Rename"
+          initialName={GlobalVariables.currentRepo?.name}
           onClose={() => setRenameDialog(false)}
           onConfirm={executeRename}
-          currentName={GlobalVariables.currentRepo?.name}
         />
       ) : null}
       {duplicateCompleteDialog && duplicatedProjectInfo ? (
         <DuplicateCompleteDialog
-          isOpen={duplicateCompleteDialog}
           onClose={() => setDuplicateCompleteDialog(false)}
           newProjectName={duplicatedProjectInfo.repoName}
           newProjectOwner={duplicatedProjectInfo.owner}
