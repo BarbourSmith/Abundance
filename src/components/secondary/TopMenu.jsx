@@ -143,10 +143,35 @@ function TopMenu({
   };
 
   /**
+   * Save the project's changes, if it has any, before something that works
+   * from GitHub's copy. If they can't be saved, says so after `otherwise`.
+   * @returns {Promise<boolean>} Whether to go ahead
+   */
+  const saveChangesFirst = async (otherwise) => {
+    // Someone else's project can't be saved to
+    const owner = GlobalVariables.currentRepo?.owner.login;
+    if (owner !== GlobalVariables.currentUser) return true;
+
+    await waitForSave();
+    if (!hasUnsavedChanges()) return true;
+    await save();
+    if (!hasUnsavedChanges()) return true;
+    setNotification(
+      `${otherwise}, because your changes couldn't be saved first. Save them, then try again.`,
+      "error",
+    );
+    return false;
+  };
+
+  /**
    * Execute the actual duplication with the user-provided name
    */
   const executeDuplication = async (customName) => {
     setDuplicateDialog(false);
+
+    // The copy is made from what's on GitHub
+    if (!(await saveChangesFirst("The project wasn't duplicated"))) return;
+
     setDuplicatingProject(true);
     setDuplicateProgress(0);
 
@@ -200,17 +225,7 @@ function TopMenu({
     setRenameDialog(false);
 
     // Renaming reloads the page, which drops whatever isn't saved
-    await waitForSave();
-    if (hasUnsavedChanges()) {
-      await save();
-      if (hasUnsavedChanges()) {
-        setNotification(
-          "The project wasn't renamed, because your changes couldn't be saved first. Save them, then try again.",
-          "error",
-        );
-        return;
-      }
-    }
+    if (!(await saveChangesFirst("The project wasn't renamed"))) return;
 
     setRenamingProject(true);
     setRenameProgress(0);
@@ -483,6 +498,9 @@ function TopMenu({
       {duplicateCompleteDialog && duplicatedProjectInfo ? (
         <DuplicateCompleteDialog
           onClose={() => setDuplicateCompleteDialog(false)}
+          beforeOpening={() =>
+            saveChangesFirst("The new project wasn't opened")
+          }
           newProjectName={duplicatedProjectInfo.repoName}
           newProjectOwner={duplicatedProjectInfo.owner}
           newProjectRepoName={duplicatedProjectInfo.repoName}

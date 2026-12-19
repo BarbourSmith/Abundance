@@ -4,14 +4,17 @@ import AppWindow from "./AppWindow.jsx";
 
 function DuplicateCompleteDialog({
   onClose,
+  beforeOpening,
   newProjectName,
   newProjectOwner,
   newProjectRepoName,
 }) {
   const navigate = useNavigate();
 
-  const handleNavigateToNew = () => {
+  const handleNavigateToNew = async () => {
     onClose();
+    // Opening it reloads the page, which drops edits made while it was copied
+    if (!(await beforeOpening())) return;
     navigate(`/${newProjectOwner}/${newProjectRepoName}`);
     // Reload the page to load the new project
     window.location.reload();
