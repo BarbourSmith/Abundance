@@ -352,7 +352,7 @@ button.top-bar-crumb:focus-visible {
 
   /* Save is in the project menu too */
   .top-bar-computing,
-  .top-bar-save {
+  .top-bar:has(.top-bar-slot > *) .top-bar-save {
     display: none;
   }
 

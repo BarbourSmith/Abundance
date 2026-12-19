@@ -193,7 +193,7 @@ Additionally, from here other users of Abundance can fork your project to make d
 
 ## Version History
 
-Every save adds a version of your project on GitHub. Choose **Version history** from the Project menu in Create Mode to go through them.
+Every save adds a version of your project on GitHub. To find one again easily, give it a name with **Save version** in the Project menu. Choose **Version history** from the Project menu in Create Mode to go through them.
 
 - **View** shows the model and its atoms as they were in the version you pick. You can look inside molecules and at each atom's settings, but nothing can be changed there.
 - **Compare** shows what changed between any two versions you check in the list: what was added in green, what was removed in see-through red, and what stayed the same in gray. Use the boxes below the list to hide any of the three.

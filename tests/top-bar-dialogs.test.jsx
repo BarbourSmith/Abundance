@@ -20,6 +20,7 @@ vi.mock("../src/js/bugReport.js", () => ({ submitBugReport }));
 
 import BugReportDialog from "../src/components/secondary/BugReportDialog.jsx";
 import ProjectNameDialog from "../src/components/secondary/ProjectNameDialog.jsx";
+import SaveVersionDialog from "../src/components/secondary/SaveVersionDialog.jsx";
 import ShareDialog from "../src/components/secondary/ShareDialog.jsx";
 
 afterEach(() => {
@@ -77,6 +78,24 @@ describe("the project name window", () => {
     window.removeEventListener("keydown", editor);
     expect(editor).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe("the save version window", () => {
+  it("needs a name, and gives it without stray spaces", () => {
+    const onSave = vi.fn();
+    render(<SaveVersionDialog onClose={() => {}} onSave={onSave} />);
+    fireEvent.change(screen.getByLabelText("Version name"), {
+      target: { value: "  " },
+    });
+    submit();
+    expect(screen.getByRole("alert").textContent).toContain("name");
+    expect(onSave).not.toHaveBeenCalled();
+    fireEvent.change(screen.getByLabelText("Version name"), {
+      target: { value: " First prototype " },
+    });
+    submit();
+    expect(onSave).toHaveBeenCalledWith("First prototype");
   });
 });
 

@@ -72,7 +72,7 @@ const FAQ_LIST = [
   {
     question: "Can I go back to an earlier version of my design?",
     answer:
-      "Yes. Every save is kept. Choose Version history from the Project menu in the editor to look at the design as it was, see what changed between two versions, or revert to an earlier one.",
+      "Yes. Every save is kept, and Save version in the Project menu lets you name one so it's easy to find. Choose Version history from the Project menu in the editor to look at the design as it was, see what changed between two versions, or revert to an earlier one.",
   },
   {
     question: "How can I access my designs later or on another device?",

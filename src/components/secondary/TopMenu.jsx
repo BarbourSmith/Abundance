@@ -1,5 +1,6 @@
 import React, { memo, useEffect, useState } from "react";
 import GlobalVariables from "../../js/globalvariables.js";
+import SaveVersionDialog from "./SaveVersionDialog.jsx";
 import ShareDialog from "./ShareDialog.jsx";
 import DuplicateCompleteDialog from "./DuplicateCompleteDialog.jsx";
 import ProjectNameDialog from "./ProjectNameDialog.jsx";
@@ -18,6 +19,7 @@ import BarMenu from "./BarMenu.jsx";
 import MenuIcon from "../icons/MenuIcons.jsx";
 import BugReportDialog from "./BugReportDialog.jsx";
 import { openBugReport, OPEN_BUG_REPORT_EVENT } from "../../js/bugReport.js";
+import { namedVersionMessage } from "../../js/projectVersions.js";
 import { arrangeOpenMolecule } from "../../js/arrangeAtoms.js";
 
 /** Changes color while the project has changes to save. */
@@ -79,6 +81,7 @@ function TopMenu({
     useProject();
 
   let [shareDialog, setShareDialog] = useState(false);
+  let [saveVersionDialog, setSaveVersionDialog] = useState(false);
   let [duplicateProgress, setDuplicateProgress] = useState(0);
   let [duplicatingProject, setDuplicatingProject] = useState(false);
   let [duplicateCompleteDialog, setDuplicateCompleteDialog] = useState(false);
@@ -235,6 +238,15 @@ function TopMenu({
   const save = () =>
     saveProject(setSaveState, "User Save", false, () => setSavePopUp(true));
 
+  /** Save under a name, even if there's nothing new to save */
+  const saveVersion = async (name) => {
+    setSaveVersionDialog(false);
+    await waitForSave(); // an auto save may be under way
+    saveProject(setSaveState, namedVersionMessage(name), true, () =>
+      setSavePopUp(true),
+    );
+  };
+
   /** Sign in to GitHub again, keeping the project's unsaved changes */
   const handleReauthenticate = () => {
     const projectState = GlobalVariables.topLevelMolecule.serialize();
@@ -286,7 +298,11 @@ function TopMenu({
   const projectMenu = () => {
     const disabled = !GlobalVariables.currentRepo;
     return [
-      { label: "Save", icon: "save", onClick: save },
+      {
+        label: "Save version\u2026",
+        icon: "save",
+        onClick: () => setSaveVersionDialog(true),
+      },
       { label: "All projects", icon: "grid", onClick: () => navigate("/") },
       {
         label: "Duplicate",
@@ -419,6 +435,12 @@ function TopMenu({
             handleRenameProject,
             handleReauthenticate,
           }}
+        />
+      ) : null}
+      {saveVersionDialog ? (
+        <SaveVersionDialog
+          onClose={() => setSaveVersionDialog(false)}
+          onSave={saveVersion}
         />
       ) : null}
       {shareDialog ? (
