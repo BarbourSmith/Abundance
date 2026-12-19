@@ -47,12 +47,12 @@ describe("uncachedFetch", () => {
     const realFetch = vi.fn().mockResolvedValue(answer);
     vi.stubGlobal("fetch", realFetch);
     const options = { headers: { accept: "application/vnd.github.v3.raw" } };
-    expect(await uncachedFetch("https://api.github.com/x", options)).toBe(
-      answer,
-    );
+    const response = await uncachedFetch("https://api.github.com/x", options);
+    expect(await response.text()).toBe("fresh");
     expect(realFetch).toHaveBeenCalledWith("https://api.github.com/x", {
       ...options,
       cache: "no-store",
+      signal: expect.any(AbortSignal),
     });
   });
 });

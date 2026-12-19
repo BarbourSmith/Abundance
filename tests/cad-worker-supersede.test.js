@@ -10,6 +10,7 @@ vi.mock("comlink", () => ({
 }));
 
 import { CadWorkerManager } from "../src/worker/cadWorkerManager.js";
+import { CAD_WORKER_READY_TYPE } from "../src/worker/progress";
 import { CAD_BOOLEAN_INFLIGHT_TYPE } from "../src/worker/progress.ts";
 
 /** A fake worker whose calls stay pending until the test settles them. */
@@ -36,7 +37,10 @@ class FakeWorker {
     );
   }
   addEventListener(type, fn) {
-    if (type === "message") this.listeners.push(fn);
+    if (type !== "message") return;
+    this.listeners.push(fn);
+    // Like the real worker once it has loaded
+    fn({ data: { type: CAD_WORKER_READY_TYPE } });
   }
   removeEventListener() {}
   terminate() {

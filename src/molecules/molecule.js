@@ -1,6 +1,7 @@
 import Atom from "../prototypes/atom.js";
 import Connector from "../prototypes/connector.js";
 import AttachmentPoint from "../prototypes/attachmentpoint.js";
+import { isFromNewerVersion } from "../js/unknownAtoms.js";
 import GlobalVariables from "../js/globalvariables.js";
 import { fetchGitHubFileContent } from "../js/githubFileUtils.js";
 import { forgetGeometryChecks } from "../js/geometryCheck.js";
@@ -47,6 +48,14 @@ export default class Molecule extends Atom {
      * @type {array}
      */
     this.nodesOnTheScreen = [];
+
+    /**
+     * The saved form of the atoms in this molecule that this version of the
+     * app can't create, and of the wires to and from them.
+     * @type {Array<object>}
+     */
+    this.unknownAtoms = [];
+    this.unknownConnectors = [];
 
     /**
      * This atom's type
@@ -1396,6 +1405,10 @@ export default class Molecule extends Atom {
       }
     });
 
+    // Atoms this version can't create go back as they were
+    allAtoms.push(...this.unknownAtoms);
+    allConnectors.push(...this.unknownConnectors);
+
     var thisAsObject = super.serialize(offset); //Do the atom serialization to create an object, then add all the bits of this one to it
     thisAsObject.topLevel = this.topLevel;
 
@@ -1502,6 +1515,8 @@ export default class Molecule extends Atom {
   deserialize(json, values = {}, forceEnable = false) {
     //Find the target molecule in the list
     let promiseArray = [];
+    this.unknownAtoms = [];
+    this.unknownConnectors = [];
 
     // Save this value immutably to ensure we turn off 'projectIsLoading' if it gets set
     // to true here.
@@ -1546,8 +1561,17 @@ export default class Molecule extends Atom {
 
         //Place the connectors, skipping null/undefined
         if (json.allConnectors) {
+          const unknownIds = new Set(
+            this.unknownAtoms.map((atom) => atom.uniqueID),
+          );
           json.allConnectors.forEach((connector) => {
-            if (connector) {
+            if (!connector) return;
+            if (
+              unknownIds.has(connector.ap1ID) ||
+              unknownIds.has(connector.ap2ID)
+            ) {
+              this.unknownConnectors.push(connector);
+            } else {
               this.placeConnector(connector, true);
             }
           });
@@ -2194,6 +2218,18 @@ export default class Molecule extends Atom {
       /* Fallback for deprecated join atom */
       if (newAtomObj.atomType == "Join") {
         newAtomObj.atomType = newAtomObj.unionType;
+      }
+
+      const isKnown = Object.values(GlobalVariables.availableTypes).some(
+        (type) => type.atomType == newAtomObj.atomType,
+      );
+      if (!isKnown) {
+        console.warn(
+          `"${this.name}" contains an atom of unknown type "${newAtomObj.atomType}"`,
+        );
+        if (!unlock && isFromNewerVersion(newAtomObj.atomType)) {
+          this.unknownAtoms.push(newAtomObj);
+        }
       }
 
       for (var key in GlobalVariables.availableTypes) {

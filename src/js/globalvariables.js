@@ -216,14 +216,6 @@ class GlobalVariables {
      */
     this._topLevelMolecule;
     /**
-     * Tracks which projects are currently in-flight during `loadProject()`.
-     * Used to prevent duplicate concurrent loads for the same "owner/repoName".
-     *
-     * @type {Set<string>}
-     */
-    this.loadingProjects = new Set();
-
-    /**
      * A flag to indicate if the program is running with a touch interface. Set in flowDraw.js.
      * @type {boolean}
      */

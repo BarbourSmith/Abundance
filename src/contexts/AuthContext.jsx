@@ -2,6 +2,7 @@ import React, { createContext, useContext, useState, useEffect } from "react";
 import { Octokit, setSignedInOctokit } from "../js/githubClient.js";
 import GlobalVariables from "../js/globalvariables.js";
 import { beginOAuth } from "../js/oauthState.js";
+import { withTimeout } from "../js/patientFetch.js";
 
 // PKCE needs the proxy Lambda to forward code_verifier to GitHub. Turn it on
 // (VITE_OAUTH_PKCE="true") only once that Lambda version is deployed.
@@ -12,6 +13,7 @@ const AuthContext = createContext();
 // Token storage keys
 const TOKEN_STORAGE_KEY = "gh_access_token";
 const TOKEN_TIMESTAMP_KEY = "gh_token_timestamp";
+const SESSION_CHECK_TIMEOUT_MS = 15000;
 const TOKEN_EXPIRY_DAYS = 60; // GitHub tokens typically expire after 60 days
 
 /**
@@ -23,6 +25,8 @@ export function AuthProvider({ children }) {
   const [authorizedUserOcto, setAuthorizedUserOcto] = useState(null);
   const [githubToken, setGithubToken] = useState(null);
   const [isRestoringSession, setIsRestoringSession] = useState(true);
+  // True when GitHub couldn't be asked whether the stored login is still good
+  const [sessionCheckFailed, setSessionCheckFailed] = useState(false);
   const [userScopes, setUserScopes] = useState([]);
   const [isReauthentication, setIsReauthentication] = useState(false);
   const [isReturningFromMode, setIsReturningFromMode] = useState(false);
@@ -80,20 +84,29 @@ export function AuthProvider({ children }) {
   };
 
   /**
-   * Validate the access token by making a test API call
+   * Validate the access token by making a test API call. `rejected` means
+   * GitHub turned the token down, rather than not being reached.
    */
   const validateToken = async (token) => {
     try {
       const octokit = new Octokit({ auth: token });
       // Get user info and response headers
-      const response = await octokit.request("GET /user");
+      const response = await withTimeout(
+        octokit.request("GET /user"),
+        SESSION_CHECK_TIMEOUT_MS,
+      );
       const scopes = response.headers["x-oauth-scopes"]
         ? response.headers["x-oauth-scopes"].split(",").map((s) => s.trim())
         : [];
       return { valid: true, user: response.data, scopes };
     } catch (error) {
       console.error("Token validation failed:", error);
-      return { valid: false, user: null, scopes: [] };
+      return {
+        valid: false,
+        rejected: error.status === 401,
+        user: null,
+        scopes: [],
+      };
     }
   };
 
@@ -102,13 +115,20 @@ export function AuthProvider({ children }) {
    */
   const restoreSession = async () => {
     setIsRestoringSession(true);
+    setSessionCheckFailed(false);
     const token = getStoredToken();
 
     if (!token) {
       setIsRestoringSession(false);
       return false;
     }
-    const { valid, user, scopes } = await validateToken(token);
+    const { valid, rejected, user, scopes } = await validateToken(token);
+
+    // The user signed in again in the meantime; that login stands
+    if (getStoredToken() !== token) {
+      setIsRestoringSession(false);
+      return false;
+    }
 
     if (valid && user) {
       const octokit = new Octokit({ auth: token });
@@ -121,8 +141,9 @@ export function AuthProvider({ children }) {
       setIsRestoringSession(false);
       return true;
     } else {
-      // Token is invalid, clear it
-      clearStoredToken();
+      // Keep a token that couldn't be checked for the next try
+      if (rejected) clearStoredToken();
+      else setSessionCheckFailed(true);
       setUserScopes([]);
       setIsRestoringSession(false);
       return false;
@@ -213,6 +234,7 @@ export function AuthProvider({ children }) {
     setAuthorizedUserOcto,
     authRedirectHandler,
     isRestoringSession,
+    sessionCheckFailed,
     storeToken,
     clearStoredToken,
     restoreSession,

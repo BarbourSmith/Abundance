@@ -5,14 +5,19 @@
 // Its memory may be corrupt, so the manager replaces it and replays every
 // pending call, including the one that crashed, on the fresh worker.
 
-import { describe, it, expect, vi } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 
 vi.mock("comlink", () => ({
   wrap: (rawWorker) => rawWorker.__proxy,
 }));
 
 import { CadWorkerManager } from "../src/worker/cadWorkerManager.js";
-import { CAD_WASM_CRASHED_TYPE } from "../src/worker/progress";
+import {
+  CAD_PROGRESS_MESSAGE_TYPE,
+  CAD_WASM_CRASHED_TYPE,
+  CAD_WORKER_LOAD_FAILED_TYPE,
+  CAD_WORKER_READY_TYPE,
+} from "../src/worker/progress";
 
 class FakeWorker {
   constructor(behavior) {
@@ -31,6 +36,7 @@ class FakeWorker {
   }
   addEventListener(type, listener) {
     if (type === "message") this.listeners.add(listener);
+    if (type === "error") this.onError = listener;
   }
   removeEventListener(type, listener) {
     if (type === "message") this.listeners.delete(listener);
@@ -39,11 +45,18 @@ class FakeWorker {
     this.terminated = true;
   }
   postMessage() {}
+  /** Simulate the worker's script not loading. */
+  failToStart() {
+    this.onError({ type: "error" });
+  }
+  send(type, message) {
+    for (const listener of [...this.listeners]) {
+      listener({ data: { type, message } });
+    }
+  }
   /** Simulate the worker reporting an OpenCascade crash. */
   crash(message = "index out of bounds") {
-    for (const listener of [...this.listeners]) {
-      listener({ data: { type: CAD_WASM_CRASHED_TYPE, message } });
-    }
+    this.send(CAD_WASM_CRASHED_TYPE, message);
   }
 }
 
@@ -115,5 +128,111 @@ describe("CadWorkerManager crash restart", () => {
       /crashed 3 times.*indirect call to null/,
     );
     expect(created).toHaveLength(4);
+  });
+});
+
+describe("CadWorkerManager start failure", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it("tries again and replays the calls", async () => {
+    vi.useFakeTimers();
+    const { WorkerFactory, created } = makeFactory([
+      () => new Promise(() => {}),
+      (method) => Promise.resolve(`done:${method}`),
+    ]);
+    const cad = new CadWorkerManager(WorkerFactory, 60_000);
+    cad.onRestartCallback = vi.fn();
+    const call = cad.circle("a");
+    created[0].failToStart();
+    const later = cad.move("b"); // made while it waits to try again
+    await vi.advanceTimersByTimeAsync(1000);
+    await expect(call).resolves.toBe("done:circle");
+    await expect(later).resolves.toBe("done:move");
+    expect(cad.onRestartCallback).not.toHaveBeenCalled();
+  });
+
+  it("gives up after a few tries without failing the calls", async () => {
+    vi.useFakeTimers();
+    const { WorkerFactory, created } = makeFactory([
+      () => new Promise(() => {}),
+    ]);
+    const cad = new CadWorkerManager(WorkerFactory, 60_000);
+    cad.onStartFailureCallback = vi.fn();
+    const settled = vi.fn();
+    cad.circle("a").then(settled, settled);
+    for (let i = 0; i < 3; i++) {
+      created[i].failToStart();
+      await vi.advanceTimersByTimeAsync(5000);
+    }
+    cad.move("b").then(settled, settled);
+    await vi.advanceTimersByTimeAsync(200_000);
+    expect(created).toHaveLength(3);
+    expect(cad.onStartFailureCallback).toHaveBeenCalledTimes(1);
+    expect(settled).not.toHaveBeenCalled();
+  });
+
+  it("waits for a slow download however long it takes", async () => {
+    vi.useFakeTimers();
+    const { WorkerFactory, created } = makeFactory([
+      () => new Promise(() => {}),
+    ]);
+    const cad = new CadWorkerManager(WorkerFactory, 5000);
+    const settled = vi.fn();
+    cad.circle("a").then(settled, settled);
+    for (let s = 0; s < 600; s += 50) {
+      await vi.advanceTimersByTimeAsync(50_000);
+      created[0].send(CAD_PROGRESS_MESSAGE_TYPE);
+    }
+    expect(created).toHaveLength(1);
+    expect(settled).not.toHaveBeenCalled();
+    // Once it has started, the call's own limit applies
+    created[0].send(CAD_WORKER_READY_TYPE);
+    await vi.advanceTimersByTimeAsync(4900);
+    expect(settled).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(settled.mock.calls[0][0].message).toMatch(/stalled/);
+  });
+
+  it("tries another worker when one goes silent as it starts", async () => {
+    vi.useFakeTimers();
+    const { WorkerFactory, created } = makeFactory([
+      () => new Promise(() => {}),
+      (method) => Promise.resolve(`done:${method}`),
+    ]);
+    const cad = new CadWorkerManager(WorkerFactory, 5000);
+    const call = cad.circle("a");
+    await vi.advanceTimersByTimeAsync(61_000);
+    await expect(call).resolves.toBe("done:circle");
+    expect(created[0].terminated).toBe(true);
+  });
+
+  it("gives up at once when the worker couldn't load OpenCascade", async () => {
+    vi.useFakeTimers();
+    let fail;
+    const { WorkerFactory, created } = makeFactory([
+      () => new Promise((_, reject) => (fail = reject)),
+    ]);
+    const cad = new CadWorkerManager(WorkerFactory, 5000);
+    cad.onStartFailureCallback = vi.fn();
+    const settled = vi.fn();
+    cad.circle("a").then(settled, settled);
+    created[0].send(CAD_WORKER_LOAD_FAILED_TYPE, "offline");
+    fail(new Error("offline")); // the call fails with it, and isn't at fault
+    await vi.advanceTimersByTimeAsync(200_000);
+    expect(cad.onStartFailureCallback).toHaveBeenCalledTimes(1);
+    expect(settled).not.toHaveBeenCalled();
+    expect(created).toHaveLength(1);
+  });
+
+  it("leaves an error in a worker that has started alone", () => {
+    const { WorkerFactory, created } = makeFactory([
+      () => new Promise(() => {}),
+    ]);
+    new CadWorkerManager(WorkerFactory, 60_000);
+    created[0].send(CAD_WORKER_READY_TYPE);
+    vi.useFakeTimers();
+    created[0].failToStart();
+    vi.advanceTimersByTime(10_000);
+    expect(created).toHaveLength(1);
   });
 });

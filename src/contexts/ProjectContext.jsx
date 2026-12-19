@@ -35,8 +35,29 @@ import {
   isRestrictedNode,
   withGitHubToken,
 } from "../js/indexApi.js";
+import { unknownAtomsMessage } from "../js/unknownAtoms.js";
+import { isTimeout, isWorthRetrying } from "../js/patientFetch.js";
+import ProjectLoadError from "../components/secondary/ProjectLoadError.jsx";
 
 const ProjectContext = createContext();
+
+// How long to wait for the index to answer before offering to try again
+const LOOKUP_TIMEOUT_MS = 20000;
+
+// Counts project loads, so one that a later load has replaced can tell. It's
+// shared by every route's provider.
+let latestLoad = 0;
+
+/** What to tell the user about a project that couldn't be opened. */
+function lookupErrorMessage(error) {
+  if (isTimeout(error)) {
+    return "The server took too long to answer.";
+  }
+  if (error instanceof TypeError || error.cause instanceof TypeError) {
+    return "Couldn't reach the server. Check your internet connection.";
+  }
+  return error.message;
+}
 
 // Autosave waits at most this many intervals for the model to finish computing
 const MAX_DEFERRED_AUTOSAVES = 3;
@@ -61,7 +82,7 @@ export function ProjectProvider({ children, cad, loadProject }) {
   const [loadingProject, setLoadingProject] = useState(false);
   const [currentProject, setCurrentProject] = useState(null); // AWS node object
   const [projectSource, setProjectSource] = useState(null); // 'github' | 'localStorage-recovery-failed-save' | 'localStorage-unsaved-work'
-  const [loadError, setLoadError] = useState(null);
+  const [loadError, setLoadError] = useState(null); // { owner, repoName, message }
   const previousProjectKey = useRef(null); // Track project changes
 
   // Keep a ref to the current authorizedUserOcto so saveProject always uses the latest value
@@ -194,6 +215,9 @@ export function ProjectProvider({ children, cad, loadProject }) {
   const loadProjectManager = useCallback(
     async (owner, repoName) => {
       const projectKey = `${owner}/${repoName}`;
+      const thisLoad = ++latestLoad;
+      const isSuperseded = () => thisLoad !== latestLoad;
+      const recovering = isReauthentication;
 
       try {
         setLoadingProject(true);
@@ -328,7 +352,10 @@ export function ProjectProvider({ children, cad, loadProject }) {
           // Load fresh from AWS (default for fresh URLs, fallback for localStorage failures)
           const awsNodeResponse = await fetch(
             `https://hg5gsgv9te.execute-api.us-east-2.amazonaws.com/abundance-stage/fetchSingleRepo?owner=${owner}&repoName=${repoName}`,
-            { headers: await githubAuthHeaders() },
+            {
+              headers: await githubAuthHeaders(),
+              signal: AbortSignal.timeout(LOOKUP_TIMEOUT_MS),
+            },
           );
 
           if (!awsNodeResponse.ok) {
@@ -347,6 +374,9 @@ export function ProjectProvider({ children, cad, loadProject }) {
           }
           awsNode = awsData.item;
         }
+
+        // Another project was opened, or this one again, in the meantime
+        if (isSuperseded()) return;
 
         // ===== STEP 4: Store AWS metadata globally =====
         // Cache the AWS node so we can reuse it on reauthentication
@@ -380,7 +410,17 @@ export function ProjectProvider({ children, cad, loadProject }) {
         // from Step 2b (the recovery snapshot). Loading from GitHub would overwrite
         // them with the old version (since the save that failed didn't commit to GitHub).
         if (loadSource !== "reauthentication") {
-          loadProject(awsNode, octokitRef.current);
+          Promise.resolve(loadProject(awsNode, octokitRef.current)).catch(
+            (error) => {
+              console.error("Error loading project file:", error);
+              if (isSuperseded() || !isWorthRetrying(error)) return;
+              setLoadError({
+                owner,
+                repoName,
+                message: lookupErrorMessage(error),
+              });
+            },
+          );
           // Mark source as GitHub only if we actually loaded from GitHub
           setProjectSource("github");
         }
@@ -419,10 +459,12 @@ export function ProjectProvider({ children, cad, loadProject }) {
         // Note: 403 errors from GitHub are caught in App.jsx loadProject()
         //       and trigger reauthentication, not a failure here.
         console.error("Error loading project:", error);
+        if (isSuperseded()) return;
 
-        setLoadError(error);
+        // Trying again must still recover the work saved before signing in
+        if (recovering) setIsReauthentication(true);
+        setLoadError({ owner, repoName, message: lookupErrorMessage(error) });
         setLoadingProject(false);
-        setNotification(`Failed to load project: ${error.message}`, "error");
       }
     },
     [
@@ -431,7 +473,6 @@ export function ProjectProvider({ children, cad, loadProject }) {
       setIsReauthentication,
       setIsReturningFromMode,
       loadProject,
-      setNotification,
     ],
   );
 
@@ -576,11 +617,13 @@ export function ProjectProvider({ children, cad, loadProject }) {
       "https://hg5gsgv9te.execute-api.us-east-2.amazonaws.com/abundance-stage/USER-TABLE";
     await fetch(apiUpdateUserUrl, {
       method: "POST",
-      body: JSON.stringify(await withGitHubToken({
-        user: GlobalVariables.currentUser,
-        attributeUpdates: { numProjectsOwned: 1 },
-        updateType: "SET",
-      })),
+      body: JSON.stringify(
+        await withGitHubToken({
+          user: GlobalVariables.currentUser,
+          attributeUpdates: { numProjectsOwned: 1 },
+          updateType: "SET",
+        }),
+      ),
       headers: {
         "Content-type": "application/json; charset=UTF-8",
       },
@@ -1165,11 +1208,13 @@ export function ProjectProvider({ children, cad, loadProject }) {
         "https://hg5gsgv9te.execute-api.us-east-2.amazonaws.com/abundance-stage/USER-TABLE";
       const updateUserResponse = await fetch(apiUpdateUserUrl, {
         method: "POST",
-        body: JSON.stringify(await withGitHubToken({
-          user: currentUser,
-          attributeUpdates: { numProjectsOwned: 1 },
-          updateType: "SET",
-        })),
+        body: JSON.stringify(
+          await withGitHubToken({
+            user: currentUser,
+            attributeUpdates: { numProjectsOwned: 1 },
+            updateType: "SET",
+          }),
+        ),
         headers: {
           "Content-type": "application/json; charset=UTF-8",
         },
@@ -1656,11 +1701,13 @@ export function ProjectProvider({ children, cad, loadProject }) {
 
         const updateResponse = await fetch(apiUpdateUrl, {
           method: "POST",
-          body: JSON.stringify(await withGitHubToken({
-            owner: owner,
-            repoName: repo,
-            attributeUpdates: attributeUpdates,
-          })),
+          body: JSON.stringify(
+            await withGitHubToken({
+              owner: owner,
+              repoName: repo,
+              attributeUpdates: attributeUpdates,
+            }),
+          ),
           headers: {
             "Content-type": "application/json; charset=UTF-8",
           },
@@ -1846,6 +1893,13 @@ export function ProjectProvider({ children, cad, loadProject }) {
         );
         if (!forceSave && !hasChanges) {
           console.warn("No changes detected since last save. Save skipped.");
+          return;
+        }
+
+        // Saving is off while parts of the project can't be built
+        const unknownAtoms = unknownAtomsMessage(topMolecule);
+        if (unknownAtoms) {
+          setNotification(`Not saved. ${unknownAtoms}`, "error", 15000);
           return;
         }
 
@@ -2085,7 +2139,18 @@ export function ProjectProvider({ children, cad, loadProject }) {
     setIsReturningFromMode,
   };
   return (
-    <ProjectContext.Provider value={value}>{children}</ProjectContext.Provider>
+    <ProjectContext.Provider value={value}>
+      {children}
+      {loadError && (
+        <ProjectLoadError
+          projectKey={`${loadError.owner}/${loadError.repoName}`}
+          message={loadError.message}
+          onRetry={() =>
+            loadProjectManager(loadError.owner, loadError.repoName)
+          }
+        />
+      )}
+    </ProjectContext.Provider>
   );
 }
 

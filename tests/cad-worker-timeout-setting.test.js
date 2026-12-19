@@ -13,6 +13,7 @@ import {
   CAD_TIMEOUT_STORAGE_KEY,
   savedCadTimeoutSeconds,
 } from "../src/worker/cadWorkerManager.js";
+import { CAD_WORKER_READY_TYPE } from "../src/worker/progress";
 
 class FakeWorker {
   constructor(behavior) {
@@ -26,7 +27,10 @@ class FakeWorker {
       },
     );
   }
-  addEventListener() {}
+  addEventListener(type, listener) {
+    // Like the real worker once it has loaded
+    if (type === "message") listener({ data: { type: CAD_WORKER_READY_TYPE } });
+  }
   removeEventListener() {}
   terminate() {}
   postMessage() {}

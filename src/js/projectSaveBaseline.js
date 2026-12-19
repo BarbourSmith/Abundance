@@ -2,7 +2,7 @@ import { fetchGitHubFileContent } from "./githubFileUtils.js";
 
 /**
  * A loaded BOM baseline is text or null (file absent). Undefined means unknown.
- * Only a contents-API 404 means absent; other failures must reach the load UI.
+ * Only a contents-API 404 means absent; other failures leave it unknown.
  * `ref` (a commit) defaults to the project's latest.
  */
 export async function loadSavedBom(octokit, owner, repo, ref) {
@@ -74,6 +74,8 @@ export function serializeProjectForChangeDetection(
       snapshot.allAtoms = saved.allAtoms.map((child) => {
         const liveChild = childrenById.get(child.uniqueID);
         if (!liveChild) {
+          // Kept as saved because this version of the app can't create it
+          if (atom.unknownAtoms?.includes(child)) return child;
           throw new Error(
             `Cannot compare project: atom ${child.uniqueID} is missing`,
           );

@@ -65,8 +65,12 @@ export default function ext({ children, cameraZoom, ...otherProps }) {
         frameloop="demand"
         shadows={true}
         raycaster={{ params: { Line: { threshold: 0.02 } } }}
-        onCreated={({ scene, camera, gl }) => {
-          // Canvas initialization complete
+        onCreated={({ gl, invalidate }) => {
+          // The browser can drop the WebGL context (sleep, a GPU reset) and
+          // give it back with an empty canvas, which nothing else redraws.
+          gl.domElement.addEventListener("webglcontextrestored", () =>
+            invalidate(),
+          );
         }}
       >
         <OrthographicCamera

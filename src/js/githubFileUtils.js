@@ -1,5 +1,6 @@
 import GlobalVariables from "./globalvariables.js";
 import { decodeProjectContentFromGitHub } from "./projectContentCodec.js";
+import { fetchUnlessStalled } from "./patientFetch.js";
 
 /**
  * Appends a timestamp query parameter so a request bypasses CDN-level caches.
@@ -17,7 +18,7 @@ function withCacheBust(url) {
  * ignores which form of the answer (`Accept`) the request asks for.
  */
 export const uncachedFetch = (url, options) =>
-  fetch(url, { ...options, cache: "no-store" });
+  fetchUnlessStalled(url, { ...options, cache: "no-store" });
 
 /**
  * Whether `data` is the contents API's description of a file (its name, size,
@@ -119,7 +120,7 @@ async function fetchThroughDownloadUrl(responseData, bustCache) {
   // browser re-fetches, and the browser may serve a cached version even with
   // a fresh CDN response.
   const url = bustCache ? withCacheBust(baseUrl) : baseUrl;
-  const fileResponse = await fetch(url, { cache: "no-store" });
+  const fileResponse = await uncachedFetch(url);
   if (!fileResponse.ok) {
     throw new Error(
       `download_url returned ${fileResponse.status} ${fileResponse.statusText}`,

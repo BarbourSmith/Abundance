@@ -16,6 +16,8 @@ import {
   serializeProjectForChangeDetection,
 } from "./js/projectSaveBaseline.js";
 import { takeNextLoad } from "./js/projectVersions.js";
+import { unknownAtomsMessage } from "./js/unknownAtoms.js";
+import { fetchUnlessStalled, isWorthRetrying } from "./js/patientFetch.js";
 import { filterGeometryByTags } from "./utils/geometryFilterByTags.js";
 import {
   CadWorkerManager,
@@ -37,6 +39,7 @@ import cadWorker from "./worker/worker.ts?worker";
 import RenderURL from "./worker/meshWorker.ts?url&worker";
 import * as workerpool from "workerpool";
 import { MeshWorkers } from "./js/parallelMesh.js";
+import { WatchedPool } from "./js/watchedPool.js";
 import { PartMeshes } from "./js/partMeshCache.js";
 
 import { QueryClient, QueryClientProvider } from "react-query";
@@ -68,19 +71,28 @@ import { watchGitHubRateLimit } from "./js/githubRateLimit.js";
 watchGitHubRateLimit();
 
 const queryClient = new QueryClient();
+
+// Top-level molecules whose project file is being loaded into them
+const moleculesLoading = new WeakSet();
+
 /**
  * The octokit instance which allows authenticated interaction with GitHub.
  * @type {object}
  */
 
 const makeMeshPool = () =>
-  workerpool.pool(RenderURL, {
-    maxWorkers: 1,
-    workerOpts: {
-      // By default, Vite uses a module worker in dev mode, which can cause your application to fail. Therefore, we need to use a module worker in dev mode and a classic worker in prod mode.
-      type: import.meta.env.PROD ? undefined : "module",
-    },
-  });
+  new WatchedPool(
+    () =>
+      workerpool.pool(RenderURL, {
+        maxWorkers: 1,
+        workerOpts: {
+          // By default, Vite uses a module worker in dev mode, which can cause your application to fail. Therefore, we need to use a module worker in dev mode and a classic worker in prod mode.
+          type: import.meta.env.PROD ? undefined : "module",
+        },
+      }),
+    // The same limit as the CAD worker's, which is a user setting
+    () => cad._timeoutMs,
+  );
 const pool = makeMeshPool();
 // Large assemblies are meshed on several workers at once. `pool` is the
 // first of them and still runs everything else.
@@ -293,6 +305,7 @@ function AppContent() {
     setAuthorizedUserOcto,
     authRedirectHandler,
     userScopes,
+    sessionCheckFailed,
   } = useAuth();
 
   const {
@@ -309,6 +322,15 @@ function AppContent() {
   const navigate = useNavigate();
 
   const [size, setSize] = useState(5);
+
+  useEffect(() => {
+    if (!sessionCheckFailed) return;
+    setErrorNotification(
+      "Couldn't reach GitHub to check your sign-in, so this page treats you as signed out. Reload it to try again.",
+      "warning",
+      15000,
+    );
+  }, [sessionCheckFailed, setErrorNotification]);
 
   useEffect(() => {
     const element = document.querySelector("html");
@@ -734,6 +756,14 @@ function AppContent() {
     GlobalVariables.partMeshes = partMeshes;
     GlobalVariables.displayScheduler = displayScheduler;
 
+    cad.onStartFailureCallback = () => {
+      setErrorNotification(
+        "The geometry engine couldn't start, so nothing can be computed. Reload the page to try again.",
+        "error",
+        10 * 60 * 1000,
+      );
+    };
+
     // Wire up worker restart notification so the user sees a warning banner
     // if the CAD worker hangs and has to be automatically restarted.
     cad.onRestartCallback = (message) => {
@@ -817,16 +847,16 @@ function AppContent() {
 
     const projectKey = `${project.owner}/${project.repoName}`;
 
-    // Guard against duplicate loading: add flag BEFORE fetching from GitHub
-    // so concurrent calls see it in the Set
-    if (!GlobalVariables.loadingProjects) {
-      GlobalVariables.loadingProjects = new Set();
-    }
-    if (GlobalVariables.loadingProjects.has(projectKey)) {
+    // The load belongs to the empty molecule made for it. Opening a project
+    // again, or another one, makes a new molecule, which supersedes this load.
+    const targetMolecule = GlobalVariables.topLevelMolecule;
+    const isSuperseded = () =>
+      GlobalVariables.topLevelMolecule !== targetMolecule;
+    if (moleculesLoading.has(targetMolecule)) {
       console.log("Project already loading, skipping:", projectKey);
       return Promise.resolve(); // Return resolved promise for consistency
     }
-    GlobalVariables.loadingProjects.add(projectKey);
+    moleculesLoading.add(targetMolecule);
 
     if (authorizedUser) {
       var octokit = authorizedUser;
@@ -844,6 +874,7 @@ function AppContent() {
         repo: project.repoName,
       })
       .then(async (response) => {
+        if (isSuperseded()) return;
         GlobalVariables.loadedRepo = response.data;
         GlobalVariables.currentRepo = response.data;
         GlobalVariables.currentRepoName = project.repoName;
@@ -855,6 +886,7 @@ function AppContent() {
         repo: project.repoName,
         path: "project.abundance",
         ...(ref ? { ref } : {}),
+        request: { fetch: fetchUnlessStalled },
       })
       .then(async (response) => {
         let rawFileContent = await fetchGitHubFileContent(response.data, {
@@ -879,20 +911,11 @@ function AppContent() {
           rawFile = JSON.parse(rawFileContent);
         }
 
+        if (isSuperseded()) return;
+
         // Reset ID counter to avoid collisions with existing IDs
         GlobalVariables.resetIdCounter(rawFile);
 
-        const targetMolecule = GlobalVariables.topLevelMolecule;
-        const projectKey = `${project.owner}/${project.repoName}`;
-        const currentProjectKey =
-          GlobalVariables.currentAWSnode?.owner &&
-          GlobalVariables.currentAWSnode?.repoName
-            ? `${GlobalVariables.currentAWSnode.owner}/${GlobalVariables.currentAWSnode.repoName}`
-            : null;
-
-        if (currentProjectKey && currentProjectKey !== projectKey) {
-          return;
-        }
         // Guard against duplicate deserialization: multiple components (e.g.
         // CreateMode and FlowCanvas) can independently call loadProject for
         // the same project during mount/navigation. Since deserialize() only
@@ -906,49 +929,46 @@ function AppContent() {
           setActiveAtom(targetMolecule);
           return;
         }
-        const savedBom = await loadSavedBom(
-          octokit,
-          project.owner,
-          project.repoName,
-          ref,
-        );
-        // The BOM request may finish after navigation to a different project.
-        if (GlobalVariables.topLevelMolecule !== targetMolecule) {
-          GlobalVariables.loadingProjects.delete(projectKey);
-          return;
-        }
         targetMolecule.loadedProjectKey = projectKey;
 
         // Cancel any in-flight CAD calls from the previous project so their
         // progress log intervals don't keep running after the switch.
         cad.cancelAll();
 
-        try {
-          if (rawFile.filetypeVersion == 1) {
-            await targetMolecule.deserialize(rawFile);
-          } else {
-            // For older file versions, try to deserialize directly for now
-            await targetMolecule.deserialize(rawFile);
-          }
-        } catch (deserializeError) {
-          GlobalVariables.loadingProjects.delete(projectKey);
-          throw deserializeError;
-        }
+        // Older file versions are deserialized the same way
+        await targetMolecule.deserialize(rawFile);
+        if (isSuperseded()) return;
         // Remember the loaded state so saves can skip when nothing changed.
         // Compare authored state; computation can continue after deserialization.
-        GlobalVariables.lastSavedProject = {
+        const baseline = {
           projectKey,
           json: serializeProjectForChangeDetection(targetMolecule),
-          bom: savedBom,
+          bom: undefined,
         };
-        // Clear loading flag after deserialization completes
-        GlobalVariables.loadingProjects.delete(projectKey);
+        GlobalVariables.lastSavedProject = baseline;
+        // The saved BOM only serves to notice changes, so the project doesn't
+        // wait for it.
+        loadSavedBom(octokit, project.owner, project.repoName, ref).then(
+          (bom) => {
+            baseline.bom = bom;
+          },
+          (error) => console.warn("Couldn't read the saved BOM:", error),
+        );
         GlobalVariables.currentMolecule = targetMolecule;
         GlobalVariables.currentMolecule.selected = true;
         setActiveAtom(GlobalVariables.currentMolecule);
         markProjectLoaded();
+        const unknownAtoms = unknownAtomsMessage(targetMolecule);
+        if (unknownAtoms) setErrorNotification(unknownAtoms, "error", 30000);
       })
       .catch(async (e) => {
+        // The user has moved on, so its failure is no longer theirs to fix
+        if (isSuperseded()) {
+          console.warn("Ignoring a failed load of a project since left:", e);
+          return;
+        }
+        // The project's page offers to try again
+        if (isWorthRetrying(e)) throw e;
         // If error is about bad credentials, trigger re-authentication
         if (
           e?.status === 401 ||
@@ -1009,12 +1029,11 @@ function AppContent() {
         }
 
         setErrorNotification("Can't load/find project: " + (e.message || e));
-        // Clear loading flag on error
-        GlobalVariables.loadingProjects.delete(projectKey);
         // Navigate back to projects page after error
         navigate("/");
         throw new Error("Can't load/find project " + e);
-      });
+      })
+      .finally(() => moleculesLoading.delete(targetMolecule));
   };
 
   const location = useLocation();

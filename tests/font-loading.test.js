@@ -55,7 +55,10 @@ describe("loadFont", () => {
     await settle(Promise.all([loadFont("ANTON"), loadFont("ANTON")]));
     await settle(loadFont("ANTON"));
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock).toHaveBeenCalledWith(Fonts.ANTON, { cache: "default" });
+    expect(fetchMock).toHaveBeenCalledWith(
+      Fonts.ANTON,
+      expect.objectContaining({ cache: "default" }),
+    );
   });
 
   it.each([
@@ -75,9 +78,10 @@ describe("loadFont", () => {
       fetchMock.mockImplementationOnce(response);
       expect(await settle(loadFont(font))).toBeNull();
       expect(fetchMock).toHaveBeenCalledTimes(2);
-      expect(fetchMock).toHaveBeenLastCalledWith(Fonts[font], {
-        cache: "reload",
-      });
+      expect(fetchMock).toHaveBeenLastCalledWith(
+        Fonts[font],
+        expect.objectContaining({ cache: "reload" }),
+      );
       expect(replicad.loadFont).toHaveBeenCalledTimes(1);
     },
   );

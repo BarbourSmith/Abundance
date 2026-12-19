@@ -21,7 +21,7 @@ import {
 } from "./cutlayout";
 import { compareShapes, stopComparing } from "./compare";
 import { RequestContext } from "./geometryProvider";
-import { reportCadProgress } from "./progress";
+import { reportCadProgress, reportCadWorkerLoaded } from "./progress";
 import { outlineProjection } from "./projectionOutline";
 import {
   assembly,
@@ -47,6 +47,12 @@ import { displayMaterialOf } from "../js/materials.js";
 
 // --- Type Definitions ---
 const started: Promise<boolean> = util.init();
+// First in line, so the main thread hears of a failure before the calls
+// waiting for this fail.
+started.then(
+  () => reportCadWorkerLoaded(),
+  (error) => reportCadWorkerLoaded(String(error?.message ?? error)),
+);
 void started.then(() => util.startHeapMonitor("geometryWorker"));
 
 // ---------------------------------------------------------------------------

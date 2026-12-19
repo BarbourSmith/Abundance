@@ -117,6 +117,15 @@ describe("project save no-op handling", () => {
     vi.unstubAllGlobals();
   });
 
+  it("never saves a project with atoms it can't create", async () => {
+    name = "Changed";
+    molecule.unknownAtoms = [{ atomType: "FromTheFuture", uniqueID: "id-9" }];
+    await save(true, "User Save");
+    await save();
+    expect(git.createCommit).not.toHaveBeenCalled();
+    expect(mocks.notify.mock.calls[0][0]).toContain("FromTheFuture (1)");
+  });
+
   it("skips commits and AWS for matching trees but refreshes the baseline", async () => {
     expect(await save()).toEqual({ committed: false });
     expect(git.createCommit).not.toHaveBeenCalled();

@@ -29,6 +29,7 @@
 import * as replicad from "replicad";
 import type { ShapeMesh } from "replicad";
 import { releaseHandle, resetExplorer } from "./occtWorkarounds";
+import { heartbeat } from "./progress";
 
 type MeshOptions = { tolerance: number; angularTolerance: number };
 
@@ -429,6 +430,7 @@ export function meshFaces(
     };
     const pointsAlong = new Map<number, string>();
     for (const [from, to] of runs) {
+      heartbeat("meshing");
       const run = new oc.TopoDS_Compound();
       let piece: ShapeMesh;
       try {
@@ -439,6 +441,7 @@ export function meshFaces(
         releaseHandle(run);
       }
       if (!sharedEdgesAgree(faces.slice(from, to), shared, pointsAlong)) {
+        heartbeat("meshing");
         return shape.mesh(options);
       }
       // Each run numbers its points and triangle corners from zero
