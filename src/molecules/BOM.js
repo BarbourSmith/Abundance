@@ -2,6 +2,14 @@ import Atom from "../prototypes/atom.js";
 import GlobalVariables from "../js/globalvariables.js";
 import { BOMEntry } from "../js/BOM.js";
 
+/** The field of the BOM item that each input fills in. */
+const ITEM_FIELDS = {
+  "Item Name": "BOMitemName",
+  "Number Needed": "numberNeeded",
+  "Cost (USD)": "costUSD",
+  "Source Link": "source",
+};
+
 /**
  * The addBOMTag molecule type adds a tag containing information about a bill of materials item to the input geometry. The input geometry is not modified in any other way
  */
@@ -62,6 +70,30 @@ export default class AddBOMTag extends Atom {
     ]);
 
     this.setValues(values);
+    this.fillInputsFromItem();
+  }
+
+  /**
+   * Projects last saved before December 2025 can hold these values only in
+   * BOMitem. Their inputs then load at the defaults, which compute() would copy
+   * over it, so start them from BOMitem instead. A connected input still gets
+   * its value from its source.
+   */
+  fillInputsFromItem() {
+    // What a new item starts with, such as its placeholder link, isn't a value
+    // to keep
+    const blank = new BOMEntry();
+    this.inputs.forEach((input) => {
+      const field = ITEM_FIELDS[input.name];
+      const saved = this.BOMitem[field];
+      if (
+        saved &&
+        saved !== blank[field] &&
+        input.value === input.defaultValue
+      ) {
+        input.value = saved;
+      }
+    });
   }
 
   compute(inputs) {
