@@ -31,7 +31,7 @@
   position: fixed;
   width: 45px;
   top: 49%;
-  right: 1vw;
+  right: calc(1vw + var(--view-right, 0px));
   z-index: 2;
 }
 
@@ -67,7 +67,7 @@
     position: fixed;
     width: 45px;
     top: 48%;
-    right: 1vw;
+    right: calc(1vw + var(--view-right, 0px));
     z-index: 2;
     font-size: var(--abundance-text-2xs);
   }
@@ -75,13 +75,13 @@
 
 @media (min-width: 768px) {
   .switch {
-    right: 1vw;
+    right: calc(1vw + var(--view-right, 0px));
   }
 }
 
 @media only screen and (min-width: 992px) {
   .switch {
-    right: 1vw;
+    right: calc(1vw + var(--view-right, 0px));
   }
 }
 

@@ -7,18 +7,30 @@ import globalvariables from "../../js/globalvariables.js";
 import { useRendering } from "../../contexts/index.js";
 import NonReplicadMesh from "../render/NonReplicadMesh.jsx";
 import ReferenceMeshes from "../render/ReferenceMeshes.jsx";
-import { threeDViewHeight } from "../../js/editorLayout.js";
+import { threeDViewPane } from "../../js/editorLayout.js";
+import { useViewExpanded } from "../../hooks/useViewExpanded.js";
+import ExpandViewButton from "../secondary/ExpandViewButton.jsx";
 
 const LowerHalf = forwardRef(function LowerHalf(
   { windowSize, fullHeight = false },
   ref,
 ) {
   // With the flow canvas hidden, the 3D view gets the whole window
-  const viewHeight = fullHeight
-    ? windowSize.height
-    : threeDViewHeight(windowSize.height);
+  const viewExpanded = useViewExpanded();
+  const pane = fullHeight
+    ? windowSize
+    : threeDViewPane(windowSize, viewExpanded);
   const { mesh, wireMesh, wireParam, solidParam, isViewingOutputMesh, selectionModeAtom } =
     useRendering();
+
+  // How far the 3D view's right side is from the window's, for the buttons
+  // over it (.switch in CreateMode.css)
+  const right = windowSize.width - pane.width;
+  useEffect(() => {
+    const { style } = document.documentElement;
+    style.setProperty("--view-right", `${right}px`);
+    return () => style.removeProperty("--view-right");
+  }, [right]);
 
   const [cameraZoom, setCameraZoom] = useState(1);
 
@@ -39,18 +51,24 @@ const LowerHalf = forwardRef(function LowerHalf(
       <div
         className="jscad-container"
         style={{
-          width: windowSize.width * 1,
-          height: viewHeight,
+          width: pane.width,
+          height: pane.height,
+          ...(pane.top !== undefined && {
+            position: "absolute",
+            top: pane.top,
+            left: 0,
+          }),
         }}
       >
         <section
           id="threeDView"
           style={{
-            width: windowSize.width * 1,
-            height: viewHeight,
+            width: pane.width,
+            height: pane.height,
             position: "relative",
           }}
         >
+          {!fullHeight && <ExpandViewButton />}
           {selectionModeAtom && (
             <div
               style={{

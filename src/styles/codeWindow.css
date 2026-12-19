@@ -12,6 +12,20 @@
   margin: 0;
 }
 
+/* On a phone on its side, over the flow canvas on the right
+   (isSideBySide in editorLayout.js) */
+@media (max-height: 500px) and (min-aspect-ratio: 6/5) {
+  .code-window-div {
+    left: 50%;
+    width: 50%;
+    height: calc(100dvh - 44px);
+  }
+  .history-mode .code-window-div {
+    left: calc((100% - var(--version-panel-width)) / 2);
+    width: calc((100% - var(--version-panel-width)) / 2);
+  }
+}
+
 .code-window-div.code-off {
   display: none;
   top: -200%;

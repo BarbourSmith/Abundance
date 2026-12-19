@@ -19,7 +19,7 @@ import {
   useProject,
   useFileImport,
 } from "../../contexts/index.js";
-import { TOP_BAR_HEIGHT } from "../../js/editorLayout.js";
+import { sideMenuSpot, TOP_BAR_HEIGHT } from "../../js/editorLayout.js";
 
 import "../../styles/PreviewCreateMode.css";
 /**
@@ -269,7 +269,7 @@ function PreviewCreateMode() {
     <>
       <TopBar tag="Preview" />
       <ParamsMenu
-        position={{ top: screenHeight / 2 - 10, left: 10 }}
+        position={sideMenuSpot(windowSize, 0)}
         id={"atom-create-params-panel"}
         contentCollapsed={expandedMenu !== "params"}
         setContentCollapsed={() => setExpandedMenu("params")}
@@ -281,7 +281,7 @@ function PreviewCreateMode() {
       <ReadmePanel
         activeAtom={activeAtom}
         id="atom-readme-panel"
-        position={{ top: screenHeight / 2 + 35, left: 10 }}
+        position={sideMenuSpot(windowSize, 1)}
         contentCollapsed={expandedMenu !== "readme"}
         setContentCollapsed={() => setExpandedMenu("readme")}
         closeMenu={() => setExpandedMenu("none")}

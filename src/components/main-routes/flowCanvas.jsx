@@ -1,4 +1,10 @@
-import React, { memo, useEffect, useState, useRef } from "react";
+import React, {
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useState,
+  useRef,
+} from "react";
 import GlobalVariables from "../../js/globalvariables.js";
 import { ObservableEntity } from "../../prototypes/observableEntity.js";
 import { createCMenu, cmenu } from "../../js/NewMenu.js";
@@ -6,9 +12,23 @@ import { DeleteAtomsCommand } from "../../js/undoCommands.js";
 import { useNavigate } from "react-router-dom";
 import NavigateToMoleculeDialog from "../secondary/NavigateToMoleculeDialog.jsx";
 import PreviewMoleculeDialog from "../secondary/PreviewMoleculeDialog.jsx";
-import { flowCanvasHeight } from "../../js/editorLayout.js";
+import {
+  flowCanvasPane,
+  flowCanvasWidth,
+  isSideBySide,
+} from "../../js/editorLayout.js";
+import {
+  setViewExpanded,
+  useViewExpanded,
+} from "../../hooks/useViewExpanded.js";
 
 import "../../styles/flowCanvas.css";
+
+// Dragging this close to the side of a canvas that scrolls, in pixels,
+// scrolls it by this much a frame
+const EDGE = 36;
+const EDGE_STEP = 7;
+
 export default memo(function FlowCanvas({
   setActiveAtom,
   shortCuts,
@@ -46,7 +66,20 @@ export default memo(function FlowCanvas({
   let lastTouchMove = null;
   let longPressTimer = useRef(null);
   let touchStartPos = useRef({ x: 0, y: 0 });
-  const canvasHeight = flowCanvasHeight(windowSize?.height || 0, topInset);
+  const size = windowSize ?? { width: 0, height: 0 };
+  const pane = flowCanvasPane(size, topInset);
+  const canvasHeight = pane.height;
+  // Wider than its place on a phone, where it scrolls sideways
+  const canvasWidth = flowCanvasWidth(pane.width, canvasHeight);
+  const scrollerRef = useRef(null);
+  // Where the pointer is while it drags an atom or a wire, else null
+  const dragRef = useRef(null);
+  // How far each molecule was scrolled, and the one showing
+  const scrolledRef = useRef({ molecule: null, left: new WeakMap() });
+
+  const viewExpanded = useViewExpanded();
+  // A project always opens with the canvas showing
+  useEffect(() => () => setViewExpanded(false), []);
 
   // Double tap detection
   let lastTapTime = useRef(0);
@@ -67,11 +100,22 @@ export default memo(function FlowCanvas({
   }, []);
 
   useEffect(() => {
+    // Scroll the canvas with a finger, unless it's dragging something. React's
+    // own touch listeners can't stop the scrolling.
+    const onTouchMove = (event) => {
+      if (dragRef.current && event.cancelable) event.preventDefault();
+    };
+    const canvas = canvasRef.current;
+    canvas.addEventListener("touchmove", onTouchMove, { passive: false });
+    return () => canvas.removeEventListener("touchmove", onTouchMove);
+  }, []);
+
+  useLayoutEffect(() => {
     if (canvasRef.current && windowSize) {
-      canvasRef.current.width = windowSize.width;
+      canvasRef.current.width = canvasWidth;
       canvasRef.current.height = canvasHeight;
     }
-  }, [windowSize, canvasHeight]);
+  }, [windowSize, canvasWidth, canvasHeight]);
 
   /** Handle GitHub molecule navigation and preview dialogs */
   useEffect(() => {
@@ -117,6 +161,18 @@ export default memo(function FlowCanvas({
   const draw = () => {
     const canvas = GlobalVariables.canvasElement;
     if (!canvas) return; // this view is going away, or the next one coming up
+
+    // Open a molecule at its start, and come back to where it was left
+    const scrolled = scrolledRef.current;
+    const molecule = GlobalVariables.currentMolecule;
+    if (molecule && molecule !== scrolled.molecule && scrollerRef.current) {
+      if (scrolled.molecule) {
+        scrolled.left.set(scrolled.molecule, scrollerRef.current.scrollLeft);
+      }
+      scrolled.molecule = molecule;
+      scrollerRef.current.scrollLeft = scrolled.left.get(molecule) ?? 0;
+    }
+
     GlobalVariables.c.clearRect(0, 0, canvas.width, canvas.height);
 
     GlobalVariables.currentMolecule?.nodesOnTheScreen.forEach((atom) => {
@@ -171,12 +227,32 @@ export default memo(function FlowCanvas({
       return;
     }
 
+    if (dragRef.current) dragRef.current = { x: e.clientX, y: e.clientY };
+    moveTo(e.clientX, e.clientY);
+  };
+
+  const moveTo = (clientX, clientY) => {
     // Convert viewport coordinates to canvas-relative coordinates
-    const canvasCoords = getCanvasCoordinates(e.clientX, e.clientY);
+    const canvasCoords = getCanvasCoordinates(clientX, clientY);
 
     GlobalVariables.currentMolecule.nodesOnTheScreen.forEach((molecule) => {
       molecule.mouseMove(canvasCoords.x, canvasCoords.y);
     });
+  };
+
+  /** Scroll towards the side of the canvas that something is dragged to. */
+  const scrollAtEdge = () => {
+    const scroller = scrollerRef.current;
+    const drag = dragRef.current;
+    if (!drag || !scroller) return;
+    const { left, right } = scroller.getBoundingClientRect();
+    const before = scroller.scrollLeft;
+    if (drag.x < left + EDGE) scroller.scrollLeft -= EDGE_STEP;
+    else if (drag.x > right - EDGE) scroller.scrollLeft += EDGE_STEP;
+    if (scroller.scrollLeft !== before) {
+      moveTo(drag.x, drag.y);
+      canvasDirtyRef.current = true;
+    }
   };
 
   /* Paste function to handle atom and connector pasting logic */
@@ -435,6 +511,15 @@ export default memo(function FlowCanvas({
         }
       }
 
+      const dragging = GlobalVariables.currentMolecule.nodesOnTheScreen.some(
+        (atom) =>
+          atom.isMoving ||
+          atom.output?.connectors?.some((connector) => connector.isMoving),
+      );
+      dragRef.current = dragging
+        ? { x: event.clientX, y: event.clientY }
+        : null;
+
       // Clicking away from the atom that's picking on the model (an Input's
       // part/edge/face selection, a Label's pick) ends the pick. Done here,
       // once the clicked atom is known, so leaving selection mode can't redraw
@@ -485,7 +570,9 @@ export default memo(function FlowCanvas({
           .then((newAtom) => {});
       }
 
-      if (!clickHandledByMolecule) {
+      // A finger on the background may be about to scroll. If it only taps, the
+      // browser sends a mouse click after it.
+      if (!clickHandledByMolecule && !event.touches) {
         /* Background click - molecule is active atom */
         setActiveAtom(GlobalVariables.currentMolecule);
         setExpandedMenu("params");
@@ -533,6 +620,7 @@ export default memo(function FlowCanvas({
    * Called by mouse up
    */
   const onMouseUp = (event) => {
+    dragRef.current = null;
     // Clear long press timer when touch ends
     if (longPressTimer.current) {
       clearTimeout(longPressTimer.current);
@@ -606,10 +694,14 @@ export default memo(function FlowCanvas({
       "resize",
     ];
     inputEvents.forEach((type) =>
-      window.addEventListener(type, markDirty, { capture: true, passive: true }),
+      window.addEventListener(type, markDirty, {
+        capture: true,
+        passive: true,
+      }),
     );
 
     const render = (now = performance.now()) => {
+      scrollAtEdge();
       const epoch = ObservableEntity.statusEpoch;
       if (
         canvasDirtyRef.current ||
@@ -645,28 +737,51 @@ export default memo(function FlowCanvas({
 
   return (
     <>
-      <canvas
-        ref={canvasRef}
-        id="flow-canvas"
-        className="flow-canvas"
-        tabIndex={0}
+      <div
+        ref={scrollerRef}
+        className="flow-canvas-scroller"
         style={{
-          width: windowSize?.width || 0,
-          height: canvasHeight,
+          width: pane.width,
+          marginLeft: pane.left,
+          // Unlike display: none, keeps where it's scrolled to
+          height: viewExpanded ? 0 : undefined,
         }}
-        onMouseMove={mouseMove}
-        onTouchMove={mouseMove}
-        onTouchStart={onMouseDown}
-        onMouseDown={onMouseDown}
-        onMouseUp={onMouseUp}
-        onTouchEnd={onMouseUp}
-        onTouchCancel={onMouseUp}
-        onDoubleClick={onDoubleClick}
-        onKeyUp={keyUp}
-        onKeyDown={keyDown}
-      ></canvas>
-      {projectEmpty && !isPreview && (
-        <div className="getting-started-banner" role="status">
+      >
+        <canvas
+          ref={canvasRef}
+          id="flow-canvas"
+          className="flow-canvas"
+          tabIndex={0}
+          style={{
+            width: canvasWidth,
+            height: canvasHeight,
+            visibility: viewExpanded ? "hidden" : undefined,
+          }}
+          onMouseMove={mouseMove}
+          onTouchMove={mouseMove}
+          onTouchStart={onMouseDown}
+          onMouseDown={onMouseDown}
+          onMouseUp={onMouseUp}
+          onTouchEnd={onMouseUp}
+          onTouchCancel={onMouseUp}
+          onDoubleClick={onDoubleClick}
+          onKeyUp={keyUp}
+          onKeyDown={keyDown}
+        ></canvas>
+      </div>
+      {projectEmpty && !isPreview && !viewExpanded && (
+        <div
+          className="getting-started-banner"
+          role="status"
+          style={
+            isSideBySide(size)
+              ? {
+                  top: topInset + canvasHeight / 2,
+                  left: pane.left + pane.width / 2,
+                }
+              : undefined
+          }
+        >
           {GlobalVariables.isMobile()
             ? "Press and hold to get started"
             : "Right click to get started"}

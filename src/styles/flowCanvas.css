@@ -1,5 +1,13 @@
 /* Styles for flowCanvas (src/components/main-routes/flowCanvas.jsx). */
 
+/* On a phone the canvas is wider than the window */
+.flow-canvas-scroller {
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-x: contain; /* not the browser's swipe back */
+  scrollbar-width: none;
+}
+
 .flow-canvas {
   background-color: var(--flowCanvas-background);
   margin-top: 0;

@@ -28,7 +28,7 @@ import {
   useFileImport,
   useProject,
 } from "../../contexts/index.js";
-import { TOP_BAR_HEIGHT } from "../../js/editorLayout.js";
+import { sideMenuSpot, TOP_BAR_HEIGHT } from "../../js/editorLayout.js";
 import { useDevSettings } from "../../contexts/DevSettingsContext.jsx";
 import { agentBridge } from "../../agent/bridgeClient.js";
 import { openPullRequest } from "../../js/pullRequestSync.js";
@@ -631,7 +631,7 @@ function CreateMode() {
           }}
         />
         <ParamsMenu
-          position={{ top: screenHeight / 2 - 10, left: 10 }}
+          position={sideMenuSpot(windowSize, 0)}
           id={"atom-create-params-panel"}
           contentCollapsed={expandedMenu !== "params"}
           setContentCollapsed={() => setExpandedMenu("params")}
@@ -644,7 +644,7 @@ function CreateMode() {
           {...{
             contentCollapsed: expandedMenu !== "render",
             setContentCollapsed: () => setExpandedMenu("render"),
-            position: { top: screenHeight / 2 + 35, left: 10 },
+            position: sideMenuSpot(windowSize, 1),
             collapsedOffset: [45, -45],
             closeMenu: () => setExpandedMenu("none"),
           }}
@@ -656,7 +656,7 @@ function CreateMode() {
             contentCollapsed: expandedMenu !== "bom",
             setContentCollapsed: () => setExpandedMenu("bom"),
             closeMenu: () => setExpandedMenu("none"),
-            position: { top: screenHeight / 2 + 80, left: 10 },
+            position: sideMenuSpot(windowSize, 2),
             collapsedOffset: [45, -90],
           }}
         />
@@ -668,7 +668,7 @@ function CreateMode() {
             setContentCollapsed: () => setExpandedMenu("git-search"),
             closeMenu: () => setExpandedMenu("none"),
             setParamsMenuExpanded: () => setExpandedMenu("params"),
-            position: { top: screenHeight / 2 + 125, left: 10 },
+            position: sideMenuSpot(windowSize, 3),
             collapsedOffset: [45, -135],
             gitRef: gitRef,
             setUserNotification,
@@ -677,7 +677,7 @@ function CreateMode() {
         <ReadmePanel
           activeAtom={activeAtom}
           id="atom-readme-panel"
-          position={{ top: screenHeight / 2 + 170, left: 10 }}
+          position={sideMenuSpot(windowSize, 4)}
           contentCollapsed={expandedMenu !== "readme"}
           setContentCollapsed={() => setExpandedMenu("readme")}
           closeMenu={() => setExpandedMenu("none")}
@@ -710,7 +710,7 @@ function CreateMode() {
         {/* Under the Run Mode button, as in run mode's button column */}
         <AgentButton
           size={38}
-          style={{ right: "calc(1vw + 7px)", top: "calc(49% + 48px)" }}
+          style={{ right: "calc(1vw + 7px + var(--view-right, 0px))", top: "calc(49% + 48px)" }}
         />
         {shortCutsOn ? (
           <div className="shortcut-div noselect">
