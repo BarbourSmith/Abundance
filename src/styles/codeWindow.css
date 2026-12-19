@@ -2,10 +2,11 @@
 
 .code-window-div {
   position: absolute;
-  top: 0;
+  /* Under the top bar (44px) */
+  top: 44px;
   left: 0;
   right: 0;
-  height: 46dvh;
+  height: calc(46dvh - 44px);
   width: 100%;
   z-index: var(--abundance-z-overlay);
   margin: 0;

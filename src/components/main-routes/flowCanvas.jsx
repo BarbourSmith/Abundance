@@ -6,33 +6,27 @@ import { DeleteAtomsCommand } from "../../js/undoCommands.js";
 import { useNavigate } from "react-router-dom";
 import NavigateToMoleculeDialog from "../secondary/NavigateToMoleculeDialog.jsx";
 import PreviewMoleculeDialog from "../secondary/PreviewMoleculeDialog.jsx";
-import { useRendering } from "../../contexts/index.js";
-import { FLOW_CANVAS_HEIGHT_SCALE } from "../../js/editorLayout.js";
+import { flowCanvasHeight } from "../../js/editorLayout.js";
 
 import "../../styles/flowCanvas.css";
 export default memo(function FlowCanvas({
   setActiveAtom,
   shortCuts,
   authorizedUserOcto,
-  userNotification,
   setUserNotification,
-  notificationType = "error",
   setExpandedMenu,
   windowSize,
+  topInset = 0,
   redirectType,
   saveProject,
   setSaveState,
   setSavePopUp,
   isPreview = false,
 }) {
-  const { computingLabel } = useRendering();
-
   /** State for github molecule search input */
   const [isHovering, setIsHovering] = useState(false);
   const [search, setSearch] = useState("");
 
-  /** State for undo notification */
-  const [undoNotification, setUndoNotification] = useState(null);
   const [isShortcut, setIsShortcutTriggered] = useState(false);
 
   /** State for GitHub molecule dialogs */
@@ -52,7 +46,7 @@ export default memo(function FlowCanvas({
   let lastTouchMove = null;
   let longPressTimer = useRef(null);
   let touchStartPos = useRef({ x: 0, y: 0 });
-  const canvasHeightScale = FLOW_CANVAS_HEIGHT_SCALE;
+  const canvasHeight = flowCanvasHeight(windowSize?.height || 0, topInset);
 
   // Double tap detection
   let lastTapTime = useRef(0);
@@ -75,9 +69,9 @@ export default memo(function FlowCanvas({
   useEffect(() => {
     if (canvasRef.current && windowSize) {
       canvasRef.current.width = windowSize.width;
-      canvasRef.current.height = windowSize.height * canvasHeightScale;
+      canvasRef.current.height = canvasHeight;
     }
-  }, [windowSize]);
+  }, [windowSize, canvasHeight]);
 
   /** Handle GitHub molecule navigation and preview dialogs */
   useEffect(() => {
@@ -131,27 +125,6 @@ export default memo(function FlowCanvas({
     GlobalVariables.currentMolecule?.nodesOnTheScreen.forEach((atom) => {
       atom.update();
     });
-
-    if (computingLabel && GlobalVariables.canvas?.current) {
-      const canvas = GlobalVariables.canvas.current;
-      const paddingRight = 10;
-      const paddingBottom = 10;
-      const css = getComputedStyle(document.documentElement);
-      const labelColor =
-        css.getPropertyValue("--repo-name-path").trim() || "#666";
-
-      GlobalVariables.c.save();
-      GlobalVariables.c.font = "11px monospace";
-      GlobalVariables.c.fillStyle = labelColor;
-      GlobalVariables.c.textAlign = "right";
-      GlobalVariables.c.textBaseline = "bottom";
-      GlobalVariables.c.fillText(
-        computingLabel,
-        canvas.width - paddingRight,
-        canvas.height - paddingBottom,
-      );
-      GlobalVariables.c.restore();
-    }
   };
 
   /**
@@ -295,20 +268,19 @@ export default memo(function FlowCanvas({
       e.preventDefault();
       // Undo
       if (e.key == "z") {
+        const notifyUndo = (message) =>
+          setUserNotification?.(message, "notice", 3000);
         const hadUndoHistory = GlobalVariables.undoCommandStack.length > 0;
 
         const command = await GlobalVariables.currentMolecule.undo();
 
         if (command) {
-          setUndoNotification(`Undone: ${command.description}`);
+          notifyUndo(`Undone: ${command.description}`);
         } else if (hadUndoHistory) {
-          setUndoNotification("Undone: Previous action");
+          notifyUndo("Undone: Previous action");
         } else {
-          setUndoNotification("No action to undo");
+          notifyUndo("No action to undo");
         }
-
-        // Auto-dismiss notification after 3 seconds
-        setTimeout(() => setUndoNotification(null), 3000);
       }
       //Copy & Paste
       else if (e.key == "c") {
@@ -403,12 +375,7 @@ export default memo(function FlowCanvas({
       // Start a long press timer for touch events (700ms is a common duration for long press)
       longPressTimer.current = setTimeout(() => {
         // When timer completes, show the circular menu at touch position
-        // Convert viewport coordinates to canvas-relative coordinates for correct positioning
-        const canvasCoords = getCanvasCoordinates(
-          touchStartPos.current.x,
-          touchStartPos.current.y,
-        );
-        cmenu.show([canvasCoords.x, canvasCoords.y], false);
+        cmenu.show([touchStartPos.current.x, touchStartPos.current.y], false);
         longPressTimer.current = null;
       }, 500);
     } else {
@@ -432,9 +399,7 @@ export default memo(function FlowCanvas({
         return;
       }
       var doubleClick = false;
-      // Convert viewport coordinates to canvas-relative coordinates for correct positioning
-      const canvasCoords = getCanvasCoordinates(event.clientX, event.clientY);
-      cmenu.show([canvasCoords.x, canvasCoords.y], doubleClick);
+      cmenu.show([event.clientX, event.clientY], doubleClick);
       return;
     } else {
       cmenu.hide();
@@ -675,23 +640,6 @@ export default memo(function FlowCanvas({
     createCMenu(circleMenu, setExpandedMenu, shortCuts);
   }, []);
 
-  const getMoleculeDisplayName = (mol) =>
-    mol.topLevel && GlobalVariables.currentAWSnode?.repoName
-      ? GlobalVariables.currentAWSnode.repoName
-      : mol.name;
-
-  let parentLinkPath = [];
-  if (GlobalVariables.currentMolecule) {
-    parentLinkPath.unshift(
-      getMoleculeDisplayName(GlobalVariables.currentMolecule),
-    );
-    let currentParent = GlobalVariables.currentMolecule.parent;
-    while (currentParent) {
-      parentLinkPath.unshift(getMoleculeDisplayName(currentParent));
-      currentParent = currentParent.parent ? currentParent.parent : null;
-    }
-  }
-
   return (
     <>
       <canvas
@@ -701,7 +649,7 @@ export default memo(function FlowCanvas({
         tabIndex={0}
         style={{
           width: windowSize?.width || 0,
-          height: (windowSize?.height || 0) * canvasHeightScale,
+          height: canvasHeight,
         }}
         onMouseMove={mouseMove}
         onTouchMove={mouseMove}
@@ -714,58 +662,6 @@ export default memo(function FlowCanvas({
         onKeyUp={keyUp}
         onKeyDown={keyDown}
       ></canvas>
-      <div
-        id="molecule-path-link-div"
-        style={{
-          position: "absolute",
-          display: "inline",
-          zIndex: "5",
-          top: "20px",
-          left: "55px",
-          color: "var(---flowCanvas-background)",
-        }}
-      >
-        {parentLinkPath.map((item, index) => {
-          return (
-            <a
-              className="repo-name-path"
-              key={"repo-name-path" + index}
-              onClick={() => {
-                while (
-                  GlobalVariables.currentMolecule &&
-                  !GlobalVariables.currentMolecule.topLevel &&
-                  GlobalVariables.currentMolecule.name !== item
-                ) {
-                  GlobalVariables.currentMolecule.goToParentMolecule(item);
-                  setActiveAtom(GlobalVariables.currentMolecule);
-                }
-              }}
-            >
-              &nbsp; {item} /
-            </a>
-          );
-        })}
-      </div>
-
-      {isPreview && (
-        <div
-          style={{
-            position: "absolute",
-            top: "20px",
-            left: "50%",
-            transform: "translateX(-50%)",
-            fontSize: "24px",
-            fontWeight: "bold",
-            opacity: 0.3,
-            pointerEvents: "none",
-            zIndex: "4",
-            color: "var(---flowCanvas-background)",
-            letterSpacing: "2px",
-          }}
-        >
-          PREVIEW
-        </div>
-      )}
       {projectEmpty && !isPreview && (
         <div className="getting-started-banner" role="status">
           {GlobalVariables.isMobile()
@@ -776,18 +672,6 @@ export default memo(function FlowCanvas({
       <div>
         <div id="circle-menu1" className="cn-menu1" ref={circleMenu}></div>
       </div>
-
-      {/* Undo notification */}
-      {undoNotification && (
-        <div className="undo-notification">{undoNotification}</div>
-      )}
-
-      {/* User notification */}
-      {userNotification && (
-        <div className={`${notificationType}-notification`}>
-          {userNotification}
-        </div>
-      )}
 
       {/* GitHub molecule dialogs */}
       <NavigateToMoleculeDialog

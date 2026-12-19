@@ -8,7 +8,6 @@ import LowerHalf from "./lowerHalf.jsx";
 import CodeWindow from "../secondary/codeWindow.jsx";
 import { useParams, useNavigate } from "react-router-dom";
 import NewProjectPopUp from "../secondary/NewProjectPopUp.jsx";
-import { Link } from "react-router-dom";
 
 import ParamsMenu from "../secondary/ParamsMenu.jsx";
 import RenderMenu from "../secondary/RenderMenu.jsx";
@@ -27,6 +26,7 @@ import {
   useFileImport,
   useProject,
 } from "../../contexts/index.js";
+import { TOP_BAR_HEIGHT } from "../../js/editorLayout.js";
 import { useDevSettings } from "../../contexts/DevSettingsContext.jsx";
 import { agentBridge } from "../../agent/bridgeClient.js";
 import { openPullRequest } from "../../js/pullRequestSync.js";
@@ -123,13 +123,9 @@ function CreateMode() {
     setIsLoadingProject(contextLoadingProject);
   }, [contextLoadingProject]);
 
-  /** State for user notification */
-  const [userNotification, setUserNotificationRaw] = useState(null);
-  const [notificationType, setNotificationType] = useState("error");
-
   // Wrapper to handle notifications set by child components
-  const setUserNotification = (message, type = "error") =>
-    setNotification(message, type);
+  const setUserNotification = (message, type = "error", duration) =>
+    setNotification(message, type, duration);
 
   useEffect(() => {
     const handler = (e) => {
@@ -556,7 +552,7 @@ function CreateMode() {
           justifyContent: "center",
           width: "100vw",
           height: "100vh",
-          backgroundColor: "#1e1e1e",
+          backgroundColor: "var(--abundance-color-surfaceWell)",
           color: "#c4a3d5",
           fontSize: "18px",
         }}
@@ -587,6 +583,24 @@ function CreateMode() {
     return (
       <>
         {isActive ? <TutorialOverlay /> : null}
+        <TopMenu
+          {...{
+            savePopUp,
+            setSavePopUp,
+            saveProject,
+            saveState,
+            setSaveState,
+            settingsPopUp,
+            setSettingsPopUp,
+            settingsInitialTab,
+            duplicateDialog,
+            setDuplicateDialog,
+            recomputeVisible,
+            setRecomputeVisible,
+            recomputeProgress,
+            setRecomputeProgress,
+          }}
+        />
         <ParamsMenu
           position={{ top: screenHeight / 2 - 10, left: 10 }}
           id={"atom-create-params-panel"}
@@ -631,53 +645,10 @@ function CreateMode() {
             setUserNotification,
           }}
         />
-        <div className="header-bar">
-          <img
-            className={
-              "thumnail-logo" +
-              (userScopes.includes("repo") ? " logo-private-scope" : "")
-            }
-            src={
-              import.meta.env.VITE_APP_PATH_FOR_PICS +
-              "/imgs/abundance_logo.png"
-            }
-            alt="logo"
-            onClick={() => navigate("/")}
-            style={{ cursor: "pointer" }}
-            title={
-              userScopes.includes("repo")
-                ? "Authenticated with private repository access"
-                : undefined
-            }
-          />
-        </div>
-
         {exportPopUp ? (
-          <div
-            className="login-popup"
-            id="exporting-popup-back"
-            style={{
-              padding: "0",
-              border: "10px solid #3e3d3d",
-            }}
-          >
-            <div>
-              {" "}
-              {GlobalVariables.currentRepo ? (
-                <Link
-                  to={`/${GlobalVariables.currentAWSnode.owner}/${GlobalVariables.currentAWSnode.repoName}`}
-                >
-                  <button className="close-button">
-                    <img></img>
-                  </button>
-                </Link>
-              ) : null}
-            </div>
-
-            <NewProjectPopUp
-              {...{ setExportPopUp, exporting: true, authorizedUserOcto }}
-            />
-          </div>
+          <NewProjectPopUp
+            {...{ setExportPopUp, exporting: true, authorizedUserOcto }}
+          />
         ) : null}
         <ChangeMode
           setActiveAtom={setActiveAtom}
@@ -713,26 +684,6 @@ function CreateMode() {
             })}
           </div>
         ) : null}
-        <TopMenu
-          {...{
-            savePopUp,
-            setSavePopUp,
-            saveProject,
-            saveState,
-            setSaveState,
-            currentMoleculeTop,
-            settingsPopUp,
-            setSettingsPopUp,
-            settingsInitialTab,
-            duplicateDialog,
-            setDuplicateDialog,
-            recomputeVisible,
-            setRecomputeVisible,
-            recomputeProgress,
-            setRecomputeProgress,
-          }}
-        />
-
         <CodeWindow {...{ activeAtom }} />
         <input
           type="file"
@@ -760,11 +711,10 @@ function CreateMode() {
             setMesh,
             cad,
             setWireMesh,
-            userNotification,
-            notificationType,
             setUserNotification,
             setExpandedMenu,
             windowSize,
+            topInset: TOP_BAR_HEIGHT,
             redirectType,
             saveProject,
           }}

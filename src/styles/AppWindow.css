@@ -1,0 +1,403 @@
+/* Styles for AppWindow (src/components/secondary/AppWindow.jsx), the frame of
+   the settings and new project windows. Matches the settings window in the
+   Maslow machine UI, and stays dark in both themes like the other panels. */
+
+.app-window-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: calc(var(--abundance-z-menu) - 1);
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  place-items: center;
+  padding: var(--abundance-space-4);
+  background: rgba(10, 12, 16, 0.55);
+}
+
+/* Below the top bar (TOP_BAR_HEIGHT in editorLayout.js), whose menus still
+   open above it */
+.app-window-overlay.has-top-bar {
+  top: 44px;
+}
+
+.app-window {
+  box-sizing: border-box;
+  display: grid;
+  grid-template: auto minmax(0, 1fr) / 190px minmax(0, 1fr);
+  width: min(820px, 100%);
+  height: min(600px, 100%);
+  overflow: hidden;
+  border: 1px solid var(--panel-separator);
+  border-radius: 16px;
+  background: var(--panel-background);
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+  color: var(--panel-foreground);
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-md);
+  line-height: 1.45;
+  outline: none;
+}
+
+.app-window-single {
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  width: min(560px, 100%);
+  height: auto;
+  max-height: 100%;
+}
+
+.app-window-head {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px 10px 18px;
+  border-bottom: 1px solid var(--panel-separator);
+}
+
+.app-window-head h2 {
+  margin: 0;
+  font-size: var(--abundance-text-base);
+  font-weight: 700;
+}
+
+.app-window-nav {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  overflow: auto;
+  padding: 10px;
+  border-right: 1px solid var(--panel-separator);
+}
+
+.app-window-nav button {
+  min-height: 40px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.app-window-nav button:hover {
+  color: var(--control-accent);
+}
+
+.app-window-nav button[aria-current] {
+  background: var(--abundance-color-surfaceWell);
+  border-color: var(--panel-separator);
+  color: var(--control-accent);
+  font-weight: 600;
+}
+
+.app-window-nav button:focus-visible {
+  outline-offset: -2px;
+}
+
+.app-window-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+}
+
+.app-window-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px 18px 16px;
+}
+
+.app-window-foot {
+  display: flex;
+  justify-content: flex-end;
+  padding: 12px 16px;
+  border-top: 1px solid var(--panel-separator);
+}
+
+/* One field per row */
+.app-window-row {
+  display: grid;
+  grid-template-columns: minmax(130px, 40%) minmax(0, 1fr);
+  gap: 6px 18px;
+  align-items: center;
+  margin: 0;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--panel-separator);
+}
+
+.app-window-body > .app-window-row:last-child {
+  border-bottom: none;
+}
+
+/* The name sits beside the control, and a hint runs under both */
+.app-window-label {
+  display: contents;
+  font-weight: 500;
+}
+
+.app-window-label small {
+  grid-column: 1 / -1;
+  order: 1;
+  color: var(--control-text-muted);
+  font-size: var(--abundance-text-xs);
+  font-weight: 400;
+}
+
+.app-window-value {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.app-window-value output {
+  min-width: 5ch;
+  color: var(--control-text-muted);
+  font-family: var(--abundance-font-mono);
+  font-size: var(--abundance-text-sm);
+}
+
+.app-window-unit {
+  color: var(--control-text-muted);
+}
+
+.app-window-value input:is([type="number"], [type="text"]),
+.app-window-value select,
+.app-window-value textarea,
+.app-window-tags__control {
+  box-sizing: border-box;
+  min-height: 38px;
+  padding: 8px 10px;
+  border: 1px solid var(--panel-separator);
+  border-radius: var(--abundance-radius-md);
+  background: var(--abundance-color-surfaceWell);
+  color: inherit;
+  font: inherit;
+}
+
+.app-window-value input[type="number"] {
+  width: 90px;
+  font-family: var(--abundance-font-mono);
+}
+
+.app-window-value input[type="text"],
+.app-window-value textarea {
+  width: 100%;
+}
+
+.app-window-value select {
+  max-width: 100%;
+}
+
+.app-window-value textarea {
+  resize: vertical;
+}
+
+.app-window-value input:is([type="number"], [type="text"]):focus,
+.app-window-value select:focus,
+.app-window-value textarea:focus,
+.app-window-tags__control--is-focused {
+  border-color: var(--control-accent);
+  outline: none;
+}
+
+.app-window-value input[type="range"] {
+  flex: 1 1 80px;
+  min-width: 0;
+  max-width: 220px;
+  accent-color: var(--control-accent);
+}
+
+/* Tags (react-select, with tagSelectProps) */
+.app-window-tags {
+  width: 100%;
+}
+
+.app-window-tags__control {
+  padding: 4px 6px;
+}
+
+.app-window-tags__value-container {
+  gap: 4px;
+  padding-left: 4px;
+}
+
+.app-window-tags__multi-value {
+  overflow: hidden;
+  border: 1px solid var(--panel-separator);
+  border-radius: 999px;
+  background: var(--panel-background-hover);
+  font-size: var(--abundance-text-sm);
+}
+
+.app-window-tags__multi-value__label {
+  padding: 2px 4px 2px 10px;
+}
+
+.app-window-tags__multi-value__remove {
+  padding: 0 6px 0 2px;
+  color: var(--control-text-muted);
+}
+
+.app-window-tags__multi-value__remove:hover,
+.app-window-tags__indicator:hover {
+  color: var(--control-accent);
+}
+
+.app-window-tags__indicator {
+  padding: 0 4px;
+  color: var(--control-text-muted);
+}
+
+.app-window-tags__menu {
+  z-index: 1;
+  margin: 4px 0;
+  padding: 4px;
+  border: 1px solid var(--panel-separator);
+  border-radius: var(--abundance-radius-md);
+  background: var(--panel-background);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+
+.app-window-tags__option {
+  padding: 8px 10px;
+  border-radius: 6px;
+}
+
+.app-window-tags__option--is-focused {
+  background: #292e3b;
+}
+
+/* Switches */
+.app-window input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  box-sizing: border-box;
+  width: 38px;
+  height: 22px;
+  margin: 0;
+  border: 1px solid var(--abundance-color-mediumGrey);
+  border-radius: 999px;
+  background: var(--abundance-color-surfaceWell);
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+
+.app-window input[type="checkbox"]::before {
+  content: "";
+  display: block;
+  width: 14px;
+  height: 14px;
+  margin: 3px;
+  border-radius: 50%;
+  background: var(--control-text-muted);
+  transition: transform 0.15s ease;
+}
+
+.app-window input[type="checkbox"]:checked {
+  border-color: var(--control-accent);
+  background: var(--control-accent);
+}
+
+.app-window input[type="checkbox"]:checked::before {
+  background: var(--panel-background);
+  transform: translateX(16px);
+}
+
+.app-window input:is([type="checkbox"], [type="range"]):focus-visible {
+  outline: 2px solid var(--control-accent);
+  outline-offset: 2px;
+}
+
+/* Buttons: outlined, with one filled for the window's main action */
+.app-window-button {
+  min-height: 34px;
+  padding: 0 14px;
+  border: 1.5px solid var(--control-accent);
+  border-radius: var(--abundance-radius-md);
+  background: transparent;
+  color: var(--control-accent);
+  font: 600 var(--abundance-text-sm) var(--abundance-font-ui);
+  cursor: pointer;
+}
+
+.app-window-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.app-window-button:hover:not(:disabled) {
+  background: var(--abundance-color-primaryWashStrong);
+}
+
+.app-window-button-primary {
+  min-height: 40px;
+  background: var(--control-accent);
+  color: var(--panel-background);
+  font-size: var(--abundance-text-md);
+}
+
+.app-window-button-primary:hover:not(:disabled) {
+  background: var(--control-accent);
+  filter: brightness(1.08);
+}
+
+/* Problems with what was entered, above the fields */
+.app-window-errors {
+  margin: 12px 0 4px;
+  padding: 10px 12px;
+  border: 1px solid color-mix(in srgb, #d4a32c 40%, transparent);
+  border-radius: var(--abundance-radius-md);
+  background: color-mix(in srgb, #d4a32c 12%, transparent);
+  font-size: var(--abundance-text-sm);
+}
+
+.app-window-errors ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+
+@media (max-width: 600px) {
+  .app-window-overlay {
+    padding: 0;
+  }
+
+  .app-window {
+    grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr);
+    height: 100%;
+    border: none;
+    border-radius: 0;
+  }
+
+  .app-window-single {
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+    width: 100%;
+    max-height: none;
+  }
+
+  .app-window-nav {
+    display: flex;
+    gap: 6px;
+    padding: 8px 10px;
+    border-right: none;
+    border-bottom: 1px solid var(--panel-separator);
+  }
+
+  .app-window-nav button {
+    flex: none;
+    min-height: 36px;
+    border-color: var(--panel-separator);
+    border-radius: 999px;
+    font-size: var(--abundance-text-sm);
+  }
+
+  .app-window-row:has(input[type="text"], textarea, .app-window-tags) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1616,12 +1616,6 @@ function LoginMode() {
         </div>
       </div>
     );
-  } else if (exportPopUp && authorizedUserOcto) {
-    popUpContent = (
-      <NewProjectPopUp
-        {...{ setExportPopUp, authorizedUserOcto, exporting: false }}
-      />
-    );
   } else if (isAuthorized && authorizedUserOcto) {
     popUpContent = (
       <ShowProjects
@@ -1843,6 +1837,11 @@ function LoginMode() {
         ) : null}
       </div>
       {popUpContent}
+      {exportPopUp && authorizedUserOcto && !isRestoringSession ? (
+        <NewProjectPopUp
+          {...{ setExportPopUp, authorizedUserOcto, exporting: false }}
+        />
+      ) : null}
     </div>
   );
 }

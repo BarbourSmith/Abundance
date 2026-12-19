@@ -10,7 +10,7 @@ import ReferenceMeshes from "../render/ReferenceMeshes.jsx";
 import { threeDViewHeight } from "../../js/editorLayout.js";
 
 const LowerHalf = forwardRef(function LowerHalf({ windowSize }, ref) {
-  const { mesh, wireMesh, wireParam, solidParam, isViewingOutputMesh, computingLabel, selectionModeAtom } =
+  const { mesh, wireMesh, wireParam, solidParam, isViewingOutputMesh, selectionModeAtom } =
     useRendering();
 
   const [cameraZoom, setCameraZoom] = useState(1);
@@ -62,27 +62,6 @@ const LowerHalf = forwardRef(function LowerHalf({ windowSize }, ref) {
               }}
             >
               Click parts to select them
-            </div>
-          )}
-          {computingLabel && (
-            <div
-              style={{
-                position: "absolute",
-                bottom: "8px",
-                right: "10px",
-                zIndex: 10,
-                fontSize: "11px",
-                color: "#666",
-                fontFamily: "var(--abundance-font-mono)",
-                pointerEvents: "none",
-                userSelect: "none",
-                maxWidth: "calc(100% - 20px)",
-                whiteSpace: "nowrap",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-              }}
-            >
-              {computingLabel}
             </div>
           )}
           {wireMesh ? (

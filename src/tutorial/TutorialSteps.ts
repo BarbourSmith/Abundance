@@ -50,7 +50,7 @@ const canvasBasics: TutorialStep[] = [
       "You can also click on the Abundance logo to go back to search your other projects and explore other people's projects.",
     overlay: "highlight",
     action: "click",
-    target: ".thumnail-logo",
+    target: ".top-bar-logo",
     messagePosition: { top: -50, left: 350 },
     messageArrow: "left",
   },
@@ -74,7 +74,7 @@ const canvasBasics: TutorialStep[] = [
   {
     id: "top-menu",
     message:
-      "This is the top menu. You will find options to save, export, or share your project here.",
+      "This is the project menu. You will find options to save, duplicate, or rename your project here. The buttons beside it save and share your project, and open help and settings.",
     overlay: "highlight",
     action: "click",
     target: "#top-menu-button",
@@ -390,7 +390,8 @@ const moleculesSteps: TutorialStep[] = [
     message:
       "Go back up a level and out of your molecule by clicking the up arrow",
     target: "#go-up-button",
-    messageArrow: "top",
+    messagePosition: { top: -50, left: 300 },
+    messageArrow: "left",
     overlay: "highlight",
     action: "click",
   },

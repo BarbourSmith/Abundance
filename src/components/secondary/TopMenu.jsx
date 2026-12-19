@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useState, useRef, useMemo } from "react";
+import React, { memo, useEffect, useState } from "react";
 import GlobalVariables from "../../js/globalvariables.js";
 import ShareDialog from "./ShareDialog.jsx";
 import DuplicateProjectDialog from "./DuplicateProjectDialog.jsx";
@@ -6,7 +6,6 @@ import DuplicateCompleteDialog from "./DuplicateCompleteDialog.jsx";
 import RenameProjectDialog from "./RenameProjectDialog.jsx";
 import { useNavigate } from "react-router-dom";
 import SettingsPopUp from "./SettingsPopUp.jsx";
-import GoUpLevelButton from "./GoUpLevelButton.jsx";
 import {
   useAuth,
   useAppState,
@@ -14,18 +13,22 @@ import {
   useProject,
 } from "../../contexts/index.js";
 import { useProgressBar } from "./ProgressBarManager.jsx";
-import { openAgentDialog } from "./AgentBridge.jsx";
+import TopBar from "./TopBar.jsx";
+import BarMenu from "./BarMenu.jsx";
+import MenuIcon from "../icons/MenuIcons.jsx";
 import BugReportDialog from "./BugReportDialog.jsx";
 import { openBugReport, OPEN_BUG_REPORT_EVENT } from "../../js/bugReport.js";
 
-import "../../styles/TopMenu.css";
+/**
+ * The editor's top bar with its menus (Project, Share, Help) and buttons (Save,
+ * Settings), and the dialogs they open.
+ */
 function TopMenu({
   savePopUp,
   setSavePopUp,
   saveProject,
   saveState,
   setSaveState,
-  currentMoleculeTop,
   settingsPopUp,
   setSettingsPopUp,
   settingsInitialTab,
@@ -195,299 +198,175 @@ function TopMenu({
     }
   };
 
-  const closeNavbar = () => {
-    if (navbarOpenRef.current) {
-      navbarOpenRef.current = false;
-      setNavbarRenderTrigger((prev) => prev + 1);
-    }
+  const save = () =>
+    saveProject(setSaveState, "User Save", false, () => setSavePopUp(true));
+
+  /** Sign in to GitHub again, keeping the project's unsaved changes */
+  const handleReauthenticate = () => {
+    const projectState = GlobalVariables.topLevelMolecule.serialize();
+    projectState.filetypeVersion = 1;
+
+    const currentProjectRep = JSON.stringify({
+      atoms: projectState,
+      timestamp: Date.now(),
+      source: "reauthentication-recovery",
+      lastSaveAttempt: null,
+      deserializedProject: projectState,
+    });
+
+    authRedirectHandler({
+      authType: "reauth",
+      currentProjectRep,
+      returnTo: `/${GlobalVariables.currentAWSnode.owner}/${GlobalVariables.currentAWSnode.repoName}`,
+      privateRepo: GlobalVariables.currentAWSnode.privateRepo || false,
+    });
   };
 
-  // objects for navigation items in the top menu
-  const navItems = useMemo(
-    () => [
+  const recomputeProject = () => {
+    GlobalVariables.currentMolecule = GlobalVariables.topLevelMolecule;
+    GlobalVariables.topLevelMolecule.recomputeAll(
+      setRecomputeVisible,
+      setRecomputeProgress,
+    );
+    setRecomputeVisible(true);
+    setRecomputeProgress(0);
+  };
+
+  /** Compare with the project this was forked from, or with itself */
+  const openPullRequest = () => {
+    const repo = GlobalVariables.currentRepo;
+    // parent.full_name is "owner/repo"
+    const base = repo.parent?.full_name ?? `${repo.owner.login}/${repo.name}`;
+    navigate(`/pull/${base}/${repo.owner.login}/${repo.name}`);
+  };
+
+  const openOnGitHub = (path = "") =>
+    window.open(GlobalVariables.currentRepo.html_url + path);
+
+  const openFileOnGitHub = (file) => {
+    const branch = GlobalVariables.currentRepo.default_branch || "master";
+    openOnGitHub(`/blob/${branch}/${file}`);
+  };
+
+  // Entries that act on the GitHub repository wait until it has loaded
+  const projectMenu = () => {
+    const disabled = !GlobalVariables.currentRepo;
+    return [
+      { label: "Save", icon: "save", onClick: save },
+      { label: "All projects", icon: "grid", onClick: () => navigate("/") },
       {
-        id: "Open",
-        buttonFunc: () => {
-          navigate("/");
-        },
+        label: "Duplicate",
+        icon: "copy",
+        onClick: handleDuplicateProject,
+        disabled,
       },
       {
-        id: "GitHub",
-        buttonFunc: () => {
-          window.open(GlobalVariables.currentRepo.html_url);
-        },
+        label: "Rename",
+        icon: "pencil",
+        onClick: handleRenameProject,
+        disabled,
       },
+      { label: "Recompute", icon: "refresh", onClick: recomputeProject },
       {
-        /**
-         * Open a new tab with the README page for the project.
-         */
-        id: "Read Me",
-        buttonFunc: () => {
-          const branch = GlobalVariables.currentRepo.default_branch || "master";
-          var url =
-            GlobalVariables.currentRepo.html_url + "/blob/" + branch + "/README.md";
-          window.open(url);
-        },
+        // GitHub asks for confirmation there
+        label: "Delete on GitHub\u2026",
+        icon: "trash",
+        onClick: () => openOnGitHub("/settings"),
+        external: true,
+        danger: true,
+        disabled,
       },
+    ];
+  };
+
+  const shareMenu = () => {
+    const disabled = !GlobalVariables.currentRepo;
+    return [
       {
-        /**
-         * Open a new tab with the Bill Of Materials page for the project.
-         */
-        id: "Bill of Materials",
-        buttonFunc: () => {
-          const branch = GlobalVariables.currentRepo.default_branch || "master";
-          var url =
-            GlobalVariables.currentRepo.html_url +
-            "/blob/" + branch + "/BillOfMaterials.md";
-          window.open(url);
-        },
-      },
-      {
-        /**
-         * Open a new tab with a sharable copy of the project.
-         */
-        id: "Share",
-        buttonFunc: () => {
+        label: "Share link",
+        icon: "link",
+        onClick: () => {
           setDialog("share");
           setShareDialog(true);
         },
       },
       {
-        id: "Save Project",
-        buttonFunc: () => {
-          saveProject(setSaveState, "User Save", false, () =>
-            setSavePopUp(true),
-          );
-        },
+        label: "Pull request",
+        icon: "pullRequest",
+        onClick: openPullRequest,
+        disabled,
       },
       {
-        id: "Duplicate Project",
-        buttonFunc: handleDuplicateProject,
+        label: "Export molecule to GitHub",
+        icon: "upload",
+        onClick: () => setExportPopUp(true),
+      },
+      { heading: "View on GitHub" },
+      {
+        label: "Repository",
+        icon: "branch",
+        onClick: () => openOnGitHub(),
+        external: true,
+        disabled,
       },
       {
-        id: "Re-authenticate",
-        buttonFunc: () => {
-          const projectState = GlobalVariables.topLevelMolecule.serialize();
-          projectState.filetypeVersion = 1;
-
-          const currentProjectRep = JSON.stringify({
-            atoms: projectState,
-            timestamp: Date.now(),
-            source: "reauthentication-recovery",
-            lastSaveAttempt: null,
-            deserializedProject: projectState,
-          });
-
-          authRedirectHandler({
-            authType: "reauth",
-            currentProjectRep,
-            returnTo: `/${GlobalVariables.currentAWSnode.owner}/${GlobalVariables.currentAWSnode.repoName}`,
-            privateRepo: GlobalVariables.currentAWSnode.privateRepo || false,
-          });
-        },
+        label: "Read Me",
+        icon: "book",
+        onClick: () => openFileOnGitHub("README.md"),
+        external: true,
+        disabled,
       },
       {
-        id: "AI Agent",
-        buttonFunc: openAgentDialog,
+        label: "Bill of materials",
+        icon: "list",
+        onClick: () => openFileOnGitHub("BillOfMaterials.md"),
+        external: true,
+        disabled,
       },
-      {
-        id: "Settings",
-        buttonFunc: () => {
-          //placeholder for settings menu in progress
-          setSettingsPopUp(true);
-        },
-      },
-      {
-        /**
-         * Navigate to pull request comparison mode.
-         */
-        id: "Pull Request",
-        buttonFunc: () => {
-          // Get repo information
-          const repo = GlobalVariables.currentRepo;
-          if (!repo) {
-            console.warn("Repository information not yet loaded");
-            return;
-          }
-          const parent = repo.parent;
+    ];
+  };
 
-          // Determine base (parent if fork, otherwise current)
-          let baseOwner, baseRepo;
-          if (parent) {
-            // Parse parent.full_name (format: "owner/repo")
-            const [parentOwner, parentName] = parent.full_name.split("/");
-            baseOwner = parentOwner;
-            baseRepo = parentName;
-          } else {
-            baseOwner = repo.owner.login;
-            baseRepo = repo.name;
-          }
-
-          // Head is always current repo
-          const headOwner = repo.owner.login;
-          const headRepo = repo.name;
-
-          // Navigate to pullMode with URL parameters
-          navigate(`/pull/${baseOwner}/${baseRepo}/${headOwner}/${headRepo}`);
-        },
-      },
-      {
-        /**
-         * Open pull request if it's a forked project.
-         */
-        id: "ExportGit",
-        buttonFunc: () => {
-          setExportPopUp(true);
-        },
-      },
-      {
-        id: "Recompute Project",
-        buttonFunc: () => {
-          GlobalVariables.currentMolecule = GlobalVariables.topLevelMolecule;
-          GlobalVariables.topLevelMolecule.recomputeAll(
-            setRecomputeVisible,
-            setRecomputeProgress,
-          );
-          setRecomputeVisible(true);
-          setRecomputeProgress(0);
-        },
-      },
-      {
-        /**
-         * Send user to GitHub settings page to delete project.
-         */
-        id: "Delete Project",
-        buttonFunc: () => {
-          var url = GlobalVariables.currentRepo.html_url + "/settings";
-          window.open(url);
-          //tryDelete();
-        },
-      },
-      {
-        /**
-         * Navigate to the Abundance User Guide page.
-         */
-        id: "User Guide",
-        buttonFunc: () => {
-          navigate("/user-guide");
-        },
-      },
-      {
-        id: "Report Bug",
-        buttonFunc: () => openBugReport(),
-      },
-
-    ],
-    [
-      navigate,
-      setDialog,
-      setShareDialog,
-      setSavePopUp,
-      saveProject,
-      setSaveState,
-      handleDuplicateProject,
-      authRedirectHandler,
-      setSettingsPopUp,
-      setExportPopUp,
-    ],
-  );
-
-  /*{nav bar toggle component}*/
-  // Use a ref to persist navbar state across re-renders without triggering them
-  const navbarOpenRef = useRef(false);
-  const [navbarRenderTrigger, setNavbarRenderTrigger] = useState(0);
-
-  const Navbar = memo(({ currentMoleculeTop, renderTrigger }) => {
-    const ref = useRef();
-    const navbarOpen = navbarOpenRef.current;
-
-    useEffect(() => {
-      const handler = (event) => {
-        if (
-          navbarOpenRef.current &&
-          ref.current &&
-          !ref.current.contains(event.target)
-        ) {
-          navbarOpenRef.current = false;
-          setNavbarRenderTrigger((prev) => prev + 1);
-        }
-      };
-      document.addEventListener("mousedown", handler);
-      return () => {
-        // Cleanup the event listener
-        document.removeEventListener("mousedown", handler);
-      };
-    }, []);
-
-    const toggleNavbar = () => {
-      navbarOpenRef.current = !navbarOpenRef.current;
-      setNavbarRenderTrigger((prev) => prev + 1);
-    };
-
-    return (
-      <>
-        <nav ref={ref} className="navbar">
-          <button
-            id="top-menu-button"
-            className="toggle menu-nav-button"
-            onClick={toggleNavbar}
-          >
-            {navbarOpen ? (
-              <img
-                className={`thumnail-logo nav-img ${
-                  !currentMoleculeTop ? " rotati-right" : ""
-                }`}
-                src={
-                  import.meta.env.VITE_APP_PATH_FOR_PICS +
-                  "/imgs/three-menu.svg"
-                }
-              />
-            ) : (
-              <img
-                className={`thumnail-logo nav-img  ${
-                  !currentMoleculeTop ? " rotati-plus " : "rotati"
-                }`}
-                src={
-                  import.meta.env.VITE_APP_PATH_FOR_PICS +
-                  "/imgs/three-menu.svg"
-                }
-              />
-            )}
-          </button>
-
-          <div className={`menu-nav${navbarOpen ? " show-menu" : ""}`}>
-            {navItems.map((item, index) => (
-              <button
-                key={item.id}
-                className="menu-nav-button"
-                onClick={() => {
-                  item.buttonFunc();
-                  closeNavbar();
-                }}
-              >
-                <img
-                  className=" thumnail-logo"
-                  alt={item}
-                  src={
-                    import.meta.env.VITE_APP_PATH_FOR_PICS +
-                    "/imgs/" +
-                    item.id +
-                    ".svg"
-                  }
-                  key={item.id}
-                  title={item.id + "-button"}
-                />
-                <span className="nav-text">{item.id}</span>
-              </button>
-            ))}
-          </div>
-        </nav>
-      </>
-    );
-  });
+  const helpMenu = () => [
+    {
+      label: "User guide",
+      icon: "book",
+      onClick: () => navigate("/user-guide"),
+    },
+    { label: "Report a bug", icon: "bug", onClick: () => openBugReport() },
+  ];
 
   return (
     <>
+      <TopBar>
+        <BarMenu id="top-menu-button" label="Project" items={projectMenu}>
+          <MenuIcon name="folder" />
+        </BarMenu>
+        <button
+          type="button"
+          className="top-bar-button top-bar-save"
+          aria-label="Save"
+          title="Save (Ctrl+S)"
+          onClick={save}
+        >
+          <MenuIcon name="save" />
+        </button>
+        <BarMenu label="Share" items={shareMenu}>
+          <MenuIcon name="share" />
+        </BarMenu>
+        <BarMenu label="Help" items={helpMenu}>
+          <MenuIcon name="help" />
+        </BarMenu>
+        <button
+          id="settings-button"
+          type="button"
+          className="top-bar-button"
+          aria-label="Settings"
+          title="Settings"
+          onClick={() => setSettingsPopUp(true)}
+        >
+          <MenuIcon name="settings" />
+        </button>
+      </TopBar>
       {settingsPopUp ? (
         <SettingsPopUp
           {...{
@@ -507,6 +386,7 @@ function TopMenu({
             setSaveState,
             setSavePopUp,
             handleRenameProject,
+            handleReauthenticate,
           }}
         />
       ) : null}
@@ -548,8 +428,6 @@ function TopMenu({
           details={bugReport.details}
         />
       ) : null}
-      {currentMoleculeTop ? <GoUpLevelButton /> : null}
-      <Navbar {...{ currentMoleculeTop, renderTrigger: navbarRenderTrigger }} />
     </>
   );
 }

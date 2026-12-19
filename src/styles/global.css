@@ -51,6 +51,32 @@
 
 /* Set global color styles  */
 
+/* The app is dark, so native scrollbars and form controls are too. The light
+   pages (landing, project browser) set their own. */
+:root {
+  color-scheme: dark;
+}
+
+.landing,
+.login-popup {
+  color-scheme: light;
+}
+
+/* Keyboard focus: a lilac ring on anything that has no focus style of its
+   own. :where() keeps it at zero specificity. */
+:where(button, select, a, summary, [role="button"]):focus-visible {
+  outline: 2px solid var(--abundance-color-lightPurple);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+  }
+}
+
 :root {
   /* Purples. Light accent for text, outlines and highlights on dark;
      bright accent for focus rings and progress; primary for filled
@@ -65,10 +91,11 @@
   --abundance-color-transparentHighlight: #c4a3d565;
 
   /* Dark surfaces: app background, raised panels and cards, inset wells
-     (inputs, code, panel headers). */
+     (inputs, code, panel headers). The well is a blue-grey like the panels,
+     as in the Maslow machine UI. */
   --abundance-color-background: #232832;
   --abundance-color-surfaceRaised: #2b2e33;
-  --abundance-color-surfaceWell: #1e1e1e;
+  --abundance-color-surfaceWell: #242834;
 
   /* Light pages (home, featured, landing below the fold) */
   --abundance-color-paper: #f3eff6;
@@ -80,7 +107,8 @@
   --abundance-color-fontLightGrey: rgba(117, 116, 116, 0.98);
   --abundance-color-fontGrey: #333;
   --abundance-color-fontTransparentGrey: rgba(255, 255, 255, 0.289);
-  --abundance-color-fontWhite: #eae6e6;
+  /* One text white and one muted grey on dark surfaces */
+  --abundance-color-fontWhite: #e0e5ef;
   --abundance-color-darkGrey: #3f4243;
   --abundance-color-veryLightPurple: rgb(248 243 251);
   --abundance-color-hightlightOffWhite: #fffffff6;
@@ -200,12 +228,12 @@
   --panel-background: var(--abundance-color-background);
   --panel-background-hover: var(--abundance-color-surfaceRaised);
   --panel-header-background: var(--abundance-color-surfaceWell);
-  --panel-foreground: #e0e5ef;
+  --panel-foreground: var(--abundance-color-fontWhite);
   --panel-border: #272a31;
   --panel-separator: #31343b;
 
   --control-text: var(--panel-foreground);
-  --control-text-muted: #9a9ca3;
+  --control-text-muted: var(--abundance-color-mutedOnDark);
   --control-accent: var(--abundance-color-lightPurple);
   --control-background-hover: var(--panel-background-hover);
   --control-border: rgba(0, 0, 0, 0.15);
@@ -258,8 +286,13 @@
 .featured-button:focus-visible,
 .login-button:focus-visible,
 .submit-button:focus-visible {
-  outline: 2px solid var(--abundance-color-brightPurple);
+  outline: 2px solid var(--abundance-color-lightPurple);
   outline-offset: 2px;
+}
+
+/* On the light project browser the ring is plum, so it shows on paper */
+.login-popup :focus-visible {
+  outline-color: var(--abundance-color-primary);
 }
 
 .abundance-button:disabled,
@@ -294,6 +327,23 @@
   border-color: var(--abundance-color-danger);
   background: var(--abundance-color-danger);
   color: #ffffff;
+}
+
+/* Pressed feedback on every button: a slight shrink and a darker inset while
+   it's held. `scale` rather than transform, so buttons that already use
+   transform keep it; :where() so buttons with their own transition keep it. */
+:where(button) {
+  transition:
+    scale 0.08s ease,
+    box-shadow 0.08s ease,
+    filter 0.08s ease;
+}
+
+button:not(:disabled):active,
+.abundance-button:not(:disabled):active {
+  scale: 0.96;
+  box-shadow: inset 0 2px 6px rgb(0 0 0 / 0.35);
+  filter: brightness(0.88);
 }
 
 /*
@@ -637,6 +687,7 @@ canvas {
 }
 
 .share-dialog button:not(.abundance-button):not(.close-button) {
+  color: var(--abundance-color-ink);
   margin: 10px;
   padding: 5px;
   background-color: var(--abundance-color-hightlightOffWhite);
@@ -1112,11 +1163,6 @@ dialog::backdrop {
   flex-flow: column;
   transform: translate(-50%, -50%);
   z-index: 10;
-}
-
-.basic-multi-select {
-  margin: 0px;
-  width: 100%;
 }
 
 .project {

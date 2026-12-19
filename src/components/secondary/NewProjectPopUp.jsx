@@ -8,7 +8,8 @@ import { useProject } from "../../contexts/index.js";
 import { convertToGithubName } from "../../js/projectNameUtils.js";
 import { MAX_PROJECT_DESCRIPTION_LENGTH } from "../../agent/tools.js";
 
-import "../../styles/NewProjectPopUp.css";
+import AppWindow, { Row, tagSelectProps } from "./AppWindow.jsx";
+
 // Helper function to validate project name
 const validateProjectName = (name) => {
   const errors = [];
@@ -88,13 +89,11 @@ const validateTopics = (topics) => {
   return { errors, sanitized };
 };
 
-//Replaces the loaded projects if the user clicks on new project button
+/**
+ * The form for a new project, or for exporting the open molecule to a project
+ * of its own (`exporting`).
+ */
 const NewProjectPopUp = ({ setExportPopUp, authorizedUserOcto, exporting }) => {
-  const keys_ar = [];
-  Object.keys(licenses).forEach((key) => {
-    keys_ar.push(key);
-  });
-
   const navigate = useNavigate();
   const projectRef = useRef();
   const projectTopicRef = useRef();
@@ -137,6 +136,10 @@ const NewProjectPopUp = ({ setExportPopUp, authorizedUserOcto, exporting }) => {
   /* Handle key press in form fields */
   const handleKeyDown = (e, fieldType) => {
     if (e.key === "Enter") {
+      // The tag list adds its highlighted tag on Enter, unless we cancel it
+      const tagField = fieldType === "topic" && projectTopicRef.current;
+      if (tagField?.props.menuIsOpen && tagField.state.focusedOption) return;
+
       e.preventDefault(); // Prevent form submission on Enter
 
       // Validate the specific field
@@ -220,127 +223,89 @@ const NewProjectPopUp = ({ setExportPopUp, authorizedUserOcto, exporting }) => {
   };
 
   return (
-    <>
-      <div className=" new-project-form-div  export-div">
-        <div
-          className="form animate fade-in-up one"
-          style={{ scrollbarGutter: "stable", overflow: "visible" }}
-        >
-          <button
-            onClick={() => {
-              setExportPopUp(false);
-            }}
-            className="close-button"
-            aria-label="Close dialog"
-          >
-            ×
-          </button>
-          <h2
-            style={{
-              textAlign: "left",
-              color: "var( --abundance-color-fontWhite)",
-              margin: "10px 0 30px 0",
-              fontFamily: "var(--abundance-font-ui)",
-              textTransform: "none",
-            }}
-          >
-            {exporting
-              ? "Export this molecule to Github"
-              : "Create a New Project"}
-          </h2>
-          <form
-            className="new-project-form"
-            style={{ scrollbarGutter: "stable", overflow: "visible" }}
-            onSubmit={(e) => {
-              handleSubmit(e);
-            }}
-          >
-            {validationErrors.length > 0 && (
-              <div className="validation-errors">
-                <strong>Validation Issues:</strong>
-                <ul>
-                  {validationErrors.map((error, index) => (
-                    <li key={index}>{error}</li>
-                  ))}
-                </ul>
-              </div>
-            )}
-            <label htmlFor="project-name">Project Name</label>
+    <AppWindow
+      id="new-project"
+      title={exporting ? "Export molecule to GitHub" : "New project"}
+      onClose={() => setExportPopUp(false)}
+      single
+    >
+      <form className="app-window-main" onSubmit={handleSubmit}>
+        <div className="app-window-body">
+          {validationErrors.length > 0 && (
+            <div className="app-window-errors" role="alert">
+              <strong>Check these first</strong>
+              <ul>
+                {validationErrors.map((error) => (
+                  <li key={error}>{error}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <Row label="Name" htmlFor="project-name">
             <input
               id="project-name"
               name="Project Name"
-              placeholder="Project Name"
+              type="text"
+              autoComplete="off"
+              data-autofocus
               ref={projectRef}
               required
               onKeyDown={(e) => handleKeyDown(e, "name")}
             />
-            <label htmlFor="license-options">License</label>
-            <select id="license-options" ref={projectLicenseRef}>
-              {keys_ar.map((opt) => {
-                return (
-                  <option key={opt} value={opt}>
-                    {opt}
-                  </option>
-                );
-              })}
-            </select>
-            <label htmlFor="measure-units">Units</label>
-            <select id="measure-units" ref={projectUnitsRef}>
-              <option key={"millop"} value={"MM"}>
-                MM
-              </option>
-              <option key={"inchesop"} value={"Inches"}>
-                Inches
-              </option>
-              <option key={"unitlessop"} value={"Unitless"}>
-                Unitless
-              </option>
-            </select>
-            <label htmlFor="project-description">Project Description</label>
+          </Row>
+          <Row label="Description" htmlFor="new-project-description">
             <input
-              placeholder="Project Description"
+              id="new-project-description"
+              type="text"
+              autoComplete="off"
               maxLength={MAX_PROJECT_DESCRIPTION_LENGTH}
               ref={projectDescriptionRef}
             />
-            <label htmlFor="project-topics">Project Tags </label>
+          </Row>
+          <Row label="Tags" htmlFor="new-project-tags">
             <CreatableSelect
+              inputId="new-project-tags"
               defaultValue={[]}
               isMulti
               name="Project Topics"
               options={topics}
-              className="basic-multi-select"
-              classNamePrefix="select"
               ref={projectTopicRef}
               onKeyDown={(e) => handleKeyDown(e, "topic")}
-              styles={{
-                control: (base, state) => ({
-                  ...base,
-                  backgroundColor: "var(--abundance-color-darkGrey)",
-                  borderColor: "var(--abundance-color-fontLightGrey)",
-                }),
-                menu: (base, state) => ({
-                  ...base,
-                  color: "var(--abundance-color-fontWhite)",
-                  backgroundColor: "var(--abundance-color-fontLightGrey)",
-                }),
-                option: (base, state) => ({
-                  ...base,
-                  backgroundColor: state.isHovered
-                    ? "var(--abundance-color-darkGrey)"
-                    : "var(--abundance-color-fontLightGrey)",
-                }),
-              }}
+              {...tagSelectProps}
             />
-
-            <div style={{ borderTop: "1px solid #ccc", margin: "20px 0" }} />
-
-            <button className="submit-button" disabled={pending} type="submit">
-              {pending ? newProjectBar + "%" : "Submit/Export to Github"}
-            </button>
-          </form>
+          </Row>
+          <Row label="Units" htmlFor="new-project-units">
+            <select id="new-project-units" ref={projectUnitsRef}>
+              <option value="MM">MM</option>
+              <option value="Inches">Inches</option>
+              <option value="Unitless">Unitless</option>
+            </select>
+          </Row>
+          <Row label="License" htmlFor="license-options">
+            <select id="license-options" ref={projectLicenseRef}>
+              {Object.keys(licenses).map((license) => (
+                <option key={license} value={license}>
+                  {license}
+                </option>
+              ))}
+            </select>
+          </Row>
         </div>
-      </div>
-    </>
+        <div className="app-window-foot">
+          <button
+            type="submit"
+            className="app-window-button app-window-button-primary"
+            disabled={pending}
+          >
+            {pending
+              ? `${exporting ? "Exporting" : "Creating"}… ${newProjectBar}%`
+              : exporting
+                ? "Export to GitHub"
+                : "Create project"}
+          </button>
+        </div>
+      </form>
+    </AppWindow>
   );
 };
 
