@@ -44,6 +44,49 @@ export function reportCadProgress(label: string, atomId?: string): void {
   }
 }
 
+let heartbeatListener: (() => void) | null = null;
+let lastHeartbeat = -Infinity;
+
+/**
+ * Sends heartbeats to `listener` instead of the CAD worker's progress channel.
+ * The mesh worker has a channel of its own.
+ */
+export function onHeartbeat(listener: () => void): void {
+  heartbeatListener = listener;
+}
+
+/**
+ * Tells the main thread this worker is still getting somewhere, so that it
+ * isn't taken for stuck. Cheap enough to call in a loop.
+ */
+export function heartbeat(label: string): void {
+  const now = performance.now();
+  if (now - lastHeartbeat < 250) return;
+  lastHeartbeat = now;
+  if (heartbeatListener) heartbeatListener();
+  else reportCadProgress(label);
+}
+
+/** Message type posted once by a CAD worker that has loaded OpenCascade. */
+export const CAD_WORKER_READY_TYPE = "cad-worker-ready";
+/** Message type posted by a CAD worker that can't load OpenCascade. */
+export const CAD_WORKER_LOAD_FAILED_TYPE = "cad-worker-load-failed";
+
+/** Tell the main thread whether this CAD worker could load OpenCascade. */
+export function reportCadWorkerLoaded(failure?: string): void {
+  if (
+    typeof self !== "undefined" &&
+    typeof (self as any).postMessage === "function" &&
+    typeof (self as any).document === "undefined"
+  ) {
+    (self as any).postMessage(
+      failure === undefined
+        ? { type: CAD_WORKER_READY_TYPE }
+        : { type: CAD_WORKER_LOAD_FAILED_TYPE, message: failure },
+    );
+  }
+}
+
 /**
  * Build a progress reporter for one atom's execution. Calls with
  * `force = true` (phase changes) always post; the frequent per-part updates

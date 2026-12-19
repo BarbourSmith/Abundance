@@ -1,6 +1,4 @@
 import * as replicad from "replicad";
-import opencascade from "replicad-opencascadejs";
-import opencascadeWasm from "replicad-opencascadejs/wasm?url";
 import { v4 as uuidv4 } from "uuid";
 import {
   GeometryProvider,
@@ -9,6 +7,7 @@ import {
 } from "./geometryProvider";
 import { installDrawingWorkarounds } from "./drawingWorkarounds";
 import { installOcctWorkarounds, releaseShape } from "./occtWorkarounds";
+import { loadOpenCascade } from "./openCascade";
 import { reportWasmCrash } from "./progress";
 import {
   ReferenceGeometryType,
@@ -18,18 +17,17 @@ import {
 } from "./references";
 
 const defaultColor: string = "#aad7f2";
-let loaded: boolean = false;
+let loading: Promise<boolean> | undefined = undefined;
 let geometryProvider: GeometryProvider | undefined = undefined;
 let ocModule: any = undefined;
 
-const init = async (logMetrics: boolean = true): Promise<boolean> => {
-  if (loaded) return Promise.resolve(true);
-  //@ts-expect-error - opencascade doesn't have types
-  const OC = await opencascade({
-    locateFile: () => opencascadeWasm,
-  });
+/** Loads OpenCascade, once however often it is asked for. */
+const init = (logMetrics: boolean = true): Promise<boolean> =>
+  (loading ??= start(logMetrics));
 
-  loaded = true;
+const start = async (logMetrics: boolean): Promise<boolean> => {
+  const OC = await loadOpenCascade();
+
   ocModule = OC;
   replicad.setOC(OC);
   installOcctWorkarounds();
@@ -131,6 +129,9 @@ function toCloneableError(error: unknown): unknown {
 }
 
 let wasmCrashed = false;
+
+/** Whether OpenCascade has crashed in this worker (see `noteWasmCrash`). */
+const hasWasmCrashed = (): boolean => wasmCrashed;
 
 /**
  * Records that OpenCascade has crashed, from a WebAssembly trap (such as
@@ -1096,5 +1097,6 @@ export {
   startHeapMonitor,
   wasmHeapBytes,
   toCloneableError,
+  hasWasmCrashed,
   EMPTY_ASSEMBLY,
 };

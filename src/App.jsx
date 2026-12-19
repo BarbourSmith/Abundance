@@ -39,6 +39,7 @@ import cadWorker from "./worker/worker.ts?worker";
 import RenderURL from "./worker/meshWorker.ts?url&worker";
 import * as workerpool from "workerpool";
 import { MeshWorkers } from "./js/parallelMesh.js";
+import { WatchedPool } from "./js/watchedPool.js";
 import { PartMeshes } from "./js/partMeshCache.js";
 
 import { QueryClient, QueryClientProvider } from "react-query";
@@ -80,13 +81,18 @@ const moleculesLoading = new WeakSet();
  */
 
 const makeMeshPool = () =>
-  workerpool.pool(RenderURL, {
-    maxWorkers: 1,
-    workerOpts: {
-      // By default, Vite uses a module worker in dev mode, which can cause your application to fail. Therefore, we need to use a module worker in dev mode and a classic worker in prod mode.
-      type: import.meta.env.PROD ? undefined : "module",
-    },
-  });
+  new WatchedPool(
+    () =>
+      workerpool.pool(RenderURL, {
+        maxWorkers: 1,
+        workerOpts: {
+          // By default, Vite uses a module worker in dev mode, which can cause your application to fail. Therefore, we need to use a module worker in dev mode and a classic worker in prod mode.
+          type: import.meta.env.PROD ? undefined : "module",
+        },
+      }),
+    // The same limit as the CAD worker's, which is a user setting
+    () => cad._timeoutMs,
+  );
 const pool = makeMeshPool();
 // Large assemblies are meshed on several workers at once. `pool` is the
 // first of them and still runs everything else.

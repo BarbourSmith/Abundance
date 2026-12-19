@@ -8,6 +8,7 @@ import type { AbundanceLeaf, AbundanceObject } from "./util";
 import * as util from "./util";
 import { meshFaces } from "./boundedMesh";
 import { releaseShape } from "./occtWorkarounds";
+import { heartbeat, onHeartbeat } from "./progress";
 // @ts-ignore: plain JS module shared with the main thread
 import { displayMaterialOf } from "../js/materials.js";
 import { calculateZoom } from "../js/cameraZoom.js";
@@ -68,8 +69,13 @@ type DisplayReference = ReferenceInfo & {
 };
 
 const textCache: Map<string, DisplayMesh[]> = new Map();
+// Events go to the pool running this worker (see src/js/watchedPool.js)
+onHeartbeat(() => workerpool.workerEmit({}));
 const started: Promise<boolean> = util.init(false);
-void started.then(() => util.startHeapMonitor("meshWorker"));
+started.then(
+  () => util.startHeapMonitor("meshWorker"),
+  () => {}, // Reported by the task that needed it (see runTask)
+);
 
 /**
  * LRU of deserialized shapes, keyed by project and geometry id.
@@ -87,7 +93,7 @@ void started.then(() => util.startHeapMonitor("meshWorker"));
  * its parts on every request, and too large for a few very detailed ones.
  *
  * workerpool runs one task at a time per worker, and eviction only happens
- * between tasks (see withShapeCache) or, while a display mesh is made, between
+ * between tasks (see runTask) or, while a display mesh is made, between
  * the shapes it works through (see eachShapes), so a shape is never deleted
  * while a task is still using it.
  */
@@ -115,6 +121,7 @@ async function preloadShapes(
       !shapeCache.has(shapeCacheKey(id, context)),
   );
   if (missing.length === 0) return;
+  heartbeat("loading shapes");
   let loaded;
   try {
     loaded = await util.geometryProvider!.getMany(missing, context);
@@ -139,6 +146,8 @@ async function getShapeCached(
   if (isReferenceId(id)) {
     return undefined as unknown as ReplicadObject;
   }
+  // Tasks load each part's shape before working on it
+  heartbeat("loading a shape");
   const key = shapeCacheKey(id, context);
   let hit = shapeCache.get(key);
   if (!hit) {
@@ -193,6 +202,7 @@ async function eachShapes(
     const shapes = new Map<string, ReplicadObject>();
     // Shapes only get() could give; they aren't cached
     const loose: ReplicadObject[] = [];
+    heartbeat("loading shapes");
     try {
       for (const [id, entry] of group) {
         if (entry) {
@@ -240,12 +250,38 @@ function forgetProject(project: string): void {
   }
 }
 
-/** Run a worker task, trimming the shape cache once it has finished. */
-async function withShapeCache<T>(task: () => Promise<T>): Promise<T> {
+/**
+ * Tells the pool if `error` means OpenCascade has crashed here, so it replaces
+ * this worker. Called wherever an error from OpenCascade is caught.
+ */
+function noteCrash(error: unknown): void {
+  const before = util.hasWasmCrashed();
+  const { message } = util.toCloneableError(error) as Error;
+  if (!before && util.hasWasmCrashed()) {
+    workerpool.workerEmit({ crashed: String(message) });
+  }
+}
+
+/**
+ * Run a worker task once OpenCascade is loaded, trimming the shape cache when
+ * it has finished.
+ */
+async function runTask<T>(task: () => Promise<T>): Promise<T> {
+  try {
+    await started;
+  } catch (error) {
+    workerpool.workerEmit({ loadFailed: (error as Error).message });
+    throw error;
+  }
+  workerpool.workerEmit({ ready: true });
   try {
     return await task();
+  } catch (error) {
+    noteCrash(error);
+    throw util.toCloneableError(error);
   } finally {
-    trimShapeCache();
+    // After a crash the shapes can't be trusted, not even to delete them
+    if (!util.hasWasmCrashed()) trimShapeCache();
   }
 }
 
@@ -597,6 +633,7 @@ async function generateDisplayMesh(
     await eachShapes([...partsWith.keys()], context, (shapes) => {
       for (const [geometryId, shape] of shapes) {
         for (const part of partsWith.get(geometryId) ?? []) {
+          heartbeat("meshing");
           try {
             const material = displayMaterialOf(flattened[part]);
             meshesOf[part] = meshPart(flattened[part], shape, cameraZoom).map(
@@ -608,6 +645,7 @@ async function generateDisplayMesh(
               `Error meshing geometry part ${part} (color: ${flattened[part].color}): ${msg}`,
               e,
             );
+            noteCrash(e);
             // Skip this part and continue so other parts still display
           }
         }
@@ -669,6 +707,7 @@ async function generateDisplayMesh(
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     console.error("Error in generateDisplayMesh:", msg, e);
+    noteCrash(e);
     // Fall back to default mesh while preserving the original id so callers can update UI state
     return fallback();
   }
@@ -743,11 +782,13 @@ async function generatePerFaceMeshes(
     const faces = (shape as replicad.Shape<any>).faces;
     const faceMeshes: { index: number; faces: ShapeMesh }[] = [];
     faces.forEach((face, faceIdx) => {
+      heartbeat("meshing");
       try {
         const mesh = face.mesh({ tolerance: 0.1, angularTolerance: 0.5 });
         faceMeshes.push({ index: faceIdx, faces: mesh });
       } catch (e) {
         console.error(`Error meshing face ${faceIdx} of leaf ${leafIndex}:`, e);
+        noteCrash(e);
       }
     });
     result[leafIndex] = faceMeshes;
@@ -791,6 +832,7 @@ async function generatePerEdgeMeshes(
     const edges = (shape as replicad.Shape<any>).edges;
     const edgeMeshes: { index: number; edges: any }[] = [];
     edges.forEach((edge, edgeIdx) => {
+      heartbeat("meshing");
       try {
         const meshed = (edge as any).meshEdges({
           tolerance: 0.03,
@@ -799,6 +841,7 @@ async function generatePerEdgeMeshes(
         edgeMeshes.push({ index: edgeIdx, edges: meshed });
       } catch (e) {
         console.error(`Error meshing edge ${edgeIdx} of leaf ${leafIndex}:`, e);
+        noteCrash(e);
       }
     });
     result[leafIndex] = edgeMeshes;
@@ -943,7 +986,8 @@ async function resolveSelectionPoints(
         const face = shape?.faces?.[ref.index];
         results.push(face ? { center: xyz(face.center) } : null);
       }
-    } catch {
+    } catch (e) {
+      noteCrash(e);
       results.push(null);
     }
   }
@@ -1150,7 +1194,8 @@ async function findSelectable(
       if (distance) {
         try {
           return distance.distanceTo(shape);
-        } catch {
+        } catch (e) {
+          noteCrash(e);
           return Infinity;
         }
       }
@@ -1216,6 +1261,7 @@ async function findSelectable(
             return { pick: { part, leaf, index: query.index, ...info } };
           }
           elements.forEach((element, index) => {
+            heartbeat("measuring");
             const { info, center } =
               kind === "edge"
                 ? describeEdge(element as replicad.Edge)
@@ -1280,6 +1326,7 @@ async function findSelectable(
     try {
       results.push(await findOne(query));
     } catch (e) {
+      noteCrash(e);
       results.push({ error: (e as Error).message || String(e) });
     }
   }
@@ -1326,6 +1373,7 @@ async function inspectParts(
         ...diagnoseShape(shape, opts.minFeature),
       });
     } catch (e) {
+      noteCrash(e);
       results.push({
         index,
         tags: leaf.tags,
@@ -1361,7 +1409,8 @@ async function findInvalidParts(
       ) {
         invalid.push(id);
       }
-    } catch {
+    } catch (e) {
+      noteCrash(e);
       // A part that won't load isn't this check's to report.
     }
     checked.push(id);
@@ -1436,11 +1485,13 @@ async function checkInterference(
         break outer;
       }
       compared++;
+      heartbeat("comparing parts");
       try {
         const overlap = measureOverlap(a.shape, b.shape, opts.minVolume);
         if (overlap)
           overlaps.push({ a: describe(a), b: describe(b), ...overlap });
       } catch (e) {
+        noteCrash(e);
         overlaps.push({
           a: describe(a),
           b: describe(b),
@@ -1463,38 +1514,38 @@ workerpool.worker({
     id: AbundanceObject,
     context: RequestContext,
     options?: { parts?: boolean },
-  ) => withShapeCache(() => generateDisplayMesh(id, context, options)),
+  ) => runTask(() => generateDisplayMesh(id, context, options)),
   generatePerFaceMeshes: (id: AbundanceObject, context: RequestContext) =>
-    withShapeCache(() => generatePerFaceMeshes(id, context)),
+    runTask(() => generatePerFaceMeshes(id, context)),
   generatePerEdgeMeshes: (id: AbundanceObject, context: RequestContext) =>
-    withShapeCache(() => generatePerEdgeMeshes(id, context)),
+    runTask(() => generatePerEdgeMeshes(id, context)),
   generatePerVertexPoints: (id: AbundanceObject, context: RequestContext) =>
-    withShapeCache(() => generatePerVertexPoints(id, context)),
+    runTask(() => generatePerVertexPoints(id, context)),
   resolveSelectionPoints: (
     value: AbundanceObject,
     refs: SelectionRef[],
     context: RequestContext,
-  ) => withShapeCache(() => resolveSelectionPoints(value, refs, context)),
+  ) => runTask(() => resolveSelectionPoints(value, refs, context)),
   findSelectable: (
     value: AbundanceObject,
     queries: PickQuery[],
     context: RequestContext,
-  ) => withShapeCache(() => findSelectable(value, queries, context)),
+  ) => runTask(() => findSelectable(value, queries, context)),
   inspectParts: (
     value: AbundanceObject,
     context: RequestContext,
     opts: { part?: number; minFeature: number; budgetMs: number },
-  ) => withShapeCache(() => inspectParts(value, context, opts)),
+  ) => runTask(() => inspectParts(value, context, opts)),
   findInvalidParts: (
     ids: string[],
     context: RequestContext,
     budgetMs: number,
-  ) => withShapeCache(() => findInvalidParts(ids, context, budgetMs)),
+  ) => runTask(() => findInvalidParts(ids, context, budgetMs)),
   checkInterference: (
     groups: { label: string; value: AbundanceObject }[],
     context: RequestContext,
     opts: { minVolume: number; budgetMs: number },
-  ) => withShapeCache(() => checkInterference(groups, context, opts)),
+  ) => runTask(() => checkInterference(groups, context, opts)),
   forgetProject,
   /** The size of this worker's OpenCascade memory, which only grows. */
   wasmHeapBytes: () => started.then(() => util.wasmHeapBytes()),

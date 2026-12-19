@@ -3,6 +3,8 @@ import {
   CAD_PROGRESS_MESSAGE_TYPE,
   CAD_BOOLEAN_INFLIGHT_TYPE,
   CAD_WASM_CRASHED_TYPE,
+  CAD_WORKER_LOAD_FAILED_TYPE,
+  CAD_WORKER_READY_TYPE,
 } from "./progress";
 
 /**
@@ -14,6 +16,12 @@ const MAX_CRASH_REPLAYS = 2;
 
 /** Waits before each new try at a worker that failed to start. */
 const START_RETRY_DELAYS_MS = [1000, 3000];
+
+/**
+ * How long a worker may be silent before it has started. Its download reports
+ * each piece that arrives, so a slow connection doesn't count as silence.
+ */
+const START_SILENCE_MS = 60000;
 
 /**
  * Worker methods whose calls from the same atom supersede one another. A Code
@@ -50,6 +58,10 @@ export function savedCadTimeoutSeconds() {
  * reports mid-computation progress (see src/worker/progress.ts), so a genuinely
  * long-running operation that keeps emitting progress will not be killed — only
  * one that goes silent for `timeoutMs` is treated as stalled.
+ *
+ * Until the worker says it has started, no call can be at fault, so going
+ * silent then counts as a failure to start: the calls stay pending while
+ * another worker is tried.
  *
  * Usage:
  *   const cad = new CadWorkerManager(cadWorker, 120_000);
@@ -108,7 +120,7 @@ export class CadWorkerManager {
      * @type {(() => void) | null}
      */
     this.onStartFailureCallback = null;
-    /** Whether the live worker has sent anything, which shows it started. */
+    /** Whether the live worker has loaded OpenCascade and can run calls. */
     this._workerStarted = false;
     /** Workers in a row that failed before they started. */
     this._startFailures = 0;
@@ -257,16 +269,25 @@ export class CadWorkerManager {
    * worker that has started is left to the call it belongs to.
    */
   _onWorkerError = (event) => {
-    if (this._workerStarted || this._startRetryTimer || this._gaveUpStarting) {
-      return;
-    }
-    console.error(
-      "[CadWorkerManager] CAD worker failed to start:",
-      event?.message || "its script couldn't be loaded",
-    );
+    if (this._workerStarted) return;
+    this._onStartFailure(event?.message || "its script couldn't be loaded");
+  };
+
+  /**
+   * Tries another worker after a wait, or gives up after a few, or at once if
+   * another try is `pointless`.
+   */
+  _onStartFailure(reason, pointless = false) {
+    if (this._startRetryTimer || this._gaveUpStarting) return;
+    console.error("[CadWorkerManager] CAD worker failed to start:", reason);
+    // Ignore whatever this worker still answers: its calls will be run again
+    this._workerEpoch += 1;
+    this._rawWorker.terminate();
     // Nothing is running, so nothing can be stalling
     this._pendingCalls.forEach((entry) => clearTimeout(entry.timeoutId));
-    const delay = START_RETRY_DELAYS_MS[this._startFailures];
+    const delay = pointless
+      ? undefined
+      : START_RETRY_DELAYS_MS[this._startFailures];
     this._startFailures += 1;
     if (delay === undefined) {
       this._gaveUpStarting = true;
@@ -277,13 +298,24 @@ export class CadWorkerManager {
       this._startRetryTimer = null;
       this._restartWorker("start");
     }, delay);
-  };
+  }
 
   _onWorkerMessage = (event) => {
-    this._workerStarted = true;
-    this._startFailures = 0;
     const data = event?.data;
     if (!data) {
+      return;
+    }
+    if (data.type === CAD_WORKER_READY_TYPE) {
+      this._workerStarted = true;
+      this._startFailures = 0;
+      // From here on silence is the running call's
+      const active = this._pendingCalls.find((entry) => entry.timeoutId);
+      if (active) this._armTimeout(active);
+      return;
+    }
+    if (data.type === CAD_WORKER_LOAD_FAILED_TYPE) {
+      // The worker has already tried the download several times
+      this._onStartFailure(String(data.message ?? ""), true);
       return;
     }
     // Worker-thread log forwarding (see src/worker/worker.ts). Captured into a
@@ -444,6 +476,13 @@ export class CadWorkerManager {
       clearTimeout(entry.timeoutId);
     }
     if (this._startRetryTimer || this._gaveUpStarting) return;
+    if (!this._workerStarted) {
+      entry.timeoutId = setTimeout(
+        () => this._onStartFailure("no answer"),
+        START_SILENCE_MS,
+      );
+      return;
+    }
     // A shorter delay means the entry has already been silent for the rest.
     entry.lastActivityAt = Date.now() - (this._timeoutMs - delayMs);
     entry.timeoutId = setTimeout(() => {
@@ -757,6 +796,7 @@ export class CadWorkerManager {
    */
   setTimeoutMs(timeoutMs) {
     this._timeoutMs = timeoutMs;
+    if (!this._workerStarted) return;
     for (const entry of this._pendingCalls) {
       if (!entry.timeoutId) continue;
       const silentMs = Date.now() - entry.lastActivityAt;
