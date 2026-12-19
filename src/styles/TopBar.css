@@ -234,6 +234,20 @@ button.top-bar-crumb:focus-visible {
   color: var(--abundance-color-lightPurple);
 }
 
+/* The project has changes to save */
+.top-bar-save.is-unsaved {
+  border-color: #d4a32c;
+  color: #d4a32c;
+}
+
+.top-bar-save.is-unsaved:hover {
+  background: color-mix(
+    in srgb,
+    #d4a32c 16%,
+    var(--abundance-color-surfaceWell)
+  );
+}
+
 .bar-menu {
   position: relative;
   flex: none;

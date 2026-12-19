@@ -11,6 +11,7 @@ import {
   useRendering,
   useProject,
 } from "../../contexts/index.js";
+import useUnsavedChanges from "../../hooks/useUnsavedChanges.js";
 import { useProgressBar } from "./ProgressBarManager.jsx";
 import TopBar from "./TopBar.jsx";
 import BarMenu from "./BarMenu.jsx";
@@ -18,6 +19,22 @@ import MenuIcon from "../icons/MenuIcons.jsx";
 import BugReportDialog from "./BugReportDialog.jsx";
 import { openBugReport, OPEN_BUG_REPORT_EVENT } from "../../js/bugReport.js";
 import { arrangeOpenMolecule } from "../../js/arrangeAtoms.js";
+
+/** Changes color while the project has changes to save. */
+export function SaveButton({ onClick }) {
+  const unsaved = useUnsavedChanges();
+  return (
+    <button
+      type="button"
+      className={`top-bar-button top-bar-save${unsaved ? " is-unsaved" : ""}`}
+      aria-label={unsaved ? "Save (unsaved changes)" : "Save"}
+      title={unsaved ? "Save your changes (Ctrl+S)" : "Save (Ctrl+S)"}
+      onClick={onClick}
+    >
+      <MenuIcon name="save" />
+    </button>
+  );
+}
 
 /**
  * The editor's top bar with its menus (Project, Share, Help) and buttons (Save,
@@ -363,15 +380,7 @@ function TopMenu({
         <BarMenu id="top-menu-button" label="Project" items={projectMenu}>
           <MenuIcon name="folder" />
         </BarMenu>
-        <button
-          type="button"
-          className="top-bar-button top-bar-save"
-          aria-label="Save"
-          title="Save (Ctrl+S)"
-          onClick={save}
-        >
-          <MenuIcon name="save" />
-        </button>
+        <SaveButton onClick={save} />
         <BarMenu label="Share" items={shareMenu}>
           <MenuIcon name="share" />
         </BarMenu>
