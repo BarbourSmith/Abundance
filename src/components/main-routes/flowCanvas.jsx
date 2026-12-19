@@ -37,6 +37,7 @@ export default memo(function FlowCanvas({
   setExpandedMenu,
   windowSize,
   topInset = 0,
+  dockHeight = 0,
   redirectType,
   saveProject,
   setSaveState,
@@ -67,7 +68,7 @@ export default memo(function FlowCanvas({
   let longPressTimer = useRef(null);
   let touchStartPos = useRef({ x: 0, y: 0 });
   const size = windowSize ?? { width: 0, height: 0 };
-  const pane = flowCanvasPane(size, topInset);
+  const pane = flowCanvasPane(size, topInset, dockHeight);
   const canvasHeight = pane.height;
   // Wider than its place on a phone, where it scrolls sideways
   const canvasWidth = flowCanvasWidth(pane.width, canvasHeight);
@@ -774,7 +775,7 @@ export default memo(function FlowCanvas({
           className="getting-started-banner"
           role="status"
           style={
-            isSideBySide(size)
+            isSideBySide(size) || dockHeight
               ? {
                   top: topInset + canvasHeight / 2,
                   left: pane.left + pane.width / 2,

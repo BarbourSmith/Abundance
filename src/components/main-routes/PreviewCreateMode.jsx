@@ -19,7 +19,12 @@ import {
   useProject,
   useFileImport,
 } from "../../contexts/index.js";
-import { sideMenuSpot, TOP_BAR_HEIGHT } from "../../js/editorLayout.js";
+import {
+  panelDockHeight,
+  sideMenuSpot,
+  TOP_BAR_HEIGHT,
+} from "../../js/editorLayout.js";
+import PanelDock from "../secondary/PanelDock.jsx";
 
 import "../../styles/PreviewCreateMode.css";
 /**
@@ -130,7 +135,11 @@ function PreviewCreateMode() {
 
   /** State for menu content collapsing */
   const [expandedMenu, setExpandedMenu] = useState(
-    GlobalVariables.isMobile() ? "none" : "params",
+    // Where it would cover the model on a small screen, start with it closed
+    GlobalVariables.isMobile() &&
+      !panelDockHeight({ width: window.innerWidth, height: window.innerHeight })
+      ? "none"
+      : "params",
   );
 
   // Initialize state with undefined width/height so server and client renders match
@@ -264,31 +273,34 @@ function PreviewCreateMode() {
   }, []);
 
   const screenHeight = window.innerHeight;
+  const dockHeight = panelDockHeight(windowSize);
 
   return (
     <>
       <TopBar tag="Preview" />
-      <ParamsMenu
-        position={sideMenuSpot(windowSize, 0)}
-        id={"atom-create-params-panel"}
-        contentCollapsed={expandedMenu !== "params"}
-        setContentCollapsed={() => setExpandedMenu("params")}
-        panelRef={panelRef}
-        closeMenu={() => setExpandedMenu("none")}
-        initialCollapsed={true}
-        collapsedOffset={[45, 0]}
-      />
-      <ReadmePanel
-        activeAtom={activeAtom}
-        id="atom-readme-panel"
-        position={sideMenuSpot(windowSize, 1)}
-        contentCollapsed={expandedMenu !== "readme"}
-        setContentCollapsed={() => setExpandedMenu("readme")}
-        closeMenu={() => setExpandedMenu("none")}
-        initialCollapsed={true}
-        maxHeight={screenHeight / 2}
-        collapsedOffset={[45, -45]}
-      />
+      <PanelDock height={dockHeight}>
+        <ParamsMenu
+          position={sideMenuSpot(windowSize, 0)}
+          id={"atom-create-params-panel"}
+          contentCollapsed={expandedMenu !== "params"}
+          setContentCollapsed={() => setExpandedMenu("params")}
+          panelRef={panelRef}
+          closeMenu={() => setExpandedMenu("none")}
+          initialCollapsed={true}
+          collapsedOffset={[45, 0]}
+        />
+        <ReadmePanel
+          activeAtom={activeAtom}
+          id="atom-readme-panel"
+          position={sideMenuSpot(windowSize, 1)}
+          contentCollapsed={expandedMenu !== "readme"}
+          setContentCollapsed={() => setExpandedMenu("readme")}
+          closeMenu={() => setExpandedMenu("none")}
+          initialCollapsed={true}
+          maxHeight={screenHeight / 2}
+          collapsedOffset={[45, -45]}
+        />
+      </PanelDock>
       <ChangeMode
         setActiveAtom={setActiveAtom}
         buttons={[
@@ -319,13 +331,18 @@ function PreviewCreateMode() {
           setExpandedMenu,
           windowSize,
           topInset: TOP_BAR_HEIGHT,
+          dockHeight,
           redirectType,
           saveProject: null,
           isPreview: true,
         }}
       />
       <div className="parent flex-parent" id="lowerHalf">
-        <LowerHalf windowSize={windowSize} ref={meshRef} />
+        <LowerHalf
+          windowSize={windowSize}
+          dockHeight={dockHeight}
+          ref={meshRef}
+        />
       </div>
     </>
   );

@@ -51,8 +51,26 @@ export function isSideBySide({ width, height }) {
   return height <= SHORT_WINDOW && width > height * WIDE_WINDOW_RATIO;
 }
 
-// The room the flow canvas shows in, which it can be wider than
-export function flowCanvasPane({ width, height }, topInset = 0) {
+// The shares of an upright phone's window, under the top bar, that the 3D view
+// and the side menus under it take. The flow canvas gets the rest.
+const DOCKED_VIEW_SHARE = 0.35;
+const PANEL_DOCK_SHARE = 0.32;
+
+// How tall the place for the side menus under the 3D view is: 0 where they
+// float over the 3D view instead
+export function panelDockHeight({ width, height }) {
+  return width <= NARROW_WINDOW && height > SHORT_WINDOW
+    ? Math.round((height - TOP_BAR_HEIGHT) * PANEL_DOCK_SHARE)
+    : 0;
+}
+
+// The room the flow canvas shows in, which it can be wider than. dockHeight is
+// panelDockHeight's, in a view that has a PanelDock.
+export function flowCanvasPane(
+  { width, height },
+  topInset = 0,
+  dockHeight = 0,
+) {
   if (isSideBySide({ width, height })) {
     const left = Math.ceil(width / 2);
     return {
@@ -61,18 +79,44 @@ export function flowCanvasPane({ width, height }, topInset = 0) {
       height: Math.max(0, height - topInset - FLOW_CANVAS_PADDING_BOTTOM),
     };
   }
+  if (dockHeight) {
+    const taken = dockHeight + dockedViewHeight(height);
+    return {
+      left: 0,
+      width,
+      height: height - topInset - taken - FLOW_CANVAS_PADDING_BOTTOM,
+    };
+  }
   return { left: 0, width, height: flowCanvasHeight(height, topInset) };
 }
 
-// Where the 3D view goes. Stacked, it follows the flow canvas down the page,
-// and has no top.
-export function threeDViewPane({ width, height }, expanded = false) {
-  const under = Math.max(0, height - TOP_BAR_HEIGHT);
+function dockedViewHeight(windowHeight) {
+  return Math.round((windowHeight - TOP_BAR_HEIGHT) * DOCKED_VIEW_SHARE);
+}
+
+// Where the 3D view goes. Stacked, it follows the flow canvas down the page.
+// buttonsTop is where the buttons over its right side start, if not at their
+// usual place in the middle of the window.
+export function threeDViewPane(
+  { width, height },
+  expanded = false,
+  dockHeight = 0,
+) {
+  const under = Math.max(0, height - TOP_BAR_HEIGHT - dockHeight);
   if (isSideBySide({ width, height })) {
     return {
-      top: TOP_BAR_HEIGHT,
+      beside: true,
       width: expanded ? width : Math.ceil(width / 2),
       height: under,
+      buttonsTop: TOP_BAR_HEIGHT + 8,
+    };
+  }
+  if (dockHeight) {
+    const viewHeight = expanded ? under : dockedViewHeight(height);
+    return {
+      width,
+      height: viewHeight,
+      buttonsTop: height - dockHeight - viewHeight + 8,
     };
   }
   return { width, height: expanded ? under : threeDViewHeight(height) };

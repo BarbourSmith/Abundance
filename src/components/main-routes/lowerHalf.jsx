@@ -7,30 +7,35 @@ import globalvariables from "../../js/globalvariables.js";
 import { useRendering } from "../../contexts/index.js";
 import NonReplicadMesh from "../render/NonReplicadMesh.jsx";
 import ReferenceMeshes from "../render/ReferenceMeshes.jsx";
-import { threeDViewPane } from "../../js/editorLayout.js";
+import { threeDViewPane, TOP_BAR_HEIGHT } from "../../js/editorLayout.js";
 import { useViewExpanded } from "../../hooks/useViewExpanded.js";
 import ExpandViewButton from "../secondary/ExpandViewButton.jsx";
 
 const LowerHalf = forwardRef(function LowerHalf(
-  { windowSize, fullHeight = false },
+  { windowSize, fullHeight = false, dockHeight = 0 },
   ref,
 ) {
   // With the flow canvas hidden, the 3D view gets the whole window
   const viewExpanded = useViewExpanded();
   const pane = fullHeight
     ? windowSize
-    : threeDViewPane(windowSize, viewExpanded);
+    : threeDViewPane(windowSize, viewExpanded, dockHeight);
   const { mesh, wireMesh, wireParam, solidParam, isViewingOutputMesh, selectionModeAtom } =
     useRendering();
 
-  // How far the 3D view's right side is from the window's, for the buttons
-  // over it (.switch in CreateMode.css)
+  // Where the buttons over the 3D view go (.switch in CreateMode.css): from
+  // the window's right side, and from its top
+  const { buttonsTop } = pane;
   const right = windowSize.width - pane.width;
   useEffect(() => {
     const { style } = document.documentElement;
     style.setProperty("--view-right", `${right}px`);
-    return () => style.removeProperty("--view-right");
-  }, [right]);
+    if (buttonsTop) style.setProperty("--view-buttons-top", `${buttonsTop}px`);
+    return () => {
+      style.removeProperty("--view-right");
+      style.removeProperty("--view-buttons-top");
+    };
+  }, [right, buttonsTop]);
 
   const [cameraZoom, setCameraZoom] = useState(1);
 
@@ -53,9 +58,9 @@ const LowerHalf = forwardRef(function LowerHalf(
         style={{
           width: pane.width,
           height: pane.height,
-          ...(pane.top !== undefined && {
+          ...(pane.beside && {
             position: "absolute",
-            top: pane.top,
+            top: TOP_BAR_HEIGHT,
             left: 0,
           }),
         }}

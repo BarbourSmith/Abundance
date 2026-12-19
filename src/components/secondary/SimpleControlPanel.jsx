@@ -25,6 +25,8 @@ import React, {
   useRef,
   forwardRef,
   useImperativeHandle,
+  createContext,
+  useContext,
   use,
 } from "react";
 import { useControls } from "../../hooks/useControls";
@@ -64,7 +66,7 @@ const XIcon = ({ size = 12 }) => (
   </svg>
 );
 
-const CaretDownIcon = ({ size = 12, collapsed }) => (
+export const CaretDownIcon = ({ size = 12, collapsed }) => (
   <svg
     width={size}
     height={size}
@@ -192,6 +194,9 @@ function ArrayInputControl({
   );
 }
 
+/** Whether panels stack in a PanelDock instead of floating. */
+export const PanelDockContext = createContext(false);
+
 /**
  * @param {{
  *   controls: Record<string, any>,
@@ -220,6 +225,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
   },
   ref,
 ) {
+  const docked = useContext(PanelDockContext);
   // Collapsed panel state
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [activeEye, setActiveEye] = useState({});
@@ -253,9 +259,10 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
       total = Math.min(total, maxHeight);
       setPanelSize((prev) => ({ ...prev, height: total }));
     }
-    // Only run on first mount or when controls/content change
+    // Only run on first mount, when controls/content change, or when the window
+    // (a phone being turned) leaves a different amount of room
     // eslint-disable-next-line
-  }, [controls, collapsed, contentCollapsed]);
+  }, [controls, collapsed, contentCollapsed, maxHeight, docked]);
   // Sync collapsed state with contentCollapsed if initialCollapsed is true
   // Also reset focus when the panel opens so stale focusedIndex doesn't carry over
   useEffect(() => {
@@ -266,6 +273,19 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
       }
     }
   }, [contentCollapsed, initialCollapsed]);
+
+  // Docked panels scroll together: bring the top of a newly opened one, or of
+  // the atom just selected, into view
+  useEffect(() => {
+    if (docked && !collapsed) {
+      const list = panelRef.current.closest(".panel-dock-list");
+      if (list) {
+        list.scrollTop +=
+          panelRef.current.getBoundingClientRect().top -
+          list.getBoundingClientRect().top;
+      }
+    }
+  }, [docked, collapsed, title]);
 
   useImperativeHandle(ref, () => ({
     triggerPanelKeyDown: (event) => {
@@ -541,32 +561,53 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
     <div
       id={id}
       ref={panelRef}
-      className={collapsed ? "scp scp--collapsed" : "scp"}
+      className={
+        docked ? "scp scp--docked" : collapsed ? "scp scp--collapsed" : "scp"
+      }
       style={{
-        ...(collapsed
-          ? position
-          : {
-              minWidth,
-              ...position,
-              width: panelSize.width,
-              height: panelSize.height,
-              maxHeight: panelSize.height,
-              maxWidth: panelSize.width,
-              overflowY: panelSize.height ? "clip" : undefined,
-              top:
-                (typeof position.top === "number"
-                  ? position.top
-                  : parseInt(position.top || 0, 10)) + collapsedOffset[1],
-              left:
-                (typeof position.left === "number"
-                  ? position.left
-                  : parseInt(position.left || 0, 10)) + collapsedOffset[0],
-            }),
+        ...(docked
+          ? {}
+          : collapsed
+            ? position
+            : {
+                minWidth,
+                ...position,
+                width: panelSize.width,
+                height: panelSize.height,
+                maxHeight: panelSize.height,
+                maxWidth: panelSize.width,
+                overflowY: panelSize.height ? "clip" : undefined,
+                top:
+                  (typeof position.top === "number"
+                    ? position.top
+                    : parseInt(position.top || 0, 10)) + collapsedOffset[1],
+                left:
+                  (typeof position.left === "number"
+                    ? position.left
+                    : parseInt(position.left || 0, 10)) + collapsedOffset[0],
+              }),
       }}
       tabIndex={-1}
     >
+      {docked && (
+        <button
+          type="button"
+          className="scp-docked-header"
+          aria-expanded={!collapsed}
+          onClick={() => (collapsed ? setContentCollapsed() : closeMenu())}
+        >
+          {React.createElement(collapsedIcon, { size: 18 })}
+          <span className="scp-title">{title}</span>
+          {badge && (
+            <span className="scp-badge" title={badge.title}>
+              {badge.label}
+            </span>
+          )}
+          <CaretDownIcon size={18} collapsed={collapsed} />
+        </button>
+      )}
       {/* Collapsed panel */}
-      {collapsed && (
+      {collapsed && !docked && (
         <div
           className="scp-collapsed-target"
           onClick={() => (setCollapsed(false), setContentCollapsed())}
@@ -578,56 +619,64 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
       {/* Expanded panel */}
       {!collapsed && (
         <>
-          {/* Collapse/expand arrow */}
-          <button
-            className="scp-corner-button"
-            onClick={() => {
-              setCollapsed((c) => !c);
-            }}
-            title="Collapse Panel"
-          >
-            <SettingsIcon size={15} />
-          </button>
-          {/* Panel header */}
-          <div className="scp-header">
-            <div className="scp-title">{title}</div>
-            <div className="scp-header-actions">
-              {badge && (
-                <span className="scp-badge" title={badge.title}>
-                  {badge.label}
-                </span>
-              )}
+          {!docked && (
+            <>
+              {/* Collapse/expand arrow */}
               <button
                 className="scp-corner-button"
                 onClick={() => {
-                  if (contentCollapsed) {
-                    setContentCollapsed();
-                    if (initialCollapsed) setCollapsed(false);
-                  } else if (initialCollapsed) {
-                    // Allow collapsing to icon only for panels that start collapsed
-                    setCollapsed(true);
-                  } else {
-                    closeMenu();
-                  }
+                  setCollapsed((c) => !c);
                 }}
-                title={
-                  contentCollapsed
-                    ? "Open controls"
-                    : initialCollapsed
-                      ? "Collapse panel"
-                      : "Active"
-                }
+                title="Collapse Panel"
               >
-                <CaretDownIcon size={14} collapsed={contentCollapsed} />
+                <SettingsIcon size={15} />
               </button>
-            </div>
-          </div>
+              {/* Panel header */}
+              <div className="scp-header">
+                <div className="scp-title">{title}</div>
+                <div className="scp-header-actions">
+                  {badge && (
+                    <span className="scp-badge" title={badge.title}>
+                      {badge.label}
+                    </span>
+                  )}
+                  <button
+                    className="scp-corner-button"
+                    onClick={() => {
+                      if (contentCollapsed) {
+                        setContentCollapsed();
+                        if (initialCollapsed) setCollapsed(false);
+                      } else if (initialCollapsed) {
+                        // Allow collapsing to icon only for panels that start collapsed
+                        setCollapsed(true);
+                      } else {
+                        closeMenu();
+                      }
+                    }}
+                    title={
+                      contentCollapsed
+                        ? "Open controls"
+                        : initialCollapsed
+                          ? "Collapse panel"
+                          : "Active"
+                    }
+                  >
+                    <CaretDownIcon size={14} collapsed={contentCollapsed} />
+                  </button>
+                </div>
+              </div>
+            </>
+          )}
           {/* Controls */}
           {!contentCollapsed && (
             <div
               ref={contentRef}
               className="scp-list"
-              style={{ maxHeight: getControlListMaxHeight(panelSize.height) }}
+              style={{
+                maxHeight: docked
+                  ? undefined
+                  : getControlListMaxHeight(panelSize.height),
+              }}
             >
               {controlKeys.map((key, idx) => {
                 const config = controls[key];
@@ -1747,7 +1796,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
         </>
       )}
       {/* In the same strip as the resize handle, so it covers no control */}
-      {!collapsed && !contentCollapsed && moreBelow && (
+      {!docked && !collapsed && !contentCollapsed && moreBelow && (
         <button
           type="button"
           className="scp-more"
@@ -1760,7 +1809,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
         </button>
       )}
       {/* Resize handle: bottom-right corner, inside the strip below the list */}
-      {!collapsed && (
+      {!docked && !collapsed && (
         <div
           className="scp-resize-handle"
           onMouseDown={handleResizeMouseDown}

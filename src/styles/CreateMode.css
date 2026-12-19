@@ -30,7 +30,7 @@
 .switch {
   position: fixed;
   width: 45px;
-  top: 49%;
+  top: var(--view-buttons-top, 49%);
   right: calc(1vw + var(--view-right, 0px));
   z-index: 2;
 }
@@ -66,7 +66,7 @@
   .switch {
     position: fixed;
     width: 45px;
-    top: 48%;
+    top: var(--view-buttons-top, 48%);
     right: calc(1vw + var(--view-right, 0px));
     z-index: 2;
     font-size: var(--abundance-text-2xs);

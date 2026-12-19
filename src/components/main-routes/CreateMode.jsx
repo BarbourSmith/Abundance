@@ -28,7 +28,12 @@ import {
   useFileImport,
   useProject,
 } from "../../contexts/index.js";
-import { sideMenuSpot, TOP_BAR_HEIGHT } from "../../js/editorLayout.js";
+import {
+  panelDockHeight,
+  sideMenuSpot,
+  TOP_BAR_HEIGHT,
+} from "../../js/editorLayout.js";
+import PanelDock from "../secondary/PanelDock.jsx";
 import { useDevSettings } from "../../contexts/DevSettingsContext.jsx";
 import { agentBridge } from "../../agent/bridgeClient.js";
 import { openPullRequest } from "../../js/pullRequestSync.js";
@@ -235,7 +240,11 @@ function CreateMode() {
   /** State for menu content collapsing */
   // Which menu is expanded: "params", "render", "bom", or "none"
   const [expandedMenu, setExpandedMenu] = useState(
-    GlobalVariables.isMobile() ? "none" : "params",
+    // Where it would cover the model on a small screen, start with it closed
+    GlobalVariables.isMobile() &&
+      !panelDockHeight({ width: window.innerWidth, height: window.innerHeight })
+      ? "none"
+      : "params",
   );
 
   /**
@@ -555,6 +564,7 @@ function CreateMode() {
 
   const { start, isActive } = useTutorial();
   const screenHeight = window.innerHeight;
+  const dockHeight = panelDockHeight(windowSize);
 
   // Show loading screen while project is being fetched and loaded
   // ALSO check if currentAWSnode is populated - if not, keep loading
@@ -630,61 +640,63 @@ function CreateMode() {
             setRecomputeProgress,
           }}
         />
-        <ParamsMenu
-          position={sideMenuSpot(windowSize, 0)}
-          id={"atom-create-params-panel"}
-          contentCollapsed={expandedMenu !== "params"}
-          setContentCollapsed={() => setExpandedMenu("params")}
-          panelRef={panelRef}
-          closeMenu={() => setExpandedMenu("none")}
-          initialCollapsed={true}
-          collapsedOffset={[45, 0]}
-        />
-        <RenderMenu
-          {...{
-            contentCollapsed: expandedMenu !== "render",
-            setContentCollapsed: () => setExpandedMenu("render"),
-            position: sideMenuSpot(windowSize, 1),
-            collapsedOffset: [45, -45],
-            closeMenu: () => setExpandedMenu("none"),
-          }}
-          id={"atom-create-render-panel"}
-        />
-        <BomMenu
-          {...{
-            id: "atom-bom-panel",
-            contentCollapsed: expandedMenu !== "bom",
-            setContentCollapsed: () => setExpandedMenu("bom"),
-            closeMenu: () => setExpandedMenu("none"),
-            position: sideMenuSpot(windowSize, 2),
-            collapsedOffset: [45, -90],
-          }}
-        />
-        <GitSearchMenu
-          {...{
-            activeAtom,
-            id: "atom-git-search-panel",
-            contentCollapsed: expandedMenu !== "git-search",
-            setContentCollapsed: () => setExpandedMenu("git-search"),
-            closeMenu: () => setExpandedMenu("none"),
-            setParamsMenuExpanded: () => setExpandedMenu("params"),
-            position: sideMenuSpot(windowSize, 3),
-            collapsedOffset: [45, -135],
-            gitRef: gitRef,
-            setUserNotification,
-          }}
-        />
-        <ReadmePanel
-          activeAtom={activeAtom}
-          id="atom-readme-panel"
-          position={sideMenuSpot(windowSize, 4)}
-          contentCollapsed={expandedMenu !== "readme"}
-          setContentCollapsed={() => setExpandedMenu("readme")}
-          closeMenu={() => setExpandedMenu("none")}
-          initialCollapsed={true}
-          maxHeight={screenHeight / 2}
-          collapsedOffset={[45, -180]}
-        />
+        <PanelDock height={dockHeight}>
+          <ParamsMenu
+            position={sideMenuSpot(windowSize, 0)}
+            id={"atom-create-params-panel"}
+            contentCollapsed={expandedMenu !== "params"}
+            setContentCollapsed={() => setExpandedMenu("params")}
+            panelRef={panelRef}
+            closeMenu={() => setExpandedMenu("none")}
+            initialCollapsed={true}
+            collapsedOffset={[45, 0]}
+          />
+          <RenderMenu
+            {...{
+              contentCollapsed: expandedMenu !== "render",
+              setContentCollapsed: () => setExpandedMenu("render"),
+              position: sideMenuSpot(windowSize, 1),
+              collapsedOffset: [45, -45],
+              closeMenu: () => setExpandedMenu("none"),
+            }}
+            id={"atom-create-render-panel"}
+          />
+          <BomMenu
+            {...{
+              id: "atom-bom-panel",
+              contentCollapsed: expandedMenu !== "bom",
+              setContentCollapsed: () => setExpandedMenu("bom"),
+              closeMenu: () => setExpandedMenu("none"),
+              position: sideMenuSpot(windowSize, 2),
+              collapsedOffset: [45, -90],
+            }}
+          />
+          <GitSearchMenu
+            {...{
+              activeAtom,
+              id: "atom-git-search-panel",
+              contentCollapsed: expandedMenu !== "git-search",
+              setContentCollapsed: () => setExpandedMenu("git-search"),
+              closeMenu: () => setExpandedMenu("none"),
+              setParamsMenuExpanded: () => setExpandedMenu("params"),
+              position: sideMenuSpot(windowSize, 3),
+              collapsedOffset: [45, -135],
+              gitRef: gitRef,
+              setUserNotification,
+            }}
+          />
+          <ReadmePanel
+            activeAtom={activeAtom}
+            id="atom-readme-panel"
+            position={sideMenuSpot(windowSize, 4)}
+            contentCollapsed={expandedMenu !== "readme"}
+            setContentCollapsed={() => setExpandedMenu("readme")}
+            closeMenu={() => setExpandedMenu("none")}
+            initialCollapsed={true}
+            maxHeight={screenHeight / 2}
+            collapsedOffset={[45, -180]}
+          />
+        </PanelDock>
         {exportPopUp ? (
           <NewProjectPopUp
             {...{ setExportPopUp, exporting: true, authorizedUserOcto }}
@@ -710,7 +722,10 @@ function CreateMode() {
         {/* Under the Run Mode button, as in run mode's button column */}
         <AgentButton
           size={38}
-          style={{ right: "calc(1vw + 7px + var(--view-right, 0px))", top: "calc(49% + 48px)" }}
+          style={{
+            right: "calc(1vw + 7px + var(--view-right, 0px))",
+            top: "calc(var(--view-buttons-top, 49%) + 48px)",
+          }}
         />
         {shortCutsOn ? (
           <div className="shortcut-div noselect">
@@ -755,12 +770,17 @@ function CreateMode() {
             setExpandedMenu,
             windowSize,
             topInset: TOP_BAR_HEIGHT,
+            dockHeight,
             redirectType,
             saveProject,
           }}
         />
         <div className="parent flex-parent" id="lowerHalf">
-          <LowerHalf windowSize={windowSize} ref={meshRef} />
+          <LowerHalf
+            windowSize={windowSize}
+            dockHeight={dockHeight}
+            ref={meshRef}
+          />
         </div>
       </>
     );

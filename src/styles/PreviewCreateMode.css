@@ -2,7 +2,7 @@
 
 .back-to-runmode {
   position: fixed;
-  top: 49%;
+  top: var(--view-buttons-top, 49%);
   right: calc(5vh + var(--view-right, 0px));
   z-index: 2;
 }
