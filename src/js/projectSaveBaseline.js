@@ -2,7 +2,7 @@ import { fetchGitHubFileContent } from "./githubFileUtils.js";
 
 /**
  * A loaded BOM baseline is text or null (file absent). Undefined means unknown.
- * Only a contents-API 404 means absent; other failures must reach the load UI.
+ * Only a contents-API 404 means absent; other failures leave it unknown.
  * `ref` (a commit) defaults to the project's latest.
  */
 export async function loadSavedBom(octokit, owner, repo, ref) {

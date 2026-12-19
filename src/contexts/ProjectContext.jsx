@@ -36,6 +36,7 @@ import {
   withGitHubToken,
 } from "../js/indexApi.js";
 import { unknownAtomsMessage } from "../js/unknownAtoms.js";
+import { isTimeout, isWorthRetrying } from "../js/patientFetch.js";
 import ProjectLoadError from "../components/secondary/ProjectLoadError.jsx";
 
 const ProjectContext = createContext();
@@ -47,12 +48,12 @@ const LOOKUP_TIMEOUT_MS = 20000;
 // shared by every route's provider.
 let latestLoad = 0;
 
-/** What to tell the user about a project that couldn't be looked up. */
+/** What to tell the user about a project that couldn't be opened. */
 function lookupErrorMessage(error) {
-  if (error.name === "TimeoutError") {
+  if (isTimeout(error)) {
     return "The server took too long to answer.";
   }
-  if (error instanceof TypeError) {
+  if (error instanceof TypeError || error.cause instanceof TypeError) {
     return "Couldn't reach the server. Check your internet connection.";
   }
   return error.message;
@@ -409,7 +410,17 @@ export function ProjectProvider({ children, cad, loadProject }) {
         // from Step 2b (the recovery snapshot). Loading from GitHub would overwrite
         // them with the old version (since the save that failed didn't commit to GitHub).
         if (loadSource !== "reauthentication") {
-          loadProject(awsNode, octokitRef.current);
+          Promise.resolve(loadProject(awsNode, octokitRef.current)).catch(
+            (error) => {
+              console.error("Error loading project file:", error);
+              if (isSuperseded() || !isWorthRetrying(error)) return;
+              setLoadError({
+                owner,
+                repoName,
+                message: lookupErrorMessage(error),
+              });
+            },
+          );
           // Mark source as GitHub only if we actually loaded from GitHub
           setProjectSource("github");
         }

@@ -7,6 +7,7 @@ import FlowCanvas from "./flowCanvas.jsx";
 import LowerHalf from "./lowerHalf.jsx";
 import CodeWindow from "../secondary/codeWindow.jsx";
 import { useParams, useNavigate } from "react-router-dom";
+import ProjectLoadError from "../secondary/ProjectLoadError.jsx";
 import NewProjectPopUp from "../secondary/NewProjectPopUp.jsx";
 import { Link } from "react-router-dom";
 
@@ -46,6 +47,8 @@ function CreateMode() {
     authRedirectHandler,
     userScopes,
     isRestoringSession,
+    sessionCheckFailed,
+    restoreSession,
     isReturningFromMode,
     setIsReturningFromMode,
     isReauthentication,
@@ -112,12 +115,15 @@ function CreateMode() {
   // Track if we're still loading the project from AWS
   const [isLoadingProject, setIsLoadingProject] = useState(true);
 
+  // Private projects, and deciding who may edit, need the stored login
+  const isCheckingSession = isRestoringSession && !authorizedUserOcto;
+
   useEffect(() => {
-    if (owner && repoName) {
+    if (owner && repoName && !isCheckingSession) {
       console.log("Attempting to load project:", owner, repoName);
       loadProjectManager(owner, repoName);
     }
-  }, [owner, repoName]);
+  }, [owner, repoName, isCheckingSession]);
 
   // Sync context loading state to local loading state
   useEffect(() => {
@@ -555,7 +561,11 @@ function CreateMode() {
 
   // Show loading screen while project is being fetched and loaded
   // ALSO check if currentAWSnode is populated - if not, keep loading
-  if (isLoadingProject || !GlobalVariables.currentAWSnode) {
+  if (
+    isCheckingSession ||
+    isLoadingProject ||
+    !GlobalVariables.currentAWSnode
+  ) {
     return (
       <div
         style={{
@@ -571,6 +581,16 @@ function CreateMode() {
       >
         Loading project...
       </div>
+    );
+  }
+
+  if (!authorizedUserOcto && sessionCheckFailed) {
+    return (
+      <ProjectLoadError
+        projectKey={`${owner}/${repoName}`}
+        message="Couldn't reach GitHub to check your sign-in."
+        onRetry={restoreSession}
+      />
     );
   }
 

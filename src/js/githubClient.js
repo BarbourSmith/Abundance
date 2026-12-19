@@ -1,4 +1,5 @@
 import { Octokit as BaseOctokit } from "octokit";
+import { isTimeout } from "./patientFetch.js";
 
 // Statuses that retrying won't fix (same list as @octokit/plugin-retry).
 const DO_NOT_RETRY = [400, 401, 403, 404, 409, 410, 422, 451];
@@ -11,7 +12,11 @@ function retryFailedRequests(octokit) {
       try {
         return await request(options);
       } catch (error) {
-        if (attempt >= RETRIES || DO_NOT_RETRY.includes(error.status)) {
+        if (
+          attempt >= RETRIES ||
+          DO_NOT_RETRY.includes(error.status) ||
+          isTimeout(error) // it has been waited for long enough
+        ) {
           throw error;
         }
         const delay = (attempt + 1) ** 2 * 1000;
