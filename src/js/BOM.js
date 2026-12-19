@@ -75,6 +75,25 @@ export const affiliateUrl = function (link) {
 };
 
 /**
+ * The web address a bill of materials source points to, with our affiliate tag
+ * if it's an Amazon link, or null if it isn't one, such as a shop's name.
+ * @param {string} source - The item's source, with or without "https://".
+ */
+export const sourceUrl = function (source) {
+  const tagged = affiliateUrl(source);
+  if (tagged || typeof source !== "string") {
+    return tagged;
+  }
+  const trimmed = source.trim();
+  const link = /^https?:\/\//i.test(trimmed) ? trimmed : "https://" + trimmed;
+  try {
+    return new URL(link).hostname.includes(".") ? link : null;
+  } catch {
+    return null;
+  }
+};
+
+/**
  * Takes a link and converts it to be an affiliate link if it should be.
  * Amazon store links are returned as a tagged markdown link; anything else
  * is returned unchanged.

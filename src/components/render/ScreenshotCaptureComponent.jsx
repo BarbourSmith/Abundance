@@ -17,12 +17,13 @@ export default function ScreenshotCaptureComponent() {
     });
   };
 
-  const { captureHighResScreenshot } = useScreenshotCapture(
+  const { captureHighResScreenshot, takeScreenshot } = useScreenshotCapture(
     handleScreenshotCaptured,
   );
 
-  // Expose the function globally for use in menus and other components
+  // Expose the functions globally for use in menus and other components
   GlobalVariables.captureHighResScreenshot = captureHighResScreenshot;
+  GlobalVariables.takeScreenshot = takeScreenshot;
 
   return null; // This component doesn't render anything
 }
