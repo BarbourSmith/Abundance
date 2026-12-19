@@ -8,7 +8,7 @@ const CHECK_EVERY_MS = 1500;
 const MAX_SHARE_OF_TIME = 0.02;
 
 /** Whether the open project differs from its last save, as saving decides it. */
-function hasUnsavedChanges() {
+export function hasUnsavedChanges() {
   const { owner, repoName } = GlobalVariables.currentAWSnode ?? {};
   try {
     return !!findOpenProject(owner, repoName)?.hasUnsavedChanges;

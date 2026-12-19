@@ -12,7 +12,9 @@ import {
   useRendering,
   useProject,
 } from "../../contexts/index.js";
-import useUnsavedChanges from "../../hooks/useUnsavedChanges.js";
+import useUnsavedChanges, {
+  hasUnsavedChanges,
+} from "../../hooks/useUnsavedChanges.js";
 import { useProgressBar } from "./ProgressBarManager.jsx";
 import TopBar from "./TopBar.jsx";
 import BarMenu from "./BarMenu.jsx";
@@ -196,6 +198,20 @@ function TopMenu({
    */
   const executeRename = async (newName) => {
     setRenameDialog(false);
+
+    // Renaming reloads the page, which drops whatever isn't saved
+    await waitForSave();
+    if (hasUnsavedChanges()) {
+      await save();
+      if (hasUnsavedChanges()) {
+        setNotification(
+          "The project wasn't renamed, because your changes couldn't be saved first. Save them, then try again.",
+          "error",
+        );
+        return;
+      }
+    }
+
     setRenamingProject(true);
     setRenameProgress(0);
 
