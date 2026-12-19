@@ -1,6 +1,5 @@
 import React, { useEffect, useState, useRef } from "react";
 import GlobalVariables from "../../js/globalvariables.js";
-import ChangeMode from "../secondary/ChangeMode.jsx";
 import { AgentButton } from "../secondary/AgentBridge.jsx";
 import TopMenu from "../secondary/TopMenu.jsx";
 import FlowCanvas from "./flowCanvas.jsx";
@@ -55,8 +54,6 @@ function CreateMode() {
     isRestoringSession,
     sessionCheckFailed,
     restoreSession,
-    isReturningFromMode,
-    setIsReturningFromMode,
     isReauthentication,
   } = useAuth();
   const {
@@ -702,29 +699,11 @@ function CreateMode() {
             {...{ setExportPopUp, exporting: true, authorizedUserOcto }}
           />
         ) : null}
-        <ChangeMode
-          setActiveAtom={setActiveAtom}
-          targetRepo={GlobalVariables.currentAWSnode}
-          isReturningFromMode={isReturningFromMode}
-          setIsReturningFromMode={setIsReturningFromMode}
-          buttons={[
-            {
-              key: "create-to-run",
-              action: "run",
-              id: "run-mode-btn",
-              title: "Switch to Run Mode",
-              wrapperClassName: "switch runmode-tooltip-container",
-              tooltipText: "RUN MODE",
-              iconRotation: -90,
-            },
-          ]}
-        />
-        {/* Under the Run Mode button, as in run mode's button column */}
         <AgentButton
           size={38}
           style={{
             right: "calc(1vw + 7px + var(--view-right, 0px))",
-            top: "calc(var(--view-buttons-top, 49%) + 48px)",
+            top: "var(--view-buttons-top, 49%)",
           }}
         />
         {shortCutsOn ? (

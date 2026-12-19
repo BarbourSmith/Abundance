@@ -22,23 +22,6 @@
   letter-spacing: 1px;
 }
 
-.runmode-tooltip {
-  position: absolute;
-  left: -110px;
-  top: 50%;
-  transform: translateY(-50%);
-  background: none;
-  color: var(--abundance-color-lightPurple);
-  opacity: 0.35;
-  font-size: var(--abundance-text-md);
-  font-family: var(--abundance-font-mono);
-  pointer-events: none;
-  white-space: nowrap;
-  z-index: 10;
-  letter-spacing: 1px;
-  transition: opacity 0.2s;
-}
-
 @media (min-width: 768px) {
   /* The switch - the box around the slider */
   .switch-run {

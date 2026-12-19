@@ -367,9 +367,18 @@ function TopMenu({
     ];
   };
 
+  /** The project as anyone with its link sees it */
+  const openRunMode = () => {
+    const { owner, repoName } = GlobalVariables.currentAWSnode;
+    // The project stays open in the background, so coming back is instant
+    setIsReturningFromMode(true);
+    navigate(`/run/${owner}/${repoName}`);
+  };
+
   const shareMenu = () => {
     const disabled = !GlobalVariables.currentRepo;
     return [
+      { label: "Run mode", icon: "play", onClick: openRunMode, disabled },
       {
         label: "Share link",
         icon: "link",
@@ -428,7 +437,7 @@ function TopMenu({
           <MenuIcon name="folder" />
         </BarMenu>
         <SaveButton onClick={save} />
-        <BarMenu label="Share" items={shareMenu}>
+        <BarMenu id="share-menu-button" label="Share" items={shareMenu}>
           <MenuIcon name="share" />
         </BarMenu>
         <BarMenu label="Help" items={helpMenu}>

@@ -271,11 +271,13 @@ const gettingStartedSteps: TutorialStep[] = [
   {
     id: "run-mode",
     message:
-      "To see how others see your project, or to share it with others, go to run mode.",
-    target: "#run-mode-btn",
+      "To see how others see your project, or to share it with others, open the Share menu and choose Run mode.",
+    target: "#share-menu-button",
+    // With room for the menu to open down to Run mode
+    offset: { left: -205, width: 205, height: 56 },
     overlay: "highlight",
-    messagePosition: { top: -100, left: -300 },
-    messageArrow: "right",
+    messagePosition: { top: 0, left: -60 },
+    messageArrow: "top",
     action: "click",
   },
 
@@ -595,11 +597,13 @@ const inputsEquationsValuesSteps: TutorialStep[] = [
     //go to run mode and show how inputs can be changed from there
     id: "inputs-run-mode",
     message:
-      "Go to run mode. You will see the inputs of your molecule on the right. You can change the values of your inputs from run mode as well and share your design with others while allowing them to customize it by changing the input values.",
-    target: "#run-mode-btn",
+      "Open the Share menu and choose Run mode. You will see the inputs of your molecule on the right. You can change the values of your inputs from run mode as well and share your design with others while allowing them to customize it by changing the input values.",
+    target: "#share-menu-button",
+    // With room for the menu to open down to Run mode
+    offset: { left: -205, width: 205, height: 56 },
     overlay: "highlight",
-    messagePosition: { top: -100, left: -300 },
-    messageArrow: "right",
+    messagePosition: { top: 0, left: -60 },
+    messageArrow: "top",
     action: "click",
   },
   {
