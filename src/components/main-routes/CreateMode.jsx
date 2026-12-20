@@ -1,16 +1,14 @@
 import React, { useEffect, useState, useRef } from "react";
 import GlobalVariables from "../../js/globalvariables.js";
-import ChangeMode from "../secondary/ChangeMode.jsx";
 import { AgentButton } from "../secondary/AgentBridge.jsx";
 import TopMenu from "../secondary/TopMenu.jsx";
 import FlowCanvas from "./flowCanvas.jsx";
-import CanvasSwitch from "../secondary/CanvasSwitch.jsx";
 import LowerHalf from "./lowerHalf.jsx";
+import ReadmePanel from "../secondary/ReadmePanel.jsx";
 import CodeWindow from "../secondary/codeWindow.jsx";
 import { useParams, useNavigate } from "react-router-dom";
 import ProjectLoadError from "../secondary/ProjectLoadError.jsx";
 import NewProjectPopUp from "../secondary/NewProjectPopUp.jsx";
-import { Link } from "react-router-dom";
 
 import ParamsMenu from "../secondary/ParamsMenu.jsx";
 import RenderMenu from "../secondary/RenderMenu.jsx";
@@ -29,6 +27,12 @@ import {
   useFileImport,
   useProject,
 } from "../../contexts/index.js";
+import {
+  panelDockHeight,
+  sideMenuSpot,
+  TOP_BAR_HEIGHT,
+} from "../../js/editorLayout.js";
+import PanelDock from "../secondary/PanelDock.jsx";
 import { useDevSettings } from "../../contexts/DevSettingsContext.jsx";
 import { agentBridge } from "../../agent/bridgeClient.js";
 import { openPullRequest } from "../../js/pullRequestSync.js";
@@ -50,8 +54,6 @@ function CreateMode() {
     isRestoringSession,
     sessionCheckFailed,
     restoreSession,
-    isReturningFromMode,
-    setIsReturningFromMode,
     isReauthentication,
   } = useAuth();
   const {
@@ -131,13 +133,9 @@ function CreateMode() {
     setIsLoadingProject(contextLoadingProject);
   }, [contextLoadingProject]);
 
-  /** State for user notification */
-  const [userNotification, setUserNotificationRaw] = useState(null);
-  const [notificationType, setNotificationType] = useState("error");
-
   // Wrapper to handle notifications set by child components
-  const setUserNotification = (message, type = "error") =>
-    setNotification(message, type);
+  const setUserNotification = (message, type = "error", duration) =>
+    setNotification(message, type, duration);
 
   useEffect(() => {
     const handler = (e) => {
@@ -239,7 +237,11 @@ function CreateMode() {
   /** State for menu content collapsing */
   // Which menu is expanded: "params", "render", "bom", or "none"
   const [expandedMenu, setExpandedMenu] = useState(
-    GlobalVariables.isMobile() ? "none" : "params",
+    // Where it would cover the model on a small screen, start with it closed
+    GlobalVariables.isMobile() &&
+      !panelDockHeight({ width: window.innerWidth, height: window.innerHeight })
+      ? "none"
+      : "params",
   );
 
   /**
@@ -296,8 +298,7 @@ function CreateMode() {
   /** Checks if activeAtom is topLevel to render goUp button */
   useEffect(() => {
     if (activeAtom && activeAtom.atomType == "Molecule") {
-      // The switch at the top leaves the Fabrication canvas
-      setTop(!activeAtom.topLevel && !activeAtom.isFabrication);
+      setTop(!activeAtom.topLevel);
     }
   }, [activeAtom]);
 
@@ -560,6 +561,7 @@ function CreateMode() {
 
   const { start, isActive } = useTutorial();
   const screenHeight = window.innerHeight;
+  const dockHeight = panelDockHeight(windowSize);
 
   // Show loading screen while project is being fetched and loaded
   // ALSO check if currentAWSnode is populated - if not, keep loading
@@ -576,7 +578,7 @@ function CreateMode() {
           justifyContent: "center",
           width: "100vw",
           height: "100vh",
-          backgroundColor: "#1e1e1e",
+          backgroundColor: "var(--abundance-color-surfaceWell)",
           color: "#c4a3d5",
           fontSize: "18px",
         }}
@@ -617,120 +619,92 @@ function CreateMode() {
     return (
       <>
         {isActive ? <TutorialOverlay /> : null}
-        <ParamsMenu
-          position={{ top: screenHeight / 2 - 10, left: 10 }}
-          id={"atom-create-params-panel"}
-          contentCollapsed={expandedMenu !== "params"}
-          setContentCollapsed={() => setExpandedMenu("params")}
-          panelRef={panelRef}
-          closeMenu={() => setExpandedMenu("none")}
-          initialCollapsed={true}
-          collapsedOffset={[45, 0]}
-        />
-        <RenderMenu
+        <TopMenu
           {...{
-            contentCollapsed: expandedMenu !== "render",
-            setContentCollapsed: () => setExpandedMenu("render"),
-            position: { top: screenHeight / 2 + 35, left: 10 },
-            collapsedOffset: [45, -45],
-            closeMenu: () => setExpandedMenu("none"),
-          }}
-          id={"atom-create-render-panel"}
-        />
-        <BomMenu
-          {...{
-            id: "atom-bom-panel",
-            contentCollapsed: expandedMenu !== "bom",
-            setContentCollapsed: () => setExpandedMenu("bom"),
-            closeMenu: () => setExpandedMenu("none"),
-            position: { top: screenHeight / 2 + 80, left: 10 },
-            collapsedOffset: [45, -90],
+            setExpandedMenu,
+            savePopUp,
+            setSavePopUp,
+            saveProject,
+            saveState,
+            setSaveState,
+            settingsPopUp,
+            setSettingsPopUp,
+            settingsInitialTab,
+            duplicateDialog,
+            setDuplicateDialog,
+            recomputeVisible,
+            setRecomputeVisible,
+            recomputeProgress,
+            setRecomputeProgress,
           }}
         />
-        <GitSearchMenu
-          {...{
-            activeAtom,
-            id: "atom-git-search-panel",
-            contentCollapsed: expandedMenu !== "git-search",
-            setContentCollapsed: () => setExpandedMenu("git-search"),
-            closeMenu: () => setExpandedMenu("none"),
-            setParamsMenuExpanded: () => setExpandedMenu("params"),
-            position: { top: screenHeight / 2 + 125, left: 10 },
-            collapsedOffset: [45, -135],
-            gitRef: gitRef,
-            setUserNotification,
-          }}
-        />
-        <div className="header-bar">
-          <img
-            className={
-              "thumnail-logo" +
-              (userScopes.includes("repo") ? " logo-private-scope" : "")
-            }
-            src={
-              import.meta.env.VITE_APP_PATH_FOR_PICS +
-              "/imgs/abundance_logo.png"
-            }
-            alt="logo"
-            onClick={() => navigate("/")}
-            style={{ cursor: "pointer" }}
-            title={
-              userScopes.includes("repo")
-                ? "Authenticated with private repository access"
-                : undefined
-            }
+        <PanelDock height={dockHeight}>
+          <ParamsMenu
+            position={sideMenuSpot(windowSize, 0)}
+            id={"atom-create-params-panel"}
+            contentCollapsed={expandedMenu !== "params"}
+            setContentCollapsed={() => setExpandedMenu("params")}
+            panelRef={panelRef}
+            closeMenu={() => setExpandedMenu("none")}
+            initialCollapsed={true}
+            collapsedOffset={[45, 0]}
           />
-        </div>
-
-        {exportPopUp ? (
-          <div
-            className="login-popup"
-            id="exporting-popup-back"
-            style={{
-              padding: "0",
-              border: "10px solid #3e3d3d",
+          <RenderMenu
+            {...{
+              contentCollapsed: expandedMenu !== "render",
+              setContentCollapsed: () => setExpandedMenu("render"),
+              position: sideMenuSpot(windowSize, 1),
+              collapsedOffset: [45, -45],
+              closeMenu: () => setExpandedMenu("none"),
             }}
-          >
-            <div>
-              {" "}
-              {GlobalVariables.currentRepo ? (
-                <Link
-                  to={`/${GlobalVariables.currentAWSnode.owner}/${GlobalVariables.currentAWSnode.repoName}`}
-                >
-                  <button className="close-button">
-                    <img></img>
-                  </button>
-                </Link>
-              ) : null}
-            </div>
-
-            <NewProjectPopUp
-              {...{ setExportPopUp, exporting: true, authorizedUserOcto }}
-            />
-          </div>
+            id={"atom-create-render-panel"}
+          />
+          <BomMenu
+            {...{
+              id: "atom-bom-panel",
+              contentCollapsed: expandedMenu !== "bom",
+              setContentCollapsed: () => setExpandedMenu("bom"),
+              closeMenu: () => setExpandedMenu("none"),
+              position: sideMenuSpot(windowSize, 2),
+              collapsedOffset: [45, -90],
+            }}
+          />
+          <GitSearchMenu
+            {...{
+              activeAtom,
+              id: "atom-git-search-panel",
+              contentCollapsed: expandedMenu !== "git-search",
+              setContentCollapsed: () => setExpandedMenu("git-search"),
+              closeMenu: () => setExpandedMenu("none"),
+              setParamsMenuExpanded: () => setExpandedMenu("params"),
+              position: sideMenuSpot(windowSize, 3),
+              collapsedOffset: [45, -135],
+              gitRef: gitRef,
+              setUserNotification,
+            }}
+          />
+          <ReadmePanel
+            activeAtom={activeAtom}
+            id="atom-readme-panel"
+            position={sideMenuSpot(windowSize, 4)}
+            contentCollapsed={expandedMenu !== "readme"}
+            setContentCollapsed={() => setExpandedMenu("readme")}
+            closeMenu={() => setExpandedMenu("none")}
+            initialCollapsed={true}
+            maxHeight={screenHeight / 2}
+            collapsedOffset={[45, -180]}
+          />
+          {/* Above an open menu, which would cover its status */}
+          <AgentButton
+            style={{ ...sideMenuSpot(windowSize, 5), zIndex: 11 }}
+            detailsSide="right"
+          />
+        </PanelDock>
+        {exportPopUp ? (
+          <NewProjectPopUp
+            {...{ setExportPopUp, exporting: true, authorizedUserOcto }}
+          />
         ) : null}
-        <ChangeMode
-          setActiveAtom={setActiveAtom}
-          targetRepo={GlobalVariables.currentAWSnode}
-          isReturningFromMode={isReturningFromMode}
-          setIsReturningFromMode={setIsReturningFromMode}
-          buttons={[
-            {
-              key: "create-to-run",
-              action: "run",
-              id: "run-mode-btn",
-              title: "Switch to Run Mode",
-              wrapperClassName: "switch runmode-tooltip-container",
-              tooltipText: "RUN MODE",
-              iconRotation: -90,
-            },
-          ]}
-        />
-        {/* Under the Run Mode button, as in run mode's button column */}
-        <AgentButton
-          size={38}
-          style={{ right: "calc(1vw + 7px)", top: "calc(49% + 48px)" }}
-        />
         {shortCutsOn ? (
           <div className="shortcut-div noselect">
             <li style={{ fontSize: "14px" }}>(CTRL +)</li>
@@ -743,26 +717,6 @@ function CreateMode() {
             })}
           </div>
         ) : null}
-        <TopMenu
-          {...{
-            savePopUp,
-            setSavePopUp,
-            saveProject,
-            saveState,
-            setSaveState,
-            currentMoleculeTop,
-            settingsPopUp,
-            setSettingsPopUp,
-            settingsInitialTab,
-            duplicateDialog,
-            setDuplicateDialog,
-            recomputeVisible,
-            setRecomputeVisible,
-            recomputeProgress,
-            setRecomputeProgress,
-          }}
-        />
-
         <CodeWindow {...{ activeAtom }} />
         <input
           type="file"
@@ -776,7 +730,6 @@ function CreateMode() {
             }
           }}
         />
-        <CanvasSwitch setExpandedMenu={setExpandedMenu} />
         <FlowCanvas
           key={`${owner}-${repoName}`}
           {...{
@@ -791,17 +744,21 @@ function CreateMode() {
             setMesh,
             cad,
             setWireMesh,
-            userNotification,
-            notificationType,
             setUserNotification,
             setExpandedMenu,
             windowSize,
+            topInset: TOP_BAR_HEIGHT,
+            dockHeight,
             redirectType,
             saveProject,
           }}
         />
         <div className="parent flex-parent" id="lowerHalf">
-          <LowerHalf windowSize={windowSize} ref={meshRef} />
+          <LowerHalf
+            windowSize={windowSize}
+            dockHeight={dockHeight}
+            ref={meshRef}
+          />
         </div>
       </>
     );

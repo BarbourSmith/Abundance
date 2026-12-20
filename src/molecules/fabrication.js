@@ -192,7 +192,7 @@ export default class Fabrication extends Molecule {
     const rows = this.nodesOnTheScreen
       .filter((atom) => atom !== start)
       .map((atom) => atom.y);
-    const y = rows.length ? Math.max(...rows) + 0.17 : 0.32;
+    const y = rows.length ? Math.max(...rows) + 0.2 : 0.2;
     const partName = `${material} parts`;
     const atoms = [];
     let previous = start.uniqueID;

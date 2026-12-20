@@ -34,6 +34,8 @@ export const WIRE_HANDLE_PX = 100;
  * @property {number} y - fraction of the canvas height
  * @property {"atom"|"input"|"output"} [role] - Input atoms never move; the
  *   Output only moves up or down, when the whole molecule is laid out
+ * @property {number} [tipX] - where an Input's wires start, as a fraction of
+ *   the canvas width; Input atoms are as wide as their names
  * @property {boolean} [free] - this atom may be placed; others stay where they
  *   are (layoutAtoms may still shift them right to make room)
  *
@@ -101,6 +103,8 @@ function prepare(graph, view) {
       y0: y,
       px: x * view.width,
       py: y * view.height,
+      wireX:
+        role === "input" ? node.tipX * view.width || 3.5 * view.radius : null,
       preds: [],
       succs: [],
       index,
@@ -124,8 +128,6 @@ function prepare(graph, view) {
   const r = view.radius;
   const output = nodes.find((n) => n.role === "output") || null;
   const inputs = nodes.filter((n) => n.role === "input");
-  // Input atoms are drawn as a box from the left edge; their wires leave at
-  // 3.5 radii (src/molecules/input.js, attachmentpoint.js)
   const inputX = inputs.length
     ? Math.max(...inputs.map((n) => n.px))
     : 1.65 * r;
@@ -144,7 +146,7 @@ function prepare(graph, view) {
     // The first column: clear of the Inputs' wire handles, or near the left
     // edge when there are no Inputs
     leftLimit: inputs.length
-      ? 5 * r + WIRE_HANDLE_PX
+      ? Math.max(...inputs.map((n) => n.wireX)) + 1.5 * r + WIRE_HANDLE_PX
       : Math.max(2.5 * r, 0.05 * view.width),
     rightLimit: rightX - sp.colMin,
   };
@@ -186,7 +188,7 @@ function walk(nodes) {
 
 /** Points along the wire from `from` to `to`, drawn as connector.js does. */
 function wirePoints(from, to, r, steps = 20) {
-  const x0 = from.role === "input" ? 3.5 * r : from.px + r;
+  const x0 = from.wireX ?? from.px + r;
   const y0 = from.py;
   const x3 = to.px - r;
   const y3 = to.py;
@@ -323,7 +325,7 @@ export function layoutQuality(graph, view) {
   const { r } = ctx;
   let backward = 0;
   const wires = ctx.edges.map(({ from, to }) => {
-    const startX = from.role === "input" ? 3.5 * r : from.px + r;
+    const startX = from.wireX ?? from.px + r;
     if (to.px - r < startX) backward++;
     return makeWire(from, to, r);
   });
@@ -691,8 +693,7 @@ function assignRows(levels, ctx, lastFree, columnX) {
   centerRows(levels, ctx, lastFree);
   // Wires are drawn as single curves, not along their lanes: fit each
   // column's atoms between the wires where they really pass
-  const startX = (item) =>
-    item.node.role === "input" ? 3.5 * ctx.r : columnX(item.col) + ctx.r;
+  const startX = (item) => item.node?.wireX ?? columnX(item.col) + ctx.r;
   const alongWire = either("down", "up");
   const followWires = () => {
     for (let c = 1; c <= lastFree; c++) {

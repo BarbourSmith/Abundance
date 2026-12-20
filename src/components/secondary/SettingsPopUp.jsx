@@ -1,10 +1,10 @@
-import React, { useState, useRef, useEffect } from "react";
+import React, { useId, useState, useEffect } from "react";
 import Globalvariables from "../../js/globalvariables.js";
 import { refreshUnitScaling } from "../../js/units.js";
 import CreatableSelect from "react-select/creatable";
 import topics from "../../js/maslowTopics.js";
 import { MAX_PROJECT_DESCRIPTION_LENGTH } from "../../agent/tools.js";
-import Switch from "@mui/material/Switch";
+import AppWindow, { Row, tagSelectProps } from "./AppWindow.jsx";
 import { DevSettingsPanel } from "./DevSettingsModal.jsx";
 import {
   CAD_TIMEOUT_STORAGE_KEY,
@@ -14,6 +14,38 @@ import {
 
 import "../../styles/SettingsPopUp.css";
 export const DEVELOPER_TAB_INDEX = 4;
+
+const SECTIONS = ["Info", "Canvas", "Project", "Render", "Advanced"];
+
+/** A setting that's on or off. `onChange` gets the new value. */
+function SwitchRow({ label, hint, checked, onChange }) {
+  const id = useId();
+  return (
+    <Row label={label} htmlFor={id} hint={hint} hintId={`${id}-hint`}>
+      <input
+        id={id}
+        type="checkbox"
+        role="switch"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+      />
+    </Row>
+  );
+}
+
+function SliderRow({ label, unit, ...input }) {
+  const id = useId();
+  return (
+    <Row label={label} htmlFor={id}>
+      <input id={id} type="range" {...input} />
+      <output htmlFor={id}>
+        {input.value}
+        {unit}
+      </output>
+    </Row>
+  );
+}
 
 const SettingsPopUp = ({
   setSettingsPopUp,
@@ -32,6 +64,7 @@ const SettingsPopUp = ({
   setSaveState,
   setSavePopUp,
   handleRenameProject,
+  handleReauthenticate,
 }) => {
   let repoTopics = [];
   if (Globalvariables.currentAWSnode.topics.length > 0) {
@@ -41,9 +74,6 @@ const SettingsPopUp = ({
   }
   // Controlled state for CreatableSelect
   const [selectedTopics, setSelectedTopics] = useState(repoTopics);
-  const projectDescriptionRef = useRef(
-    Globalvariables.currentAWSnode.description,
-  );
   const dateString = Globalvariables.currentAWSnode.dateCreated;
   const dateCreated = new Date(dateString);
 
@@ -52,12 +82,9 @@ const SettingsPopUp = ({
     setSettingsPopUp(false);
     // Use controlled topics state
     const projectTopic = selectedTopics.map((topic) => topic.value);
-    Globalvariables.currentAWSnode.description =
-      projectDescriptionRef.current.value;
-    setState({
-      ...state,
-      projectDescription: projectDescriptionRef.current.value,
-    });
+    if (state.projectDescription !== null) {
+      Globalvariables.currentAWSnode.description = state.projectDescription;
+    }
     Globalvariables.currentAWSnode.topics = projectTopic;
 
     // Trigger a save to persist the description and topics changes
@@ -70,23 +97,6 @@ const SettingsPopUp = ({
     setValue(initialTab);
   }, [initialTab]);
 
-  // Custom Tabs implementation
-  const tabLabels = [
-    "INFO",
-    "CANVAS SETTINGS",
-    "PROJECT SETTINGS",
-    "RENDER PREFERENCES",
-    "ADVANCED",
-  ];
-  function CustomTabPanel({ children, value, index }) {
-    return value === index ? (
-      <div className="settings-panel-content">{children}</div>
-    ) : null;
-  }
-  const handleChange = (newValue) => {
-    setValue(newValue);
-  };
-
   const [state, setState] = React.useState({
     shortcut: shortCutsOn,
     displaytheme: document.documentElement.classList.contains("dark-theme"),
@@ -95,7 +105,8 @@ const SettingsPopUp = ({
       10,
     ),
     atomSize: Math.round(Globalvariables.atomScale * 100),
-    projectDescription: Globalvariables.currentAWSnode.description,
+    // null until it's edited, so saving leaves an unedited one alone
+    projectDescription: null,
     autoSaveDisabled: localStorage.getItem("autoSaveDisabled") === "true",
     cadTimeoutSeconds: String(savedCadTimeoutSeconds()),
   });
@@ -108,9 +119,6 @@ const SettingsPopUp = ({
     if (event.target.name === "atomSize") {
       Globalvariables.setAtomScale(event.target.value / 100);
     }
-    if (event.target.name === "projectDescription") {
-      Globalvariables.currentAWSnode.description = event.target.value;
-    }
     if (event.target.name === "fontSize") {
       Globalvariables.canvasFont = `${event.target.value}px Work Sans Bold`;
       localStorage.setItem(
@@ -120,20 +128,29 @@ const SettingsPopUp = ({
     }
   };
 
-  const handleCheckChange = (event) => {
-    setState({
-      ...state,
-      [event.target.name]: event.target.checked,
-    });
-    if (event.target.name === "shortcut") {
-      setShortCuts(event.target.checked);
-    }
-    if (event.target.name === "displaytheme") {
-      const dark = event.target.checked;
-      document.documentElement.classList.toggle("dark-theme", dark);
-      document.documentElement.classList.toggle("light-theme", !dark);
-      localStorage.setItem("displayTheme", dark ? "dark-theme" : "light-theme");
-    }
+  const handleShortcutChange = (on) => {
+    setState({ ...state, shortcut: on });
+    setShortCuts(on);
+  };
+
+  const handleThemeChange = (dark) => {
+    setState({ ...state, displaytheme: dark });
+    document.documentElement.classList.toggle("dark-theme", dark);
+    document.documentElement.classList.toggle("light-theme", !dark);
+    localStorage.setItem("displayTheme", dark ? "dark-theme" : "light-theme");
+  };
+
+  const handleAutoSaveChange = (on) => {
+    setState({ ...state, autoSaveDisabled: !on });
+    localStorage.setItem("autoSaveDisabled", !on);
+  };
+
+  const handleTimeoutChange = (event) => {
+    setState({ ...state, cadTimeoutSeconds: event.target.value });
+    const seconds = Number(event.target.value);
+    if (!Number.isFinite(seconds) || seconds <= 0) return;
+    localStorage.setItem(CAD_TIMEOUT_STORAGE_KEY, seconds);
+    Globalvariables.cad?.setTimeoutMs(seconds * 1000);
   };
 
   const handleSelectChange = (event) => {
@@ -145,285 +162,202 @@ const SettingsPopUp = ({
     refreshUnitScaling(Globalvariables.topLevelMolecule);
   };
 
-  return (
-    <div className="settings-div">
-      <div className="settings-panel" id="settingsPopUp">
-        <a
-          onClick={() => {
-            setSettingsPopUp(false);
-          }}
-          className="close-button"
-        >
-          {"\u00D7"}
-        </a>
-        <form
-          onSubmit={(e) => {
-            handleSubmit(e);
-          }}
-        >
-          {/* Custom Tabs */}
-          <div className="settings-panel-tabs">
-            {tabLabels.map((label, idx) => (
-              <button
-                key={label}
-                type="button"
-                onClick={() => handleChange(idx)}
-                className={`settings-panel-tab${
-                  value === idx ? " active" : ""
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
-          {/* Tab Panels */}
-          <CustomTabPanel value={value} index={0}>
-            <div className="project-info">
-              <div id="project-info-name">
-                <label className="info-label-highlight">Project Name</label>
-                <div className="settings-name-row">
-                  <p>{Globalvariables.currentAWSnode.repoName}</p>
-                  {handleRenameProject &&
-                    Globalvariables.currentRepo?.owner?.login ===
-                      Globalvariables.currentUser && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSettingsPopUp(false);
-                          handleRenameProject();
-                        }}
-                        className="abundance-button abundance-button-primary settings-inline-button"
-                      >
-                        Rename
-                      </button>
-                    )}
-                </div>
-              </div>
-              <div id="project-info-date">
-                <label className="info-label-highlight">Date Created</label>
-                <p>{dateCreated.toDateString()}</p>
-              </div>
-            </div>
-          </CustomTabPanel>
-          <CustomTabPanel value={value} index={1}>
-            <div className="settings-stack">
-              <label className="settings-toggle">
-                <Switch
-                  checked={state.shortcut}
-                  onChange={handleCheckChange}
-                  name="shortcut"
-                  slotProps={{ input: { role: "switch" } }}
-                />
-                Shortcut Helper
-                <span>{state.shortcut ? "On" : "Off"}</span>
-              </label>
-              <label className="settings-toggle">
-                <Switch
-                  checked={state.displaytheme}
-                  onChange={handleCheckChange}
-                  name="displaytheme"
-                  slotProps={{ input: { role: "switch" } }}
-                />
-                Display Theme
-                <span>{state.displaytheme ? "Dark" : "Light"}</span>
-              </label>
-              <div className="settings-divider" />
-              <div className="settings-slider-row">
-                <label className="settings-labels">Font Size</label>
-                <input
-                  type="range"
-                  min={8}
-                  max={30}
-                  value={state.fontSize}
-                  onChange={handleValueChange}
-                  name="fontSize"
-                  className="settings-sliders"
-                />
-                <span className="settings-slider-value">
-                  {state.fontSize}px
-                </span>
-              </div>
-              <div className="settings-slider-row">
-                <label className="settings-labels">Atom Size</label>
-                <input
-                  type="range"
-                  min={50}
-                  max={400}
-                  step={5}
-                  value={state.atomSize}
-                  onChange={handleValueChange}
-                  name="atomSize"
-                  className="settings-sliders"
-                />
-                <span className="settings-slider-value">{state.atomSize}%</span>
-              </div>
-            </div>
-          </CustomTabPanel>
-          <CustomTabPanel value={value} index={2}>
-            <div className="settings-stack">
-              <div className="settings-field">
-                <label htmlFor="project-description">Project Description</label>
-                <textarea
-                  id="project-description"
-                  defaultValue={Globalvariables.currentAWSnode.description}
-                  ref={projectDescriptionRef}
-                  name="projectDescription"
-                  maxLength={MAX_PROJECT_DESCRIPTION_LENGTH}
-                  rows={3}
-                  className="settings-textarea"
-                />
-                <small className="settings-hint">
-                  A short summary, up to {MAX_PROJECT_DESCRIPTION_LENGTH}{" "}
-                  characters. Add a README atom for longer notes.
-                </small>
-              </div>
-              <div className="settings-field">
-                <label htmlFor="Project Topics">Project Tags</label>
-                <CreatableSelect
-                  value={selectedTopics}
-                  onChange={setSelectedTopics}
-                  isMulti
-                  name="Project Topics"
-                  options={topics}
-                  className="basic-multi-select"
-                  classNamePrefix="select"
-                />
-              </div>
-              <div className="settings-field">
-                <label htmlFor="measure-units">Project Units</label>
-                <select
-                  id="measure-units"
-                  name="measure-units"
-                  value={Globalvariables.topLevelMolecule.unitsKey}
-                  onChange={handleSelectChange}
-                  className="basic-multi-select custom-select"
-                >
-                  <option value="MM">MM</option>
-                  <option value="Inches">Inches</option>
-                  <option value="Unitless">Unitless</option>
-                </select>
-              </div>
-            </div>
-          </CustomTabPanel>
-          <CustomTabPanel value={value} index={3}>
-            <div className="settings-stack settings-stack--tight">
-              <label className="settings-toggle">
-                <input
-                  type="checkbox"
-                  checked={gridParam}
-                  onChange={(event) => setGrid(event.target.checked)}
-                  name="grid"
-                />
-                Grid
-              </label>
-              <label className="settings-toggle">
-                <input
-                  type="checkbox"
-                  checked={axesParam}
-                  onChange={(event) => setAxes(event.target.checked)}
-                  name="axes"
-                />
-                Axes
-              </label>
-              <label className="settings-toggle">
-                <input
-                  type="checkbox"
-                  checked={wireParam}
-                  onChange={(event) => setWire(event.target.checked)}
-                  name="wire"
-                />
-                Output Wire
-              </label>
-              <label className="settings-toggle">
-                <input
-                  type="checkbox"
-                  checked={solidParam}
-                  onChange={(event) => setSolid(event.target.checked)}
-                  name="wireframe"
-                />
-                Wireframe
-              </label>
-            </div>
-          </CustomTabPanel>
-          {value !== DEVELOPER_TAB_INDEX && (
-            <div className="settings-panel-button-row">
-              <button className="settings-panel-button" type="submit">
-                Save Changes
-              </button>
-            </div>
-          )}
-        </form>
-        {/* Outside the form so its buttons and Enter key don't submit and close Settings */}
-        {value === DEVELOPER_TAB_INDEX && (
-          <div className="settings-panel-content">
-            <div className="dev-setting-item">
-              <div className="dev-setting-checkbox">
-                <Switch
-                  id="autoSaveEnabled"
-                  checked={!state.autoSaveDisabled}
-                  onChange={(event) => {
-                    const disabled = !event.target.checked;
-                    setState({ ...state, autoSaveDisabled: disabled });
-                    localStorage.setItem("autoSaveDisabled", disabled);
-                  }}
-                  slotProps={{
-                    input: {
-                      role: "switch",
-                      "aria-describedby": "autoSaveDisabled-description",
-                    },
-                  }}
-                />
-                <label htmlFor="autoSaveEnabled">Auto-Save</label>
-                <span>{state.autoSaveDisabled ? "Off" : "On"}</span>
-              </div>
-              <p
-                id="autoSaveDisabled-description"
-                className="dev-setting-description"
-              >
-                Applies immediately to all projects in this browser. Save your
-                changes manually while auto-save is disabled.
-              </p>
-            </div>
-            <div className="dev-setting-item">
-              <div className="dev-setting-checkbox">
-                <label htmlFor="cadTimeoutSeconds">CAD Timeout</label>
-                <input
-                  type="number"
-                  id="cadTimeoutSeconds"
-                  min={10}
-                  step={10}
-                  value={state.cadTimeoutSeconds}
-                  onChange={(event) => {
-                    setState({
-                      ...state,
-                      cadTimeoutSeconds: event.target.value,
-                    });
-                    const seconds = Number(event.target.value);
-                    if (!Number.isFinite(seconds) || seconds <= 0) return;
-                    localStorage.setItem(CAD_TIMEOUT_STORAGE_KEY, seconds);
-                    Globalvariables.cad?.setTimeoutMs(seconds * 1000);
-                  }}
-                  aria-describedby="cadTimeoutSeconds-description"
-                  className="dev-setting-number"
-                />
-                <span>seconds</span>
-              </div>
-              <p
-                id="cadTimeoutSeconds-description"
-                className="dev-setting-description"
-              >
-                How long a CAD operation can go without reporting progress
-                before it's stopped and the CAD worker restarts. Raise it if a
-                slow boolean (a long Intersection or Cut) keeps timing out.
-                Default {DEFAULT_CAD_TIMEOUT_SECONDS}. Applies immediately in
-                this browser.
-              </p>
-            </div>
-            <DevSettingsPanel />
-          </div>
+  const ownsProject =
+    Globalvariables.currentRepo?.owner?.login === Globalvariables.currentUser;
+
+  const info = () => (
+    <>
+      <Row label="Project name">
+        <span>{Globalvariables.currentAWSnode.repoName}</span>
+        {handleRenameProject && ownsProject && (
+          <button
+            type="button"
+            className="app-window-button"
+            onClick={() => {
+              setSettingsPopUp(false);
+              handleRenameProject();
+            }}
+          >
+            Rename
+          </button>
         )}
-      </div>
-    </div>
+      </Row>
+      <Row label="Date created">{dateCreated.toDateString()}</Row>
+      {handleReauthenticate && (
+        <Row label="GitHub account">
+          <span>{Globalvariables.currentUser}</span>
+          <button
+            type="button"
+            className="app-window-button"
+            onClick={handleReauthenticate}
+          >
+            Re-authenticate
+          </button>
+        </Row>
+      )}
+    </>
+  );
+
+  const canvas = () => (
+    <>
+      <SwitchRow
+        label="Shortcut helper"
+        checked={state.shortcut}
+        onChange={handleShortcutChange}
+      />
+      <SwitchRow
+        label="Dark theme"
+        checked={state.displaytheme}
+        onChange={handleThemeChange}
+      />
+      <SliderRow
+        label="Font size"
+        unit="px"
+        name="fontSize"
+        min={8}
+        max={30}
+        value={state.fontSize}
+        onChange={handleValueChange}
+      />
+      <SliderRow
+        label="Atom size"
+        unit="%"
+        name="atomSize"
+        min={50}
+        max={400}
+        step={5}
+        value={state.atomSize}
+        onChange={handleValueChange}
+      />
+    </>
+  );
+
+  const project = () => (
+    <>
+      <Row
+        label="Description"
+        htmlFor="project-description"
+        hint={`Up to ${MAX_PROJECT_DESCRIPTION_LENGTH} characters. Add a README atom for longer notes.`}
+        hintId="project-description-hint"
+      >
+        <textarea
+          id="project-description"
+          name="projectDescription"
+          value={
+            state.projectDescription ??
+            Globalvariables.currentAWSnode.description ??
+            ""
+          }
+          onChange={handleValueChange}
+          maxLength={MAX_PROJECT_DESCRIPTION_LENGTH}
+          rows={4}
+          aria-describedby="project-description-hint"
+        />
+      </Row>
+      <Row label="Tags" htmlFor="project-tags">
+        <CreatableSelect
+          inputId="project-tags"
+          value={selectedTopics}
+          onChange={setSelectedTopics}
+          isMulti
+          name="Project Topics"
+          options={topics}
+          {...tagSelectProps}
+        />
+      </Row>
+      <Row label="Units" htmlFor="measure-units">
+        <select
+          id="measure-units"
+          name="measure-units"
+          value={Globalvariables.topLevelMolecule.unitsKey}
+          onChange={handleSelectChange}
+        >
+          <option value="MM">MM</option>
+          <option value="Inches">Inches</option>
+          <option value="Unitless">Unitless</option>
+        </select>
+      </Row>
+    </>
+  );
+
+  const renderView = () => (
+    <>
+      <SwitchRow label="Grid" checked={gridParam} onChange={setGrid} />
+      <SwitchRow label="Axes" checked={axesParam} onChange={setAxes} />
+      <SwitchRow label="Output wire" checked={wireParam} onChange={setWire} />
+      <SwitchRow label="Wireframe" checked={solidParam} onChange={setSolid} />
+    </>
+  );
+
+  const advanced = () => (
+    <>
+      <SwitchRow
+        label="Auto-save"
+        hint="Applies immediately to all projects in this browser. Save your changes manually while auto-save is off."
+        checked={!state.autoSaveDisabled}
+        onChange={handleAutoSaveChange}
+      />
+      <Row
+        label="CAD timeout"
+        htmlFor="cadTimeoutSeconds"
+        hint={`How long a CAD operation can go without reporting progress before it's stopped and the CAD worker restarts. Raise it if a slow boolean (a long Intersection or Cut) keeps timing out. Default ${DEFAULT_CAD_TIMEOUT_SECONDS}. Applies immediately in this browser.`}
+        hintId="cadTimeoutSeconds-hint"
+      >
+        <input
+          type="number"
+          id="cadTimeoutSeconds"
+          min={10}
+          step={10}
+          value={state.cadTimeoutSeconds}
+          onChange={handleTimeoutChange}
+          aria-describedby="cadTimeoutSeconds-hint"
+        />
+        <span className="app-window-unit">seconds</span>
+      </Row>
+      <DevSettingsPanel />
+    </>
+  );
+
+  const section = [info, canvas, project, renderView, advanced][value]();
+
+  return (
+    <AppWindow
+      id="settingsPopUp"
+      title="Settings"
+      onClose={() => setSettingsPopUp(false)}
+    >
+      <nav className="app-window-nav" aria-label="Settings sections">
+        {SECTIONS.map((label, index) => (
+          <button
+            key={label}
+            type="button"
+            aria-current={value === index ? "true" : undefined}
+            onClick={() => setValue(index)}
+          >
+            {label}
+          </button>
+        ))}
+      </nav>
+      {/* Advanced has no form: its settings apply as they change, and its
+            buttons and Enter key mustn't save the project */}
+      {value === DEVELOPER_TAB_INDEX ? (
+        <div className="app-window-main">
+          <div className="app-window-body">{section}</div>
+        </div>
+      ) : (
+        <form className="app-window-main" onSubmit={handleSubmit}>
+          <div className="app-window-body">{section}</div>
+          <div className="app-window-foot">
+            <button
+              type="submit"
+              className="app-window-button app-window-button-primary"
+            >
+              Save changes
+            </button>
+          </div>
+        </form>
+      )}
+    </AppWindow>
   );
 };
 

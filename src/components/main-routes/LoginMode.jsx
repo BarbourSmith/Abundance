@@ -18,7 +18,7 @@ import { useTutorial } from "../../tutorial/TutorialManager";
 import { useProject } from "../../contexts/index.js";
 import { licenses } from "../../js/licenseOptions.js";
 import RenderProgressBar from "../secondary/RenderProgressBar.jsx";
-import RenameProjectDialog from "../secondary/RenameProjectDialog.jsx";
+import ProjectNameDialog from "../secondary/ProjectNameDialog.jsx";
 import ProjectNotFoundDialog from "../secondary/ProjectNotFoundDialog.jsx";
 import {
   convertToDisplayName,
@@ -860,11 +860,12 @@ export const ProjectDiv = ({
       )}
       {/* Rename dialog */}
       {renameDialog && projectToRename && (
-        <RenameProjectDialog
-          isOpen={renameDialog}
+        <ProjectNameDialog
+          title="Rename project"
+          action="Rename"
+          initialName={projectToRename.repoName}
           onClose={() => setRenameDialog(false)}
           onConfirm={executeRename}
-          currentName={projectToRename.repoName}
         />
       )}
       {/* Not Found dialog */}
@@ -1623,12 +1624,6 @@ function LoginMode() {
         </div>
       </div>
     );
-  } else if (exportPopUp && authorizedUserOcto) {
-    popUpContent = (
-      <NewProjectPopUp
-        {...{ setExportPopUp, authorizedUserOcto, exporting: false }}
-      />
-    );
   } else if (isAuthorized && authorizedUserOcto) {
     popUpContent = (
       <ShowProjects
@@ -1850,6 +1845,11 @@ function LoginMode() {
         ) : null}
       </div>
       {popUpContent}
+      {exportPopUp && authorizedUserOcto && !isRestoringSession ? (
+        <NewProjectPopUp
+          {...{ setExportPopUp, authorizedUserOcto, exporting: false }}
+        />
+      ) : null}
     </div>
   );
 }

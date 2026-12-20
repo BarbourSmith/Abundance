@@ -1,4 +1,10 @@
-import React, { memo, useEffect, useState, useRef } from "react";
+import React, {
+  memo,
+  useEffect,
+  useLayoutEffect,
+  useState,
+  useRef,
+} from "react";
 import GlobalVariables from "../../js/globalvariables.js";
 import { ObservableEntity } from "../../prototypes/observableEntity.js";
 import { createCMenu, cmenu } from "../../js/NewMenu.js";
@@ -6,34 +12,42 @@ import { DeleteAtomsCommand } from "../../js/undoCommands.js";
 import { useNavigate } from "react-router-dom";
 import NavigateToMoleculeDialog from "../secondary/NavigateToMoleculeDialog.jsx";
 import PreviewMoleculeDialog from "../secondary/PreviewMoleculeDialog.jsx";
-import { useRendering } from "../../contexts/index.js";
-import { FLOW_CANVAS_HEIGHT_SCALE } from "../../js/editorLayout.js";
+import {
+  flowCanvasPane,
+  flowCanvasWidth,
+  isSideBySide,
+} from "../../js/editorLayout.js";
+import {
+  setViewExpanded,
+  useViewExpanded,
+} from "../../hooks/useViewExpanded.js";
 
 import "../../styles/flowCanvas.css";
+
+// Dragging this close to the side of a canvas that scrolls, in pixels,
+// scrolls it by this much a frame
+const EDGE = 36;
+const EDGE_STEP = 7;
+
 export default memo(function FlowCanvas({
   setActiveAtom,
   shortCuts,
   authorizedUserOcto,
-  userNotification,
   setUserNotification,
-  notificationType = "error",
   setExpandedMenu,
   windowSize,
+  topInset = 0,
+  dockHeight = 0,
   redirectType,
   saveProject,
   setSaveState,
   setSavePopUp,
   isPreview = false,
-  watermark = "PREVIEW", // shown across the canvas when isPreview
 }) {
-  const { computingLabel } = useRendering();
-
   /** State for github molecule search input */
   const [isHovering, setIsHovering] = useState(false);
   const [search, setSearch] = useState("");
 
-  /** State for undo notification */
-  const [undoNotification, setUndoNotification] = useState(null);
   const [isShortcut, setIsShortcutTriggered] = useState(false);
 
   /** State for GitHub molecule dialogs */
@@ -53,7 +67,20 @@ export default memo(function FlowCanvas({
   let lastTouchMove = null;
   let longPressTimer = useRef(null);
   let touchStartPos = useRef({ x: 0, y: 0 });
-  const canvasHeightScale = FLOW_CANVAS_HEIGHT_SCALE;
+  const size = windowSize ?? { width: 0, height: 0 };
+  const pane = flowCanvasPane(size, topInset, dockHeight);
+  const canvasHeight = pane.height;
+  // Wider than its place on a phone, where it scrolls sideways
+  const canvasWidth = flowCanvasWidth(pane.width, canvasHeight);
+  const scrollerRef = useRef(null);
+  // Where the pointer is while it drags an atom or a wire, else null
+  const dragRef = useRef(null);
+  // How far each molecule was scrolled, and the one showing
+  const scrolledRef = useRef({ molecule: null, left: new WeakMap() });
+
+  const viewExpanded = useViewExpanded();
+  // A project always opens with the canvas showing
+  useEffect(() => () => setViewExpanded(false), []);
 
   // Double tap detection
   let lastTapTime = useRef(0);
@@ -74,11 +101,22 @@ export default memo(function FlowCanvas({
   }, []);
 
   useEffect(() => {
+    // Scroll the canvas with a finger, unless it's dragging something. React's
+    // own touch listeners can't stop the scrolling.
+    const onTouchMove = (event) => {
+      if (dragRef.current && event.cancelable) event.preventDefault();
+    };
+    const canvas = canvasRef.current;
+    canvas.addEventListener("touchmove", onTouchMove, { passive: false });
+    return () => canvas.removeEventListener("touchmove", onTouchMove);
+  }, []);
+
+  useLayoutEffect(() => {
     if (canvasRef.current && windowSize) {
-      canvasRef.current.width = windowSize.width;
-      canvasRef.current.height = windowSize.height * canvasHeightScale;
+      canvasRef.current.width = canvasWidth;
+      canvasRef.current.height = canvasHeight;
     }
-  }, [windowSize]);
+  }, [windowSize, canvasWidth, canvasHeight]);
 
   /** Handle GitHub molecule navigation and preview dialogs */
   useEffect(() => {
@@ -124,31 +162,23 @@ export default memo(function FlowCanvas({
   const draw = () => {
     const canvas = GlobalVariables.canvasElement;
     if (!canvas) return; // this view is going away, or the next one coming up
+
+    // Open a molecule at its start, and come back to where it was left
+    const scrolled = scrolledRef.current;
+    const molecule = GlobalVariables.currentMolecule;
+    if (molecule && molecule !== scrolled.molecule && scrollerRef.current) {
+      if (scrolled.molecule) {
+        scrolled.left.set(scrolled.molecule, scrollerRef.current.scrollLeft);
+      }
+      scrolled.molecule = molecule;
+      scrollerRef.current.scrollLeft = scrolled.left.get(molecule) ?? 0;
+    }
+
     GlobalVariables.c.clearRect(0, 0, canvas.width, canvas.height);
 
     GlobalVariables.currentMolecule?.nodesOnTheScreen.forEach((atom) => {
       atom.update();
     });
-
-    if (computingLabel) {
-      const paddingRight = 10;
-      const paddingBottom = 10;
-      const css = getComputedStyle(document.documentElement);
-      const labelColor =
-        css.getPropertyValue("--repo-name-path").trim() || "#666";
-
-      GlobalVariables.c.save();
-      GlobalVariables.c.font = "11px monospace";
-      GlobalVariables.c.fillStyle = labelColor;
-      GlobalVariables.c.textAlign = "right";
-      GlobalVariables.c.textBaseline = "bottom";
-      GlobalVariables.c.fillText(
-        computingLabel,
-        canvas.width - paddingRight,
-        canvas.height - paddingBottom,
-      );
-      GlobalVariables.c.restore();
-    }
   };
 
   /**
@@ -198,12 +228,32 @@ export default memo(function FlowCanvas({
       return;
     }
 
+    if (dragRef.current) dragRef.current = { x: e.clientX, y: e.clientY };
+    moveTo(e.clientX, e.clientY);
+  };
+
+  const moveTo = (clientX, clientY) => {
     // Convert viewport coordinates to canvas-relative coordinates
-    const canvasCoords = getCanvasCoordinates(e.clientX, e.clientY);
+    const canvasCoords = getCanvasCoordinates(clientX, clientY);
 
     GlobalVariables.currentMolecule.nodesOnTheScreen.forEach((molecule) => {
       molecule.mouseMove(canvasCoords.x, canvasCoords.y);
     });
+  };
+
+  /** Scroll towards the side of the canvas that something is dragged to. */
+  const scrollAtEdge = () => {
+    const scroller = scrollerRef.current;
+    const drag = dragRef.current;
+    if (!drag || !scroller) return;
+    const { left, right } = scroller.getBoundingClientRect();
+    const before = scroller.scrollLeft;
+    if (drag.x < left + EDGE) scroller.scrollLeft -= EDGE_STEP;
+    else if (drag.x > right - EDGE) scroller.scrollLeft += EDGE_STEP;
+    if (scroller.scrollLeft !== before) {
+      moveTo(drag.x, drag.y);
+      canvasDirtyRef.current = true;
+    }
   };
 
   /* Paste function to handle atom and connector pasting logic */
@@ -293,20 +343,19 @@ export default memo(function FlowCanvas({
       e.preventDefault();
       // Undo
       if (e.key == "z") {
+        const notifyUndo = (message) =>
+          setUserNotification?.(message, "notice", 3000);
         const hadUndoHistory = GlobalVariables.undoCommandStack.length > 0;
 
         const command = await GlobalVariables.currentMolecule.undo();
 
         if (command) {
-          setUndoNotification(`Undone: ${command.description}`);
+          notifyUndo(`Undone: ${command.description}`);
         } else if (hadUndoHistory) {
-          setUndoNotification("Undone: Previous action");
+          notifyUndo("Undone: Previous action");
         } else {
-          setUndoNotification("No action to undo");
+          notifyUndo("No action to undo");
         }
-
-        // Auto-dismiss notification after 3 seconds
-        setTimeout(() => setUndoNotification(null), 3000);
       }
       //Copy & Paste
       else if (e.key == "c") {
@@ -403,12 +452,7 @@ export default memo(function FlowCanvas({
         longPressTimer.current = null;
         if (isPreview) return; // as for a right click below
         // When timer completes, show the circular menu at touch position
-        // Convert viewport coordinates to canvas-relative coordinates for correct positioning
-        const canvasCoords = getCanvasCoordinates(
-          touchStartPos.current.x,
-          touchStartPos.current.y,
-        );
-        cmenu.show([canvasCoords.x, canvasCoords.y], false);
+        cmenu.show([touchStartPos.current.x, touchStartPos.current.y], false);
       }, 500);
     } else {
       // For mouse events, don't start a long press timer
@@ -431,9 +475,7 @@ export default memo(function FlowCanvas({
         return;
       }
       var doubleClick = false;
-      // Convert viewport coordinates to canvas-relative coordinates for correct positioning
-      const canvasCoords = getCanvasCoordinates(event.clientX, event.clientY);
-      cmenu.show([canvasCoords.x, canvasCoords.y], doubleClick);
+      cmenu.show([event.clientX, event.clientY], doubleClick);
       return;
     } else {
       cmenu.hide();
@@ -469,6 +511,15 @@ export default memo(function FlowCanvas({
           clickHandledByMolecule = true;
         }
       }
+
+      const dragging = GlobalVariables.currentMolecule.nodesOnTheScreen.some(
+        (atom) =>
+          atom.isMoving ||
+          atom.output?.connectors?.some((connector) => connector.isMoving),
+      );
+      dragRef.current = dragging
+        ? { x: event.clientX, y: event.clientY }
+        : null;
 
       // Clicking away from the atom that's picking on the model (an Input's
       // part/edge/face selection, a Label's pick) ends the pick. Done here,
@@ -520,7 +571,9 @@ export default memo(function FlowCanvas({
           .then((newAtom) => {});
       }
 
-      if (!clickHandledByMolecule) {
+      // A finger on the background may be about to scroll. If it only taps, the
+      // browser sends a mouse click after it.
+      if (!clickHandledByMolecule && !event.touches) {
         /* Background click - molecule is active atom */
         setActiveAtom(GlobalVariables.currentMolecule);
         setExpandedMenu(
@@ -570,6 +623,7 @@ export default memo(function FlowCanvas({
    * Called by mouse up
    */
   const onMouseUp = (event) => {
+    dragRef.current = null;
     // Clear long press timer when touch ends
     if (longPressTimer.current) {
       clearTimeout(longPressTimer.current);
@@ -643,10 +697,14 @@ export default memo(function FlowCanvas({
       "resize",
     ];
     inputEvents.forEach((type) =>
-      window.addEventListener(type, markDirty, { capture: true, passive: true }),
+      window.addEventListener(type, markDirty, {
+        capture: true,
+        passive: true,
+      }),
     );
 
     const render = (now = performance.now()) => {
+      scrollAtEdge();
       const epoch = ObservableEntity.statusEpoch;
       if (
         canvasDirtyRef.current ||
@@ -682,99 +740,53 @@ export default memo(function FlowCanvas({
     createCMenu(circleMenu, setExpandedMenu, shortCuts);
   }, []);
 
-  const getMoleculeDisplayName = (mol) =>
-    mol.topLevel && GlobalVariables.currentAWSnode?.repoName
-      ? GlobalVariables.currentAWSnode.repoName
-      : mol.name;
-
-  let parentLinkPath = [];
-  if (GlobalVariables.currentMolecule) {
-    parentLinkPath.unshift(
-      getMoleculeDisplayName(GlobalVariables.currentMolecule),
-    );
-    let currentParent = GlobalVariables.currentMolecule.parent;
-    while (currentParent) {
-      parentLinkPath.unshift(getMoleculeDisplayName(currentParent));
-      currentParent = currentParent.parent ? currentParent.parent : null;
-    }
-  }
-
   return (
     <>
-      <canvas
-        ref={canvasRef}
-        id="flow-canvas"
-        className="flow-canvas"
-        tabIndex={0}
-        style={{
-          width: windowSize?.width || 0,
-          height: (windowSize?.height || 0) * canvasHeightScale,
-        }}
-        onMouseMove={mouseMove}
-        onTouchMove={mouseMove}
-        onTouchStart={onMouseDown}
-        onMouseDown={onMouseDown}
-        onMouseUp={onMouseUp}
-        onTouchEnd={onMouseUp}
-        onTouchCancel={onMouseUp}
-        onDoubleClick={onDoubleClick}
-        onKeyUp={keyUp}
-        onKeyDown={keyDown}
-      ></canvas>
       <div
-        id="molecule-path-link-div"
+        ref={scrollerRef}
+        className="flow-canvas-scroller"
         style={{
-          position: "absolute",
-          display: "inline",
-          zIndex: "5",
-          top: "20px",
-          left: "55px",
-          color: "var(---flowCanvas-background)",
+          width: pane.width,
+          marginLeft: pane.left,
+          // Unlike display: none, keeps where it's scrolled to
+          height: viewExpanded ? 0 : undefined,
         }}
       >
-        {parentLinkPath.map((item, index) => {
-          return (
-            <a
-              className="repo-name-path"
-              key={"repo-name-path" + index}
-              onClick={() => {
-                while (
-                  GlobalVariables.currentMolecule &&
-                  !GlobalVariables.currentMolecule.topLevel &&
-                  GlobalVariables.currentMolecule.name !== item
-                ) {
-                  GlobalVariables.currentMolecule.goToParentMolecule(item);
-                  setActiveAtom(GlobalVariables.currentMolecule);
-                }
-              }}
-            >
-              &nbsp; {item} /
-            </a>
-          );
-        })}
-      </div>
-
-      {isPreview && (
-        <div
+        <canvas
+          ref={canvasRef}
+          id="flow-canvas"
+          className="flow-canvas"
+          tabIndex={0}
           style={{
-            position: "absolute",
-            top: "60px",
-            left: "50%",
-            transform: "translateX(-50%)",
-            fontSize: "24px",
-            fontWeight: "bold",
-            opacity: 0.3,
-            pointerEvents: "none",
-            zIndex: "4",
-            color: "var(---flowCanvas-background)",
-            letterSpacing: "2px",
+            width: canvasWidth,
+            height: canvasHeight,
+            visibility: viewExpanded ? "hidden" : undefined,
           }}
+          onMouseMove={mouseMove}
+          onTouchMove={mouseMove}
+          onTouchStart={onMouseDown}
+          onMouseDown={onMouseDown}
+          onMouseUp={onMouseUp}
+          onTouchEnd={onMouseUp}
+          onTouchCancel={onMouseUp}
+          onDoubleClick={onDoubleClick}
+          onKeyUp={keyUp}
+          onKeyDown={keyDown}
+        ></canvas>
+      </div>
+      {projectEmpty && !isPreview && !viewExpanded && (
+        <div
+          className="getting-started-banner"
+          role="status"
+          style={
+            isSideBySide(size) || dockHeight
+              ? {
+                  top: topInset + canvasHeight / 2,
+                  left: pane.left + pane.width / 2,
+                }
+              : undefined
+          }
         >
-          {watermark}
-        </div>
-      )}
-      {projectEmpty && !isPreview && (
-        <div className="getting-started-banner" role="status">
           {GlobalVariables.isMobile()
             ? "Press and hold to get started"
             : "Right click to get started"}
@@ -783,18 +795,6 @@ export default memo(function FlowCanvas({
       <div>
         <div id="circle-menu1" className="cn-menu1" ref={circleMenu}></div>
       </div>
-
-      {/* Undo notification */}
-      {undoNotification && (
-        <div className="undo-notification">{undoNotification}</div>
-      )}
-
-      {/* User notification */}
-      {userNotification && (
-        <div className={`${notificationType}-notification`}>
-          {userNotification}
-        </div>
-      )}
 
       {/* GitHub molecule dialogs */}
       <NavigateToMoleculeDialog

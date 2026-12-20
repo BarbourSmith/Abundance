@@ -46,6 +46,9 @@ function VersionRow({ version, isCurrent, comparing, side, selected, onPick }) {
           {version.unsaved ? "Only in the editor" : timeOfDay(version.date)}
           {isCurrent && <span className="version-badge">Current</span>}
           {kind === "ai" && <span className="version-badge is-quiet">AI</span>}
+          {kind === "named" && (
+            <span className="version-badge is-quiet">Named</span>
+          )}
           {side && <span className="version-badge is-quiet">{side}</span>}
         </span>
       </span>

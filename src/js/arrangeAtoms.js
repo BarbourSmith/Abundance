@@ -40,6 +40,7 @@ export function moleculeGraph(molecule, free) {
     x: Number(atom.x) || 0,
     y: Number(atom.y) || 0,
     role: roleOf(atom),
+    tipX: atom.tipX, // Input atoms only
     free: free(atom),
   }));
   const edges = [];

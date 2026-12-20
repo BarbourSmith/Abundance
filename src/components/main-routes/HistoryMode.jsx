@@ -19,10 +19,16 @@ import {
 } from "../../js/versionComparison.js";
 import { VersionSession, whenComputed } from "../../js/versionSession.js";
 import { Status } from "../../prototypes/observableEntity.js";
+import {
+  isSideBySide,
+  sideMenuSpot,
+  TOP_BAR_HEIGHT,
+} from "../../js/editorLayout.js";
+import ReadmePanel from "../secondary/ReadmePanel.jsx";
 import CodeWindow from "../secondary/codeWindow.jsx";
-import GoUpLevelButton from "../secondary/GoUpLevelButton.jsx";
 import ParamsMenu from "../secondary/ParamsMenu.jsx";
 import { useProgressBar } from "../secondary/ProgressBarManager.jsx";
+import TopBar from "../secondary/TopBar.jsx";
 import VersionHistoryPanel from "../secondary/VersionHistoryPanel.jsx";
 import FlowCanvas from "./flowCanvas.jsx";
 import LowerHalf from "./lowerHalf.jsx";
@@ -55,10 +61,14 @@ const KEPT_PROJECT_FILES = 6;
 const noop = () => {};
 const NO_SHORTCUTS = {};
 
-/** The size of the window, less the panel. */
+/**
+ * The size of the window, less the panel. On a phone on its side the panel
+ * covers the canvas half instead, so nothing is taken off.
+ */
 function useModelArea() {
   const measure = () => {
     const { innerWidth: width, innerHeight: height } = window;
+    if (isSideBySide({ width, height })) return { width, height };
     return width < NARROW_WINDOW
       ? { width, height: height * (1 - NARROW_PANEL_SHARE) }
       : { width: width - PANEL_WIDTH, height };
@@ -105,12 +115,8 @@ function describeResult({ value, failure, stuck }) {
  * project; reverting adds a new version on top of the others.
  */
 function ProjectHistory({ owner, repoName }) {
-  const {
-    authorizedUserOcto,
-    userScopes,
-    isRestoringSession,
-    setIsReturningFromMode,
-  } = useAuth();
+  const { authorizedUserOcto, isRestoringSession, setIsReturningFromMode } =
+    useAuth();
   const { activeAtom, setActiveAtom, setNotification } = useAppState();
   const { renderProgress, renderBarVisible, renderStage, outdatedMesh } =
     useRendering();
@@ -142,6 +148,7 @@ function ProjectHistory({ owner, repoName }) {
   const [expandedMenu, setExpandedMenu] = useState("none");
 
   const modelArea = useModelArea();
+  const canvasCovered = isSideBySide(modelArea);
   const meshRef = useRef();
   const isOwner =
     authorizedUserOcto != null &&
@@ -433,27 +440,18 @@ function ProjectHistory({ owner, repoName }) {
 
   return (
     <div className="history-mode">
-      <div className="header-bar">
-        <img
-          className={
-            "thumnail-logo" +
-            (userScopes?.includes("repo") ? " logo-private-scope" : "")
-          }
-          src={
-            import.meta.env.VITE_APP_PATH_FOR_PICS + "/imgs/abundance_logo.png"
-          }
-          alt="logo"
-          onClick={() => leave("/")}
-          style={{ cursor: "pointer" }}
-        />
-      </div>
+      <TopBar
+        tag="Read only"
+        showPath={!comparing}
+        onLeave={() => leave("/")}
+      />
       <div
         className="history-editor"
         hidden={comparing}
         style={{ width: modelArea.width }}
       >
         <ParamsMenu
-          position={{ top: modelArea.height / 2 - 10, left: 10 }}
+          position={sideMenuSpot(modelArea, 0)}
           id={"history-params-panel"}
           contentCollapsed={expandedMenu !== "params"}
           setContentCollapsed={() => setExpandedMenu("params")}
@@ -462,8 +460,18 @@ function ProjectHistory({ owner, repoName }) {
           collapsedOffset={[45, 0]}
           readOnly
         />
+        <ReadmePanel
+          activeAtom={activeAtom}
+          id="history-readme-panel"
+          position={sideMenuSpot(modelArea, 1)}
+          contentCollapsed={expandedMenu !== "readme"}
+          setContentCollapsed={() => setExpandedMenu("readme")}
+          closeMenu={() => setExpandedMenu("none")}
+          initialCollapsed={true}
+          maxHeight={modelArea.height / 2}
+          collapsedOffset={[45, -45]}
+        />
         <CodeWindow activeAtom={activeAtom} readOnly />
-        {GlobalVariables.currentMolecule?.parent ? <GoUpLevelButton /> : null}
         <FlowCanvas
           {...{
             activeAtom,
@@ -472,20 +480,29 @@ function ProjectHistory({ owner, repoName }) {
             setSavePopUp: noop,
             setSaveState: noop,
             shortCuts: NO_SHORTCUTS,
-            userNotification: null,
             setUserNotification: setNotification,
             setExpandedMenu,
             windowSize: modelArea,
+            topInset: TOP_BAR_HEIGHT,
             saveProject: null,
             isPreview: true,
-            watermark: "READ ONLY",
           }}
         />
       </div>
       <div className="parent flex-parent" id="lowerHalf">
         <LowerHalf
-          windowSize={modelArea}
+          windowSize={
+            comparing
+              ? {
+                  width: canvasCovered
+                    ? Math.ceil(modelArea.width / 2)
+                    : modelArea.width,
+                  height: modelArea.height - TOP_BAR_HEIGHT,
+                }
+              : modelArea
+          }
           fullHeight={comparing}
+          canExpand={!canvasCovered}
           ref={meshRef}
         />
       </div>

@@ -1,42 +1,47 @@
-/* Styles for CanvasSwitch (src/components/secondary/CanvasSwitch.jsx). */
+/* Styles for CanvasSwitch (src/components/secondary/CanvasSwitch.jsx), in the
+   editor's top bar. */
 
 .canvas-switch {
-  position: absolute;
-  top: 14px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 5;
+  flex: none;
   display: flex;
   gap: 2px;
+  box-sizing: border-box;
+  height: 34px;
   padding: 2px;
-  border-radius: var(--abundance-radius-md);
-  background: var(--abundance-color-background);
+  border: 1px solid var(--panel-separator);
+  border-radius: 10px;
+  background: var(--abundance-color-surfaceWell);
 }
 
 .canvas-switch button {
-  padding: 5px 12px;
-  border: 0;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--abundance-color-lightPurple);
-  font-family: var(--abundance-font-mono);
-  font-size: var(--abundance-text-sm);
+  padding: 0 10px;
+  border: none;
+  border-radius: 7px;
+  background: none;
+  color: var(--abundance-color-mutedOnDark);
+  font: 500 var(--abundance-text-sm) var(--abundance-font-ui);
   cursor: pointer;
+}
+
+.canvas-switch button:hover {
+  color: var(--abundance-color-lightPurple);
 }
 
 .canvas-switch button[aria-pressed="true"] {
   background: var(--abundance-color-lightPurple);
   color: var(--abundance-color-background);
+  font-weight: 600;
 }
 
-.canvas-switch button:focus-visible {
-  outline: 2px solid var(--abundance-color-lightPurple);
-  outline-offset: 2px;
-}
+@media (max-width: 480px) {
+  .canvas-switch button {
+    padding: 0 6px;
+    font-size: var(--abundance-text-xs);
+  }
 
-/* Clear of the project's name and the menu button */
-@media (max-width: 700px) {
-  .canvas-switch {
-    top: 54px;
+  /* The path beside it says which canvas is open. Both don't fit with the
+     editor's buttons. */
+  .canvas-switch button[aria-pressed="true"] {
+    display: none;
   }
 }

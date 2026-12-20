@@ -255,3 +255,13 @@
   font-family: "Roboto", sans-serif;
   overflow-wrap: anywhere;
 }
+
+/* On the left of the window, so to the right of the button */
+.agent-button-status[data-details="right"] .agent-button-details {
+  right: auto;
+  left: calc(100% + 8px);
+}
+.agent-button-status[data-details="right"] .agent-button-details::after {
+  right: 100%;
+  left: auto;
+}

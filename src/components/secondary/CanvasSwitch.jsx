@@ -29,7 +29,7 @@ export default function CanvasSwitch({ setExpandedMenu }) {
       const molecule = await open();
       if (molecule) {
         setActiveAtom(molecule);
-        if (!GlobalVariables.isMobile()) setExpandedMenu(menu);
+        setExpandedMenu(menu);
       }
     } finally {
       setOpening(false);
