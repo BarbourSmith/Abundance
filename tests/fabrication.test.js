@@ -16,6 +16,7 @@ import Molecule from "../src/molecules/molecule.js";
 import GlobalVariables from "../src/js/globalvariables.js";
 import { openDesign, openFabrication } from "../src/molecules/fabrication.js";
 import { arrangeAtoms } from "../src/js/arrangeAtoms.js";
+import { serializeProjectForChangeDetection } from "../src/js/projectSaveBaseline.js";
 
 let realCad;
 
@@ -515,8 +516,13 @@ it("notices a part resized while the project was closed, but trusts an older sav
     load({ placedSizes: [[100, 50, 5000]] }).matchPlacementsToSizes(now),
   ).toBe(true);
   const older = load({});
+  const before = serializeProjectForChangeDetection(older);
   expect(older.matchPlacementsToSizes(now)).toBe(false);
   expect(older.placedSizes).toEqual(now);
+  // Noting the sizes isn't a change to save, but moving a part is
+  expect(serializeProjectForChangeDetection(older)).toBe(before);
+  older.placements[0][0].translate.x = 6;
+  expect(serializeProjectForChangeDetection(older)).not.toBe(before);
 });
 
 it("drops G-code that was being made when the parts changed", async () => {
