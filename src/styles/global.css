@@ -553,7 +553,7 @@ body {
   background: var(--flowCanvas-background);
   overflow: clip;
   position: relative;
-  height: 100dvh;
+  height: var(--page-height, 100dvh); /* useWindowSize.js */
 }
 
 .jscad-container {

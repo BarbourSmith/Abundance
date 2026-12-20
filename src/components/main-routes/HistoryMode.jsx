@@ -1,4 +1,5 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import useWindowSize from "../../hooks/useWindowSize.js";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import GlobalVariables from "../../js/globalvariables.js";
 import { Octokit } from "../../js/githubClient.js";
@@ -66,20 +67,13 @@ const NO_SHORTCUTS = {};
  * covers the canvas half instead, so nothing is taken off.
  */
 function useModelArea() {
-  const measure = () => {
-    const { innerWidth: width, innerHeight: height } = window;
+  const { width, height } = useWindowSize();
+  return useMemo(() => {
     if (isSideBySide({ width, height })) return { width, height };
     return width < NARROW_WINDOW
       ? { width, height: height * (1 - NARROW_PANEL_SHARE) }
       : { width: width - PANEL_WIDTH, height };
-  };
-  const [area, setArea] = useState(measure);
-  useEffect(() => {
-    const onResize = () => setArea(measure());
-    window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
-  }, []);
-  return area;
+  }, [width, height]);
 }
 
 /** What the address asks for: ?version=<id> or ?compare=<older>...<newer> */
