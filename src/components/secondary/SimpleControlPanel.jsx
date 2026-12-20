@@ -195,6 +195,11 @@ function ArrayInputControl({
   );
 }
 
+/** The nearest number a number control allows. */
+function withinLimits(value, { min = -Infinity, max = Infinity, whole }) {
+  return Math.min(max, Math.max(min, whole ? Math.round(value) : value));
+}
+
 /** Whether panels stack in a PanelDock instead of floating. */
 export const PanelDockContext = createContext(false);
 
@@ -421,6 +426,13 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
           return next;
         });
         return; // Don't commit invalid values
+      }
+    }
+    if (config.type === "number") {
+      const allowed = withinLimits(value, config);
+      if (allowed !== value) {
+        value = allowed;
+        handleLocalChange(key, value); // show what was taken
       }
     }
 
@@ -893,7 +905,11 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                             <button
                               type="button"
                               className="scp-jog-button"
-                              disabled={isDisabled}
+                              disabled={
+                                isDisabled ||
+                                (config.max !== undefined &&
+                                  Number(currentValue) >= config.max)
+                              }
                               tabIndex={isDisabled ? -1 : 0}
                               aria-label="Increment"
                               // Keep focus (and the caret) in the input
@@ -918,7 +934,11 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                             <button
                               type="button"
                               className="scp-jog-button"
-                              disabled={isDisabled}
+                              disabled={
+                                isDisabled ||
+                                (config.min !== undefined &&
+                                  Number(currentValue) <= config.min)
+                              }
                               tabIndex={isDisabled ? -1 : 0}
                               aria-label="Decrement"
                               // Keep focus (and the caret) in the input

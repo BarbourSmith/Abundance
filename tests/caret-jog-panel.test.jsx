@@ -1,4 +1,4 @@
-import { describe, it, expect, afterEach } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, cleanup, act } from "@testing-library/react";
 import { userEvent } from "@vitest/browser/context";
 import React from "react";
@@ -49,6 +49,49 @@ describe("SimpleControlPanel caret-position jog", () => {
     await jog(input, 0, "Increment"); // |34 → +100
     expect(input.value).toBe("134");
     expect(input.selectionEnd).toBe(1); // 1|34 — still the hundreds place
+  });
+
+  it("keeps a number control within its limits", async () => {
+    const onChange = vi.fn();
+    const { container } = render(
+      <Harness
+        config={{
+          count: {
+            type: "number",
+            value: 4,
+            label: "How Many",
+            min: 1,
+            max: 4,
+            whole: true,
+            onChange,
+          },
+        }}
+      />,
+    );
+    const input = container.querySelector("input");
+    const arrow = (label) =>
+      container.querySelector(`button[aria-label="${label}"]`);
+    const type = async (text) => {
+      await userEvent.clear(input);
+      await userEvent.type(input, `${text}{Enter}`);
+    };
+    expect(arrow("Increment").disabled).toBe(true);
+
+    // Shown even when the limit is what it already was
+    await type("9");
+    expect(input.value).toBe("4");
+    await type("1.6");
+    expect(input.value).toBe("2");
+    await type("0");
+    expect(input.value).toBe("1");
+    expect(arrow("Decrement").disabled).toBe(true);
+    expect(arrow("Increment").disabled).toBe(false);
+    // By tens, from the caret's place, goes no further than the limit
+    await jog(input, 0, "Increment");
+    expect(Number(input.value)).toBeLessThanOrEqual(4);
+    expect(
+      onChange.mock.calls.every(([value]) => value >= 1 && value <= 4),
+    ).toBe(true);
   });
 
   it("jogs a numeric string control, keeping decimal places", async () => {

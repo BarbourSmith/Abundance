@@ -282,6 +282,7 @@ export default class PickParts extends Atom {
         step: 1,
         min: 1,
         max: count,
+        whole: true,
         onChange: (value) => {
           const number = Math.round(Number(value));
           if (!(number >= 1)) return;
