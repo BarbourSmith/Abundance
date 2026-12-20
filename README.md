@@ -189,7 +189,7 @@ Open the Share menu in the top bar and choose **Run mode**. This view of your pr
 
 Notice that the "input" atoms of your project are rendered as user-modifiable values in this view. Changing them will update the project. Additionally, any export atoms in your project are rendered here as "Export <...>" buttons the user can click to download the linked component of your project in the format you selected.
 
-Additionally, from here other users of Abundance can fork your project to make deeper modifications. See the section on Forking and Pull Requests below.
+Additionally, from here other users of Abundance can choose **Make a copy** to fork your project and make deeper modifications, or **See how it's built** to look at its atoms. See the section on Forking and Pull Requests below.
 
 ## Version History
 

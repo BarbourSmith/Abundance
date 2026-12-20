@@ -1,46 +1,62 @@
-/* Styles for RunMode (src/components/main-routes/RunMode.jsx). */
+/* Styles for run mode's top bar (src/components/secondary/RunTopBar.jsx). */
 
-/* Container for stacked run/create mode buttons (non-owner run mode) */
-.switch-run-stack {
-  position: fixed;
-  top: 3vh;
-  left: 5vh;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.run-like[aria-pressed="true"] {
+  color: var(--abundance-color-lightPurple);
 }
 
-.switch-run-stack label {
-  position: static;
+.run-like[aria-pressed="true"] svg {
+  fill: currentColor;
 }
 
-/*info div for run repository*/
-.info-run-div {
-  padding: 10px 20px;
-  position: absolute;
-  bottom: 1vh;
-  left: 4vh;
-  z-index: 4;
-  color: var(--run-project-info);
-  line-height: 5px;
-  font-size: var(--abundance-text-2xs);
+.run-narrow-only {
+  display: none;
 }
 
-@media (min-width: 768px) {
-  .info-run-div {
-    line-height: 15px;
-    font-size: var(--abundance-text-lg);
-    left: 30vh;
-    bottom: 10vh;
+@media (max-width: 600px) {
+  .run-wide-only {
+    display: none;
+  }
+
+  .run-narrow-only {
+    display: block;
   }
 }
 
-@media only screen and (min-width: 992px) {
-  .info-run-div {
-    line-height: 10px;
-    font-size: var(--abundance-text-md);
-    left: 10vh;
-    bottom: 1vh;
+/* Sparks that burst from the like button when a project is liked */
+.star-sparks {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.star-spark {
+  position: absolute;
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: var(--abundance-color-brightPurple);
+  box-shadow: 0 0 6px var(--abundance-color-brightPurple);
+  opacity: 0;
+  animation: starSpark 0.7s ease-out forwards;
+}
+
+@keyframes starSpark {
+  0% {
+    opacity: 1;
+    transform: rotate(var(--spark-angle)) translateY(0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: rotate(var(--spark-angle)) translateY(-32px) scale(0.2);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .star-spark {
+    animation-duration: 0.01s;
   }
 }

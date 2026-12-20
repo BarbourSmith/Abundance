@@ -4,6 +4,7 @@ import GlobalVariables from "../../js/globalvariables.js";
 import { useAppState, useAuth, useRendering } from "../../contexts/index.js";
 import GoUpLevelButton from "./GoUpLevelButton.jsx";
 import CanvasSwitch from "./CanvasSwitch.jsx";
+import RegisteredMark from "./RegisteredMark.jsx";
 import { useSetTopBarSlot } from "../../contexts/TopBarContext.jsx";
 
 import "../../styles/TopBar.css";
@@ -75,15 +76,21 @@ function MoleculePath() {
 }
 
 /**
- * The bar across the top of the editor: the logo, the open molecule's path,
+ * The bar across the top of the app: the logo, the open molecule's path,
  * the status area (progress, notifications) and the buttons, passed as children.
  * `tag` says how the project is open when it can't be edited, and `onLeave`
- * replaces what the logo does. With `setExpandedMenu`, which opens a side menu,
- * the bar has the switch between the design and its fabrication.
+ * replaces what the logo does. `project`, its name and owner, goes in the place
+ * of the path where the project can't be opened up. Outside the editor,
+ * `showName` puts Abundance's lettering there, with `back` after it. With
+ * `setExpandedMenu`, which opens a side menu, the bar has the switch between the
+ * design and its fabrication.
  */
 export default function TopBar({
   tag,
   showPath = true,
+  showName = false,
+  project,
+  back,
   onLeave,
   setExpandedMenu,
   children,
@@ -115,11 +122,32 @@ export default function TopBar({
           alt=""
         />
       </button>
-      {showPath && <MoleculePath />}
+      {showName ? (
+        <span className="top-bar-name">
+          <img
+            src={
+              import.meta.env.VITE_APP_PATH_FOR_PICS +
+              "/imgs/abundance_lettering.png"
+            }
+            alt="Abundance"
+          />
+          <RegisteredMark />
+        </span>
+      ) : project ? (
+        <div className="top-bar-path">
+          <h1 className="top-bar-crumb top-bar-project" title={project.name}>
+            {project.name}
+          </h1>
+          <span className="top-bar-owner">by {project.owner}</span>
+        </div>
+      ) : (
+        showPath && <MoleculePath />
+      )}
+      {back}
       {setExpandedMenu && <CanvasSwitch setExpandedMenu={setExpandedMenu} />}
       {tag && <span className="top-bar-tag">{tag}</span>}
       <div className="top-bar-status">
-        {computingLabel && (
+        {computingLabel && !showName && (
           <span className="top-bar-computing" title={computingLabel}>
             {computingLabel}
           </span>

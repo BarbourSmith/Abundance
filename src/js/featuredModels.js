@@ -51,3 +51,11 @@ export function featuredModelUrl({ owner, repoName }) {
 export function featuredImageUrl({ owner, repoName }) {
   return `https://raw.githubusercontent.com/${owner}/${repoName}/main/project.png`;
 }
+
+/** A featured project's name as words: "Gas-Fire-Pit" and "GasFirePit" are "Gas Fire Pit". */
+export function featuredTitle({ repoName }) {
+  return repoName
+    .replace(/([a-z])([A-Z])/g, "$1 $2")
+    .replace(/[-_]+/g, " ")
+    .trim();
+}

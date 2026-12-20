@@ -2,7 +2,7 @@ import React, { useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Octokit } from "../../js/githubClient.js";
 import GlobalVariables from "../../js/globalvariables.js";
-import RegisteredMark from "../secondary/RegisteredMark.jsx";
+import SigningIn from "../secondary/SigningIn.jsx";
 
 import { useAuth } from "../../contexts/AuthContext";
 import { githubAuthHeaders } from "../../js/indexApi.js";
@@ -180,48 +180,12 @@ const Callback = ({ setRedirectType }) => {
   }, [location, setIsAuthorized]);
 
   return (
-    <div
-      className="projects-popup login-popup"
-      style={{
-        padding: "0",
-        border: "10px solid #3e3d3d",
-      }}
-    >
-      <div
-        className="form animate fade-in-up one"
-        style={{ marginTop: "50px" }}
-      >
-        <div
-          id="redirecting-popup-inner-div"
-          className="logindiv"
-          style={{ width: "100%" }}
-        >
-          <img
-            className="logo"
-            src={
-              import.meta.env.VITE_APP_PATH_FOR_PICS +
-              "/imgs/abundance_logo.png"
-            }
-            alt="logo"
-          />
-          <div className="welcome">
-            <img
-              src={
-                import.meta.env.VITE_APP_PATH_FOR_PICS +
-                "/imgs/abundance_lettering.png"
-              }
-              alt="logo"
-              className="login-logo"
-            />
-            <RegisteredMark />
-          </div>
-          {isAuthorized ? (
-            <p>Welcome. Redirecting you to your projects...</p>
-          ) : (
-            <p style={{ padding: "0 20px" }}>Logging you in ...</p>
-          )}
-        </div>
-      </div>
+    <div className="projects-popup login-popup projects-page">
+      <SigningIn
+        message={
+          isAuthorized ? "Taking you to your projects…" : "Logging you in…"
+        }
+      />
     </div>
   );
 };

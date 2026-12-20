@@ -155,15 +155,11 @@
   --gitsearch-Panel-background: var(--abundance-color-hightlightOffWhite);
   --gitsearch-Panel-text: var(--abundance-color-darkGrey);
 
-  --run-navigation-button: var(--abundance-color-hightlightOffWhite);
-  --run-navigation-button-hover: var(--abundance-color-transparentHighlight);
-
   --dialog-background: var(--abundance-color-background);
   --dialog-text: var(--abundance-color-hightlightOffWhite);
   --dialog-border: var(--abundance-color-brightPurple);
   --dialog-title: var(--abundance-color-lightPurple);
 
-  --run-project-info: var(--abundance-color-lightPurple);
   --loginPopup-project-border: var(--abundance-color-lightPurple);
   --repo-name-path: var(--abundance-color-hightlightOffWhite);
 }
@@ -205,15 +201,11 @@
   --gitsearch-Panel-background: var(--abundance-color-hightlightOffWhite);
   --gitsearch-Panel-text: var(--abundance-color-darkGrey);
 
-  --run-navigation-button: var(--abundance-color-hightlightOffWhite);
-  --run-navigation-button-hover: var(--abundance-color-transparentHighlight);
-
   --dialog-background: var(--abundance-color-hightlightOffWhite);
   --dialog-text: var(--abundance-color-darkGrey);
   --dialog-border: var(--abundance-color-brightPurple);
   --dialog-title: var(--abundance-color-primaryDeep);
 
-  --run-project-info: var(--abundance-color-lightPurple);
   --loginPopup-project-border: var(--abundance-color-lightPurple);
 }
 
@@ -890,14 +882,6 @@ dialog::backdrop {
   background-color: rgba(0, 0, 0, 0.5);
 }
 
-.welcome {
-  display: block;
-  margin: 5px;
-  font-size: var(--abundance-text-2xl);
-  font-family: var(--abundance-font-ui);
-  width: 100%;
-}
-
 .welcome-logo {
   display: flex;
   align-items: center;
@@ -906,37 +890,6 @@ dialog::backdrop {
 .welcome-logo-img {
   width: 40px;
   border-radius: 50%;
-}
-
-.logo {
-  width: 100px;
-  height: 100px;
-  border-radius: 50%;
-  margin: 10% auto;
-}
-
-.logindiv {
-  position: relative;
-  width: auto;
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  background-color: var(--loginPopup-background);
-  overflow: hidden;
-  padding: 20px;
-  border-radius: var(--abundance-radius-sm);
-}
-
-@media (max-width: 768px) {
-  /* Raise the logo into the Log out row, centered on the button. Only the
-     logo moves: the menu button and the content keep their places. 55px is
-     the distance between the two rows' centers (the Log out row is 61px:
-     .long-button's 41px plus 10px margins, then the banner's 5px margin). */
-  .welcome-logo {
-    transform: translateY(-55px);
-  }
 }
 
 /*mobile style end*/
@@ -970,104 +923,6 @@ dialog::backdrop {
 
 .cm-editor {
   height: inherit;
-}
-
-.form {
-  background-color: var(--loginPopup-border);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  position: relative;
-  z-index: 1;
-  border-radius: var(--abundance-radius-sm);
-  width: 80%;
-  text-align: center;
-  box-shadow:
-    0 0 20px 0 rgba(0, 0, 0, 0.2),
-    0 5px 5px 0 rgba(0, 0, 0, 0.24);
-}
-
-/*=== Trigger  ===*/
-.animate {
-  animation-duration: 1s;
-  animation-fill-mode: both;
-}
-
-/*=== Optional Delays, change values here  ===*/
-.one {
-  animation-delay: 0s;
-}
-
-/*=== Animations start here  ===*/
-/*==== FADE IN UP ===*/
-@keyframes fade-in-up {
-  from {
-    opacity: 0;
-    transform: translate3d(0, 10%, 0);
-  }
-
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-.fade-in-up {
-  animation-name: fade-in-up;
-}
-
-.form input {
-  width: 100%;
-  font-family: var(--abundance-font-ui);
-  outline: 0;
-  background: var(--newProject-form-input);
-  border: 1px solid var(--abundance-color-fontLightGrey);
-  padding: 9px;
-  box-sizing: border-box;
-  font-size: var(--abundance-text-md);
-  color: var(--settingsPopup-text);
-}
-
-.form label {
-  color: var(--settingsPopup-text);
-  font-size: var(--abundance-text-md);
-  margin-top: 10px;
-  font-family: var(--abundance-font-ui);
-  /* text-transform: uppercase; */
-  display: inline-block;
-}
-
-.form select {
-  font-family: var(--abundance-font-ui);
-  outline: 0;
-  background: var(--newProject-form-input);
-  border: 1px solid var(--abundance-color-fontLightGrey);
-  color: var(--settingsPopup-text);
-  width: 100%;
-  padding: 9px;
-  box-sizing: border-box;
-  font-size: var(--abundance-text-md);
-  border-radius: var(--abundance-radius-sm);
-}
-
-.form h2 {
-  color: var(--settingsPopup-text);
-  font-size: var(--abundance-text-lg);
-  margin-bottom: 5px;
-  font-family: var(--abundance-font-ui);
-}
-
-.form .submit-button {
-  width: 100%;
-  margin-top: 3px;
-}
-
-.form button:not(.submit-button):hover,
-.form button:not(.submit-button):active,
-.form button:not(.submit-button):focus {
-  background: var(--settingsPopup-text);
-  border: 2px solid var(--loginPopup-border);
-  color: var(--settingsPopup-hover-text);
 }
 
 .close-button {
@@ -1173,27 +1028,6 @@ dialog::backdrop {
   z-index: 10;
 }
 
-.project {
-  text-wrap: nowrap;
-  background-color: var(--loginPopup-projectColor);
-  margin: 5px;
-  width: 90%;
-  height: 125px;
-  display: inline-block;
-  border-radius: 8%;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  padding: 10px;
-  font-size: var(--abundance-text-sm);
-  justify-content: flex-start;
-  position: relative;
-}
-
-.project:hover {
-  box-shadow: 0 0 0 1px var(--loginPopup-project-border);
-  cursor: pointer;
-  background-color: var(--loginPopup-projectColorHover);
-}
-
 /* width */
 ::-webkit-scrollbar {
   width: 1em;
@@ -1242,31 +1076,7 @@ dialog::backdrop {
     opacity 0.15s ease;
 }
 
-@media (max-width: 768px) {
-  .form {
-    width: 90%;
-    margin: 30px 10px;
-    padding: 30px 10px;
-  }
-}
-
-.login-logo {
-  width: 100px;
-}
-
 @media (min-width: 768px) {
-  .form {
-    width: 50%;
-    margin: 0 auto;
-    padding: 30px;
-  }
-  .login-logo {
-    width: 200px;
-  }
-  .project {
-    margin: 5px;
-    width: 125px;
-  }
   .welcome-logo-img {
     width: 40px;
     border-radius: 50%;

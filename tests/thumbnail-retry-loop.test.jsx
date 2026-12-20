@@ -36,7 +36,7 @@ function countRequestsFor(url) {
     .filter((entry) => entry.name.includes(url)).length;
 }
 
-function Harness() {
+function Harness({ nodes }) {
   const [failedImages, setFailedImages] = React.useState(new Set());
   return (
     <MemoryRouter>
@@ -60,7 +60,7 @@ describe("project thumbnail that 404s", () => {
   it("is not requested over and over", async () => {
     performance.clearResourceTimings();
 
-    render(<Harness />);
+    render(<Harness nodes={nodes} />);
 
     // Give the browser time to run several rounds of the loop if there is one
     await new Promise((resolve) => setTimeout(resolve, 3000));
@@ -70,5 +70,21 @@ describe("project thumbnail that 404s", () => {
     // A remount race can cost a second request before the failure is recorded,
     // but anything beyond that means the dead URL is being served again.
     expect(requests).toBeLessThanOrEqual(2);
+  });
+
+  it("leaves the other cards alone", async () => {
+    const other = { ...nodes[0], repoName: "Other", pngURL: "/imgs/list.svg" };
+    const { container } = render(<Harness nodes={[...nodes, other]} />);
+    const card = container.querySelector("#Other");
+
+    await vi.waitFor(
+      () =>
+        expect(
+          container.querySelector("#Arm_Assembly_5 img")?.getAttribute("src"),
+        ).not.toContain("cb="),
+      { timeout: 3000 },
+    );
+
+    expect(container.querySelector("#Other")).toBe(card);
   });
 });

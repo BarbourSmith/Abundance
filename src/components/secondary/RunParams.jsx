@@ -13,8 +13,6 @@ export default function RunParams({
   closeMenu,
   initialCollapsed = false,
   collapsedOffset = [0, 0],
-  setReadMe,
-  setBillOfMaterials,
 }) {
   // Molecule icon: large circle with a smaller center circle
   const AtomIcon = ({ size = 20 }) => (
@@ -78,25 +76,6 @@ export default function RunParams({
       type: "label",
       value: GlobalVariables.topLevelMolecule?.unitsKey || "MM",
       label: "Project Units",
-    };
-
-    // Add buttons at the end to see the bill of materials and project readme
-    inputParams.seeBillOfMaterials = {
-      type: "button",
-      label: "See Parts List",
-      order: 9999,
-      onClick: () => {
-        setBillOfMaterials();
-      },
-    };
-
-    inputParams.seeProjectReadme = {
-      type: "button",
-      label: "See Project Readme",
-      order: 10000,
-      onClick: () => {
-        setReadMe();
-      },
     };
   }
 

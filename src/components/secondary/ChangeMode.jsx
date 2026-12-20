@@ -23,7 +23,6 @@ const normalizeRepo = (repo) => {
 
 function ChangeMode({
   buttons = [],
-  containerClassName,
   setActiveAtom,
   targetRepo,
   setIsReturningFromMode,
@@ -108,20 +107,10 @@ function ChangeMode({
     }
 
     switch (button.action) {
-      case "create":
-        setIsReturningFromMode(true);
-        resetActiveAtom();
-        if (repo) navigateDeferred(`/${repo.owner}/${repo.repoName}`);
-        break;
       case "create-from-pull":
         // Returning from pull request - don't try localStorage, just load fresh from GitHub
         resetActiveAtom();
         if (repo) navigateDeferred(`/${repo.owner}/${repo.repoName}`);
-        break;
-      case "preview":
-        setIsReturningFromMode(true);
-        if (repo) navigateDeferred(`/preview/${repo.owner}/${repo.repoName}`);
-
         break;
       case "browse":
         resetActiveAtom();
@@ -200,10 +189,6 @@ function ChangeMode({
   });
 
   if (!renderedButtons.length) return null;
-
-  if (containerClassName) {
-    return <div className={containerClassName}>{renderedButtons}</div>;
-  }
 
   return renderedButtons;
 }

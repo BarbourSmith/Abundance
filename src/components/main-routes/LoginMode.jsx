@@ -1,10 +1,15 @@
-import React, { useEffect, useRef, useState, useMemo } from "react";
-import { createPortal } from "react-dom";
+import React, {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useMemo,
+} from "react";
 import GlobalVariables from "../../js/globalvariables.js";
 import { Link } from "react-router-dom";
 import globalvariables from "../../js/globalvariables.js";
+import SigningIn from "../secondary/SigningIn.jsx";
 import NewProjectPopUp from "../secondary/NewProjectPopUp.jsx";
-import RegisteredMark from "../secondary/RegisteredMark.jsx";
 import { useQuery } from "react-query";
 import useDebounce from "../../hooks/useDebounce.js";
 import { useNavigate } from "react-router-dom";
@@ -18,6 +23,12 @@ import { useTutorial } from "../../tutorial/TutorialManager";
 import { useProject } from "../../contexts/index.js";
 import { licenses } from "../../js/licenseOptions.js";
 import RenderProgressBar from "../secondary/RenderProgressBar.jsx";
+import {
+  ListWithPreview,
+  useProjectPreview,
+} from "../secondary/ProjectPreview.jsx";
+import ProjectTabs from "../secondary/ProjectTabs.jsx";
+import ProjectsTopBar from "../secondary/ProjectsTopBar.jsx";
 import ProjectNameDialog from "../secondary/ProjectNameDialog.jsx";
 import ProjectNotFoundDialog from "../secondary/ProjectNotFoundDialog.jsx";
 import {
@@ -27,16 +38,15 @@ import {
 } from "../../js/projectNameUtils.js";
 import GettingStartedShowcase from "./GettingStartedShowcase.jsx";
 import {
-  HELP_THUMBNAILS,
-  TUTORIAL_THUMBNAILS,
-} from "../../js/gettingStartedThumbnails.js";
+  AI_AGENT_START,
+  TUTORIALS,
+  VIDEOS,
+} from "../../js/gettingStartedItems.js";
 import FAQDisplay from "./FAQDisplay.jsx";
 import PRNotificationIcon from "../secondary/PRNotificationIcon.jsx";
 import InitialLog from "./InitialLog.jsx";
-import FeaturedShowcase, {
-  LikeScore,
-  ProjectThumbnail,
-} from "./FeaturedShowcase.jsx";
+import FeaturedShowcase from "./FeaturedShowcase.jsx";
+import ProjectCard, { ProjectThumbnail } from "../secondary/ProjectCard.jsx";
 import { displayName } from "../../js/featuredShelves.js";
 import { githubAuthHeaders } from "../../js/indexApi.js";
 import { clearPendingOAuth } from "../../js/oauthState.js";
@@ -61,32 +71,10 @@ const getRankingColor = (ranking) => {
 };
 
 /**
- * Get tooltip text for ranking based on value
- */
-const getRankingTooltip = (ranking) => {
-  if (!ranking || ranking === 0) return "Unranked";
-  if (ranking >= 4.5) return "Highly popular";
-  if (ranking >= 3.5) return "Popular";
-  if (ranking >= 2.5) return "Established";
-  if (ranking >= 1.5) return "Early stage";
-  return "Unranked";
-};
-
-/**
  * adds individual projects after API call
  */
-const AddProject = ({
-  projectsLoaded,
-  authorizedUserOcto,
-  projectToShow,
-  isLoading,
-  allRepos,
-  setAllReposVisibleCount,
-}) => {
-  const [svgCacheBuster, setSvgCacheBuster] = useState(Date.now());
-  const [failedImages, setFailedImages] = useState(new Set());
-  const { browseType, updateBrowseType, orderType, updateOrderType, filters } =
-    useBrowseSettings();
+/** The loaded projects that the filters let through. */
+function visibleProjects(projectsLoaded, filters) {
   let nodes = projectsLoaded ? projectsLoaded["repos"] : [];
   // Defensive check: ensure nodes is always an array, even if the API returns an unexpected structure
   if (!Array.isArray(nodes)) {
@@ -131,6 +119,89 @@ const AddProject = ({
     });
   }
 
+  return nodes;
+}
+
+/** How the projects are shown and sorted. */
+const ListControls = ({ projectToShow, projectsLoaded }) => {
+  const { updateBrowseType, orderType, updateOrderType, filters } =
+    useBrowseSettings();
+  return (
+    <div className="sorting-button-div">
+      <button
+        className="list-thumb-button"
+        key="list-filter-button"
+        onClick={() => updateBrowseType("list")}
+      >
+        <img
+          src={import.meta.env.VITE_APP_PATH_FOR_PICS + "/imgs/list.svg"}
+          alt="list_search"
+          className="browse-icon"
+        />
+      </button>
+      <button
+        className="list-thumb-button"
+        key="thumb-filter-button"
+        onClick={() => updateBrowseType("thumb")}
+      >
+        <img
+          src={import.meta.env.VITE_APP_PATH_FOR_PICS + "/imgs/thumbnail.svg"}
+          alt="thumb_search"
+          className="browse-icon"
+        />
+      </button>
+      <label htmlFor="order-by" className="order-label">
+        <select
+          className="order-dropdown"
+          id="order-by"
+          value={orderType}
+          onChange={(e) => updateOrderType(e.target.value)}
+        >
+          <option key={"name_order"} value={"byName"}>
+            Name
+          </option>
+          <option key={"forks_order"} value={"byForks"}>
+            Forks
+          </option>
+          <option key={"stars_order"} value={"byStars"}>
+            Most Used
+          </option>
+          <option key={"owner_order"} value={"byOwnerName"}>
+            Creator
+          </option>
+          <option key={"date_order"} value={"byDateCreated"}>
+            Date Created
+          </option>
+          <option key={"dateModified_order"} value={"byDateModified"}>
+            Date Modified
+          </option>
+          <option key={"likes_order"} value={"byLikes"}>
+            Most Liked
+          </option>
+        </select>
+      </label>
+      {projectToShow === "owned" && (
+        <PRNotificationIcon
+          allProjects={visibleProjects(projectsLoaded, filters)}
+        />
+      )}
+    </div>
+  );
+};
+
+const AddProject = ({
+  projectsLoaded,
+  authorizedUserOcto,
+  projectToShow,
+  isLoading,
+  allRepos,
+  setAllReposVisibleCount,
+}) => {
+  const [svgCacheBuster, setSvgCacheBuster] = useState(Date.now());
+  const [failedImages, setFailedImages] = useState(new Set());
+  const { browseType, orderType, filters } = useBrowseSettings();
+  const nodes = visibleProjects(projectsLoaded, filters);
+
   // Featured: a spotlight and themed shelves instead of the sortable list
   if (projectToShow === "featured") {
     return (
@@ -144,67 +215,8 @@ const AddProject = ({
 
   return (
     <>
-      <div className="sorting-button-div">
-        <button
-          className="list-thumb-button"
-          key="list-filter-button"
-          onClick={() => updateBrowseType("list")}
-        >
-          <img
-            src={import.meta.env.VITE_APP_PATH_FOR_PICS + "/imgs/list.svg"}
-            alt="list_search"
-            className="browse-icon"
-          />
-        </button>
-        <button
-          className="list-thumb-button"
-          key="thumb-filter-button"
-          onClick={() => updateBrowseType("thumb")}
-        >
-          <img
-            src={import.meta.env.VITE_APP_PATH_FOR_PICS + "/imgs/thumbnail.svg"}
-            alt="thumb_search"
-            className="browse-icon"
-          />
-        </button>
-        <label htmlFor="order-by" className="order-label">
-          <select
-            className="order-dropdown"
-            id="order-by"
-            value={orderType}
-            onChange={(e) => updateOrderType(e.target.value)}
-          >
-            <option key={"name_order"} value={"byName"}>
-              Name
-            </option>
-            <option key={"forks_order"} value={"byForks"}>
-              Forks
-            </option>
-            <option key={"stars_order"} value={"byStars"}>
-              Most Used
-            </option>
-            <option key={"owner_order"} value={"byOwnerName"}>
-              Creator
-            </option>
-            <option key={"date_order"} value={"byDateCreated"}>
-              Date Created
-            </option>
-            <option key={"dateModified_order"} value={"byDateModified"}>
-              Date Modified
-            </option>
-            <option key={"likes_order"} value={"byLikes"}>
-              Most Liked
-            </option>
-          </select>
-        </label>
-        {projectToShow === "owned" && (
-          <PRNotificationIcon allProjects={nodes} />
-        )}
-      </div>
       <div className="projects-and-filters-container">
-        <div
-          className={`project-items-wrapper${projectToShow == "featured" ? " project-items-wrapper--half" : ""}`}
-        >
+        <div className="project-items-wrapper">
           {nodes.length > 0 ? (
             <ProjectDiv
               {...{
@@ -239,6 +251,173 @@ const AddProject = ({
   );
 };
 
+const ThumbItem = ({
+  node,
+  src,
+  compact,
+  onNotFound,
+  onMenu,
+  onImageError,
+}) => {
+  return (
+    <div
+      className={"project-card" + (node.notFound ? " project-not-found" : "")}
+      id={node.repoName}
+      onClick={(e) => {
+        if (node.notFound) {
+          onNotFound(e, node);
+        } else {
+          GlobalVariables.currentAWSnode = node;
+        }
+      }}
+      onContextMenu={(e) => onMenu(e, node)}
+    >
+      <ProjectCard
+        picture={
+          src ? (
+            <img
+              src={src}
+              alt=""
+              loading="lazy"
+              onError={() => onImageError(getThumbnailUrl(node))}
+            />
+          ) : (
+            <ProjectThumbnail
+              item={{
+                owner: node.owner,
+                repoName: node.repoName,
+                // Its own address didn't load, so try the others
+                node: { ...node, pngURL: null },
+              }}
+            />
+          )
+        }
+        name={displayName(node.repoName)}
+        compact={compact}
+        detail={node.owner}
+        node={node}
+        isFork={Boolean(node.parentRepo)}
+      />
+    </div>
+  );
+};
+
+const ListItem = ({ node, onNotFound, onMenu }) => {
+  let dateCreated = new Date(node.dateCreated).toDateString(); //converts date to string
+  if (dateCreated == "Invalid Date") {
+    dateCreated = "Date Created";
+  }
+
+  // Get first 3 tags, excluding 'abundance-tool' tag
+  const displayTagsArr = node.topics
+    ? node.topics.filter((tag) => tag !== "abundance-tool").slice(0, 3)
+    : [];
+
+  return (
+    <div
+      className={`project-list ${node.notFound ? "project-not-found" : ""}`}
+      key={node.id}
+      id={node.id}
+      onClick={(e) => {
+        if (node.notFound) {
+          onNotFound(e, node);
+        } else {
+          GlobalVariables.currentAWSnode = node;
+        }
+      }}
+      onContextMenu={(e) => onMenu?.(e, node)} // <-- add right-click handler for list mode
+    >
+      <p className="project-name-list">{convertToDisplayName(node.repoName)}</p>
+
+      <p className="project-name-list">{node.owner}</p>
+
+      <p className="project-name-list">{dateCreated}</p>
+      <div
+        className={`project-name-list project-tags${displayTagsArr.length ? "" : " project-tags--empty"}`}
+      >
+        {displayTagsArr.length > 0 ? (
+          displayTagsArr.map((tag, idx) => (
+            <span key={tag + idx} className="bubble-tag">
+              {tag}
+            </span>
+          ))
+        ) : (
+          <span>No tags</span>
+        )}
+      </div>
+
+      <div className="list-stat">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          className="list-stat-star"
+          fill={getRankingColor(node.ranking)}
+          width="16"
+          height="16"
+        >
+          <path d="M8 .2l4.9 15.2L0 6h16L3.1 15.4z" />
+        </svg>
+        <p className="list-stat-value">
+          {typeof node.ranking === "number"
+            ? node.ranking.toFixed(2)
+            : node.ranking}
+        </p>
+      </div>
+
+      <div className="list-stat list-stat--likes">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          className="list-stat-heart"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+        >
+          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+        </svg>
+        <p className="list-stat-value">
+          {typeof node.userRanking === "number"
+            ? node.userRanking.toFixed(0)
+            : node.userRanking || "0"}
+        </p>
+      </div>
+    </div>
+  );
+};
+
+/**
+ * One project in the list. Memoized, and defined outside ProjectDiv, so one
+ * picture failing to load doesn't redraw every card.
+ */
+const ProjectLinkItem = React.memo(function ProjectLinkItem({
+  node,
+  browseType,
+  ...itemProps
+}) {
+  const previewProps = useProjectPreview();
+  const handleLinkClick = (e) => {
+    if (node.notFound) {
+      e.preventDefault();
+    }
+  };
+
+  return (
+    <Link
+      to={
+        node.owner == globalvariables.currentUser
+          ? `/${node.owner}/${node.repoName}`
+          : `/run/${node.owner}/${node.repoName}`
+      }
+      onClick={handleLinkClick}
+      {...previewProps(node)}
+    >
+      {browseType == "list" ? (
+        <ListItem node={node} {...itemProps} />
+      ) : (
+        <ThumbItem node={node} {...itemProps} />
+      )}
+    </Link>
+  );
+});
+
 export const ProjectDiv = ({
   nodes,
   browseType,
@@ -268,11 +447,11 @@ export const ProjectDiv = ({
   const [notFoundProject, setNotFoundProject] = useState(null);
 
   // Handler for clicking on a not-found project
-  const handleNotFoundProjectClick = (event, node) => {
+  const handleNotFoundProjectClick = useCallback((event, node) => {
     event.preventDefault();
     setNotFoundProject(node);
     setNotFoundDialog(true);
-  };
+  }, []);
 
   // Handler for retrying to load a not-found project
   const handleRetryNotFoundProject = async () => {
@@ -314,10 +493,10 @@ export const ProjectDiv = ({
   };
 
   // Handler for right-click on a project
-  const handleProjectRightClick = (event, node) => {
+  const handleProjectRightClick = useCallback((event, node) => {
     event.preventDefault();
     setContextMenu({ visible: true, x: event.clientX, y: event.clientY, node });
-  };
+  }, []);
 
   // Handler for closing the context menu
   const handleCloseContextMenu = () => {
@@ -362,12 +541,10 @@ export const ProjectDiv = ({
     }
   };
 
-  const defaultThumbnail =
-    import.meta.env.VITE_APP_PATH_FOR_PICS + "/imgs/defaultThumbnail.svg";
-
-  const handleImageError = (imageUrl) => {
-    setFailedImages((prev) => markImageFailed(prev, imageUrl));
-  };
+  const handleImageError = useCallback(
+    (imageUrl) => setFailedImages((prev) => markImageFailed(prev, imageUrl)),
+    [setFailedImages],
+  );
 
   // Memoize image URLs to avoid rebuilding on every render
   const imageUrlMap = useMemo(() => {
@@ -376,12 +553,7 @@ export const ProjectDiv = ({
       const urlKey = getThumbnailUrl(node) || `${node.owner}/${node.repoName}`;
       map.set(
         urlKey,
-        resolveThumbnailSrc(
-          node,
-          failedImages,
-          svgCacheBuster,
-          defaultThumbnail,
-        ),
+        resolveThumbnailSrc(node, failedImages, svgCacheBuster, null),
       );
     });
     return map;
@@ -389,339 +561,11 @@ export const ProjectDiv = ({
 
   const getImageSrc = (node) => {
     const urlKey = getThumbnailUrl(node) || `${node.owner}/${node.repoName}`;
-    return imageUrlMap.get(urlKey) || defaultThumbnail;
+    return imageUrlMap.get(urlKey);
   };
 
-  const ThumbItem = React.memo(({ node, svgCacheBuster }) => {
-    // Liked projects use the Featured tab's card style
-    const cardStyle = projectToShow === "liked";
-    const [showQuickView, setShowQuickView] = useState(false);
-    const [panelPosition, setPanelPosition] = useState({ top: 0, left: 0 });
-    const hoverTimerRef = useRef(null);
-    const projectRef = useRef(null);
-
-    // Quick view panel dimensions
-    const PANEL_WIDTH = 300;
-    const PANEL_MARGIN = 20;
-
-    // Cleanup timer on component unmount to prevent memory leaks
-    useEffect(() => {
-      return () => {
-        if (hoverTimerRef.current) {
-          clearTimeout(hoverTimerRef.current);
-        }
-      };
-    }, []);
-
-    const handleProjectMouseEnter = () => {
-      // Clear any existing timer before starting a new one
-      if (hoverTimerRef.current) {
-        clearTimeout(hoverTimerRef.current);
-      }
-      // Start a timer to show quick view after 1 second
-      hoverTimerRef.current = setTimeout(() => {
-        // Check if panel would overflow on the right, and compute viewport-fixed
-        // coordinates so the panel renders via a portal instead of being clipped
-        // by a scrollable ancestor's overflow.
-        if (projectRef.current) {
-          const rect = projectRef.current.getBoundingClientRect();
-          const spaceOnRight = window.innerWidth - rect.right;
-          const onLeft = spaceOnRight < PANEL_WIDTH + PANEL_MARGIN;
-
-          setPanelPosition({
-            top: rect.top,
-            left: onLeft ? rect.left - PANEL_WIDTH - 10 : rect.right + 10,
-          });
-        }
-        setShowQuickView(true);
-      }, 1000);
-    };
-
-    const handleProjectMouseLeave = () => {
-      // Clear the timer if user stops hovering before 1 second
-      if (hoverTimerRef.current) {
-        clearTimeout(hoverTimerRef.current);
-        hoverTimerRef.current = null;
-      }
-      setShowQuickView(false);
-    };
-
-    return (
-      <div
-        ref={projectRef}
-        className={`project ${cardStyle ? "liked-card" : ""} ${node.notFound ? "project-not-found" : ""} ${node.owner != GlobalVariables.currentUser && !cardStyle ? "project--others" : ""}`}
-        key={node.owner + node.repoName}
-        id={node.repoName}
-        onClick={(e) => {
-          if (node.notFound) {
-            handleNotFoundProjectClick(e, node);
-          } else {
-            GlobalVariables.currentAWSnode = node;
-          }
-        }}
-        onContextMenu={(e) => handleProjectRightClick(e, node)}
-        onMouseEnter={handleProjectMouseEnter}
-        onMouseLeave={handleProjectMouseLeave}
-      >
-        {cardStyle ? (
-          <>
-            <ProjectThumbnail
-              className="liked-card-image"
-              item={{ owner: node.owner, repoName: node.repoName, node }}
-              fallback={defaultThumbnail}
-            />
-            <span className="featured-card-name">
-              {displayName(node.repoName)}
-            </span>
-            <span className="featured-card-owner">{node.owner}</span>
-            <LikeScore node={node} />
-          </>
-        ) : (
-          <>
-            <p className="project-name">
-              {convertToDisplayName(node.repoName)}
-            </p>
-
-            <div className="project-thumb-wrap">
-              <img
-                className="project-image"
-                src={getImageSrc(node)}
-                onError={({ currentTarget }) => {
-                  currentTarget.onerror = null; // prevents looping
-                  currentTarget.src = defaultThumbnail;
-                  handleImageError(getThumbnailUrl(node));
-                }}
-                alt={node.repoName}
-              />
-              <div className="symbol-div">
-                {/* Ranking */}
-                <div className="ranking-icon">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    title={getRankingTooltip(node.ranking)}
-                    className="ranking-star"
-                    fill={getRankingColor(node.ranking)}
-                    width="16"
-                    height="16"
-                  >
-                    <path d="M8 .2l4.9 15.2L0 6h16L3.1 15.4z" />
-                  </svg>
-                  <p className="ranking-count">{node.ranking}</p>
-                </div>
-                {/* User Ranking (Likes) */}
-                <div className="ranking-icon">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="ranking-heart"
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                  >
-                    <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
-                  </svg>
-                  <p className="ranking-count">
-                    {typeof node.userRanking === "number"
-                      ? node.userRanking.toFixed(0)
-                      : node.userRanking || "0"}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Fork icon as bottom-left corner tab */}
-            {node.parentRepo ? (
-              <div className="fork-tab">
-                <svg
-                  fill="#99659e"
-                  fillOpacity={0.8}
-                  width="14"
-                  height="14"
-                  viewBox="0 0 33.627 33.628"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <g>
-                    <path
-                      d="M27.131,8.383c0-2.092-1.701-3.794-3.794-3.794s-3.793,1.702-3.793,3.794c0,0.99,0.39,1.885,1.013,2.561
-          c-0.474,2.004-1.639,2.393-4.167,3.029c-1.279,0.322-2.753,0.7-4.099,1.501V7.003c1.072-0.671,1.793-1.854,1.793-3.209
-          C14.084,1.702,12.382,0,10.292,0C8.199,0,6.497,1.702,6.497,3.794c0,1.356,0.722,2.539,1.795,3.21v19.62
-          c-1.073,0.671-1.795,1.854-1.795,3.21c0,2.092,1.702,3.794,3.795,3.794c2.092,0,3.793-1.702,3.793-3.794
-          c0-1.355-0.722-2.539-1.793-3.209v-3.846c0.496-3.768,2.321-4.232,5.075-4.926c2.527-0.637,5.955-1.513,7.048-5.852
-          C25.981,11.535,27.131,10.099,27.131,8.383z M10.292,2.002c0.988,0,1.793,0.805,1.793,1.794c0,0.989-0.806,1.793-1.793,1.793
-          c-0.989,0-1.795-0.805-1.795-1.793C8.498,2.806,9.302,2.002,10.292,2.002z M10.292,31.627c-0.989,0-1.795-0.807-1.795-1.794
-          c0-0.989,0.806-1.793,1.795-1.793c0.988,0,1.793,0.806,1.793,1.793C12.085,30.824,11.28,31.627,10.292,31.627z M23.337,10.177
-          c-0.989,0-1.793-0.805-1.793-1.793c0-0.989,0.806-1.794,1.793-1.794c0.988,0,1.794,0.805,1.794,1.794
-          C25.131,9.373,24.327,10.177,23.337,10.177z"
-                    />
-                  </g>
-                </svg>
-              </div>
-            ) : null}
-          </>
-        )}
-
-        {/* Quick view panel, portaled to body so it isn't clipped by scrollable ancestors */}
-        {showQuickView &&
-          createPortal(
-            <div
-              className="thumb-quick-view-panel"
-              style={{
-                position: "fixed",
-                top: panelPosition.top,
-                left: panelPosition.left,
-              }}
-              onMouseEnter={() => {
-                if (hoverTimerRef.current) {
-                  clearTimeout(hoverTimerRef.current);
-                  hoverTimerRef.current = null;
-                }
-              }}
-              onMouseLeave={handleProjectMouseLeave}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <div className="git-info-left">
-                <img
-                  src={getImageSrc(node)}
-                  onError={({ currentTarget }) => {
-                    currentTarget.onerror = null;
-                    currentTarget.src = defaultThumbnail;
-                    handleImageError(getThumbnailUrl(node));
-                  }}
-                  alt={node.repoName}
-                />
-                <div className="quick-view-rank">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    title={getRankingTooltip(node.ranking)}
-                    className="ranking-star"
-                    fill={getRankingColor(node.ranking)}
-                    width="16"
-                    height="16"
-                  >
-                    <path d="M8 .2l4.9 15.2L0 6h16L3.1 15.4z" />
-                  </svg>
-                  <p>{node.ranking}</p>
-                </div>
-              </div>
-              <div className="git-info">
-                <div>
-                  <strong>Project Name: </strong>
-                  <span>{convertToDisplayName(node.repoName)}</span>
-                </div>
-                <div>
-                  <strong>Creator: </strong>
-                  <span>{node.owner}</span>
-                </div>
-                <div>
-                  <strong>Description: </strong>
-                  <span>{node.description || "No description"}</span>
-                </div>
-                <div>
-                  <strong>Tags: </strong>
-                  {node.topics && node.topics.length > 0 ? (
-                    node.topics.map((tag, idx) => (
-                      <span key={tag + idx} className="bubble-tag">
-                        {tag}
-                      </span>
-                    ))
-                  ) : (
-                    <span>None</span>
-                  )}
-                </div>
-                <div>
-                  <strong>Created: </strong>
-                  <span>{new Date(node.dateCreated).toLocaleDateString()}</span>
-                </div>
-              </div>
-            </div>,
-            document.body,
-          )}
-      </div>
-    );
-  });
-  const ListItem = (node) => {
-    let dateCreated = new Date(node.node.dateCreated).toDateString(); //converts date to string
-    if (dateCreated == "Invalid Date") {
-      dateCreated = "Date Created";
-    }
-
-    // Get first 3 tags, excluding 'abundance-tool' tag
-    const displayTagsArr = node.node.topics
-      ? node.node.topics.filter((tag) => tag !== "abundance-tool").slice(0, 3)
-      : [];
-
-    return (
-      <div
-        className={`project-list ${
-          node.node.notFound ? "project-not-found" : ""
-        }`}
-        key={node.node.id}
-        id={node.node.id}
-        onClick={(e) => {
-          if (node.node.notFound) {
-            handleNotFoundProjectClick(e, node.node);
-          } else {
-            GlobalVariables.currentAWSnode = node.node;
-          }
-        }}
-        onContextMenu={(e) => handleProjectRightClick(e, node.node)} // <-- add right-click handler for list mode
-      >
-        <p className="project-name-list">
-          {convertToDisplayName(node.node.repoName)}
-        </p>
-
-        <p className="project-name-list">{node.node.owner}</p>
-
-        <p className="project-name-list">{dateCreated}</p>
-        <div
-          className={`project-name-list project-tags${displayTagsArr.length ? "" : " project-tags--empty"}`}
-        >
-          {displayTagsArr.length > 0 ? (
-            displayTagsArr.map((tag, idx) => (
-              <span key={tag + idx} className="bubble-tag">
-                {tag}
-              </span>
-            ))
-          ) : (
-            <span>No tags</span>
-          )}
-        </div>
-
-        <div className="list-stat">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            className="list-stat-star"
-            fill={getRankingColor(node.node.ranking)}
-            width="16"
-            height="16"
-          >
-            <path d="M8 .2l4.9 15.2L0 6h16L3.1 15.4z" />
-          </svg>
-          <p className="list-stat-value">
-            {typeof node.node.ranking === "number"
-              ? node.node.ranking.toFixed(2)
-              : node.node.ranking}
-          </p>
-        </div>
-
-        <div className="list-stat list-stat--likes">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            className="list-stat-heart"
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-          >
-            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
-          </svg>
-          <p className="list-stat-value">
-            {typeof node.node.userRanking === "number"
-              ? node.node.userRanking.toFixed(0)
-              : node.node.userRanking || "0"}
-          </p>
-        </div>
-      </div>
-    );
-  };
+  // Long lists, where seeing many at once matters more than details
+  const compact = projectToShow !== "liked";
 
   var sorters = {
     byName: function (a, b) {
@@ -785,40 +629,27 @@ export const ProjectDiv = ({
     [nodes, orderType, sorters],
   );
 
-  // Memoized project link item component
-  const ProjectLinkItem = React.memo(({ node }) => {
-    const handleLinkClick = (e) => {
-      if (node.notFound) {
-        e.preventDefault();
-      }
-    };
-
-    return (
-      <Link
-        to={
-          node.owner == globalvariables.currentUser
-            ? `/${node.owner}/${node.repoName}`
-            : `/run/${node.owner}/${node.repoName}`
-        }
-        onClick={handleLinkClick}
-      >
-        {browseType == "list" ? (
-          <ListItem {...{ node }} />
-        ) : (
-          <ThumbItem {...{ node }} />
-        )}
-      </Link>
-    );
-  });
-
   return (
     <>
       <div
-        className={`project-item-div ${projectToShow === "featured" ? "featured-active" : ""}`}
+        className={
+          browseType == "list"
+            ? "project-item-div"
+            : "project-card-grid" + (compact ? " is-compact" : "")
+        }
       >
         {browseType == "list" ? <ListItem node={dummyNode} /> : null}
         {sortedNodes.map((node) => (
-          <ProjectLinkItem key={node.owner + node.repoName} node={node} />
+          <ProjectLinkItem
+            key={node.owner + node.repoName}
+            node={node}
+            src={getImageSrc(node)}
+            browseType={browseType}
+            compact={compact}
+            onNotFound={handleNotFoundProjectClick}
+            onMenu={handleProjectRightClick}
+            onImageError={handleImageError}
+          />
         ))}
       </div>
       {/* Context menu dropdown */}
@@ -897,28 +728,12 @@ export const ProjectDiv = ({
   );
 };
 
-// Helper function to extract video ID and generate YouTube thumbnail
-const getYouTubeThumbnail = (youtubeUrl) => {
-  let videoId = "";
-  if (youtubeUrl.includes("/embed/")) {
-    videoId = youtubeUrl.split("/embed/")[1];
-  } else if (youtubeUrl.includes("watch?v=")) {
-    videoId = youtubeUrl.split("watch?v=")[1];
-  } else if (youtubeUrl.includes("youtu.be/")) {
-    videoId = youtubeUrl.split("youtu.be/")[1].split("?")[0];
-  }
-  // Return high quality thumbnail, falls back to default if not available
-  return videoId ? `https://img.youtube.com/vi/${videoId}/hqdefault.jpg` : "";
-};
-
 /* to add: if current user is null show this next part */
 export const ShowProjects = ({
   projectToShow,
-  setExportPopUp,
   setProjectsToShow,
   user,
   authorizedUserOcto,
-  setNoUserBrowsing,
 }) => {
   const { updateOrderType } = useBrowseSettings();
   const [search, setSearch] = useState("");
@@ -1126,116 +941,6 @@ export const ShowProjects = ({
     }
   };
 
-  const UserNavDiv = (
-    <div className="left-login-div">
-      <div
-        className="login-nav-item"
-        onClick={() => {
-          setExportPopUp(true);
-        }}
-      >
-        <p>New project</p>
-      </div>
-      <div
-        className={
-          "login-nav-item" +
-          (isNewUser && projectToShow !== "getting_started"
-            ? " login-nav-item-highlight"
-            : "")
-        }
-        onClick={() => setProjectsToShow("getting_started")}
-      >
-        {" "}
-        {/**fetchFirst()*/}
-        <p>Getting started</p>
-      </div>
-      <div
-        className={
-          "login-nav-item" +
-          (projectToShow == "owned" ? " login-nav-item-clicked" : "")
-        }
-        onClick={(e) => {
-          setProjectsToShow("owned");
-        }}
-      >
-        <p>
-          My Projects
-          {hasProjectsWithPRs && (
-            <span className="pr-dot" title="You have pull requests"></span>
-          )}
-        </p>
-      </div>
-      <div
-        className={
-          "login-nav-item" +
-          (projectToShow == "liked" ? " login-nav-item-clicked" : "")
-        }
-        onClick={() => {
-          setProjectsToShow("liked");
-        }}
-      >
-        <p> Liked Projects</p>
-      </div>
-      <div
-        className={
-          "login-nav-item" +
-          (projectToShow == "featured" ? " login-nav-item-clicked" : "")
-        }
-        onClick={() => {
-          setProjectsToShow("featured");
-        }}
-      >
-        <p> Featured Projects</p>
-      </div>
-      <div
-        className={
-          "login-nav-item" +
-          (projectToShow == "all" ? " login-nav-item-clicked" : "")
-        }
-        onClick={() => {
-          setProjectsToShow("all");
-        }}
-      >
-        <p> Molecule Library</p>
-      </div>
-    </div>
-  );
-
-  const noUserNavDiv = (
-    <div className="left-login-div">
-      <div
-        className="login-nav-item"
-        onClick={() => {
-          setNoUserBrowsing(false);
-        }}
-      >
-        <p>Login</p>
-      </div>
-      <div
-        className={
-          "login-nav-item" +
-          (projectToShow == "featured" ? " login-nav-item-clicked" : "")
-        }
-        onClick={() => {
-          setProjectsToShow("featured");
-        }}
-      >
-        <p> Featured Projects</p>
-      </div>
-      <div
-        className={
-          "login-nav-item" +
-          (projectToShow == "all" ? " login-nav-item-clicked" : "")
-        }
-        onClick={() => {
-          setProjectsToShow("all");
-        }}
-      >
-        <p> Molecule Library</p>
-      </div>
-    </div>
-  );
-
   const PageComponent = (
     <>
       {isLoading ? null : (
@@ -1274,7 +979,7 @@ export const ShowProjects = ({
 
   const showDict = {
     all: {
-      label: "Molecule Library",
+      label: "Molecule library",
       data: allRepos
         ? { ...allRepos, repos: allRepos.repos.slice(0, allReposVisibleCount) }
         : null,
@@ -1282,276 +987,161 @@ export const ShowProjects = ({
       error: isError,
     },
     owned: {
-      label: "My Projects",
+      label: "My projects",
       data: myRepos,
       loading: isLoadingUser,
       error: isErrorUser,
     },
     featured: {
-      label: "Featured Projects",
+      label: "Featured projects",
       data: featuredRepos,
       loading: isLoadingFeatured,
       error: isErrorFeatured,
     },
     liked: {
-      label: "My Liked Projects",
+      label: "Liked projects",
       data: likedRepos,
       loading: isLoadingLiked,
       error: isErrorLiked,
     },
     faq: {
-      label: "Frequently Asked Questions",
+      label: "Frequently asked questions",
       faq: true,
     },
     getting_started: {
-      label: "Getting Started",
-      sections: [
-        {
-          label: "Tutorials",
-          // They run in the editor, which needs a larger screen
-          desktopOnly: true,
-          value: [
-            {
-              label: "Canvas Basics",
-              value: "canvasBasics",
-              thumbnail: TUTORIAL_THUMBNAILS.canvasBasics,
-              onClick: () => {
-                fetchFirstOrCreateAndStartTutorial({
-                  name: "Canvas Basics",
-                  value: "canvasBasics",
-                });
-              },
-            },
-            {
-              label: "Abundance Basics",
-              value: "gettingStarted",
-              thumbnail: TUTORIAL_THUMBNAILS.gettingStarted,
-              onClick: () => {
-                fetchFirstOrCreateAndStartTutorial({
-                  name: "Abundance Basics",
-                  value: "gettingStarted",
-                });
-              },
-            },
-            {
-              label: "Input Atoms",
-              value: "inputsSteps",
-              thumbnail: TUTORIAL_THUMBNAILS.inputsSteps,
-              onClick: () => {
-                fetchFirstOrCreateAndStartTutorial({
-                  name: "Input Atoms",
-                  value: "inputsSteps",
-                });
-              },
-            },
-            {
-              label: "Assemblies",
-              value: "assemblySteps",
-              thumbnail: TUTORIAL_THUMBNAILS.assemblySteps,
-              onClick: () => {
-                fetchFirstOrCreateAndStartTutorial({
-                  name: "Assemblies",
-                  value: "assemblySteps",
-                });
-              },
-            },
-            {
-              label: "Molecules",
-              value: "Molecules",
-              thumbnail: TUTORIAL_THUMBNAILS.Molecules,
-              onClick: () => {
-                fetchFirstOrCreateAndStartTutorial({
-                  name: "Molecules",
-                  value: "Molecules",
-                });
-              },
-            },
-            {
-              label: "GitHub Molecules",
-              value: "GitHubMolecule",
-              thumbnail: TUTORIAL_THUMBNAILS.GitHubMolecule,
-              onClick: () => {
-                fetchFirstOrCreateAndStartTutorial({
-                  name: "GitHubMolecule",
-                  value: "GitHubMolecule",
-                });
-              },
-            },
-            //{ label: "Assemblies and Fusions", value: "assembliesAndFusions" },
-          ],
-        },
-        {
-          label: "Videos",
-          type: "videos",
-          value: [
-            {
-              label: "Introduction to Abundance",
-              url: "https://www.youtube.com/watch?v=k4pZ8ex20sM",
-              thumbnail: getYouTubeThumbnail(
-                "https://www.youtube.com/watch?v=k4pZ8ex20sM",
-              ),
-            },
-            {
-              label: "Tags and Extract Tag",
-              url: "https://www.youtube.com/watch?v=AwGbaCevFKc",
-              thumbnail: getYouTubeThumbnail(
-                "https://www.youtube.com/watch?v=AwGbaCevFKc",
-              ),
-            },
-            {
-              label: "Assemblies and fusions",
-              url: "https://www.youtube.com/watch?v=WU1Ou8ps9Bs",
-              thumbnail: getYouTubeThumbnail(
-                "https://www.youtube.com/watch?v=WU1Ou8ps9Bs",
-              ),
-            },
-            {
-              label: "GitHub molecules",
-              url: "https://www.youtube.com/watch?v=HSGGM8ijP5I",
-              thumbnail: getYouTubeThumbnail(
-                "https://www.youtube.com/watch?v=HSGGM8ijP5I",
-              ),
-            },
-            {
-              label: "Inputs",
-              url: "https://youtu.be/exlEQ5dIfHI",
-              thumbnail: getYouTubeThumbnail("https://youtu.be/exlEQ5dIfHI"),
-            },
-            {
-              label: "An extruded ellipse with the Code atom",
-              url: "https://www.youtube.com/watch?v=z9ti5OeI9TM",
-              thumbnail: getYouTubeThumbnail(
-                "https://www.youtube.com/watch?v=z9ti5OeI9TM",
-              ),
-            },
-            {
-              label: "Make a custom sign from an SVG",
-              url: "https://www.youtube.com/watch?v=9R-l8GRrO2c",
-              thumbnail: getYouTubeThumbnail(
-                "https://www.youtube.com/watch?v=9R-l8GRrO2c",
-              ),
-            },
-          ],
-        },
-        {
-          label: "Help and community",
-          value: [
-            {
-              label: "User Guide",
-              value: "userGuide",
-              thumbnail: HELP_THUMBNAILS.userGuide,
-              onClick: () => {
-                window.open("/user-guide", "_blank");
-              },
-            },
-            {
-              label: "FAQ",
-              value: "faq",
-              thumbnail: HELP_THUMBNAILS.faq,
-              onClick: () => {
-                setProjectsToShow("faq");
-              },
-            },
-            {
-              label: "Maslow Forums",
-              thumbnail: HELP_THUMBNAILS.forums,
-              onClick: () => {
-                window.open(
-                  "https://forums.maslowcnc.com/c/software-issues/abundance/41",
-                  "_blank",
-                );
-              },
-            },
-          ],
-        },
-      ],
+      label: "Getting started",
+      gettingStarted: true,
     },
   };
 
-  return (
+  const isList = ["owned", "liked", "all"].includes(projectToShow);
+  const content = (
     <>
-      <div className="login-content-div">
-        {GlobalVariables.currentUser ? UserNavDiv : noUserNavDiv}
-        <div className="right-login-div">
-          <div id="project-page-header">
-            <span className="project-page-title">
-              {showDict[projectToShow]["label"]}
-            </span>
-            <div className="home-section">
-              Welcome {GlobalVariables.currentUser}
-            </div>
-            <hr width="100%" color="#D3D3D3" />
-          </div>
-
-          {projectToShow !== "featured" &&
-          projectToShow !== "getting_started" ? (
-            <div className="search-bar-div">
-              {PageComponent}
+      <div className="project-page-header">
+        <h1 className="project-page-title">
+          {showDict[projectToShow]["label"]}
+        </h1>
+        {isList ? (
+          <>
+            <ListControls
+              projectToShow={projectToShow}
+              projectsLoaded={showDict[projectToShow]["data"]}
+            />
+            {PageComponent}
+            <label className="project-search">
+              <img
+                src={
+                  import.meta.env.VITE_APP_PATH_FOR_PICS +
+                  "/imgs/search_icon.svg"
+                }
+                alt=""
+              />
               <input
                 type="text"
                 key="project-search-bar"
-                placeholder={search}
+                placeholder="Search projects"
+                aria-label="Search projects"
                 value={search}
                 onChange={(e) => {
                   handleSearchChange(e);
                 }}
-                className="project-search menu_search search-button"
               />
-              <button className="list-thumb-button">
-                <img
-                  src={
-                    import.meta.env.VITE_APP_PATH_FOR_PICS +
-                    "/imgs/search_icon.svg"
-                  }
-                  alt="search"
-                  className="browse-icon browse-icon--search"
-                />
-              </button>
+            </label>
+          </>
+        ) : null}
+      </div>
+
+      {showDict[projectToShow]["loading"] ? (
+        <p> Searching for projects ... </p>
+      ) : null}
+      {showDict[projectToShow]["error"] ? (
+        <p> There was an error: please try again </p>
+      ) : null}
+      {showDict[projectToShow]["gettingStarted"] ? (
+        <>
+          <div className="projects-and-filters-container">
+            <div className="project-items-wrapper">
+              <GettingStartedShowcase
+                start={[
+                  ...TUTORIALS.map((tutorial) => ({
+                    ...tutorial,
+                    onClick: () =>
+                      fetchFirstOrCreateAndStartTutorial({
+                        name: tutorial.projectName || tutorial.label,
+                        value: tutorial.value,
+                      }),
+                  })),
+                  // Last, so people know the canvas first
+                  AI_AGENT_START,
+                ]}
+                videos={VIDEOS}
+                help={[
+                  {
+                    label: "User guide",
+                    about: "Every atom and panel explained",
+                    url: "/user-guide",
+                  },
+                  {
+                    label: "FAQ",
+                    about: "Quick answers to common questions",
+                    onClick: () => setProjectsToShow("faq"),
+                  },
+                  {
+                    label: "Maslow forums",
+                    about: "Ask other people who use Abundance",
+                    url: "https://forums.maslowcnc.com/c/software-issues/abundance/41",
+                  },
+                ]}
+              />
             </div>
-          ) : null}
-          {showDict[projectToShow]["loading"] ? (
-            <p> Searching for projects ... </p>
-          ) : null}
-          {showDict[projectToShow]["error"] ? (
-            <p> There was an error: please try again </p>
-          ) : null}
-          {showDict[projectToShow]["sections"] ? (
-            <>
-              <div className="projects-and-filters-container">
-                <div className="project-items-wrapper">
-                  <GettingStartedShowcase
-                    sections={showDict[projectToShow]["sections"]}
-                  />
-                </div>
-              </div>
-            </>
-          ) : null}
-          {showDict[projectToShow]["faq"] ? (
-            <>
-              <FAQDisplay />
-            </>
-          ) : null}
-          {loadingTutorial ? (
-            <RenderProgressBar
-              progress={loadingTutorialBar}
-              run={true}
-              offsetTop={-300}
-              label={"Loading tutorial"}
-            />
-          ) : null}
-          {showDict[projectToShow]["data"] ? (
-            <AddProject
-              {...{
-                projectsLoaded: showDict[projectToShow]["data"],
-                authorizedUserOcto,
-                user,
-                projectToShow,
-                isLoading,
-                allRepos,
-                setAllReposVisibleCount,
-              }}
-            />
-          ) : null}
+          </div>
+        </>
+      ) : null}
+      {showDict[projectToShow]["faq"] ? (
+        <>
+          <FAQDisplay />
+        </>
+      ) : null}
+      {loadingTutorial ? (
+        <RenderProgressBar
+          progress={loadingTutorialBar}
+          run={true}
+          offsetTop={-300}
+          label={"Loading tutorial"}
+        />
+      ) : null}
+      {showDict[projectToShow]["data"] ? (
+        <AddProject
+          {...{
+            projectsLoaded: showDict[projectToShow]["data"],
+            authorizedUserOcto,
+            user,
+            projectToShow,
+            isLoading,
+            allRepos,
+            setAllReposVisibleCount,
+          }}
+        />
+      ) : null}
+    </>
+  );
+
+  return (
+    <>
+      <div className="login-content-div">
+        <ProjectTabs
+          current={projectToShow}
+          onSelect={setProjectsToShow}
+          signedIn={Boolean(GlobalVariables.currentUser)}
+          isNewUser={isNewUser}
+          hasPullRequests={hasProjectsWithPRs}
+        />
+        <div className="right-login-div">
+          {isList ? (
+            <ListWithPreview key={projectToShow}>{content}</ListWithPreview>
+          ) : (
+            content
+          )}
         </div>
       </div>
     </>
@@ -1597,39 +1187,12 @@ function LoginMode() {
   // The landing page draws its own header, logo included
   let showingLanding = false;
   if (isRestoringSession) {
-    // Show loading state while checking for cached token
-    popUpContent = (
-      <div className="form animate fade-in-up one restoring-popup">
-        <div className="restoring-popup-inner-div logindiv">
-          <img
-            className="logo"
-            src={
-              import.meta.env.VITE_APP_PATH_FOR_PICS +
-              "/imgs/abundance_logo.png"
-            }
-            alt="logo"
-          />
-          <div className="welcome">
-            <img
-              src={
-                import.meta.env.VITE_APP_PATH_FOR_PICS +
-                "/imgs/abundance_lettering.png"
-              }
-              alt="logo"
-              className="login-logo"
-            />
-            <RegisteredMark />
-          </div>
-          <p className="restoring-note">Restoring your session...</p>
-        </div>
-      </div>
-    );
+    popUpContent = <SigningIn message="Logging you in…" />;
   } else if (isAuthorized && authorizedUserOcto) {
     popUpContent = (
       <ShowProjects
         {...{
           projectToShow,
-          setExportPopUp,
           setProjectsToShow,
           user: GlobalVariables.currentUser,
           authorizedUserOcto,
@@ -1641,11 +1204,9 @@ function LoginMode() {
       <ShowProjects
         {...{
           projectToShow,
-          setExportPopUp,
           setProjectsToShow,
           user: null,
           authorizedUserOcto,
-          setNoUserBrowsing,
         }}
       />
     );
@@ -1653,197 +1214,40 @@ function LoginMode() {
     showingLanding = true;
     popUpContent = <InitialLog {...{ setNoUserBrowsing }} />;
   }
+
+  // The user's own project that's still open, to go back to
+  const node = GlobalVariables.currentAWSnode;
+  const openProject =
+    isAuthorized &&
+    node &&
+    GlobalVariables.currentRepo?.owner.login == GlobalVariables.currentUser
+      ? {
+          name: convertToDisplayName(node.repoName),
+          path: `/${node.owner}/${node.repoName}`,
+        }
+      : null;
+
   return (
-    <div className="projects-popup login-popup">
-      <div>
-        {" "}
-        {GlobalVariables.currentRepo &&
-        GlobalVariables.currentRepo.owner.login ==
-          GlobalVariables.currentUser &&
-        isAuthorized ? (
-          <Link
-            to={`/${GlobalVariables.currentAWSnode.owner}/${GlobalVariables.currentAWSnode.repoName}`}
-          >
-            <button
-              className="long-button login-button login-button-primary"
-              onClick={() => {
-                setExportPopUp(false);
-              }}
-            >
-              Return to project
-            </button>
-          </Link>
-        ) : null}
-        {isAuthorized ? (
-          <button
-            className="long-button login-button login-button-dark"
-            onClick={() => {
-              logoutHandler();
-            }}
-          >
-            Log out
-          </button>
-        ) : null}
-      </div>
-      <div
-        className="top-banner"
-        style={showingLanding ? { display: "none" } : undefined}
-      >
-        <div className="welcome-logo">
-          <img
-            src={
-              import.meta.env.VITE_APP_PATH_FOR_PICS +
-              "/imgs/abundance_logo.png"
-            }
-            alt="logo"
-            className="welcome-logo-img"
-          />
-          <img
-            src={
-              import.meta.env.VITE_APP_PATH_FOR_PICS +
-              "/imgs/abundance_lettering.png"
-            }
-            alt="logo"
-            className="welcome-logo-lettering"
-          />
-          <RegisteredMark
-            style={{ alignSelf: "flex-start", margin: "8px 0 0 -8px" }}
-          />
-        </div>
-
-        {isAuthorized ? (
-          <section className="mobile-nav top-nav">
-            <input id="menu-toggle" className="menu-toggle" type="checkbox" />
-            <label className="menu-button-container" htmlFor="menu-toggle">
-              <div className="menu-button"></div>
-            </label>
-
-            <div className="menu">
-              <div
-                className="login-nav-item"
-                onClick={() => {
-                  setExportPopUp(true);
-                  document.getElementById("menu-toggle").checked = false;
-                }}
-              >
-                <p>New project</p>
-              </div>
-              <div
-                className={
-                  "login-nav-item" +
-                  (projectToShow == "getting_started"
-                    ? " login-nav-item-clicked"
-                    : "")
-                }
-                onClick={() => {
-                  setProjectsToShow("getting_started");
-                  document.getElementById("menu-toggle").checked = false;
-                }}
-              >
-                <p>Getting started</p>
-              </div>
-              <div
-                className={
-                  "login-nav-item" +
-                  (projectToShow == "owned" ? " login-nav-item-clicked" : "")
-                }
-                onClick={(e) => {
-                  setProjectsToShow("owned");
-                  document.getElementById("menu-toggle").checked = false;
-                }}
-              >
-                <p>My Projects</p>
-              </div>
-              <div
-                className={
-                  "login-nav-item" +
-                  (projectToShow == "liked" ? " login-nav-item-clicked" : "")
-                }
-                onClick={() => {
-                  setProjectsToShow("liked");
-                  document.getElementById("menu-toggle").checked = false;
-                }}
-              >
-                <p> Liked Projects</p>
-              </div>
-              <div
-                className={
-                  "login-nav-item" +
-                  (projectToShow == "featured" ? " login-nav-item-clicked" : "")
-                }
-                onClick={() => {
-                  setProjectsToShow("featured");
-                  document.getElementById("menu-toggle").checked = false;
-                }}
-              >
-                <p> Featured Projects</p>
-              </div>
-              <div
-                className={
-                  "login-nav-item" +
-                  (projectToShow == "all" ? " login-nav-item-clicked" : "")
-                }
-                onClick={() => {
-                  setProjectsToShow("all");
-                  document.getElementById("menu-toggle").checked = false;
-                }}
-              >
-                <p> Molecule Library</p>
-              </div>
-            </div>
-          </section>
-        ) : noUserBrowsing ? (
-          <section className="mobile-nav top-nav">
-            <input
-              id="menu-toggle-guest"
-              className="menu-toggle"
-              type="checkbox"
-            />
-            <label
-              className="menu-button-container"
-              htmlFor="menu-toggle-guest"
-            >
-              <div className="menu-button"></div>
-            </label>
-
-            <div className="menu">
-              <div
-                className="login-nav-item"
-                onClick={() => {
-                  setNoUserBrowsing(false);
-                  document.getElementById("menu-toggle-guest").checked = false;
-                }}
-              >
-                <p>Login</p>
-              </div>
-              <div
-                className={
-                  "login-nav-item" +
-                  (projectToShow == "featured" ? " login-nav-item-clicked" : "")
-                }
-                onClick={() => {
-                  setProjectsToShow("featured");
-                  document.getElementById("menu-toggle-guest").checked = false;
-                }}
-              >
-                <p> Featured Projects</p>
-              </div>
-              <div
-                className={
-                  "login-nav-item" +
-                  (projectToShow == "all" ? " login-nav-item-clicked" : "")
-                }
-                onClick={() => {
-                  setProjectsToShow("all");
-                  document.getElementById("menu-toggle-guest").checked = false;
-                }}
-              >
-                <p> Molecule Library</p>
-              </div>
-            </div>
-          </section>
-        ) : null}
-      </div>
+    <div
+      className={
+        "projects-popup login-popup" + (showingLanding ? "" : " projects-page")
+      }
+    >
+      {isRestoringSession || showingLanding ? null : (
+        <ProjectsTopBar
+          user={
+            isAuthorized && authorizedUserOcto
+              ? GlobalVariables.currentUser
+              : null
+          }
+          openProject={openProject}
+          onShowTab={setProjectsToShow}
+          onNewProject={() => setExportPopUp(true)}
+          onLogIn={() => setNoUserBrowsing(false)}
+          onLogOut={logoutHandler}
+          onBackToProject={() => setExportPopUp(false)}
+        />
+      )}
       {popUpContent}
       {exportPopUp && authorizedUserOcto && !isRestoringSession ? (
         <NewProjectPopUp
