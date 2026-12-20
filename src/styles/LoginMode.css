@@ -532,18 +532,6 @@
   clip-path: inset(50%);
 }
 
-.restoring-popup {
-  margin: 10px auto;
-}
-
-.restoring-popup-inner-div {
-  width: 100%;
-}
-
-.restoring-note {
-  padding: 0 var(--abundance-space-5);
-}
-
 .projects-popup.login-popup {
   padding: 0;
   border: 10px solid #3e3d3d;

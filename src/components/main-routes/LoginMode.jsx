@@ -2,8 +2,8 @@ import React, { useEffect, useRef, useState, useMemo } from "react";
 import GlobalVariables from "../../js/globalvariables.js";
 import { Link } from "react-router-dom";
 import globalvariables from "../../js/globalvariables.js";
+import SigningIn from "../secondary/SigningIn.jsx";
 import NewProjectPopUp from "../secondary/NewProjectPopUp.jsx";
-import RegisteredMark from "../secondary/RegisteredMark.jsx";
 import { useQuery } from "react-query";
 import useDebounce from "../../hooks/useDebounce.js";
 import { useNavigate } from "react-router-dom";
@@ -23,7 +23,6 @@ import {
 } from "../secondary/ProjectPreview.jsx";
 import ProjectTabs from "../secondary/ProjectTabs.jsx";
 import ProjectsTopBar from "../secondary/ProjectsTopBar.jsx";
-import TopBar from "../secondary/TopBar.jsx";
 import ProjectNameDialog from "../secondary/ProjectNameDialog.jsx";
 import ProjectNotFoundDialog from "../secondary/ProjectNotFoundDialog.jsx";
 import {
@@ -1162,33 +1161,7 @@ function LoginMode() {
   // The landing page draws its own header, logo included
   let showingLanding = false;
   if (isRestoringSession) {
-    // Show loading state while checking for cached token
-    popUpContent = (
-      <div className="form animate fade-in-up one restoring-popup">
-        <div className="restoring-popup-inner-div logindiv">
-          <img
-            className="logo"
-            src={
-              import.meta.env.VITE_APP_PATH_FOR_PICS +
-              "/imgs/abundance_logo.png"
-            }
-            alt="logo"
-          />
-          <div className="welcome">
-            <img
-              src={
-                import.meta.env.VITE_APP_PATH_FOR_PICS +
-                "/imgs/abundance_lettering.png"
-              }
-              alt="logo"
-              className="login-logo"
-            />
-            <RegisteredMark />
-          </div>
-          <p className="restoring-note">Restoring your session...</p>
-        </div>
-      </div>
-    );
+    popUpContent = <SigningIn message="Logging you in…" />;
   } else if (isAuthorized && authorizedUserOcto) {
     popUpContent = (
       <ShowProjects
@@ -1234,9 +1207,7 @@ function LoginMode() {
         "projects-popup login-popup" + (showingLanding ? "" : " projects-page")
       }
     >
-      {isRestoringSession ? (
-        <TopBar showName />
-      ) : showingLanding ? null : (
+      {isRestoringSession || showingLanding ? null : (
         <ProjectsTopBar
           user={
             isAuthorized && authorizedUserOcto
