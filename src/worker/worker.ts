@@ -14,6 +14,7 @@ import { executeCode as code } from "./code";
 import {
   createAndDisplayDefaultLayout,
   displayLayout,
+  partFootprints,
   layout,
   orient,
   displayOrientation,
@@ -1103,6 +1104,7 @@ if (
     difference,
     layout,
     displayLayout,
+    partFootprints,
     orient,
     displayOrientation,
     createAndDisplayDefaultLayout,
@@ -1198,6 +1200,7 @@ export {
   createAndDisplayDefaultLayout,
   difference,
   displayLayout,
+  partFootprints,
   downExport,
   exportMeshes,
   extractParts,

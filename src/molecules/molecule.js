@@ -447,6 +447,7 @@ export default class Molecule extends Atom {
       atom.setInputChanged = setInputChanged;
       Object.assign(
         exportParams,
+        atom.createLayoutParams(setInputChanged),
         atom.createFileParams(atom.partName, {
           eyeIcon: () => this.previewHandler(atom),
         }),

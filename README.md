@@ -392,6 +392,8 @@ To make one part on its own, for example to cut a ruined post again, add a Pick 
 
 After changing which parts are picked, press **Compute Layout** again. Tick the same parts as before and their last layout comes back.
 
+Resizing a part also calls for a new layout, as the old one could leave parts overlapping or off the sheet. Until then there are no cut files to download. In run mode, **Compute Layout** is next to the files that are waiting for it.
+
 ### Inputs
 
 #### Input

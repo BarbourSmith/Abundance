@@ -459,6 +459,88 @@ it("withdraws the layout while its parts are away", async () => {
   expect(layout.getPlacements()[0][0].translate).toEqual({ x: 5, y: 5 });
 });
 
+it("asks for a new layout when a part is resized, until it is that size again", async () => {
+  await project([part("base", "Cut", "plywood")]);
+  const fabrication = await openFabrication();
+  const layout = find(fabrication, "CutLayout");
+  const gcode = find(fabrication, "Gcode");
+  await vi.waitFor(() =>
+    expect(find(fabrication, "CutOrient").status).toBe("ready"),
+  );
+  let sizes = [[100, 50, 5000]];
+  GlobalVariables.cad.displayLayout = async (parts) => parts;
+  GlobalVariables.cad.partFootprints = async () => sizes;
+  layout.handleNewPlacements(
+    [[{ id: 0, translate: { x: 5, y: 5 }, rotate: 0 }]],
+    layout.findIOValue("geometry"),
+    true,
+  );
+  await vi.waitFor(() => expect(layout.status).toBe("ready"));
+  expect(layout.serialize().placedSizes).toEqual(sizes);
+  const labels = () =>
+    Object.values(gcode.createLayoutParams(() => {})).map((c) => c.label);
+  expect(labels()).toEqual([]);
+
+  // A rounding difference isn't a new size
+  sizes = [[100.001, 50, 5000.1]];
+  layout.onUpstreamChange();
+  await vi.waitFor(() => expect(layout.status).toBe("ready"));
+
+  sizes = [[130, 50, 6500]];
+  layout.onUpstreamChange();
+  await vi.waitFor(() => expect(layout.status).toBe("waiting"));
+  expect(layout.alert.message).toMatch(/Press Compute Layout/);
+  expect(layout.getPlacements()).toEqual([]);
+  expect(gcode.status).not.toBe("ready");
+  expect(labels()).toContain("Compute Layout");
+
+  sizes = [[100, 50, 5000]];
+  layout.onUpstreamChange();
+  await vi.waitFor(() => expect(layout.status).toBe("ready"));
+  expect(layout.getPlacements()[0][0].translate).toEqual({ x: 5, y: 5 });
+});
+
+it("notices a part resized while the project was closed, but trusts an older save", async () => {
+  const { default: CutLayout } = await import("../src/molecules/cutlayout.js");
+  const placements = [[{ id: 0, translate: { x: 5, y: 5 }, rotate: 0 }]];
+  const load = (saved) =>
+    new CutLayout({
+      parent: GlobalVariables.currentMolecule,
+      placements,
+      placementsVersion: 2,
+      ...saved,
+    });
+  const now = [[130, 50, 6500]];
+  expect(
+    load({ placedSizes: [[100, 50, 5000]] }).matchPlacementsToSizes(now),
+  ).toBe(true);
+  const older = load({});
+  expect(older.matchPlacementsToSizes(now)).toBe(false);
+  expect(older.placedSizes).toEqual(now);
+});
+
+it("drops G-code that was being made when the parts changed", async () => {
+  const { default: Gcode } = await import("../src/molecules/gcode.js");
+  const gcode = new Gcode({ parent: GlobalVariables.currentMolecule });
+  let finish;
+  gcode._generatePartsGcode = () =>
+    new Promise((resolve) => (finish = () => resolve(["G0"])));
+  gcode.findIOValue = (name) => (name === "geometry" ? "part" : 1);
+  gcode._checkIfAssembly = async () => false;
+  gcode._partsBySheet = async (parts) => [{ index: 0, center: [0, 0], parts }];
+  const run = gcode._generateGcode();
+  await vi.waitFor(() => expect(finish).toBeTruthy());
+  gcode.isEnabled = () => true;
+  gcode.pullDeferredSources = () => false;
+  gcode.inputsHaveErrors = () => false;
+  gcode.inputsAreReady = () => false;
+  gcode.onUpstreamChange();
+  finish();
+  await run;
+  expect(gcode.gcodeGenerated).toBe(false);
+  expect(gcode.status).toBe("waiting");
+});
+
 it("picks one part by name, as many copies as asked", async () => {
   await project([part("post", "Cut", "MDF")]);
   const fabrication = await openFabrication();
