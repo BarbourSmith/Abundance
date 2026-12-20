@@ -94,22 +94,6 @@ export default class FinishedDesign extends Atom {
     }
   }
 
-  /** A filled dot, as on the molecules the design is made of. */
-  draw() {
-    super.draw();
-    GlobalVariables.c.beginPath();
-    GlobalVariables.c.fillStyle = "#949294";
-    GlobalVariables.c.arc(
-      GlobalVariables.widthToPixels(this.x),
-      GlobalVariables.heightToPixels(this.y),
-      GlobalVariables.widthToPixels(this.radius) / 2,
-      0,
-      Math.PI * 2,
-    );
-    GlobalVariables.c.fill();
-    GlobalVariables.c.closePath();
-  }
-
   sendToRender() {
     GlobalVariables.displayedAtom = this;
     GlobalVariables.writeToDisplay(
