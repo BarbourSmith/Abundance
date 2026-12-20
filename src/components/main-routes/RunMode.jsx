@@ -7,8 +7,8 @@ import ReferenceMeshes from "../render/ReferenceMeshes.jsx";
 
 import GlobalVariables from "../../js/globalvariables.js";
 
-import ChangeMode from "../secondary/ChangeMode.jsx";
-import RunNavigation from "../secondary/RunNavigation.jsx";
+import RunTopBar from "../secondary/RunTopBar.jsx";
+import { AgentButton } from "../secondary/AgentBridge.jsx";
 import RunParams from "../secondary/RunParams.jsx";
 import RenderMenu from "../secondary/RenderMenu.jsx";
 import BomMenu from "../secondary/BomMenu.jsx";
@@ -25,7 +25,7 @@ import {
 import { useTutorial } from "../../tutorial/TutorialManager";
 import { TutorialOverlay } from "../../tutorial/TutorialOverlay";
 import { useProgressBar } from "../secondary/ProgressBarManager.jsx";
-import "../../styles/RunMode.css";
+import { TOP_BAR_HEIGHT } from "../../js/editorLayout.js";
 
 /**
  * Update document meta tags for social media link previews.
@@ -91,21 +91,9 @@ function resetMetaTags() {
 
 function runMode({ processing, setProcessing }) {
   // Get context values
-  const {
-    authorizedUserOcto,
-    authRedirectHandler,
-    isReturningFromMode,
-    setIsReturningFromMode,
-    isRestoringSession,
-  } = useAuth();
-  const {
-    activeAtom,
-    redirectType,
-    setRedirectType,
-    setActiveAtom,
-    setErrorNotification,
-    projectLoadCount,
-  } = useAppState();
+  const { isRestoringSession } = useAuth();
+  const { activeAtom, setActiveAtom, setErrorNotification, projectLoadCount } =
+    useAppState();
   const {
     mesh,
     wireMesh,
@@ -122,7 +110,6 @@ function runMode({ processing, setProcessing }) {
     setWire,
     solidParam,
     setSolid,
-    computingLabel,
   } = useRendering();
   const { loadProject, loadProjectManager } = useProject();
 
@@ -145,7 +132,6 @@ function runMode({ processing, setProcessing }) {
 
   // canvas to hide
   const canvasRef = useRef(500);
-  const [isItOwned, setOwned] = useState(false);
 
   const windowSize = useWindowSize();
 
@@ -264,19 +250,20 @@ function runMode({ processing, setProcessing }) {
         navigate("/");
       });
 
-    if (
-      GlobalVariables.currentAWSnode &&
-      GlobalVariables.currentAWSnode.owner == GlobalVariables.currentUser
-    ) {
-      setOwned(true);
-    }
-
     return () => {
       resetMetaTags();
     };
   }, [owner, repoName, isRestoringSession]);
 
-  const screenWidth = window.innerWidth;
+  // The column of side menus: below the top bar, against the right edge. An open
+  // menu goes beside it, level with the first.
+  const menuSpot = (row) => ({
+    position: {
+      top: TOP_BAR_HEIGHT + 12 + row * 45,
+      left: windowSize.width - 50,
+    },
+    collapsedOffset: [-315, row * -45],
+  });
 
   /* Since we can't see current atoms processing status, set outdated mesh when active atom goes to waiting */
   if (activeAtom) {
@@ -290,17 +277,19 @@ function runMode({ processing, setProcessing }) {
 
   return (
     <>
+      <RunTopBar
+        owner={owner}
+        repoName={repoName}
+        isOwner={owner === GlobalVariables.currentUser}
+      />
       <RunParams
         activeAtom={activeAtom}
-        position={{ top: 30, left: screenWidth - 50 }}
+        {...menuSpot(0)}
         id={"atom-run-params-panel"}
         contentCollapsed={expandedMenu !== "params"}
         setContentCollapsed={() => setExpandedMenu("params")}
         closeMenu={() => setExpandedMenu("none")}
         initialCollapsed={true}
-        collapsedOffset={[-315, 0]}
-        setReadMe={() => setExpandedMenu("readme")}
-        setBillOfMaterials={() => setExpandedMenu("bom")}
       />
       <RenderMenu
         {...{
@@ -317,8 +306,7 @@ function runMode({ processing, setProcessing }) {
           contentCollapsed: expandedMenu !== "render",
           setContentCollapsed: () => setExpandedMenu("render"),
           closeMenu: () => setExpandedMenu("none"),
-          position: { top: 75, left: screenWidth - 50 },
-          collapsedOffset: [-315, -45],
+          ...menuSpot(1),
         }}
         id={"atom-run-render-panel"}
       />
@@ -330,8 +318,7 @@ function runMode({ processing, setProcessing }) {
           contentCollapsed: expandedMenu !== "bom",
           setContentCollapsed: () => setExpandedMenu("bom"),
           closeMenu: () => setExpandedMenu("none"),
-          position: { top: 120, left: screenWidth - 50 },
-          collapsedOffset: [-315, -90],
+          ...menuSpot(2),
         }}
       />
 
@@ -339,24 +326,14 @@ function runMode({ processing, setProcessing }) {
       <ReadmePanel
         readme={GlobalVariables.currentRepo?.readme || ""}
         id="atom-run-readme-panel"
-        position={{ top: 165, left: screenWidth - 50 }}
+        {...menuSpot(3)}
         initialCollapsed={true}
         contentCollapsed={expandedMenu !== "readme"}
         setContentCollapsed={() => setExpandedMenu("readme")}
         closeMenu={() => setExpandedMenu("none")}
-        collapsedOffset={[-315, -135]}
         activeAtom={activeAtom}
       />
-      <div className="header-bar-run">
-        <img
-          className="thumnail-logo"
-          src={
-            import.meta.env.VITE_APP_PATH_FOR_PICS + "/imgs/abundance_logo.png"
-          }
-          onClick={() => navigate("/")}
-          alt="logo"
-        />
-      </div>
+      <AgentButton style={menuSpot(4).position} />
       <canvas
         style={{ display: "none" }}
         ref={canvasRef}
@@ -365,96 +342,22 @@ function runMode({ processing, setProcessing }) {
         tabIndex={0}
       ></canvas>
       {isActive ? <TutorialOverlay /> : null}
-      <ChangeMode
-        containerClassName={isItOwned ? undefined : "switch-run-stack"}
-        setIsReturningFromMode={setIsReturningFromMode}
-        isReturningFromMode={isReturningFromMode}
-        buttons={
-          isItOwned
-            ? [
-                {
-                  key: "run-to-create",
-                  action: "create",
-                  id: "create-mode-btn",
-                  title: "Create/Run Mode",
-                  label: "Create Mode",
-                  iconRotation: 90,
-                },
-              ]
-            : [
-                {
-                  key: "run-to-preview",
-                  action: "preview",
-                  id: "preview-create-mode-btn",
-                  title: "Preview Create Mode",
-                  label: "Preview Create Mode",
-                  iconRotation: 90,
-                },
-                {
-                  key: "run-to-browse",
-                  action: "browse",
-                  id: "browse-projects-btn",
-                  title: "Browse Projects",
-                  label: "Browse Projects",
-                  iconRotation: 90,
-                },
-              ]
-        }
-      />
-
-      {GlobalVariables.currentRepo ? (
-        <RunNavigation
-          {...{
-            authorizedUserOcto,
-            redirectType,
-            setRedirectType,
-            authRedirectHandler,
-          }}
-        />
-      ) : null}
-      {GlobalVariables.currentAWSnode ? (
-        <div className="info-run-div">
-          <p>
-            {"Project Name: " +
-              GlobalVariables.currentAWSnode.repoName +
-              "  /  Project Owner: " +
-              GlobalVariables.currentAWSnode.owner}{" "}
-          </p>
-        </div>
-      ) : null}
       <div className="run-container">
         <div
           className="jscad-container"
           style={{
             width: windowSize.width,
-            height: windowSize.height,
+            height: windowSize.height - TOP_BAR_HEIGHT,
           }}
         >
           <section
             id="threeDView"
             style={{
               // width: windowSize.width*.6,
-              height: windowSize.height,
+              height: windowSize.height - TOP_BAR_HEIGHT,
               position: "relative",
             }}
           >
-            {computingLabel && (
-              <div
-                style={{
-                  position: "absolute",
-                  bottom: "8px",
-                  right: "10px",
-                  zIndex: 10,
-                  fontSize: "11px",
-                  color: "#666",
-                  fontFamily: "var(--abundance-font-mono)",
-                  pointerEvents: "none",
-                  userSelect: "none",
-                }}
-              >
-                {computingLabel}
-              </div>
-            )}
             {wireMesh ? (
               <ThreeContext
                 {...{ cameraZoom, gridParam, axesParam, outdatedMesh }}
