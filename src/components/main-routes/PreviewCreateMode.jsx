@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef } from "react";
+import useWindowSize, { getWindowSize } from "../../hooks/useWindowSize.js";
 import GlobalVariables from "../../js/globalvariables.js";
 import ChangeMode from "../secondary/ChangeMode.jsx";
 import FlowCanvas from "./flowCanvas.jsx";
@@ -136,30 +137,12 @@ function PreviewCreateMode() {
   /** State for menu content collapsing */
   const [expandedMenu, setExpandedMenu] = useState(
     // Where it would cover the model on a small screen, start with it closed
-    GlobalVariables.isMobile() &&
-      !panelDockHeight({ width: window.innerWidth, height: window.innerHeight })
+    GlobalVariables.isMobile() && !panelDockHeight(getWindowSize())
       ? "none"
       : "params",
   );
 
-  // Initialize state with undefined width/height so server and client renders match
-  const [windowSize, setWindowSize] = useState({
-    width: 0,
-    height: 0,
-  });
-  useEffect(() => {
-    function handleResize() {
-      setWindowSize({
-        width: window.innerWidth,
-        height: window.innerHeight,
-      });
-    }
-    window.addEventListener("resize", handleResize);
-    handleResize();
-    return () => {
-      window.removeEventListener("resize", handleResize);
-    };
-  }, []);
+  const windowSize = useWindowSize();
 
   /** Checks if activeAtom is topLevel to render goUp button */
   useEffect(() => {
@@ -272,7 +255,7 @@ function PreviewCreateMode() {
     };
   }, []);
 
-  const screenHeight = window.innerHeight;
+  const screenHeight = windowSize.height;
   const dockHeight = panelDockHeight(windowSize);
 
   return (

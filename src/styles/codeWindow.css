@@ -13,13 +13,11 @@
 }
 
 /* On a phone on its side, over the flow canvas on the right
-   (isSideBySide in editorLayout.js) */
-@media (max-height: 500px) and (min-aspect-ratio: 6/5) {
-  .code-window-div {
-    left: 50%;
-    width: 50%;
-    height: calc(100dvh - 44px);
-  }
+   (set in useWindowSize.js) */
+[data-side-by-side] .code-window-div {
+  left: 50%;
+  width: 50%;
+  height: calc(100dvh - 44px);
 }
 
 .code-window-div.code-off {

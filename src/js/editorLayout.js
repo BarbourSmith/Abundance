@@ -1,5 +1,5 @@
 // How the editor shares the window: the flow canvas on top, the 3D view
-// below it, both sized from window.innerHeight. The top bar takes its height
+// below it, both sized from useWindowSize. The top bar takes its height
 // out of the flow canvas, so the split between the two stays put.
 
 // Height of .top-bar (TopBar.css), including its border
@@ -43,7 +43,7 @@ export function threeDViewHeight(windowHeight) {
 
 // Up to this height, a window that's clearly wider than tall (a phone on its
 // side) has the 3D view on the left and the canvas on the right.
-// codeWindow.css has the same limits.
+// useWindowSize.js tells the styles with data-side-by-side on <html>.
 const SHORT_WINDOW = 500;
 const WIDE_WINDOW_RATIO = 1.2;
 
