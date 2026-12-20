@@ -157,6 +157,12 @@
   height: 150%;
 }
 
+.KeepOut {
+  background: url("/imgs/keepout.svg");
+  width: 150%;
+  height: 150%;
+}
+
 .CutList {
   background: url("/imgs/Cutlist.png");
   width: 150%;
