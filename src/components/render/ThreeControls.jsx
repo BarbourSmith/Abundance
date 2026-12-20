@@ -3,6 +3,7 @@ import { OrbitControls, GizmoHelper, GizmoViewport } from "@react-three/drei";
 import * as THREE from "three";
 import { useThree } from "@react-three/fiber";
 import { useRendering } from "../../contexts";
+import { axisControlSize } from "../../js/editorLayout.js";
 import { useRef, useEffect, useState } from "react";
 
 // How close (in screen pixels) a double-click must land to the origin or to an
@@ -116,6 +117,7 @@ const Controls = React.memo(
   ) {
     const { plane, geometryType } = useRendering();
     const [extraPlane, setExtraPlane] = useState(false);
+    const axisControl = axisControlSize(useThree((state) => state.size));
 
     // Example plane definition (replace with your actual plane)
     const examplePlane = {
@@ -194,9 +196,11 @@ const Controls = React.memo(
             <GizmoHelper
               name="gizmo"
               alignment="bottom-right"
-              margin={[70, 100]}
+              margin={axisControl.margin}
             >
               <GizmoViewport
+                scale={axisControl.scale}
+                axisHeadScale={axisControl.headScale}
                 axisColors={["#9d4b4b", "#2f7f4f", "#3b5b9d"]}
                 labelColor="white"
               />
