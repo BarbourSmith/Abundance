@@ -69,9 +69,9 @@ function SendToMaslowDialog({ fileName, count = 1, send, onClose }) {
         </h3>
         <p className="send-to-maslow-message">
           Send <strong>{fileName}</strong> to the Maslow at this address? Its
-          page opens in a new tab and puts{" "}
-          {count > 1 ? "the files, one after another," : "the file"} on the SD
-          card. Nothing cuts until you press Play there.
+          page opens in a new tab, or the Maslow tab already open from here, and
+          puts {count > 1 ? "the files, one after another," : "the file"} on the
+          SD card. Nothing cuts until you press Play there.
         </p>
         <label
           className="send-to-maslow-label"

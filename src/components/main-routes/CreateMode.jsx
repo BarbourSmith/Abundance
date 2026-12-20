@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useRef } from "react";
+import useWindowSize, { getWindowSize } from "../../hooks/useWindowSize.js";
 import GlobalVariables from "../../js/globalvariables.js";
 import { AgentButton } from "../secondary/AgentBridge.jsx";
 import TopMenu from "../secondary/TopMenu.jsx";
@@ -238,8 +239,7 @@ function CreateMode() {
   // Which menu is expanded: "params", "render", "bom", or "none"
   const [expandedMenu, setExpandedMenu] = useState(
     // Where it would cover the model on a small screen, start with it closed
-    GlobalVariables.isMobile() &&
-      !panelDockHeight({ width: window.innerWidth, height: window.innerHeight })
+    GlobalVariables.isMobile() && !panelDockHeight(getWindowSize())
       ? "none"
       : "params",
   );
@@ -270,30 +270,7 @@ function CreateMode() {
     //"(CTRL+SHIFT)+D": "Dev-Settings", Hidden
   };
 
-  // Initialize state with undefined width/height so server and client renders match
-  // Learn more here: https://joshwcomeau.com/react/the-perils-of-rehydration/
-  const [windowSize, setWindowSize] = useState({
-    width: 0,
-    height: 0,
-  });
-  useEffect(() => {
-    // Handler to call on window resize
-    function handleResize() {
-      // Always use window.innerHeight instead of visualViewport.height
-      // This prevents the 3D view from shrinking when mobile keyboard opens
-      // visualViewport.height changes when keyboard appears, but we want the
-      // full layout viewport for the 3D canvas
-      setWindowSize({
-        width: window.innerWidth,
-        height: window.innerHeight,
-      });
-    }
-    window.addEventListener("resize", handleResize);
-    handleResize();
-    return () => {
-      window.removeEventListener("resize", handleResize);
-    };
-  }, []); // Empty array ensures that effect is only run on mount
+  const windowSize = useWindowSize();
 
   /** Checks if activeAtom is topLevel to render goUp button */
   useEffect(() => {
@@ -560,7 +537,7 @@ function CreateMode() {
   }, []);
 
   const { start, isActive } = useTutorial();
-  const screenHeight = window.innerHeight;
+  const screenHeight = windowSize.height;
   const dockHeight = panelDockHeight(windowSize);
 
   // Show loading screen while project is being fetched and loaded

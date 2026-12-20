@@ -20,6 +20,9 @@ export const ADDRESS_STORAGE_KEY = "maslow-machine-address";
 const WINDOW_NAME = "maslow";
 
 const HELLO_INTERVAL_MS = 500;
+// How long a Maslow tab that was already open gets to say it's ready before it is reloaded. A
+// page that is connected to its machine answers the first hello at once.
+const REUSE_READY_MS = 3000;
 const READY_TIMEOUT_MS = 30000;
 // The UI uploads to an ESP32, which is slow for large files
 const RESULT_TIMEOUT_MS = 5 * 60000;
@@ -81,6 +84,49 @@ export function saveMachineAddress(input, storage = globalThis.localStorage) {
     }
   }
   return normalized;
+}
+
+/** Point a tab at address, or leave it if the browser won't allow that. */
+function navigate(tab, address) {
+  try {
+    tab.location.href = address;
+  } catch {
+    // The hello timeout reports that the machine could not be reached
+  }
+}
+
+/**
+ * Find the Maslow tab this site opened before, or open a new one.
+ *
+ * Opening the named tab with an address would load the page again in a tab that is still open,
+ * dropping its connection to the machine. So ask for the name alone first: that gives the open
+ * tab untouched, or a new blank tab. A new tab, or one showing a page of this site, can be read;
+ * the machine's own page is on another origin and can't, which is how the two are told apart.
+ *
+ * @returns {{machine: Window, reused: boolean} | null} null when the browser blocked the tab
+ */
+function openMachineTab(win, address) {
+  // No "noopener" or "noreferrer": either one cuts the link postMessage needs
+  const machine = win.open("", WINDOW_NAME);
+  if (!machine) {
+    return null;
+  }
+  let readable;
+  try {
+    readable = typeof machine.location.href === "string";
+  } catch {
+    readable = false;
+  }
+  if (readable) {
+    navigate(machine, address);
+    return { machine, reused: false };
+  }
+  try {
+    machine.focus();
+  } catch {
+    // Bringing the tab forward is only a courtesy
+  }
+  return { machine, reused: true };
 }
 
 /**
@@ -163,9 +209,8 @@ export function sendFilesToMaslow({ address, files, onStatus, env = {} }) {
   }
 
   status("opening");
-  // No "noopener" or "noreferrer": either one cuts the link postMessage needs
-  const machine = win.open(target.address, WINDOW_NAME);
-  if (!machine) {
+  const opened = openMachineTab(win, target.address);
+  if (!opened) {
     return done(
       failure(
         "popup-blocked",
@@ -173,6 +218,17 @@ export function sendFilesToMaslow({ address, files, onStatus, env = {} }) {
       ),
     );
   }
+  const { machine } = opened;
+  // A reused tab that hasn't said it's ready by now may be on another address, stuck, or not the
+  // Maslow page at all: load the machine's page in it, as for a new tab, and keep waiting
+  let reuseCheck =
+    opened.reused &&
+    startTimeout(() => {
+      reuseCheck = undefined;
+      if (current < 0) {
+        navigate(machine, target.address);
+      }
+    }, REUSE_READY_MS);
 
   const batch = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   // The file being sent (an index into files), or -1 before the UI is ready
@@ -264,6 +320,9 @@ export function sendFilesToMaslow({ address, files, onStatus, env = {} }) {
     finish = (value) => {
       stopInterval(interval);
       stopTimeout(timeout);
+      if (reuseCheck) {
+        stopTimeout(reuseCheck);
+      }
       win.removeEventListener("message", onMessage);
       finish = () => {};
       resolve(value);

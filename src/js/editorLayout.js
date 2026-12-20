@@ -1,5 +1,5 @@
 // How the editor shares the window: the flow canvas on top, the 3D view
-// below it, both sized from window.innerHeight. The top bar takes its height
+// below it, both sized from useWindowSize. The top bar takes its height
 // out of the flow canvas, so the split between the two stays put.
 
 // Height of .top-bar (TopBar.css), including its border
@@ -43,7 +43,7 @@ export function threeDViewHeight(windowHeight) {
 
 // Up to this height, a window that's clearly wider than tall (a phone on its
 // side) has the 3D view on the left and the canvas on the right.
-// codeWindow.css has the same limits.
+// useWindowSize.js tells the styles with data-side-by-side on <html>.
 const SHORT_WINDOW = 500;
 const WIDE_WINDOW_RATIO = 1.2;
 
@@ -131,4 +131,24 @@ export function sideMenuSpot(windowSize, row) {
     ? TOP_BAR_HEIGHT + 8
     : windowSize.height / 2 - 10;
   return { top: top + row * 45, left: 10 };
+}
+
+// The X, Y, Z control in the 3D view's corner, in pixels: scale is the length
+// of an axis, headScale the size of its ends next to that, and margin how far
+// its middle is from the right and the bottom. It's smaller in a small view,
+// with bigger ends to read and tap.
+const AXIS_LENGTH = { min: 24, max: 40, share: 1 / 9 };
+
+export function axisControlSize({ width, height }) {
+  const { min, max, share } = AXIS_LENGTH;
+  const scale = Math.min(
+    max,
+    Math.max(min, Math.round(Math.min(width, height) * share)),
+  );
+  const shrunk = (max - scale) / (max - min); // 0 at full size, 1 at smallest
+  return {
+    scale,
+    headScale: 1 + 0.25 * shrunk,
+    margin: [70 - 28 * shrunk, 100 - 58 * shrunk],
+  };
 }

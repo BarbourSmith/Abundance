@@ -14,7 +14,7 @@ const FALLBACK_CANVAS = { width: 1500, height: 405 };
 
 /** The flow canvas's size and the atoms' radius, in pixels. */
 export function layoutView() {
-  const canvas = GlobalVariables.canvasElement;
+  const canvas = GlobalVariables.canvasSize;
   const width = canvas?.width > 0 ? canvas.width : FALLBACK_CANVAS.width;
   const height = canvas?.height > 0 ? canvas.height : FALLBACK_CANVAS.height;
   return { width, height, radius: GlobalVariables.atomSize * width };

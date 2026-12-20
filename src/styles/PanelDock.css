@@ -4,6 +4,8 @@
   right: 0;
   bottom: 0;
   left: 0;
+  /* Over the 3D view and its buttons, when the keyboard pushes it up */
+  z-index: 3;
   background: var(--abundance-color-background);
 }
 
