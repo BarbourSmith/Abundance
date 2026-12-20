@@ -237,7 +237,8 @@ export default class Part extends Atom {
       "Made By": { type: "select", options: MADE_BY },
       "Item Name": { type: "string" },
       Material: { type: "string" },
-      "Number Needed": { type: "number", step: 1, min: 1 },
+      // Not at least 1, as it can be part of something, such as half a tube
+      "Number Needed": { type: "number", step: 1, min: 0 },
       "Cost (USD)": { type: "number", step: 0.01, min: 0 },
       "Source Link": { type: "string" },
       [LIST_ANYWAY]: { type: "boolean" },

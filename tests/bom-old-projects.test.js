@@ -155,3 +155,33 @@ it("leaves the old item in place when a tag is switched to a part to cut", async
     ioValue: lampShade.costUSD,
   });
 });
+
+it("doesn't round up half of something when its field is left", async () => {
+  await open({
+    ioValues: asInputs({ ...lampShade, numberNeeded: 0.5 }),
+    BOMitem: lampShade,
+  });
+  const tag = GlobalVariables.topLevelMolecule.nodesOnTheScreen.find(
+    (a) => a.uniqueID === "tag",
+  );
+  const field = Object.values(tag.createInputParams(() => {})).find(
+    (param) => param.label === "Number Needed",
+  );
+  expect(field.value).toBe(0.5);
+  expect(field.min).toBeLessThanOrEqual(0.5);
+});
+
+it("names an old tag that never reaches the output, and changes nothing else", async () => {
+  const { item, saved } = await open(
+    { ioValues: asInputs(lampShade), BOMitem: lampShade },
+    [atom("Add-BOM-Tag", "loose", { ioValues: asInputs(lampShade) })],
+    [wire("rectangle", "loose", "geometry")],
+  );
+  expect(item).toEqual(lampShade);
+  expect(saved.atomType).toBe("Add-BOM-Tag");
+  const top = GlobalVariables.topLevelMolecule;
+  expect(top.fabrication).toBeUndefined();
+  expect(top.partsListWarnings(top.partsList())).toEqual([
+    "Tagged but not in the finished design: Lamp Shade",
+  ]);
+});
