@@ -1,5 +1,6 @@
 import Molecule from "./molecule.js";
 import GlobalVariables from "../js/globalvariables.js";
+import { setAtomPosition } from "../js/undoCommands.js";
 import { offersSinks } from "../js/demand.js";
 
 /** Sheet materials a router cuts, which get the whole cutting chain. */
@@ -179,9 +180,23 @@ export default class Fabrication extends Molecule {
       (group) => !known.has(keyOf(group)) && !this.isPicked(group),
     );
     for (const group of added) await this.addChain(group);
+    this.fitRows();
     if (!added.length) return;
     if (GlobalVariables.currentMolecule === this) this.enableAllChildren();
     else if (this.isEnabled()) this.enableOfferedSinks();
+  }
+
+  /** Move the rows closer together when the last ones are off the canvas. */
+  fitRows() {
+    const top = 0.15;
+    const bottom = 0.92;
+    const lowest = Math.max(...this.nodesOnTheScreen.map((atom) => atom.y));
+    if (lowest < 0.97) return;
+    this.nodesOnTheScreen.forEach((atom) => {
+      if (atom.y <= top) return;
+      const y = top + ((atom.y - top) * (bottom - top)) / (lowest - top);
+      setAtomPosition(atom, atom.x, y);
+    });
   }
 
   atomById(id) {
@@ -208,7 +223,13 @@ export default class Fabrication extends Molecule {
           ...(atomType === "PickParts" && { madeBy, material }),
           ...(["Export", "Gcode"].includes(atomType) && {
             partName,
-            ioValues: [{ name: "Part Name", ioValue: partName }],
+            ioValues: [
+              {
+                name: "Part Name",
+                ioValue: partName,
+                currentEquation: partName,
+              },
+            ],
           }),
         },
         false,

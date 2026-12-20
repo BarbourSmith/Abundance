@@ -253,3 +253,29 @@ it("shows the parts list before the design is computed", async () => {
   // Saving takes an array as a finished list, and would empty the BOM file
   expect(Array.isArray(top.compiledBom)).toBe(false);
 });
+
+it("keeps every row on the canvas, however many materials there are", async () => {
+  const materials = ["18 mm plywood", "MDF", "acrylic", "velvet", "PLA", "TPU"];
+  await project(materials.map((m, i) => part(`part${i}`, "Cut", m)));
+  const fabrication = await openFabrication();
+  const rows = fabrication.nodesOnTheScreen
+    .filter((a) => a.atomType === "PickParts")
+    .map((a) => a.y);
+  expect(new Set(rows).size).toBe(6);
+  expect(Math.min(...rows)).toBeGreaterThan(0.1);
+  expect(Math.max(...rows)).toBeLessThan(0.95);
+  // A row added later fits too
+  await fabrication.addChain({ madeBy: "Print", material: "PETG" });
+  fabrication.fitRows();
+  fabrication.nodesOnTheScreen.forEach((a) => expect(a.y).toBeLessThan(0.95));
+});
+
+it("names each file after its material", async () => {
+  await project([part("foot", "Print", "PLA")]);
+  const fabrication = await openFabrication();
+  const name = find(fabrication, "Export")
+    .serialize()
+    .ioValues.find((v) => v.name === "Part Name");
+  expect(name).toMatchObject({ ioValue: "PLA parts" });
+  expect(name.currentEquation).not.toBe("Fabrication");
+});
