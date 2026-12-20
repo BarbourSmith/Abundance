@@ -119,7 +119,8 @@ export default class Fabrication extends Molecule {
   /** The materials of the parts to make, each with how it is made. */
   materials() {
     const found = new Map();
-    (this.parent.partsList() ?? [])
+    this.parent
+      .partsList()
       .filter(({ madeBy, material }) => madeBy && material)
       .forEach(({ madeBy, material }) => {
         found.set(keyOf({ madeBy, material }), { madeBy, material });

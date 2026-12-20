@@ -240,3 +240,16 @@ it("stays out of the way on the Design canvas", async () => {
   expect(fabrication.selected).toBeFalsy();
   expect(GlobalVariables.currentMolecule).toBe(top);
 });
+
+it("shows the parts list before the design is computed", async () => {
+  const top = new Molecule({ owner: "tester", repoName: "Project" });
+  top.topLevel = true;
+  GlobalVariables.topLevelMolecule = top;
+  GlobalVariables.currentMolecule = top;
+  await openFabrication();
+  expect(top.value).toBeFalsy();
+  expect(top.createBom(() => {})).toEqual(expect.any(Object));
+  expect(top.partsList()).toEqual([]);
+  // Saving takes an array as a finished list, and would empty the BOM file
+  expect(Array.isArray(top.compiledBom)).toBe(false);
+});

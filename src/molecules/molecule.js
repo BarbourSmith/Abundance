@@ -137,6 +137,8 @@ export default class Molecule extends Atom {
      */
     this.BOMlist;
 
+    // Not an array until the design is computed: saving then leaves the BOM
+    // file on GitHub alone
     this.compiledBom = {};
 
     /**
@@ -893,8 +895,12 @@ export default class Molecule extends Atom {
     return compileParts(extractBomList(this.value));
   }
 
-  /** The parts list, with the sizes of the parts to make once measured. */
+  /**
+   * The parts list, with the sizes of the parts to make once measured. Empty
+   * until the design is computed.
+   */
   partsList() {
+    if (!Array.isArray(this.compiledBom)) return [];
     const design =
       this.measuredParts && this.measuredParts.value === this.value
         ? this.measuredParts.items
@@ -1011,7 +1017,7 @@ export default class Molecule extends Atom {
     this.setInputChanged = setInputChanged;
     let bomParams = {};
     // Show this molecule’s parts list (top-level = full project; nested = local)
-    const items = this.partsList() ?? [];
+    const items = this.partsList();
     if (items.length > 0) {
       const units = GlobalVariables.topLevelMolecule?.unitsKey;
       partSections(items).forEach((section) => {
