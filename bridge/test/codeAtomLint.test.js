@@ -23,13 +23,20 @@ describe("lintCodeAtom", () => {
 
   it("allows code that draws custom outlines, revolves, or fillets", () => {
     for (const code of [
-      "const o = replicad.draw([0, 0]).lineTo([5, 0]).threePointArcTo([0, 0], [2, 3]).close();",
+      "const o = replicad.draw([0, 0]).lineTo([5, 0]).threePointsArcTo([0, 0], [2, 3]).close();",
       'const k = replicad.draw([0, 0]).lineTo([5, 0]).close().sketchOnPlane("XZ").revolve();',
       "const b = replicad.makeBaseBox(5, 5, 5).fillet(1);",
       "const s = replicad.makeSphere(4).translate(1, 2, 3);",
     ]) {
       expect(lintCodeAtom(code).refuse).toBeNull();
     }
+  });
+
+  it("counts replicad's arc calls as custom drawing", () => {
+    const { custom } = lintCodeAtom(
+      "pen.threePointsArcTo([0, 0], [2, 3]).threePointsArc(1, 1, 2, 0);",
+    );
+    expect(custom).toEqual({ threePointsArc: 1, threePointsArcTo: 1 });
   });
 
   it("allows boxes computed from a reference image's pixels", () => {
