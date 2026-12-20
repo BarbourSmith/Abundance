@@ -401,3 +401,67 @@ it("withdraws the layout while its parts are away", async () => {
   await vi.waitFor(() => expect(layout.status).toBe("ready"));
   expect(layout.getPlacements()[0][0].translate).toEqual({ x: 5, y: 5 });
 });
+
+it("picks one part by name, as many copies as asked", async () => {
+  await project([part("post", "Cut", "MDF")]);
+  const fabrication = await openFabrication();
+  const pick = find(fabrication, "PickParts");
+  const leaf = (name, material) => ({
+    geometry: name,
+    geometryType: "replicad.Shape3D",
+    tags: [],
+    bom: [{ BOMitemName: name, madeBy: "Cut", material, numberNeeded: 1 }],
+  });
+  let shape = {
+    geometry: [
+      ...Array(4).fill(leaf("post", "MDF")),
+      leaf("lid", "MDF"),
+      leaf("peg", ""),
+    ],
+    tags: [],
+    bom: [],
+  };
+  pick.findIOValue = () => shape;
+  pick.onUpstreamChange();
+  const param = (label) =>
+    Object.values(pick.createInputParams(() => {})).find(
+      (p) => p.label === label,
+    );
+  const names = () => pick.value.geometry.map((node) => node.geometry);
+
+  param("Pick By").onChange("Name");
+  expect(pick.status).toBe("waiting");
+  expect(param("How Many")).toBeUndefined();
+  // Its material has no row now, so the list says so
+  expect(fabrication.missingMaterials()).toHaveLength(1);
+
+  param("Part").onChange("post, MDF");
+  expect(names()).toHaveLength(4);
+  expect(param("How Many").value).toBe(4);
+  param("How Many").onChange(1);
+  expect(names()).toEqual(["post"]);
+  expect(pick.name).toBe("Pick post (1 of 4)");
+  expect(pick.serialize()).toMatchObject({
+    name: "Pick post",
+    pickBy: "Name",
+    namedPart: { name: "post", madeBy: "Cut", material: "MDF" },
+    howMany: 1,
+  });
+
+  // One with no material can be picked too, and a new part starts with all
+  param("Part").onChange("peg, no material");
+  expect(names()).toEqual(["peg"]);
+  expect(param("How Many").value).toBe(1);
+
+  // A renamed part isn't swapped for another
+  shape = { ...shape, geometry: [leaf("post", "MDF")] };
+  pick.onUpstreamChange();
+  expect(pick.status).toBe("waiting");
+  expect(param("Part").value).toBe("peg, no material");
+
+  // Back to the material it had
+  param("Pick By").onChange("Material");
+  expect(pick.name).toBe("Pick MDF");
+  expect(names()).toEqual(["post"]);
+  expect(pick.serialize()).not.toHaveProperty("pickBy");
+});

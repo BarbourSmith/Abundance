@@ -383,6 +383,8 @@ Picks every part with one material, as tagged by its Part atom.
 
 Each part has a checkbox. Untick the ones you don't want to cut or print now, for example to cut only the base. This doesn't change the design or the parts list, and parts you add to the design later start ticked. To make the parts in batches, add another Pick Parts for the same material and tick different parts in each.
 
+To make one part on its own, for example to cut a ruined post again, add a Pick Parts and set **Pick By** to Name. Choose the part, and set **How Many** if you don't need every copy. This also works for parts with no material, which don't get a row of their own.
+
 After changing which parts are picked, press **Compute Layout** again. Tick the same parts as before and their last layout comes back.
 
 ### Inputs

@@ -131,7 +131,10 @@ export default class Fabrication extends Molecule {
 
   isPicked(group) {
     return this.nodesOnTheScreen.some(
-      (atom) => atom.atomType === "PickParts" && keyOf(atom) === keyOf(group),
+      (atom) =>
+        atom.atomType === "PickParts" &&
+        !atom.byName && // one part isn't the whole material
+        keyOf(atom) === keyOf(group),
     );
   }
 

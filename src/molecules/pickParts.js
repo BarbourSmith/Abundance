@@ -6,7 +6,14 @@ import { filterAssembly, walkAssembly } from "../worker/util";
 
 const nameOf = (entry) => entry.BOMitemName || "Part with no name";
 
-/** Takes one group of the parts list, such as "Cut from 18 mm plywood". */
+/** How a named part is shown, to tell two with the same name apart. */
+const partTitle = ({ name, material }) =>
+  `${name}, ${material || "no material"}`;
+
+/**
+ * Takes one group of the parts list, such as "Cut from 18 mm plywood", or a
+ * single part by its name.
+ */
 export default class PickParts extends Atom {
   constructor(values) {
     super(values);
@@ -14,7 +21,7 @@ export default class PickParts extends Atom {
     this.atomType = "PickParts";
     this.name = "Pick Parts";
     this.description =
-      "Picks the parts tagged with one material, to cut or print them together. Untick a part to leave it out. Parts are tagged with Part atoms in the design.";
+      "Picks the parts tagged with one material, to cut or print them together. Untick a part to leave it out, or pick one part by name. Parts are tagged with Part atoms in the design.";
 
     /** Which parts to pick, as set on their Part atoms */
     this.madeBy = "Cut";
@@ -26,6 +33,17 @@ export default class PickParts extends Atom {
      */
     this.skipped = [];
 
+    /** "Material" to pick a group, or "Name" to pick one part */
+    this.pickBy = "Material";
+    /**
+     * The part picked by name. Its material is kept apart from the group's,
+     * so changing back to Material brings the group back.
+     * @type {{name: string, madeBy: string, material: string}|null}
+     */
+    this.namedPart = null;
+    /** How many copies of it to pick, or null for all in the design */
+    this.howMany = null;
+
     this.addAllIOs([
       { name: "geometry", valueType: "geometry" },
       { name: "geometry", valueType: "geometry", type: "output" },
@@ -34,8 +52,18 @@ export default class PickParts extends Atom {
     this.updateName();
   }
 
+  get byName() {
+    return this.pickBy === "Name";
+  }
+
   updateName() {
     this.name = this.plainName();
+    if (this.byName) {
+      const count = this.copies();
+      if (this.howMany < count && this.howMany !== null)
+        this.name += ` (${this.howMany} of ${count})`;
+      return;
+    }
     if (!this.skipped.length) return;
     const names = [...this.parts().keys()];
     const picked = names.filter((name) => !this.skipped.includes(name));
@@ -44,7 +72,8 @@ export default class PickParts extends Atom {
   }
 
   plainName() {
-    return this.material ? `Pick ${this.material}` : "Pick Parts";
+    const picked = this.byName ? this.namedPart?.name : this.material;
+    return picked ? `Pick ${picked}` : "Pick Parts";
   }
 
   /** Whether an entry is for a part of this material, picked or left out. */
@@ -56,8 +85,31 @@ export default class PickParts extends Atom {
     );
   }
 
+  isNamedPart(entry) {
+    const part = this.namedPart;
+    return (
+      !!part &&
+      !!entry?.madeBy &&
+      nameOf(entry) === part.name &&
+      madeByOf(entry) === part.madeBy &&
+      (entry.material ?? "") === part.material
+    );
+  }
+
   picks(entry) {
+    if (this.byName) return this.isNamedPart(entry);
     return this.inGroup(entry) && !this.skipped.includes(nameOf(entry));
+  }
+
+  /** How many copies of the named part the connected shape has. */
+  copies() {
+    const shape = this.findIOValue("geometry");
+    let count = 0;
+    if (!shape?.geometry) return count;
+    walkAssembly(shape, (node) => {
+      if (node.bom?.some?.((entry) => this.isNamedPart(entry))) count++;
+    });
+    return count;
   }
 
   /** The names of this material's parts, with how many there are of each. */
@@ -93,6 +145,40 @@ export default class PickParts extends Atom {
     return groups;
   }
 
+  /** Every part to make in the connected shape, by its title. */
+  namedParts() {
+    const parts = new Map();
+    const shape = this.findIOValue("geometry");
+    if (shape?.geometry) {
+      walkAssembly(shape, (node) => {
+        if (!Array.isArray(node.bom)) return;
+        node.bom
+          .filter((entry) => entry?.madeBy)
+          .forEach((entry) => {
+            const part = {
+              name: nameOf(entry),
+              madeBy: madeByOf(entry),
+              material: entry.material ?? "",
+            };
+            parts.set(partTitle(part), part);
+          });
+      });
+    }
+    return parts;
+  }
+
+  /** What to say when nothing is picked. */
+  nothingPicked() {
+    if (this.byName)
+      return this.namedPart
+        ? `The design has no ${partTitle(this.namedPart)} any more. Choose another part.`
+        : "Choose which part to pick.";
+    if (!this.material) return "Choose which parts to pick.";
+    return this.parts().size
+      ? "Every part is unticked. Tick the ones to pick."
+      : `No part is tagged ${this.material} to ${this.madeBy.toLowerCase()}.`;
+  }
+
   onUpstreamChange() {
     if (this.status === Status.DISABLED) return;
     this._upstreamChecks = (this._upstreamChecks || 0) + 1;
@@ -104,30 +190,95 @@ export default class PickParts extends Atom {
       this.setWaiting();
     } else {
       this.updateName();
+      let left = this.byName ? (this.howMany ?? Infinity) : Infinity;
       const picked = filterAssembly(
         this.findIOValue("geometry"),
         (node) =>
+          left > 0 &&
           Array.isArray(node.bom) &&
-          node.bom.some((entry) => this.picks(entry)),
+          node.bom.some((entry) => this.picks(entry)) &&
+          left-- > 0,
       );
       if (picked) {
         this.clearAlert();
         this.setReady(picked);
       } else {
         this.setWaiting();
-        this.setInfo(
-          !this.material
-            ? "Choose which parts to pick."
-            : this.parts().size
-              ? "Every part is unticked. Tick the ones to pick."
-              : `No part is tagged ${this.material} to ${this.madeBy.toLowerCase()}.`,
-        );
+        this.setInfo(this.nothingPicked());
       }
     }
   }
 
   createInputParams(setInputChanged) {
     super.createInputParams(setInputChanged);
+    const changed = (what) => {
+      this.updateName();
+      this.onUpstreamChange();
+      setInputChanged?.(what);
+    };
+    return {
+      [this.uniqueID + "pickBy"]: {
+        type: "select",
+        label: "Pick By",
+        value: this.pickBy,
+        options: ["Material", "Name"],
+        onChange: (pickBy) => {
+          if (pickBy === this.pickBy) return;
+          this.pickBy = pickBy;
+          changed(pickBy);
+        },
+      },
+      ...(this.byName
+        ? this.nameParams(changed)
+        : this.materialParams(changed)),
+    };
+  }
+
+  nameParams(changed) {
+    const parts = this.namedParts();
+    const none = "Choose a part";
+    const current = this.namedPart ? partTitle(this.namedPart) : none;
+    const params = {
+      [this.uniqueID + "part"]: {
+        type: "select",
+        label: "Part",
+        value: current,
+        // Also offers one the design no longer has, so it isn't lost
+        options: [...new Set([current, ...parts.keys()])],
+        onChange: (title) => {
+          const part = parts.get(title);
+          if (!part || title === current) return;
+          this.namedPart = part;
+          this.howMany = null;
+          changed(title);
+        },
+      },
+    };
+    const count = this.copies();
+    if (count) {
+      params[this.uniqueID + "howMany"] = {
+        type: "number",
+        label: "How Many",
+        title: `The design has ${count}`,
+        value: Math.min(this.howMany ?? count, count),
+        step: 1,
+        min: 1,
+        max: count,
+        onChange: (value) => {
+          const number = Math.round(Number(value));
+          if (!(number >= 1)) return;
+          // All of them stays all when the design gets more
+          const howMany = number >= count ? null : number;
+          if (howMany === this.howMany) return;
+          this.howMany = howMany;
+          changed(`${howMany} copies`);
+        },
+      };
+    }
+    return params;
+  }
+
+  materialParams(changed) {
     const groups = this.groups();
     const none = "Choose parts";
     const params = {
@@ -142,9 +293,7 @@ export default class PickParts extends Atom {
           this.madeBy = group.madeBy;
           this.material = group.material;
           this.skipped = [];
-          this.updateName();
-          this.onUpstreamChange();
-          setInputChanged?.(title);
+          changed(title);
         },
       },
     };
@@ -157,9 +306,7 @@ export default class PickParts extends Atom {
           if (checked === !this.skipped.includes(name)) return;
           this.skipped = this.skipped.filter((other) => other !== name);
           if (!checked) this.skipped.push(name);
-          this.updateName();
-          this.onUpstreamChange();
-          setInputChanged?.(`${name} ${checked}`);
+          changed(`${name} ${checked}`);
         },
       };
     });
@@ -173,6 +320,11 @@ export default class PickParts extends Atom {
       madeBy: this.madeBy,
       material: this.material,
       ...(this.skipped.length && { skipped: this.skipped }),
+      ...(this.byName && {
+        pickBy: this.pickBy,
+        namedPart: this.namedPart,
+        howMany: this.howMany,
+      }),
     };
   }
 
