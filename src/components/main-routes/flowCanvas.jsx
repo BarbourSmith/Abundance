@@ -544,6 +544,8 @@ export default memo(function FlowCanvas({
         ) {
           // Show GitHub-specific options
           setExpandedMenu("git-search");
+        } else if (activeAtom.atomType === "FinishedDesign") {
+          setExpandedMenu("bom"); // it stands for the whole project
         } else {
           setExpandedMenu("params");
         }

@@ -13,6 +13,7 @@ export function chainFor({ madeBy, material }) {
   return SHEETS.test(material) ? ["CutOrient", "CutLayout", "Gcode"] : [];
 }
 
+/** A material of "" stands for the parts that have none. */
 const keyOf = ({ madeBy, material }) => `${madeBy}|${material}`;
 
 /**
@@ -22,7 +23,8 @@ const keyOf = ({ madeBy, material }) => `${madeBy}|${material}`;
  * at the top of the editor opens it. It has no Output atom; a Finished Design
  * atom brings the project's output in.
  *
- * Each material tagged in the design gets a ready-made chain of atoms.
+ * Each material tagged in the design gets a ready-made chain of atoms, and so
+ * do the parts with no material.
  * `chains` remembers which were made, so one the user deletes stays deleted,
  * and what they looked like, so one nobody changed can go when its material
  * does.
@@ -122,8 +124,8 @@ export default class Fabrication extends Molecule {
     const found = new Map();
     this.parent
       .partsList()
-      .filter(({ madeBy, material }) => madeBy && material)
-      .forEach(({ madeBy, material }) => {
+      .filter(({ madeBy }) => madeBy)
+      .forEach(({ madeBy, material = "" }) => {
         found.set(keyOf({ madeBy, material }), { madeBy, material });
       });
     return [...found.values()];
@@ -212,7 +214,7 @@ export default class Fabrication extends Molecule {
       .filter((atom) => atom !== start)
       .map((atom) => atom.y);
     const y = rows.length ? Math.max(...rows) + 0.2 : 0.2;
-    const partName = `${material} parts`;
+    const partName = `${material || madeBy} parts`;
     const atoms = [];
     let previous = start.uniqueID;
     for (const atomType of ["PickParts", ...chainFor({ madeBy, material })]) {

@@ -1645,7 +1645,10 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                     );
                   case "note":
                     return (
-                      <div key={key} className="scp-row scp-row--note">
+                      <div
+                        key={key}
+                        className={`scp-row scp-row--note${config.warning ? " scp-row--warning" : ""}`}
+                      >
                         {config.value}
                       </div>
                     );

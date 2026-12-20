@@ -11,6 +11,10 @@ const nameOf = (entry) => entry.BOMitemName || "Part with no name";
 const partTitle = ({ name, material }) =>
   `${name}, ${material || "no material"}`;
 
+/** How a group is shown: as on the parts list, but saying what is missing. */
+const groupTitle = ({ madeBy, material }) =>
+  material ? sectionTitle({ madeBy, material }) : `${madeBy}, no material`;
+
 /**
  * Takes one group of the parts list, such as "Cut from 18 mm plywood", or a
  * single part by its name.
@@ -24,9 +28,12 @@ export default class PickParts extends Atom {
     this.description =
       "Picks the parts tagged with one material, to cut or print them together. Untick a part to leave it out, or pick one part by name. Parts are tagged with Part atoms in the design.";
 
-    /** Which parts to pick, as set on their Part atoms */
+    /**
+     * Which parts to pick, as set on their Part atoms. A material of "" picks
+     * those with none, and null means nothing is chosen yet.
+     */
     this.madeBy = "Cut";
-    this.material = "";
+    this.material = null;
     /**
      * The names of the parts to leave out. Those left out are kept, not those
      * picked, so a part added to the design later is picked.
@@ -53,6 +60,10 @@ export default class PickParts extends Atom {
     this.updateName();
   }
 
+  get isGroupChosen() {
+    return typeof this.material === "string";
+  }
+
   get byName() {
     return this.pickBy === "Name";
   }
@@ -73,7 +84,11 @@ export default class PickParts extends Atom {
   }
 
   plainName() {
-    const picked = this.byName ? this.namedPart?.name : this.material;
+    const picked = this.byName
+      ? this.namedPart?.name
+      : this.isGroupChosen
+        ? this.material || groupTitle(this)
+        : null;
     return picked ? `Pick ${picked}` : "Pick Parts";
   }
 
@@ -117,7 +132,7 @@ export default class PickParts extends Atom {
   parts() {
     const parts = new Map();
     const shape = this.findIOValue("geometry");
-    if (!this.material || !shape?.geometry) return parts;
+    if (!this.isGroupChosen || !shape?.geometry) return parts;
     walkAssembly(shape, (node) => {
       if (!Array.isArray(node.bom)) return;
       node.bom
@@ -133,8 +148,10 @@ export default class PickParts extends Atom {
   /** Every group of parts to make in the connected shape. */
   groups() {
     const groups = new Map();
-    const add = ({ madeBy, material = "" }) =>
-      groups.set(sectionTitle({ madeBy, material }), { madeBy, material });
+    const add = ({ madeBy, material }) => {
+      const group = { madeBy, material: material ?? "" };
+      groups.set(groupTitle(group), group);
+    };
     const shape = this.findIOValue("geometry");
     if (shape?.geometry) {
       walkAssembly(shape, (node) => {
@@ -142,7 +159,7 @@ export default class PickParts extends Atom {
         node.bom.filter((entry) => entry?.madeBy).forEach(add);
       });
     }
-    if (this.material) add(this); // also when no part uses it any more
+    if (this.isGroupChosen) add(this); // also when no part uses it any more
     return groups;
   }
 
@@ -174,10 +191,10 @@ export default class PickParts extends Atom {
       return this.namedPart
         ? `The design has no ${partTitle(this.namedPart)} any more. Choose another part.`
         : "Choose which part to pick.";
-    if (!this.material) return "Choose which parts to pick.";
+    if (!this.isGroupChosen) return "Choose which parts to pick.";
     return this.parts().size
       ? "Every part is unticked. Tick the ones to pick."
-      : `No part is tagged ${this.material} to ${this.madeBy.toLowerCase()}.`;
+      : `No part ${this.material ? `is tagged ${this.material}` : "without a material is tagged"} to ${this.madeBy.toLowerCase()}.`;
   }
 
   onUpstreamChange() {
@@ -286,8 +303,8 @@ export default class PickParts extends Atom {
       [this.uniqueID + "parts"]: {
         type: "select",
         label: "Parts",
-        value: this.material ? sectionTitle(this) : none,
-        options: [...(this.material ? [] : [none]), ...groups.keys()],
+        value: this.isGroupChosen ? groupTitle(this) : none,
+        options: [...(this.isGroupChosen ? [] : [none]), ...groups.keys()],
         onChange: (title) => {
           const group = groups.get(title);
           if (!group || this.inGroup(group)) return;

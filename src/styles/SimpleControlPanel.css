@@ -137,6 +137,12 @@
   font-weight: 400;
   color: var(--control-text-muted);
 }
+.scp-row--warning {
+  padding: 6px 8px;
+  border-left: 3px solid #d4a32c;
+  background: rgba(212, 163, 44, 0.12);
+  color: inherit;
+}
 
 .scp-label {
   width: 90px;

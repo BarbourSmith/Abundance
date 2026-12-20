@@ -178,7 +178,64 @@ it("leaves a deleted chain deleted, and says so on the list", async () => {
   expect(Object.values(top.createBom(() => {}))).toContainEqual({
     type: "note",
     value: "Not in Fabrication: velvet",
+    warning: true,
   });
+});
+
+it("gives parts with no material a row until they get one", async () => {
+  const top = await project([
+    part("side", "Cut", ""),
+    part("foot", "Print", ""),
+    part("screw", "Buy", ""),
+  ]);
+  const fabrication = await openFabrication();
+  const picks = () =>
+    fabrication.nodesOnTheScreen.filter((a) => a.atomType === "PickParts");
+  expect(picks().map((a) => a.name)).toEqual([
+    "Pick Cut, no material",
+    "Pick Print, no material",
+  ]);
+  // It can't be told how to cut them
+  expect(typesIn(fabrication)).toEqual([
+    "Export",
+    "FinishedDesign",
+    "PickParts",
+    "PickParts",
+  ]);
+  expect(find(fabrication, "Export").partName).toBe("Print parts");
+  await vi.waitFor(() => expect(picks()[0].status).toBe("ready"));
+  expect([...picks()[0].parts().keys()]).toEqual(["side"]);
+
+  // Said first on the list
+  const notes = () => Object.values(top.createBom(() => {}));
+  expect(notes()[0]).toEqual({
+    type: "note",
+    value: "No material set: side, foot",
+    warning: true,
+  });
+
+  setMaterial(tag(top, "side"), "velvet");
+  await vi.waitFor(() =>
+    expect(picks().map((a) => a.name)).toEqual([
+      "Pick Print, no material",
+      "Pick velvet",
+    ]),
+  );
+  expect(notes()[0].value).toBe("No material set: foot");
+});
+
+it("picks nothing until told what to, unlike a saved pick of parts with no material", async () => {
+  const top = await project([part("side", "Cut", "")]);
+  const fabrication = await openFabrication();
+  await fabrication.placeAtom(
+    { atomType: "PickParts", uniqueID: "new", x: 0.5, y: 0.9 },
+    false,
+  );
+  expect(fabrication.atomById("new").name).toBe("Pick Parts");
+  const again = await load(JSON.parse(JSON.stringify(top.serialize())));
+  const names = again.fabrication.nodesOnTheScreen.map((a) => a.name);
+  expect(names).toContain("Pick Cut, no material");
+  expect(names).toContain("Pick Parts");
 });
 
 it("is saved with the project, and loads unchanged", async () => {

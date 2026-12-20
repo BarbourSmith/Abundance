@@ -374,8 +374,11 @@ Each material gets a ready-made row of atoms, which you can change like any othe
 - **Sheet materials** such as plywood or MDF: Pick Parts, Cut Orient, Cut Layout and Gcode. Select Cut Layout and press **Compute Layout** to arrange the parts on sheets.
 - **Printed parts**: Pick Parts and Export, set to STEP.
 - **Other materials**, such as fabric: only Pick Parts. Add what you need after it.
+- **Parts with no material**: a row each for those to cut and those to print. Set the material on their Part atoms to move them to the right row.
 
 Tag a new material in the design and its row is added. A row you haven't changed goes away when nothing uses its material. If you delete a row it isn't added again, and the parts list says which material is missing.
+
+Click the canvas background or the Finished Design atom to see the whole design with its parts list. Warnings are at the top of the list: materials missing here, parts with no material, and tagged parts that never reach the output.
 
 #### Pick Parts
 
@@ -385,7 +388,7 @@ Point at a part's checkbox to see which one it is in the 3D view, as you can in 
 
 Each part has a checkbox. Untick the ones you don't want to cut or print now, for example to cut only the base. This doesn't change the design or the parts list, and parts you add to the design later start ticked. To make the parts in batches, add another Pick Parts for the same material and tick different parts in each.
 
-To make one part on its own, for example to cut a ruined post again, add a Pick Parts and set **Pick By** to Name. Choose the part, and set **How Many** if you don't need every copy. This also works for parts with no material, which don't get a row of their own.
+To make one part on its own, for example to cut a ruined post again, add a Pick Parts and set **Pick By** to Name. Choose the part, and set **How Many** if you don't need every copy.
 
 After changing which parts are picked, press **Compute Layout** again. Tick the same parts as before and their last layout comes back.
 

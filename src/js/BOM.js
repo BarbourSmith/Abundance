@@ -177,14 +177,30 @@ export function withExtras(items, extras, { sizes = true } = {}) {
   return inListOrder([...items, ...added]);
 }
 
-/** A note naming the tagged parts that were left off, or null if none were. */
-export function missingNote(missing) {
-  const names = [...new Set(missing.map((part) => part.partName()))];
+/** A note that names some parts, or null if there are none. */
+function noteNaming(start, partNames) {
+  const names = [...new Set(partNames)];
   if (!names.length) return null;
   const shown = names.slice(0, 10);
   const more = names.length - shown.length;
-  return `Tagged but not in the finished design: ${shown.join(", ")}${more ? ` and ${more} more` : ""}`;
+  return `${start}: ${shown.join(", ")}${more ? ` and ${more} more` : ""}`;
 }
+
+/** A note naming the tagged parts that were left off, or null if none were. */
+export const missingNote = (missing) =>
+  noteNaming(
+    "Tagged but not in the finished design",
+    missing.map((part) => part.partName()),
+  );
+
+/** A note naming the parts to make that have no material, or null. */
+export const noMaterialNote = (items) =>
+  noteNaming(
+    "No material set",
+    items
+      .filter((item) => madeByOf(item) !== "Buy" && !item.material)
+      .map((item) => item.BOMitemName || "Part with no name"),
+  );
 
 /** Split a parts list into its sections: what to buy, then each material. */
 export function partSections(items) {

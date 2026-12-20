@@ -22,6 +22,7 @@ import {
   isSamePart,
   madeByOf,
   missingNote,
+  noMaterialNote,
   partSections,
   sourceUrl,
   unusedParts,
@@ -1015,11 +1016,28 @@ export default class Molecule extends Atom {
     return bomContent;
   }
 
+  /** What may be wrong with a parts list, to show above it. */
+  partsListWarnings(items) {
+    const unpicked = (this.fabrication?.missingMaterials() ?? []).map(
+      ({ madeBy, material }) =>
+        material || `parts to ${madeBy.toLowerCase()} with no material`,
+    );
+    return [
+      // Until the design is computed, nothing is known to be missing from it
+      this.value ? missingNote(unusedParts(this).missing) : null,
+      noMaterialNote(items),
+      unpicked.length ? `Not in Fabrication: ${unpicked.join(", ")}` : null,
+    ].filter(Boolean);
+  }
+
   createBom(setInputChanged) {
     this.setInputChanged = setInputChanged;
     let bomParams = {};
     // Show this molecule’s parts list (top-level = full project; nested = local)
     const items = this.partsList();
+    this.partsListWarnings(items).forEach((value, i) => {
+      bomParams[`Warning ${i}`] = { type: "note", value, warning: true };
+    });
     if (items.length > 0) {
       const units = GlobalVariables.topLevelMolecule?.unitsKey;
       partSections(items).forEach((section) => {
@@ -1069,17 +1087,6 @@ export default class Molecule extends Atom {
           value: AFFILIATE_DISCLOSURE,
         };
       }
-    }
-    // Until the design is computed, nothing is known to be missing from it
-    const missing = this.value ? missingNote(unusedParts(this).missing) : null;
-    if (missing) bomParams["Missing"] = { type: "note", value: missing };
-    const unpicked = this.fabrication?.missingMaterials() ?? [];
-    if (unpicked.length) {
-      const names = unpicked.map(({ material }) => material).join(", ");
-      bomParams["Unpicked"] = {
-        type: "note",
-        value: `Not in Fabrication: ${names}`,
-      };
     }
     if (items.length > 0) {
       bomParams["Download as PDF"] = {

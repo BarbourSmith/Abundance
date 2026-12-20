@@ -12,8 +12,11 @@ export default function BomMenu({
   closeMenu,
 }) {
   const { activeAtom: shown } = useAppState();
-  // The Fabrication canvas shows the list of the project it belongs to
-  const activeAtom = shown?.isFabrication ? shown.parent : shown;
+  // On the Fabrication canvas it is always the list of the project
+  const fabrication = [shown, shown?.parent].find(
+    (atom) => atom?.isFabrication,
+  );
+  const activeAtom = fabrication ? fabrication.parent : shown;
   const [inputChanged, setInputChanged] = useState("");
   let bomParams = {};
 
