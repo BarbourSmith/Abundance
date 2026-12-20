@@ -5,7 +5,8 @@
  * - the project's output (the top-level molecule);
  * - what the project offers outside the molecule an atom is in: Export and
  *   Gcode atoms (run mode lists every one in the project's own molecules) and
- *   Readme atoms (their text goes into the project's README);
+ *   Readme atoms (their text goes into the project's README), and Part atoms
+ *   set to be on the parts list even if unused;
  * - every atom in an open molecule: the one shown in the editor and the ones
  *   around it. The top level counts as open from the start;
  * - an atom an agent tool is reading (see pin);
@@ -27,8 +28,9 @@ import GlobalVariables from "./globalvariables.js";
 
 const SINK_TYPES = new Set(["Export", "Gcode", "Readme"]);
 
-/** Atoms the project offers for download, or puts in its README. */
+/** Atoms the project offers for download, or puts in its README or parts list. */
 export function isSink(atom) {
+  if (atom?.isListedAnyway?.()) return true;
   if (!SINK_TYPES.has(atom?.atomType)) return false;
   // A Readme atom that isn't global adds nothing to the README
   return atom.atomType !== "Readme" || atom.global !== false;

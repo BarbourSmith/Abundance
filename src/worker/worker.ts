@@ -21,6 +21,7 @@ import {
 } from "./cutlayout";
 import { compareShapes, stopComparing } from "./compare";
 import { RequestContext } from "./geometryProvider";
+import { measureParts } from "./measureParts";
 import { reportCadProgress, reportCadWorkerLoaded } from "./progress";
 import { outlineProjection } from "./projectionOutline";
 import {
@@ -1115,6 +1116,7 @@ if (
     resetView,
     visualizeGcodeIncremental,
     getBoundingBox,
+    measureParts,
     isAssembly,
     extractParts,
     sweepCache,
@@ -1203,6 +1205,7 @@ export {
   fillet,
   findFlatFaces,
   getBoundingBox,
+  measureParts,
   importingSTEP,
   importingSTL,
   readSTLAsSolid,

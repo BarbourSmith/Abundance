@@ -1330,44 +1330,60 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                   case "label":
                     return (
                       <div key={key} className="scp-row">
-                        {/* Bill of materials rows: the item name takes the free
-                            space, the quantity and link only what they need. */}
                         <span
-                          className={
-                            config.bomItem
-                              ? "scp-label--bom"
-                              : `scp-label--short scp-label--muted${inputFullWidth ? " scp-label--none" : ""}`
-                          }
+                          className={`scp-label--short scp-label--muted${inputFullWidth ? " scp-label--none" : ""}`}
                         >
-                          {config.bomItem ? label : `${label}:`}
+                          {`${label}:`}
                         </span>
-                        <span
-                          className={`scp-value${config.bomItem ? " scp-value--bom" : ""}`}
-                        >
+                        <span className="scp-value">
                           {currentValue ?? config.value ?? ""}
                         </span>
-                        {(config.sourceLink || config.bomItem) && (
-                          <button
-                            type="button"
-                            disabled={!config.sourceLink}
-                            aria-hidden={!config.sourceLink || undefined}
-                            tabIndex={config.sourceLink ? undefined : -1}
-                            // A bill of materials row without a link keeps the
-                            // button's space so quantities line up.
-                            className={`scp-action scp-action--link${config.sourceLink ? "" : " scp-action--placeholder"}`}
-                            title={`Link to ${label}`}
-                            onClick={() => {
-                              if (typeof window !== "undefined") {
-                                window.open(
-                                  config.sourceLink,
-                                  "_blank",
-                                  "noopener,noreferrer",
-                                );
-                              }
-                            }}
+                      </div>
+                    );
+                  case "heading":
+                    return (
+                      <h3 key={key} className="scp-heading">
+                        {label}
+                      </h3>
+                    );
+                  case "part":
+                    // A row of the parts list. The name takes the free space,
+                    // the cost or size and the link only what they need.
+                    return (
+                      <div
+                        key={key}
+                        className={`scp-row scp-row--part${config.total ? " scp-row--total" : ""}`}
+                      >
+                        <span className="scp-label--part">
+                          {config.quantity !== undefined && (
+                            <>
+                              <span className="scp-quantity">
+                                {config.quantity} ×
+                              </span>{" "}
+                            </>
+                          )}
+                          <span>{label}</span>
+                        </span>
+                        {config.value && (
+                          <span className="scp-value--part">
+                            {config.value}
+                          </span>
+                        )}
+                        {config.sourceLink && (
+                          <a
+                            className="scp-part-link"
+                            href={config.sourceLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`Buy ${label}`}
                           >
-                            Link
-                          </button>
+                            Buy
+                          </a>
+                        )}
+                        {config.extra && (
+                          <span className="scp-part-extra">
+                            Not shown in the model
+                          </span>
                         )}
                       </div>
                     );

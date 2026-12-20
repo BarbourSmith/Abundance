@@ -164,12 +164,6 @@
   flex: none;
   width: 62px;
 }
-.scp-label--bom {
-  flex: 1 1 auto;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  color: var(--control-text-muted);
-}
 
 .scp-field {
   display: flex;
@@ -416,10 +410,58 @@
   font-size: var(--abundance-text-md);
   color: var(--control-text-muted);
 }
-.scp-value--bom {
+
+/* Parts list: a heading per section, then a row per part */
+.scp-heading {
+  margin: var(--abundance-space-3) 0 0;
+  font-size: var(--abundance-text-sm);
+  font-weight: 700;
+  color: var(--control-text-muted);
+}
+.scp-heading:first-child {
+  margin-top: 0;
+}
+.scp-row--part {
+  flex-wrap: wrap;
+  align-items: baseline;
+  margin: 0;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--panel-separator);
+}
+.scp-row--total {
+  border-bottom: none;
+  font-weight: 700;
+}
+.scp-label--part {
+  flex: 1 1 0;
+  min-width: min-content;
+  max-width: 70%;
+  overflow-wrap: break-word;
+}
+.scp-quantity {
+  color: var(--control-text-muted);
+  white-space: nowrap;
+}
+/* On a line of its own, under the name */
+.scp-part-extra {
+  flex: 0 0 100%;
+  font-size: var(--abundance-text-xs);
+  font-weight: 400;
+  color: var(--control-text-muted);
+}
+.scp-value--part {
   flex: 0 0 auto;
-  min-width: 3ch;
+  margin-left: auto;
   text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.scp-part-link {
+  flex: 0 0 auto;
+  color: var(--control-accent);
+}
+.scp-part-link:focus-visible {
+  outline: 2px solid var(--abundance-color-brightPurple);
+  outline-offset: 2px;
 }
 
 /* Blue action buttons (control "button" type and source links) */

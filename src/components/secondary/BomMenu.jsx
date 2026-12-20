@@ -1,5 +1,4 @@
-import React from "react";
-import { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { SimpleControlPanel } from "./SimpleControlPanel";
 import { useControls } from "../../hooks/useControls";
 import { useAppState } from "../../contexts/index.js";
@@ -29,7 +28,17 @@ export default function BomMenu({
     // The other panels also ask the molecule to call them back, and it only
     // calls the last one, so inputChanged can miss a new list
     activeAtom?.compiledBom,
+    activeAtom?.measuredParts,
   ]);
+
+  // Sizes are measured when the list is open, and again when the design changes
+  const parts = activeAtom?.compiledBom;
+  useEffect(() => {
+    if (contentCollapsed || activeAtom?.atomType !== "Molecule") return;
+    activeAtom.measureParts().then(setInputChanged, (err) => {
+      console.warn("Couldn't measure the parts on the list:", err);
+    });
+  }, [activeAtom, parts, contentCollapsed]);
 
   const screenHeight = window.innerHeight;
 
@@ -66,7 +75,7 @@ export default function BomMenu({
         controls={controls}
         id={id}
         position={position || { top: screenHeight / 2 - 10, left: 55 }}
-        title={"Bill of Materials"}
+        title={"Parts List"}
         initialCollapsed={true}
         minWidth={280}
         collapsedIcon={DollarIcon}

@@ -23,10 +23,13 @@ const lampShade = {
   source: "https://www.amazon.com/dp/B0D9P225LJ",
 };
 const asInputs = ({ BOMitemName, numberNeeded, costUSD, source }) => [
+  { name: "Made By", ioValue: "Buy" },
   { name: "Item Name", ioValue: BOMitemName },
+  { name: "Material", ioValue: "" },
   { name: "Number Needed", ioValue: numberNeeded },
   { name: "Cost (USD)", ioValue: costUSD },
   { name: "Source Link", ioValue: source },
+  { name: "List Even If Unused", ioValue: false },
 ];
 const defaults = asInputs({
   BOMitemName: "New Item",
@@ -136,4 +139,19 @@ it("takes a connected input's value from its source, even a default one", async 
     [wire("cost", "tag", "Cost (USD)")],
   );
   expect(item).toEqual({ ...lampShade, costUSD: 0 });
+});
+
+it("leaves the old item in place when a tag is switched to a part to cut", async () => {
+  const { item, saved } = await open({
+    ioValues: asInputs(lampShade).map((input) =>
+      input.name === "Made By" ? { ...input, ioValue: "Cut" } : input,
+    ),
+    BOMitem: lampShade,
+  });
+  expect(item).toMatchObject({ BOMitemName: "Lamp Shade", madeBy: "Cut" });
+  // Its price and link come back if it's switched back
+  expect(saved.ioValues).toContainEqual({
+    name: "Cost (USD)",
+    ioValue: lampShade.costUSD,
+  });
 });

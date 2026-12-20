@@ -359,9 +359,11 @@ async function fusion(
   }
   const fusedAssembly = await fuseAssembly(filteredShapes[0], context);
   let fusedGeometry = fusedAssembly.geometry;
-  const bomAssembly = filteredShapes[0].bom
-    ? filteredShapes[0].bom.slice()
-    : [];
+  // Parts to cut or print that are fused together become one new part, which
+  // needs a Part tag of its own. Bought items are still needed.
+  const boughtItems = (shape: AbundanceObject) =>
+    ((shape.bom || []) as any[]).filter((item) => !item?.madeBy);
+  const bomAssembly = boughtItems(filteredShapes[0]);
   const geometriesToFuse = [fusedGeometry];
   for (let i = 1; i < filteredShapes.length; i++) {
     // Each input that is an assembly is fused into one shape first. Progress
@@ -371,7 +373,7 @@ async function fusion(
     geometriesToFuse.push(
       (await fuseAssembly(filteredShapes[i], context)).geometry,
     );
-    bomAssembly.push(...(filteredShapes[i].bom || []));
+    bomAssembly.push(...boughtItems(filteredShapes[i]));
   }
   // The inputs are then fused together in one boolean.
   reportCadProgress(`fusing ${filteredShapes.length} parts`);
@@ -773,7 +775,7 @@ async function recursiveCut(
  * The pieces are still one part, so its bill-of-materials items go on the
  * branch only. The BOM adds up the items of every node, branches included,
  * so copying them onto each piece as well counted a part cut in two three
- * times. A branch's items stand for everything under it, as when Add BOM Tag
+ * times. A branch's items stand for everything under it, as when a Part tag
  * is applied to an assembly: later cuts, moves and Extract Tag keep them on
  * the branch while any of its pieces remain.
  */

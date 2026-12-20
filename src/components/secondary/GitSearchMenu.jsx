@@ -411,7 +411,7 @@ export default function GitSearchMenu({
       Import: "/imgs/Import_menu.svg",
       Export: "/imgs/Export_menu.svg",
       Tag: "/imgs/tag.png",
-      "Add-BOM-Tag": "/imgs/Bom.png",
+      Part: "/imgs/Bom.png",
       Readme: "/imgs/readme.png",
       Color: "/imgs/Color.png",
       KeepOut: "/imgs/Color.png",
@@ -439,6 +439,7 @@ export default function GitSearchMenu({
     for (const key in GlobalVariables.availableTypes) {
       const atom = GlobalVariables.availableTypes[key];
       if (
+        !atom.hidden &&
         atom.atomType?.toLowerCase().includes(searchTerm.toLowerCase()) &&
         atom.atomType?.toLowerCase() !== "box"
       ) {

@@ -84,7 +84,7 @@ export default function RunParams({
     // Add buttons at the end to see the bill of materials and project readme
     inputParams.seeBillOfMaterials = {
       type: "button",
-      label: "See Bill of Materials",
+      label: "See Parts List",
       order: 9999,
       onClick: () => {
         setBillOfMaterials();

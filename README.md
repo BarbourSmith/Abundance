@@ -349,9 +349,18 @@ The tag atom adds a tag to a part which can be later used to retrieve that part 
 <img width="986" alt="tag-example" src="https://github.com/user-attachments/assets/3b8a5270-6e7e-4a9e-9309-2902602a2ee2" />
 
 
-#### Add BOM Tag
+#### Part
 
-The Add BOM Tag atom tags a part with a bill of materials item. This item will appear in the project bill of materials one time each time the tagged part appears in the final shape. For example, if you have a table leg that needs four bolts, and the final model has four table legs, the bolt will automatically appear in the final bill of materials 16 times.
+The Part atom puts a part on the project's parts list. Place it at the end of the part's own molecule and choose how the part is made:
+
+- **Buy** takes a name, how many are needed, a cost and a link.
+- **Cut** and **Print** take a name and a material. The part is also tagged with its material, so Extract Tag can pick it out for cutting or export. Its size is measured in the finished design.
+
+A part is listed once for each time it appears in the final shape. For example, if you have a table leg that needs four bolts, and the final model has four table legs, the parts list will have 16 bolts. Parts that are fused together become one new part, which needs a Part atom of its own.
+
+Only parts in the final shape are listed, and the list names any tagged part that was left out. To list one that isn't part of the design, such as a spare, a drilling jig or a flat sewing pattern, turn on **List Even If Unused** and set how many you need. It is marked as not shown in the model.
+
+This atom used to be called Add BOM Tag. Projects that have one still work, and its item is listed under Buy.
 
 <img width="908" alt="bom-tag-example" src="https://github.com/user-attachments/assets/094216c3-26bb-4fb2-be46-62d3b4170d49" />
 <img width="1014" alt="bom-molecule-example" src="https://github.com/user-attachments/assets/4cc3a257-262f-4145-8f7d-60ac10dfc9c6" />

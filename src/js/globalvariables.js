@@ -27,7 +27,7 @@ import ExtractTag from "../molecules/extracttag.js";
 import Molecule from "../molecules/molecule.js";
 import Input from "../molecules/input.js";
 import Readme from "../molecules/readme.js";
-import AddBOMTag from "../molecules/BOM.js";
+import Part from "../molecules/BOM.js";
 import Rotate from "../molecules/rotate.js";
 import GitHubMolecule from "../molecules/githubmolecule.js";
 import Output from "../molecules/output.js";
@@ -95,11 +95,10 @@ class GlobalVariables {
       },
 
       readme: { creator: Readme, atomType: "Readme", atomCategory: "Tags" },
-      addBOMTag: {
-        creator: AddBOMTag,
-        atomType: "Add-BOM-Tag",
-        atomCategory: "Tags",
-      },
+      part: { creator: Part, atomType: "Part", atomCategory: "Tags" },
+      // What Part was called before it had cut and printed parts. Saved
+      // projects still contain it, but it isn't offered for new ones.
+      addBOMTag: { creator: Part, atomType: "Add-BOM-Tag", hidden: true },
       color: { creator: Color, atomType: "Color", atomCategory: "Tags" },
       keepout: { creator: KeepOut, atomType: "KeepOut", atomCategory: "Tags" },
       tag: { creator: Tag, atomType: "Tag", atomCategory: "Tags" },

@@ -27,6 +27,7 @@ import {
 import AttachmentPoint from "../prototypes/attachmentpoint.js";
 import { ObservableEntity, Status } from "../prototypes/observableEntity.js";
 import { isDeferred, isStale, pin, unpin } from "../js/demand.js";
+import { compileParts, unusedParts } from "../js/BOM.js";
 import { extractBomList, flattenAssembly } from "../worker/util";
 import { parseTransformedId } from "../worker/lazyTransform";
 import {
@@ -2017,26 +2018,62 @@ const handlers = {
   async get_bom({ atom: ref }, ctx) {
     const atom = ref ? resolveAtom(ref) : topLevel();
     const value = await requireComputedGeometry(atom, ctx);
-    const items = new Map();
-    for (const el of extractBomList(value) || []) {
-      if (!el?.BOMitemName) continue;
-      const item = items.get(el.BOMitemName) || {
-        item: el.BOMitemName,
-        quantity: 0,
-        cost_usd: 0,
-        source: el.source || null,
-      };
-      item.quantity += Number(el.numberNeeded) || 0;
-      item.cost_usd =
-        Math.round((item.cost_usd + (Number(el.costUSD) || 0)) * 100) / 100;
-      items.set(el.BOMitemName, item);
+    const entries = extractBomList(value) || [];
+    const result = { atom: atomRef(atom) };
+    const isMolecule = typeof atom.partsList === "function";
+    let list;
+    try {
+      const measuring = isMolecule
+        ? atom.measureParts()
+        : entries.some((entry) => entry?.madeBy)
+          ? GlobalVariables.cad
+              .measureParts(value, atom.getContext())
+              .then((measures) => compileParts(entries, measures))
+          : Promise.resolve(compileParts(entries));
+      list = await withTimeout(measuring, 60000);
+    } catch (err) {
+      result.sizes_error = `The parts couldn't be measured: ${err.message}`;
+      list = isMolecule ? atom.partsList() : compileParts(entries);
     }
-    const list = [...items.values()].sort((a, b) =>
-      String(a.source).localeCompare(String(b.source)),
-    );
+    const made = list.some((item) => item.madeBy);
+    const notShown = (item) => (item.extra ? { not_shown_in_model: true } : {});
+    const toMake = (madeBy) =>
+      list
+        .filter((item) => item.madeBy === madeBy)
+        .map((item) => ({
+          part: item.BOMitemName,
+          material: item.material || null,
+          quantity: item.numberNeeded,
+          ...notShown(item),
+          ...(item.size
+            ? { size: item.size.map((side) => Number(side.toFixed(3))) }
+            : {}),
+        }));
+    const items = list
+      .filter((item) => !item.madeBy)
+      .map((item) => ({
+        item: item.BOMitemName,
+        quantity: Number(item.numberNeeded) || 0,
+        cost_usd: Number(item.costUSD) || 0,
+        source: item.source || null,
+        ...notShown(item),
+      }));
+    const missing = isMolecule
+      ? unusedParts(atom).missing.map((part) => ({
+          ...atomRef(part),
+          part: part.partName(),
+        }))
+      : [];
     const total =
-      Math.round(list.reduce((s, i) => s + i.cost_usd, 0) * 100) / 100;
-    return { atom: atomRef(atom), items: list, total_cost_usd: total };
+      Math.round(items.reduce((sum, item) => sum + item.cost_usd, 0) * 100) /
+      100;
+    return {
+      ...result,
+      items,
+      total_cost_usd: total,
+      ...(made ? { cut: toMake("Cut"), print: toMake("Print") } : {}),
+      ...(missing.length ? { tagged_but_not_in_design: missing } : {}),
+    };
   },
 
   async get_readme({ molecule }) {

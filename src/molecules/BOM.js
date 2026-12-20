@@ -1,19 +1,33 @@
 import Atom from "../prototypes/atom.js";
 import GlobalVariables from "../js/globalvariables.js";
-import { BOMEntry } from "../js/BOM.js";
+import { Status } from "../prototypes/observableEntity.js";
+import { BOMEntry, MADE_BY, madeByOf } from "../js/BOM.js";
 
-/** The field of the BOM item that each input fills in. */
+/** The field of the parts list entry that each input fills in. */
 const ITEM_FIELDS = {
+  "Made By": "madeBy",
   "Item Name": "BOMitemName",
+  Material: "material",
   "Number Needed": "numberNeeded",
   "Cost (USD)": "costUSD",
   "Source Link": "source",
 };
 
+/** The inputs that only matter to a part that is bought, or only to one made. */
+const BUY_INPUTS = ["Number Needed", "Cost (USD)", "Source Link"];
+const MAKE_INPUTS = ["Material"];
+
+const LIST_ANYWAY = "List Even If Unused";
+
 /**
- * The addBOMTag molecule type adds a tag containing information about a bill of materials item to the input geometry. The input geometry is not modified in any other way
+ * The Part atom puts the input geometry on the parts list, as something to
+ * buy, cut or print. The geometry itself is not modified. A cut or printed
+ * part is also tagged with its material, so Extract Tag can pick it out.
+ *
+ * It replaced the Add BOM Tag atom. Projects saved with one load as a part to
+ * buy, and keep their old type.
  */
-export default class AddBOMTag extends Atom {
+export default class Part extends Atom {
   /**
    * The constructor function.
    * @param {object} values An array of values passed in which will be assigned to the class as this.x
@@ -25,23 +39,23 @@ export default class AddBOMTag extends Atom {
      * This atom's type
      * @type {string}
      */
-    this.atomType = "Add BOM Tag";
+    this.atomType = "Part";
     /**
      * This atom's type
      * @type {string}
      */
-    this.type = "addBOMTag";
+    this.type = "part";
     /**
      * This atom's name
      * @type {string}
      */
-    this.name = "Add BOM Tag";
+    this.name = "Part";
     /**
      * A description of this atom
      * @type {string}
      */
     this.description =
-      "Adds a Bill Of Materials tag which appears in molecules containing this atom and in the GitHub project bill of materials.";
+      "Adds this part to the parts list as something to buy, cut or print.";
 
     /**
      * The BOM item object created by this atom
@@ -63,11 +77,15 @@ export default class AddBOMTag extends Atom {
     this.addAllIOs([
       { name: "geometry", valueType: "geometry" },
       { name: "geometry", valueType: "geometry", type: "output" },
+      { name: "Made By", valueType: "string", defaultValue: "Buy" },
       { name: "Item Name", valueType: "string", defaultValue: "New Item" },
+      { name: "Material", valueType: "string", defaultValue: "" },
       { name: "Number Needed", valueType: "number", defaultValue: 1 },
       { name: "Cost (USD)", valueType: "number", defaultValue: 0 },
       { name: "Source Link", valueType: "string", defaultValue: "" },
+      { name: LIST_ANYWAY, valueType: "boolean", defaultValue: false },
     ]);
+    this.inputs.find(({ name }) => name === LIST_ANYWAY).noConnections = true;
 
     this.setValues(values);
     this.fillInputsFromItem();
@@ -97,33 +115,88 @@ export default class AddBOMTag extends Atom {
   }
 
   compute(inputs) {
-    // Sync BOMitem with current input values before computing
-    // This ensures values from upstream connections are properly used
-    if (inputs["Item Name"] !== null && inputs["Item Name"] !== undefined) {
-      this.BOMitem.BOMitemName = inputs["Item Name"];
+    const value = (name) => inputs[name] ?? this.BOMitem[ITEM_FIELDS[name]];
+    const madeBy = madeByOf({ madeBy: value("Made By") });
+    const item = new BOMEntry();
+    // Tells which Part atoms made it to the finished design
+    item.id = this.uniqueID;
+    item.BOMitemName = value("Item Name");
+    if (madeBy === "Buy") {
+      item.numberNeeded = value("Number Needed");
+      item.costUSD = value("Cost (USD)");
+      item.source = value("Source Link");
+    } else {
+      // Each placed copy is one part to make. What it takes to buy one is kept
+      // in the inputs, in case it is switched back.
+      item.source = "";
+      item.madeBy = madeBy;
+      item.material = String(value("Material") ?? "").trim();
     }
-    if (
-      inputs["Number Needed"] !== null &&
-      inputs["Number Needed"] !== undefined
-    ) {
-      this.BOMitem.numberNeeded = inputs["Number Needed"];
-    }
-    if (inputs["Cost (USD)"] !== null && inputs["Cost (USD)"] !== undefined) {
-      this.BOMitem.costUSD = inputs["Cost (USD)"];
-    }
-    if (inputs["Source Link"] !== null && inputs["Source Link"] !== undefined) {
-      this.BOMitem.source = inputs["Source Link"];
-    }
+    this.BOMitem = item;
 
-    const bomItem = this.BOMitem;
+    const { geometry } = inputs;
+    const tags = geometry.tags || [];
     return Promise.resolve({
-      ...inputs.geometry,
-      bom: [...(inputs.geometry.bom || []), bomItem],
+      ...geometry,
+      tags:
+        item.material && !tags.includes(item.material)
+          ? [...tags, item.material]
+          : tags,
+      bom: [...(geometry.bom || []), item],
+    });
+  }
+
+  /** The part's name on the parts list. */
+  partName() {
+    return this.findIOValue("Item Name") ?? this.BOMitem.BOMitemName;
+  }
+
+  /** Whether a shape is connected, so there is a part to list. */
+  tagsSomething() {
+    const geometry = this.inputs.find((ap) => ap.name === "geometry");
+    return geometry.connectors.length > 0;
+  }
+
+  /** Whether the part is listed even when it isn't in the finished design. */
+  isListedAnyway() {
+    return this.findIOValue(LIST_ANYWAY) === true && this.tagsSomething();
+  }
+
+  /** Resolves once the part is computed, has failed, or takes too long. */
+  async untilComputed(timeoutMs = 60000) {
+    const started = Date.now();
+    while (
+      [Status.WAITING, Status.PROCESSING].includes(this.status) &&
+      Date.now() - started < timeoutMs
+    ) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+  }
+
+  /**
+   * The parts list entry of a part that isn't in the finished design. There
+   * are no copies of it to count, so Number Needed says how many to make.
+   */
+  extraEntry() {
+    const value = (name) =>
+      this.findIOValue(name) ?? this.BOMitem[ITEM_FIELDS[name]];
+    const madeBy = madeByOf({ madeBy: value("Made By") });
+    const bought = madeBy === "Buy";
+    return Object.assign(new BOMEntry(), {
+      BOMitemName: this.partName(),
+      numberNeeded: value("Number Needed"),
+      costUSD: bought ? value("Cost (USD)") : 0,
+      source: bought ? value("Source Link") : "",
+      ...(!bought && {
+        madeBy,
+        material: String(value("Material") ?? "").trim(),
+      }),
+      extra: true,
     });
   }
 
   /**
-   * Draw the constant which is more rectangular than the regular shape.
+   * Draw the atom as a rectangle that says how the part is made.
    */
   draw() {
     super.draw("rect");
@@ -141,7 +214,8 @@ export default class AddBOMTag extends Atom {
     GlobalVariables.c.beginPath();
     GlobalVariables.c.fillStyle = "#484848";
     GlobalVariables.c.font = `${pixelsRadius / 1.5}px Work Sans Bold`;
-    const text = String.fromCharCode(0x0024, 0x0024, 0x0024);
+    const madeBy = madeByOf({ madeBy: this.findIOValue("Made By") });
+    const text = madeBy === "Buy" ? "$$$" : madeBy.toUpperCase();
     const textWidth = GlobalVariables.c.measureText(text).width;
     const textX = pixelsX - textWidth / 2;
     const textY = pixelsY + this.height / 3;
@@ -156,88 +230,48 @@ export default class AddBOMTag extends Atom {
     super.createInputParams(setInputChanged);
     let inputParams = {};
 
-    if (this.inputs) {
-      this.inputs.forEach((input) => {
-        if (input.name === "Item Name") {
-          inputParams[this.uniqueID + "BOMitemName"] = {
-            type: "string",
-            value: this.findIOValue("Item Name") || this.BOMitem.BOMitemName,
-            label: "Item Name",
-            order: 1,
-            onChange: (value) => {
-              this.BOMitem.BOMitemName = value;
-              // Also update the attachment point value so findIOValue returns the correct value
-              const itemNameInput = this.inputs.find(
-                (input) => input.name === "Item Name",
-              );
-              if (itemNameInput) {
-                itemNameInput.setValue(value);
-              }
-              this.onUpstreamChange();
-            },
-          };
-        } else if (input.name === "Number Needed") {
-          inputParams[this.uniqueID + "numberNeeded"] = {
-            type: "number",
-            value:
-              this.findIOValue("Number Needed") || this.BOMitem.numberNeeded,
-            label: "Number Needed",
-            step: 1,
-            min: 1,
-            order: 2,
-            onChange: (value) => {
-              this.BOMitem.numberNeeded = value;
-              // Also update the attachment point value so findIOValue returns the correct value
-              const numberNeededInput = this.inputs.find(
-                (input) => input.name === "Number Needed",
-              );
-              if (numberNeededInput) {
-                numberNeededInput.setValue(value);
-              }
-              this.onUpstreamChange(); //Recompute to update the tag in the 3D view
-            },
-          };
-        } else if (input.name === "Cost (USD)") {
-          inputParams[this.uniqueID + "costUSD"] = {
-            type: "number",
-            value: this.findIOValue("Cost (USD)") || this.BOMitem.costUSD,
-            label: "Cost (USD)",
-            step: 0.01,
-            min: 0,
-            order: 3,
-            onChange: (value) => {
-              this.BOMitem.costUSD = value;
-              // Also update the attachment point value so findIOValue returns the correct value
-              const costInput = this.inputs.find(
-                (input) => input.name === "Cost (USD)",
-              );
-              if (costInput) {
-                costInput.setValue(value);
-              }
-              this.onUpstreamChange(); //Recompute to update the tag in the 3D view
-            },
-          };
-        } else if (input.name === "Source Link") {
-          inputParams[this.uniqueID + "source"] = {
-            type: "string",
-            value: this.findIOValue("Source Link") || this.BOMitem.source,
-            label: "Source Link",
-            order: 4,
-            onChange: (value) => {
-              this.BOMitem.source = value;
-              // Also update the attachment point value so findIOValue returns the correct value
-              const sourceInput = this.inputs.find(
-                (input) => input.name === "Source Link",
-              );
-              if (sourceInput) {
-                sourceInput.setValue(value);
-              }
-              this.onUpstreamChange(); //Recompute to update the tag in the 3D view
-            },
-          };
-        }
-      });
-    }
+    const madeBy = madeByOf({ madeBy: this.findIOValue("Made By") });
+    const listedAnyway = this.findIOValue(LIST_ANYWAY) === true;
+    const hidden = madeBy === "Buy" ? MAKE_INPUTS : BUY_INPUTS;
+    const settings = {
+      "Made By": { type: "select", options: MADE_BY },
+      "Item Name": { type: "string" },
+      Material: { type: "string" },
+      "Number Needed": { type: "number", step: 1, min: 1 },
+      "Cost (USD)": { type: "number", step: 0.01, min: 0 },
+      "Source Link": { type: "string" },
+      [LIST_ANYWAY]: { type: "boolean" },
+    };
+    Object.entries(settings).forEach(([name, config], i) => {
+      const input = this.inputs.find((ap) => ap.name === name);
+      if (!input) return;
+      if (
+        hidden.includes(name) &&
+        !(name === "Number Needed" && listedAnyway)
+      ) {
+        return;
+      }
+      const field = ITEM_FIELDS[name] ?? "listAnyway";
+      inputParams[this.uniqueID + field] = {
+        ...config,
+        value:
+          name === "Made By"
+            ? madeBy
+            : (this.findIOValue(name) ?? this.BOMitem[field] ?? ""),
+        label: name,
+        order: i + 1,
+        disabled: input.connectors.length > 0,
+        onChange: (value) => {
+          if (input.value === value) return;
+          input.setValue(value);
+          this.onUpstreamChange(); // Recompute to update the parts list
+          // These decide which of the other settings are shown
+          if (name === "Made By" || name === LIST_ANYWAY) {
+            setInputChanged(value);
+          }
+        },
+      };
+    });
 
     // Add mobile delete button for touchscreen devices
     const flowCanvas = document.getElementById("flow-canvas");
@@ -275,6 +309,7 @@ export default class AddBOMTag extends Atom {
 
     // Use safe serialization to prevent large BOM items from bloating the save file
     const bomCopy = Object.assign({}, this.BOMitem); //Makes a shallow copy to prevent issues when copy pasting
+    delete bomCopy.id; // A pasted copy has an ID of its own
     Atom.safeSerializeValue(valuesObj, "BOMitem", bomCopy, this.name || "BOM");
 
     return valuesObj;

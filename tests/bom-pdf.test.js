@@ -68,7 +68,7 @@ describe("bill of materials PDF", () => {
       item("M3 screw", 2.5, 0.75, "https://www.mcmaster.com/91290A115"),
     ]);
 
-    expect(title).toBe("Lamp - Bill of Materials");
+    expect(title).toBe("Lamp - Parts List");
     expect(pages).toHaveLength(1);
     const words = pages[0].words.map(({ str }) => str);
     for (const expected of [
@@ -93,6 +93,47 @@ describe("bill of materials PDF", () => {
       "https://www.amazon.com/dp/B1?tag=maslowcnc01-20",
       "https://www.mcmaster.com/91290A115",
     ]);
+  });
+
+  it("lists parts to make by material, with their sizes, after what to buy", async () => {
+    const made = (name, madeBy, material, size) => ({
+      ...item(name, 2),
+      madeBy,
+      material,
+      size,
+    });
+    const items = [
+      item("Screw", 16, 1.92),
+      ...Array.from({ length: 40 }, (_, i) =>
+        made(`Side${i}`, "Cut", "18 mm plywood", [452.04, 400, 18]),
+      ),
+      made("Foot", "Print", "PLA"),
+      { ...made("Jig", "Print", "PLA"), extra: true },
+    ];
+    const { pages } = await readBom(items, { unitsKey: "MM" });
+    expect(pages.length).toBeGreaterThan(1);
+    const text = pages.map((page) => page.text).join(" ");
+    expect(text).toContain("Buy");
+    expect(text.match(/Cut from 18 mm plywood/g)).toHaveLength(1);
+    expect(text.match(/452 × 400 × 18 mm/g)).toHaveLength(40);
+    expect(text).toContain("Print in PLA");
+    expect(text.match(/Not shown in the model/g)).toHaveLength(1);
+    expect(text).not.toContain("no price yet");
+    for (const { words } of pages) {
+      for (const { str, transform } of words) {
+        if (!/^Page|parts list$/.test(str)) {
+          expect(transform[5], str).toBeGreaterThan(MARGIN);
+        }
+      }
+    }
+  });
+
+  it("leaves out the buying table when everything is made", async () => {
+    const { pages } = await readBom([
+      { ...item("Side", 2), madeBy: "Cut", material: "" },
+    ]);
+    expect(pages[0].text).toContain("Side");
+    expect(pages[0].text).not.toMatch(/Buy|Total|Size|Where to buy/);
   });
 
   it("leaves out the cost and shop columns when no item has one", async () => {
@@ -127,7 +168,7 @@ describe("bill of materials PDF", () => {
     const { pages } = await readBom(items, {
       name: "A project with a name long enough to need more than one line of text",
       settings: [["Width", 1020.0000001]],
-      units: "mm",
+      unitsKey: "MM",
     });
 
     expect(pages.length).toBeGreaterThan(2);
@@ -237,7 +278,7 @@ describe("downloading from the side panel", () => {
         ],
       }),
     );
-    expect(name).toBe("Big Lamp - Bill of Materials.pdf");
+    expect(name).toBe("Big Lamp - Parts List.pdf");
     expect(pages[0].text).toContain("Settings (sizes in inches)");
     expect(pages[0].words.map(({ str }) => str)).toContain(
       "Seat Height: 14.5, Left Arm: no",
@@ -251,7 +292,7 @@ describe("downloading from the side panel", () => {
     const { name, pages } = await download(
       molecule({ topLevel: false, name: "Lamp_Shade" }),
     );
-    expect(name).toBe("Big Lamp - Lamp Shade - Bill of Materials.pdf");
+    expect(name).toBe("Big Lamp - Lamp Shade - Parts List.pdf");
     expect(pages[0].text).toContain("Part of Big Lamp");
     expect(pages[0].text).toContain("Screw");
     expect(pages[0].text).not.toContain("Whole project's item");
@@ -267,7 +308,7 @@ describe("downloading from the side panel", () => {
     );
     vi.spyOn(console, "error").mockImplementationOnce(() => {});
     molecule({ topLevel: true, inputs: null }).downloadBom();
-    expect(await message).toBe("The bill of materials PDF could not be made.");
+    expect(await message).toBe("The parts list PDF could not be made.");
     expect(saveAs).not.toHaveBeenCalled();
   });
 });
