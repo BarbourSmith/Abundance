@@ -12,9 +12,30 @@ import {
 const ORIGIN = "http://maslow.local";
 
 /** A stand-in for the Abundance window and the machine tab it opens. */
-function makeEnv({ blocked = false } = {}) {
+function makeEnv({ blocked = false, existing = false } = {}) {
   const listeners = new Set();
-  const machine = { closed: false, posted: [], postMessage: vi.fn() };
+  const machine = {
+    closed: false,
+    posted: [],
+    postMessage: vi.fn(),
+    focus: vi.fn(),
+    // Where the tab was sent; a new tab starts blank
+    loaded: [],
+  };
+  let href = "about:blank";
+  // A tab already showing the machine's page is on another origin, so it can't be read
+  machine.location = {
+    get href() {
+      if (existing && !machine.loaded.length) {
+        throw new DOMException("Blocked a frame", "SecurityError");
+      }
+      return href;
+    },
+    set href(value) {
+      href = value;
+      machine.loaded.push(value);
+    },
+  };
   machine.postMessage.mockImplementation((message, targetOrigin) => {
     machine.posted.push({ message, targetOrigin });
   });
@@ -122,11 +143,10 @@ describe("sendToMaslow", () => {
     const { result, stages } = start(ctx);
 
     expect(ctx.env.window.open).toHaveBeenCalledTimes(1);
-    // Exactly two arguments: a features string with noopener would cut the link
-    expect(ctx.env.window.open).toHaveBeenCalledWith(
-      "http://maslow.local/",
-      "maslow",
-    );
+    // Exactly two arguments: a features string with noopener would cut the link. The name alone
+    // finds an open Maslow tab without reloading it; a new tab is then sent to the machine.
+    expect(ctx.env.window.open).toHaveBeenCalledWith("", "maslow");
+    expect(ctx.machine.loaded).toEqual(["http://maslow.local/"]);
 
     // The tab is still loading: hello is repeated every 500 ms
     expect(ctx.ofType("maslow:hello")).toHaveLength(1);
@@ -177,10 +197,7 @@ describe("sendToMaslow", () => {
   it("uses the origin of a custom address", () => {
     const ctx = makeEnv();
     start(ctx, { address: "192.168.1.50" });
-    expect(ctx.env.window.open).toHaveBeenCalledWith(
-      "http://192.168.1.50/",
-      "maslow",
-    );
+    expect(ctx.machine.loaded).toEqual(["http://192.168.1.50/"]);
     expect(ctx.machine.posted[0].targetOrigin).toBe("http://192.168.1.50");
   });
 
@@ -491,5 +508,69 @@ describe("sendFilesToMaslow", () => {
       name: "shelf-sheet-2.gcode",
       sent: [{ name: "shelf-sheet-1.gcode" }],
     });
+  });
+});
+
+describe("reusing a Maslow tab that is already open", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("sends to the open tab without reloading it", async () => {
+    const ctx = makeEnv({ existing: true });
+    const { result } = start(ctx);
+
+    expect(ctx.env.window.open).toHaveBeenCalledWith("", "maslow");
+    expect(ctx.machine.focus).toHaveBeenCalled();
+    ctx.reply({ type: "maslow:ready", version: 1 });
+    const [gcode] = ctx.ofType("maslow:gcode");
+    ctx.reply({
+      type: "maslow:result",
+      id: gcode.message.id,
+      ok: true,
+      name: "chair.gcode",
+      path: "/chair.gcode",
+    });
+
+    await expect(result).resolves.toMatchObject({ ok: true });
+    // Never pointed at the machine's address again, so it kept its connection
+    expect(ctx.machine.loaded).toEqual([]);
+    vi.advanceTimersByTime(10000);
+    expect(ctx.machine.loaded).toEqual([]);
+    expect(ctx.listeners.size).toBe(0);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("reloads an open tab that doesn't answer, then sends to it", async () => {
+    const ctx = makeEnv({ existing: true });
+    const { result } = start(ctx);
+
+    vi.advanceTimersByTime(2900);
+    expect(ctx.machine.loaded).toEqual([]);
+    vi.advanceTimersByTime(200);
+    expect(ctx.machine.loaded).toEqual(["http://maslow.local/"]);
+
+    // Still says hello to the reloaded page until it is ready
+    const hellos = ctx.ofType("maslow:hello").length;
+    vi.advanceTimersByTime(1000);
+    expect(ctx.ofType("maslow:hello").length).toBeGreaterThan(hellos);
+    ctx.reply({ type: "maslow:ready", version: 1 });
+    const [gcode] = ctx.ofType("maslow:gcode");
+    ctx.reply({ type: "maslow:result", id: gcode.message.id, ok: true });
+
+    await expect(result).resolves.toMatchObject({ ok: true });
+    expect(ctx.machine.loaded).toHaveLength(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("still times out if the reloaded tab never answers", async () => {
+    const ctx = makeEnv({ existing: true });
+    const { result } = start(ctx);
+    vi.advanceTimersByTime(30000);
+    await expect(result).resolves.toMatchObject({
+      ok: false,
+      reason: "timeout",
+    });
+    expect(ctx.machine.loaded).toEqual(["http://maslow.local/"]);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
