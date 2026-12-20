@@ -1,0 +1,160 @@
+/* Project cards (ProjectCard.jsx), the same on every tab of the projects page */
+
+.project-card-grid {
+  --card-width: 150px;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(var(--card-width), 1fr));
+  gap: 18px 12px;
+  width: 100%;
+  margin: 0;
+  padding: 2px 4px 16px;
+  list-style: none;
+}
+
+.project-card-grid > * {
+  min-width: 0;
+  text-decoration: none;
+}
+
+.project-card {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--abundance-color-ink);
+  font: 400 var(--abundance-text-md) / 1.35 var(--abundance-font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+
+.project-card-picture {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  border: 1px solid var(--abundance-color-paperBorder);
+  border-radius: var(--abundance-radius-sm);
+  background: #ffffff;
+}
+
+.project-card-picture > img {
+  position: absolute;
+  inset: 6px;
+  width: calc(100% - 12px);
+  height: calc(100% - 12px);
+  object-fit: contain;
+}
+
+/* Drawings and video stills, which have a background of their own */
+.project-card-picture > img.is-full {
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.project-card:hover .project-card-picture {
+  border-color: var(--abundance-color-primary);
+}
+
+.project-card-no-picture {
+  color: var(--abundance-color-inkMuted);
+  font-size: var(--abundance-text-xs);
+}
+
+.project-card-fork {
+  position: absolute;
+  bottom: 5px;
+  left: 5px;
+  display: flex;
+  color: var(--abundance-color-inkMuted);
+}
+
+.project-card-name {
+  display: block;
+  margin-top: 7px;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-card-detail {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--abundance-color-inkMuted);
+  font-size: var(--abundance-text-xs);
+}
+
+.project-card-detail > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-card-likes {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--abundance-color-inkMuted);
+}
+
+.project-card-likes svg {
+  fill: currentColor;
+}
+
+/* Smaller cards, with the outline around the name too */
+.project-card-grid.is-compact {
+  --card-width: 132px;
+  gap: 8px;
+}
+
+.is-compact .project-card {
+  overflow: hidden;
+  border: 1px solid var(--abundance-color-paperBorder);
+  border-radius: var(--abundance-radius-sm);
+  background: #ffffff;
+}
+
+.is-compact .project-card:hover {
+  border-color: var(--abundance-color-primary);
+}
+
+.is-compact .project-card-picture {
+  aspect-ratio: 3 / 2;
+  border: none;
+  border-radius: 0;
+}
+
+.is-compact .project-card-name {
+  margin: 0;
+  padding: 3px 8px 7px;
+  font-size: var(--abundance-text-sm);
+}
+
+/* Three across */
+@media (max-width: 768px) {
+  .project-card-grid.is-compact {
+    --card-width: 105px;
+  }
+
+  .is-compact .project-card-name {
+    font-size: var(--abundance-text-xs);
+  }
+}
+
+/* Text for screen readers only */
+.project-card-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

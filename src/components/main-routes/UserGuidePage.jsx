@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
 import rehypeRaw from "rehype-raw";
 import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
@@ -106,24 +106,26 @@ function generateHeadingId(children) {
   return slugify(text);
 }
 
+/** Scrolls to a heading, opening any collapsed sections it's in. */
+function goToSection(id, behavior) {
+  const heading = document.getElementById(id);
+  if (!heading) return;
+  for (
+    let el = heading.closest("details");
+    el;
+    el = el.parentElement?.closest("details")
+  ) {
+    el.open = true;
+  }
+  heading.scrollIntoView({ behavior, block: "start" });
+}
+
 // Handle link clicks for anchor navigation
 function handleLinkClick(e, href) {
   // Check if it's an anchor link (starts with #)
   if (href && href.startsWith("#")) {
     e.preventDefault();
-    const targetId = href.substring(1);
-    const targetElement = document.getElementById(targetId);
-
-    if (targetElement) {
-      for (
-        let el = targetElement.closest("details");
-        el;
-        el = el.parentElement?.closest("details")
-      ) {
-        el.open = true;
-      }
-      targetElement.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
+    goToSection(href.substring(1), "smooth");
   }
   // For external links, let them work normally (same tab)
 }
@@ -211,6 +213,7 @@ export function UserGuideMarkdown({ markdown }) {
  */
 function UserGuidePage() {
   const navigate = useNavigate();
+  const { hash } = useLocation();
   const { authorizedUserOcto } = useAuth();
   const [readmeContent, setReadmeContent] = useState("");
   const [loading, setLoading] = useState(true);
@@ -259,6 +262,12 @@ function UserGuidePage() {
 
     fetchReadme();
   }, [authorizedUserOcto]);
+
+  // The browser can't go to the address's section itself, since the guide loads
+  // after the page
+  useEffect(() => {
+    if (readmeContent && !loading) goToSection(hash.slice(1), "instant");
+  }, [readmeContent, loading, hash]);
 
   const openProjects = () => {
     // fromRunMode makes LoginMode skip the login screen for guests

@@ -1,9 +1,5 @@
 /* Styles for LoginMode (src/components/main-routes/LoginMode.jsx). */
 
-.top-banner {
-  margin: 5px;
-}
-
 .login-content-div {
   display: flex;
   flex: 1;
@@ -12,25 +8,15 @@
   flex-direction: row;
 }
 
-.left-login-div {
-  display: none;
-  padding: 1%;
-  margin: 5% 0 0 5%;
-  align-items: center;
-  justify-content: center;
-  width: 15%;
-  height: 100%;
-}
-
 .right-login-div {
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
   /* Stretches to the height left in .login-content-div, padding included */
+  min-width: 0;
   min-height: 0;
-  padding: 2%;
-  margin: 5% 5% 0 5%;
-  width: 95%;
+  flex: 1;
+  padding: 12px 20px 0 16px;
 }
 
 .login-nav-item {
@@ -65,143 +51,10 @@
   }
 }
 
-.login-nav-item-highlight {
+.project-tab-highlight {
   animation: pulse-highlight 2s infinite;
   position: relative;
   z-index: 10;
-}
-
-.home-section {
-  float: right;
-  font-family: var(--abundance-font-ui);
-  padding: 0 0;
-}
-
-/*mobile nav*/
-.top-nav {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  justify-content: space-between;
-  color: var(--abundance-color-primaryDeep);
-  height: 20px;
-  margin: -40px 0px 0 20px;
-  /* width: 100%; */
-  padding: 1em;
-}
-
-.menu {
-  display: flex;
-  flex-direction: row;
-  list-style-type: none;
-  margin: 0;
-  align-self: center;
-  padding: 0;
-}
-
-.menu > div {
-  margin: 0 1rem;
-  overflow: hidden;
-}
-
-.menu-button-container {
-  display: none;
-  height: 100%;
-  width: 30px;
-  cursor: pointer;
-  flex-direction: column;
-  justify-content: center;
-  align-items: center;
-}
-
-.menu-toggle {
-  display: none;
-}
-
-.menu-button,
-.menu-button::before,
-.menu-button::after {
-  display: block;
-  background-color: #3c3a3a;
-  position: absolute;
-  height: 4px;
-  width: 30px;
-  transition: transform 400ms cubic-bezier(0.23, 1, 0.32, 1);
-  border-radius: var(--abundance-radius-sm);
-}
-
-.menu-button::before {
-  content: "";
-  margin-top: -8px;
-}
-
-.menu-button::after {
-  content: "";
-  margin-top: 8px;
-}
-
-.menu-toggle:checked + .menu-button-container .menu-button::before {
-  margin-top: 0px;
-  transform: rotate(405deg);
-}
-
-.menu-toggle:checked + .menu-button-container .menu-button {
-  background: rgba(97, 60, 119, 0);
-}
-
-.menu-toggle:checked + .menu-button-container .menu-button::after {
-  margin-top: 0px;
-  transform: rotate(-405deg);
-}
-
-@media (max-width: 768px) {
-  .menu-button-container {
-    display: flex;
-  }
-  .menu {
-    position: absolute;
-    /* Above the search bar and project cards, below dialogs (1000) */
-    z-index: var(--abundance-z-panel);
-    top: 70px;
-    margin-top: 50px;
-    left: 0;
-    flex-direction: column;
-    width: 100%;
-    justify-content: center;
-    align-items: center;
-  }
-  /* Before the toggle rules: the collapsed items' border: 0 must win */
-  .menu > div {
-    display: flex;
-    justify-content: center;
-    margin: 0;
-    padding: 0.5em 0;
-    width: 100%;
-    color: white;
-    background-color: var(--abundance-color-surfaceWell);
-  }
-  .menu > div:not(:last-child) {
-    border-bottom: 1px solid #444;
-  }
-  .menu-toggle ~ .menu div {
-    height: 0;
-    margin: 0;
-    padding: 0;
-    border: 0;
-    transition: height 400ms cubic-bezier(0.23, 1, 0.32, 1);
-  }
-  .menu-toggle:checked ~ .menu div {
-    border: 1px solid #333;
-    height: 2.5em;
-    padding: 0.5em;
-    transition: height 400ms cubic-bezier(0.23, 1, 0.32, 1);
-  }
-}
-
-.long-button {
-  position: relative;
-  float: right;
-  margin: 10px;
 }
 
 /* Buttons styled like the landing page's (landing.css) */
@@ -235,6 +88,7 @@
 }
 
 .sorting-button-div {
+  flex: none;
   display: flex;
   align-items: center;
 }
@@ -255,19 +109,6 @@
   scrollbar-color: rgb(86, 86, 86) rgb(229, 142, 242);
   scrollbar-width: thin;
   /* overflow-x: hidden; */
-}
-
-.project-item-div.featured-active {
-  height: calc(100vh - 400px);
-}
-
-.project-name {
-  /*font-size: var(--abundance-text-xl);*/
-  font-family: var(--abundance-font-ui);
-  color: var(--loginPopup-text);
-  text-overflow: ellipsis;
-  display: block;
-  overflow: hidden;
 }
 
 .project-name-list {
@@ -301,48 +142,55 @@
   background: none;
 }
 
-.search-bar-div {
-  width: 100%;
-  height: 25px;
-  align-self: flex-end;
+/* The sorting, and the search box at the right end */
+.project-page-header {
+  flex: none;
   display: flex;
-  flex-direction: row;
-  justify-content: flex-end;
-
-  margin: 5px 10px 10px 0;
-  z-index: 3;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 36px;
+  margin-bottom: 12px;
 }
 
-.search-button {
-  font-family: var(--abundance-font-ui);
-  outline: 0;
-  background: var(--loginPopup-input);
-  width: 100%;
-  border: 0;
-  color: var(--loginPopup-button);
-  font-size: var(--abundance-text-md);
-  transition: all 0.3 ease;
-  cursor: pointer;
+/* Opens over the list, not the tabs */
+.project-page-header .pr-menu {
+  right: auto;
+  left: 0;
 }
 
-/* The search box also has .search-button; this comes after it to win */
+/* Only the hidden title */
+.project-page-header:not(:has(.project-search)) {
+  min-height: 0;
+  margin: 0;
+}
+
 .project-search {
-  width: 30%;
-  margin-right: 10px;
-  border: 1px solid var(--loginPopup-input);
-  border-radius: var(--abundance-radius-sm) var(--abundance-radius-sm);
-  color: var(--newProject-form-input-text);
-  outline: none;
-  background-color: var(--abundance-color-hightlightOffWhite);
+  position: relative;
+  flex: 1 1 0;
+  min-width: 90px;
+  max-width: 360px;
+  margin-left: auto;
 }
 
-.symbol-div {
-  display: flex;
-  height: 100%;
+.project-search img {
   position: absolute;
-  top: 0em;
-  right: -0.2rem;
-  flex-direction: column;
+  top: 9px;
+  left: 10px;
+  width: 18px;
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+.project-search input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 36px;
+  padding: 0 10px 0 36px;
+  border: 1px solid var(--loginPopup-input);
+  border-radius: var(--abundance-radius-sm);
+  background-color: var(--abundance-color-hightlightOffWhite);
+  color: var(--newProject-form-input-text);
+  font: 400 var(--abundance-text-md) var(--abundance-font-ui);
 }
 
 .project-list {
@@ -360,16 +208,6 @@
   background-color: var(--loginPopup-projectColorHover);
 }
 
-.project-image {
-  display: block;
-  position: absolute;
-  padding: 0;
-  width: 80px;
-  height: 80px;
-  left: 10px;
-  top: 0px;
-}
-
 /*Save bar styling*/
 .rename-bar {
   font-family: var(--abundance-font-ui);
@@ -382,40 +220,6 @@
   border-radius: var(--abundance-radius-sm);
   width: 200px;
   z-index: 5;
-}
-
-@media (min-width: 768px) {
-  .top-banner {
-    position: fixed;
-    top: 40px;
-    left: 30px;
-  }
-  .left-login-div {
-    display: block;
-    padding: 1%;
-    margin: 5% 0 0 3%;
-    align-items: center;
-    justify-content: center;
-    width: 12%;
-    height: 100%;
-  }
-  .right-login-div {
-    margin: 2% 0% 0 0;
-    width: 80%;
-  }
-  .sorting-button-div {
-    display: flex;
-    flex-direction: row;
-    height: 30px;
-    width: 50%;
-    margin: 25px 0 10px 20px;
-  }
-  .search-bar-div {
-    margin: 20px 10px 0 0;
-  }
-  .mobile-nav {
-    display: none;
-  }
 }
 
 /* Context menu for project right-click */
@@ -451,76 +255,96 @@
   background: #e9ddf2;
 }
 
-/* Ranking icon overlay on thumbnail */
-.ranking-icon {
-  border-radius: 50%;
-  padding: 2px;
+/* The list, and the project pointed at on its right (ProjectPreview.jsx) */
+.list-with-preview {
+  flex: 1;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  z-index: 2;
+  gap: 8px;
+  min-height: 0;
 }
 
-/* Quick view panel */
-.thumb-quick-view-panel {
-  position: absolute;
-  padding: 10px;
+.list-column {
+  flex: 1;
   display: flex;
-  background-color: var(--gitsearch-Panel-background);
-  border: 2px solid var(--abundance-color-lightPurple);
-  color: rgb(10, 9, 10);
-  width: 300px;
-  min-height: 200px;
-  border-radius: var(--abundance-radius-sm);
-  box-shadow: 0 4px 16px rgba(62, 61, 61, 0.3);
-  left: 110%;
-  top: 0;
-  pointer-events: auto;
-  user-select: text;
-  white-space: normal;
-  z-index: 10;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
 }
 
-/* Responsive positioning for smaller screens */
-@media (max-width: 768px) {
-  .thumb-quick-view-panel {
-    left: auto;
-    right: 0;
-    transform: translateX(100%);
+@media (min-width: 769px) {
+  .list-with-preview {
+    padding-top: 48px;
+  }
+
+  /* In line with the cards, which have room for their shadows */
+  .list-column .project-page-header {
+    padding: 0 4px;
   }
 }
 
-.thumb-quick-view-panel .git-info-left {
-  align-self: flex-start;
-  margin-right: 10px;
-}
-
-.thumb-quick-view-panel .git-info-left img {
-  width: 80px;
-  height: 80px;
-  border: 1px solid #ddd;
+.project-preview {
+  box-sizing: border-box;
+  flex: none;
+  width: clamp(230px, 34%, 460px);
+  margin-bottom: 20px;
+  padding: 20px;
+  overflow-y: auto;
+  border: 1px solid var(--abundance-color-paperBorder);
   border-radius: var(--abundance-radius-sm);
+  background: #ffffff;
+  color: var(--abundance-color-ink);
+  font-size: var(--abundance-text-md);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  user-select: text;
+  -webkit-user-select: text;
 }
 
-.thumb-quick-view-panel .git-info {
+.project-preview h2 {
+  margin: 16px 0 0;
+  font: 600 var(--abundance-text-xl) / 1.25 var(--abundance-font-ui);
+}
+
+.project-preview p {
+  margin: 8px 0;
+}
+
+.project-preview .project-preview-owner,
+.project-preview-empty {
+  color: var(--loginPopup-text);
+  font-size: var(--abundance-text-sm);
+}
+
+.project-preview-empty {
+  text-align: center;
+}
+
+.project-preview-image {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+}
+
+.project-preview-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.project-preview-counts {
   display: flex;
-  gap: 8px;
-  flex-direction: column;
-  font-size: var(--abundance-text-xs);
+  gap: 12px;
 }
 
-.thumb-quick-view-panel .git-info div {
-  line-height: 1.4;
+.project-preview-counts:empty {
+  display: none;
 }
 
-.thumb-quick-view-panel .git-info strong {
-  font-weight: 600;
-  color: #333;
-}
-
-.thumb-quick-view-panel .git-info span {
-  color: #555;
+/* Nothing to point with, or no room beside the list */
+@media (max-width: 768px), (hover: none) {
+  .project-preview {
+    display: none;
+  }
 }
 
 /* Takes the height left under the header, search and sorting rows, so the
@@ -539,6 +363,7 @@
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
+  scrollbar-width: thin;
 }
 
 /* Style for not-found projects */
@@ -588,10 +413,6 @@
   opacity: 0.8;
 }
 
-.browse-icon--search {
-  opacity: 0.5;
-}
-
 .order-label {
   display: flex;
   align-items: center;
@@ -600,10 +421,6 @@
 .project-items-wrapper {
   display: flex;
   flex-direction: column;
-}
-
-.project-items-wrapper--half {
-  width: 50%;
 }
 
 .load-more-row {
@@ -627,61 +444,8 @@
   opacity: 0.8;
 }
 
-/* Someone else's project in the grid */
-.project.project--others {
-  background-color: rgb(233 221 242 / 58%);
-}
-
-.project-thumb-wrap {
-  position: relative;
-}
-
-.ranking-star,
-.ranking-heart {
-  align-self: center;
-  transform: scale(0.7);
-}
-
-.ranking-star {
-  pointer-events: auto;
-  cursor: pointer;
-}
-
-.ranking-heart,
 .list-stat-heart {
   fill: var(--abundance-color-danger);
-}
-
-.ranking-count {
-  display: inline;
-  align-self: center;
-  font-family: var(--abundance-font-ui);
-  font-size: var(--abundance-text-2xs);
-}
-
-.fork-tab {
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border: 1px solid #f3d2ff;
-  border-radius: 0 var(--abundance-radius-lg) 0 var(--abundance-radius-lg);
-  background-color: var(--loginPopup-bg, #ffffff);
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.quick-view-rank {
-  display: flex;
-  align-items: center;
-}
-
-.quick-view-rank p {
-  font-size: var(--abundance-text-2xs);
 }
 
 /* List view */
@@ -754,8 +518,18 @@
   margin: 0 10px;
 }
 
+.pager-row:empty {
+  display: none;
+}
+
+/* The highlighted tab says it; this is for screen readers */
 .project-page-title {
-  font-family: var(--abundance-font-ui);
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
 }
 
 .restoring-popup {
@@ -773,4 +547,132 @@
 .projects-popup.login-popup {
   padding: 0;
   border: 10px solid #3e3d3d;
+}
+
+/* A page instead of a framed pop-up, with a top bar that blends into it */
+.projects-popup.projects-page {
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+.projects-page .top-bar {
+  border: none;
+  background: none;
+}
+
+.projects-page .top-bar-button,
+.projects-page .top-bar-back {
+  border-color: transparent;
+  background: var(--abundance-color-primaryWash);
+  color: var(--abundance-color-primaryDeep);
+}
+
+.projects-page .top-bar-button:hover,
+.projects-page .top-bar-button[aria-expanded="true"],
+.projects-page .top-bar-back:hover {
+  border-color: var(--abundance-color-primary);
+}
+
+.projects-page .top-bar > :focus-visible,
+.projects-page .top-bar-button:focus-visible {
+  outline-color: var(--abundance-color-primary);
+}
+
+.projects-page .top-bar-progress {
+  color: var(--abundance-color-ink);
+}
+
+/* The lists to choose from (ProjectTabs.jsx) */
+.project-tabs {
+  box-sizing: border-box;
+  flex: none;
+  position: relative;
+  width: 190px;
+  margin-top: max(18px, calc(5% - 34px));
+  padding: 12px 0 12px 20px;
+  overflow-y: auto;
+}
+
+.project-tab {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 60px;
+  padding: 5px 10px;
+  border: none;
+  border-radius: var(--abundance-radius-md);
+  background: none;
+  color: var(--abundance-color-ink);
+  font: 500 var(--abundance-text-md) var(--abundance-font-ui);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.project-tab:hover {
+  background: var(--abundance-color-primaryWash);
+}
+
+.project-tab[aria-current] {
+  background: var(--abundance-color-primaryWashStrong);
+  color: var(--abundance-color-primaryDeep);
+  font-weight: 600;
+}
+
+.project-tab:focus-visible {
+  outline: 2px solid var(--abundance-color-primary);
+  outline-offset: -2px;
+}
+
+/* A row to swipe, above the list */
+@media (max-width: 768px) {
+  .login-content-div {
+    flex-direction: column;
+  }
+
+  .project-tabs {
+    display: flex;
+    gap: 6px;
+    width: 100%;
+    margin: 0;
+    padding: 6px 12px 10px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+  }
+
+  .project-tab {
+    flex: none;
+    width: auto;
+    min-height: 40px;
+    padding: 0 14px;
+    border-radius: 999px;
+    background: var(--abundance-color-primaryWash);
+  }
+
+  .project-tab[aria-current] {
+    background: var(--abundance-color-primary);
+    color: #ffffff;
+  }
+
+  .right-login-div {
+    padding: 2px 12px 0;
+  }
+
+  .project-page-header {
+    position: relative;
+    gap: 8px;
+  }
+
+  /* As wide as the row, since the bell is in the middle of it */
+  .project-page-header .pr-bell {
+    position: static;
+  }
+
+  .project-page-header .pr-menu {
+    right: 0;
+    min-width: 0;
+    max-width: none;
+  }
 }
