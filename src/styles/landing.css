@@ -88,12 +88,12 @@
 
 /* The logo, with the changing words and the intro to its right */
 .landing-lockup {
-  --landing-logo-size: 128px;
+  --logo-coin-size: 128px;
   grid-area: lockup;
   /* Sets the graph apart from the words */
   margin-bottom: 36px;
   display: grid;
-  grid-template-columns: var(--landing-logo-size) minmax(0, 1fr);
+  grid-template-columns: var(--logo-coin-size) minmax(0, 1fr);
   grid-template-areas:
     "logo title"
     "logo intro";
@@ -105,30 +105,6 @@
 
 .landing-logo {
   grid-area: logo;
-  width: var(--landing-logo-size);
-  height: var(--landing-logo-size);
-  perspective: 800px;
-}
-
-.landing-logo > div {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  transform-style: preserve-3d;
-  transition: transform 1s cubic-bezier(0.45, 0, 0.25, 1);
-}
-
-.landing-logo img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  border-radius: 50%;
-  backface-visibility: hidden;
-}
-
-.landing-logo img + img {
-  transform: rotateY(180deg);
 }
 
 .landing-title {
@@ -373,10 +349,6 @@
   .landing-more svg {
     animation: none;
   }
-
-  .landing-logo > div {
-    transition: none;
-  }
 }
 
 .landing-clips {
@@ -562,7 +534,7 @@
   }
 
   .landing-lockup {
-    --landing-logo-size: 84px;
+    --logo-coin-size: 84px;
     grid-template-areas:
       "logo title"
       "intro intro";

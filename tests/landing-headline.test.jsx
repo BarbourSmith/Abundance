@@ -11,6 +11,7 @@ import LandingHeadline from "../src/components/secondary/LandingHeadline.jsx";
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => {
   cleanup();
+  vi.restoreAllMocks();
   vi.useRealTimers();
 });
 
@@ -19,15 +20,13 @@ const words = () =>
     .querySelector(".landing-words > .is-shown")
     .textContent.replace("®", "")
     .trim();
-const turned = () =>
-  document.querySelector(".landing-logo > div").style.transform;
-
-it("goes through the words in order, turning the logo each time", () => {
+it("goes through the words in order, turning the logo once each time", () => {
+  const animate = vi.spyOn(Element.prototype, "animate");
   render(<LandingHeadline />);
   const seen = [];
   for (let i = 0; i < 4; i++) {
     seen.push(words());
-    expect(turned()).toBe(`rotateY(${i * 360}deg)`);
+    expect(animate).toHaveBeenCalledTimes(i);
     act(() => vi.advanceTimersToNextTimer());
   }
   expect(seen).toEqual([
@@ -36,6 +35,13 @@ it("goes through the words in order, turning the logo each time", () => {
     "Free CAD for things you will actually build.",
     "Abundance",
   ]);
+  // The same single turn every time, so missed ones can't add up
+  for (const [frames] of animate.mock.calls) {
+    expect(frames.map(({ transform }) => transform)).toEqual([
+      "rotateY(0)",
+      "rotateY(360deg)",
+    ]);
+  }
 });
 
 it("gives screen readers one heading that doesn't change", () => {
