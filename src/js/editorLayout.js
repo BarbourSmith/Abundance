@@ -132,3 +132,23 @@ export function sideMenuSpot(windowSize, row) {
     : windowSize.height / 2 - 10;
   return { top: top + row * 45, left: 10 };
 }
+
+// The X, Y, Z control in the 3D view's corner, in pixels: scale is the length
+// of an axis, headScale the size of its ends next to that, and margin how far
+// its middle is from the right and the bottom. It's smaller in a small view,
+// with bigger ends to read and tap.
+const AXIS_LENGTH = { min: 24, max: 40, share: 1 / 9 };
+
+export function axisControlSize({ width, height }) {
+  const { min, max, share } = AXIS_LENGTH;
+  const scale = Math.min(
+    max,
+    Math.max(min, Math.round(Math.min(width, height) * share)),
+  );
+  const shrunk = (max - scale) / (max - min); // 0 at full size, 1 at smallest
+  return {
+    scale,
+    headScale: 1 + 0.25 * shrunk,
+    margin: [70 - 28 * shrunk, 100 - 58 * shrunk],
+  };
+}
