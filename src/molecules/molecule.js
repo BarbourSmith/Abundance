@@ -1075,6 +1075,7 @@ export default class Molecule extends Atom {
           if (unpriced) {
             bomParams["Unpriced"] = {
               type: "note",
+              inSection: true,
               value: `Without ${unpriced} ${unpriced === 1 ? "item that has" : "items that have"} no price yet`,
             };
           }

@@ -200,6 +200,34 @@ function withinLimits(value, { min = -Infinity, max = Infinity, whole }) {
   return Math.min(max, Math.max(min, whole ? Math.round(value) : value));
 }
 
+/**
+ * Draws each control, with a heading and the rows that belong to it together
+ * in a card.
+ */
+function inSections(keys, controls, draw) {
+  const drawn = [];
+  let section = null;
+  keys.forEach((key, idx) => {
+    const { type, inSection } = controls[key];
+    if (type === "heading") {
+      section = { key, rows: [] };
+      drawn.push(section);
+    } else if (type !== "part" && !inSection) {
+      section = null;
+    }
+    (section?.rows ?? drawn).push(draw(key, idx));
+  });
+  return drawn.map((item) =>
+    item?.rows ? (
+      <section key={item.key} className="scp-section">
+        {item.rows}
+      </section>
+    ) : (
+      item
+    ),
+  );
+}
+
 /** Whether panels stack in a PanelDock instead of floating. */
 export const PanelDockContext = createContext(false);
 
@@ -691,7 +719,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                   : getControlListMaxHeight(panelSize.height),
               }}
             >
-              {controlKeys.map((key, idx) => {
+              {inSections(controlKeys, controls, (key, idx) => {
                 const config = controls[key];
 
                 // Skip controls that are children of groups

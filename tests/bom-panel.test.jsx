@@ -26,6 +26,11 @@ it("shows the project's list whatever is selected in Fabrication", () => {
     </AppStateProvider>,
   );
   expect(screen.getByText(/Screw/)).toBeTruthy();
+  // Each section is a card, with its total, and the rest is outside
+  const card = screen.getByText("Buy", { selector: "h3" }).parentElement;
+  expect(card.className).toBe("scp-section");
+  expect(card.textContent).toContain("Total");
+  expect(card.textContent).not.toContain("Download");
 });
 
 function Panel({ molecule }) {
