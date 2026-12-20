@@ -265,6 +265,7 @@ export default class Part extends Atom {
           if (input.value === value) return;
           input.setValue(value);
           this.onUpstreamChange(); // Recompute to update the parts list
+          GlobalVariables.topLevelMolecule?.fabrication?.partsChanged();
           // These decide which of the other settings are shown
           if (name === "Made By" || name === LIST_ANYWAY) {
             setInputChanged(value);

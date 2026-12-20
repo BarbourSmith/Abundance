@@ -4,6 +4,7 @@ import ChangeMode from "../secondary/ChangeMode.jsx";
 import { AgentButton } from "../secondary/AgentBridge.jsx";
 import TopMenu from "../secondary/TopMenu.jsx";
 import FlowCanvas from "./flowCanvas.jsx";
+import CanvasSwitch from "../secondary/CanvasSwitch.jsx";
 import LowerHalf from "./lowerHalf.jsx";
 import CodeWindow from "../secondary/codeWindow.jsx";
 import { useParams, useNavigate } from "react-router-dom";
@@ -295,7 +296,8 @@ function CreateMode() {
   /** Checks if activeAtom is topLevel to render goUp button */
   useEffect(() => {
     if (activeAtom && activeAtom.atomType == "Molecule") {
-      setTop(!activeAtom.topLevel);
+      // The switch at the top leaves the Fabrication canvas
+      setTop(!activeAtom.topLevel && !activeAtom.isFabrication);
     }
   }, [activeAtom]);
 
@@ -774,6 +776,7 @@ function CreateMode() {
             }
           }}
         />
+        <CanvasSwitch setExpandedMenu={setExpandedMenu} />
         <FlowCanvas
           key={`${owner}-${repoName}`}
           {...{

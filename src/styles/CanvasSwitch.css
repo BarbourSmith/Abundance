@@ -1,0 +1,42 @@
+/* Styles for CanvasSwitch (src/components/secondary/CanvasSwitch.jsx). */
+
+.canvas-switch {
+  position: absolute;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 5;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--abundance-radius-md);
+  background: var(--abundance-color-background);
+}
+
+.canvas-switch button {
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--abundance-color-lightPurple);
+  font-family: var(--abundance-font-mono);
+  font-size: var(--abundance-text-sm);
+  cursor: pointer;
+}
+
+.canvas-switch button[aria-pressed="true"] {
+  background: var(--abundance-color-lightPurple);
+  color: var(--abundance-color-background);
+}
+
+.canvas-switch button:focus-visible {
+  outline: 2px solid var(--abundance-color-lightPurple);
+  outline-offset: 2px;
+}
+
+/* Clear of the project's name and the menu button */
+@media (max-width: 700px) {
+  .canvas-switch {
+    top: 54px;
+  }
+}

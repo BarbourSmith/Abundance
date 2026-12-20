@@ -22,6 +22,7 @@ const ATOM_PREDICTIONS = {
   KeepOut: ["Assembly", "Move", "Difference"],
   Tag: ["Assembly", "Color", "Move"],
   ExtractTag: ["Export", "Fusion", "Assembly"],
+  PickParts: ["CutOrient", "Export"],
   CutLayout: ["Export", "Gcode", "Tag"],
   RegularPolygon: ["Extrude"],
   Constant: ["Equation", "Rotate", "Tag"],

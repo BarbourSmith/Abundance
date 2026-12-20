@@ -901,6 +901,11 @@ export default class Molecule extends Atom {
     this.selected = false;
   }
 
+  /** The project's Fabrication canvas, once it has been opened. */
+  get fabrication() {
+    return this.nodesOnTheScreen?.find((atom) => atom.isFabrication);
+  }
+
   compileBom() {
     return compileParts(extractBomList(this.value));
   }
@@ -1071,6 +1076,14 @@ export default class Molecule extends Atom {
     // Until the design is computed, nothing is known to be missing from it
     const missing = this.value ? missingNote(unusedParts(this).missing) : null;
     if (missing) bomParams["Missing"] = { type: "note", value: missing };
+    const unpicked = this.fabrication?.missingMaterials() ?? [];
+    if (unpicked.length) {
+      const names = unpicked.map(({ material }) => material).join(", ");
+      bomParams["Unpicked"] = {
+        type: "note",
+        value: `Not in Fabrication: ${names}`,
+      };
+    }
     if (items.length > 0) {
       bomParams["Download as PDF"] = {
         type: "button",
@@ -1245,6 +1258,7 @@ export default class Molecule extends Atom {
   setOutputValue(value) {
     this.setReady(value);
     this.compiledBom = this.compileBom();
+    this.fabrication?.partsChanged();
     if (this.setInputChanged) {
       this.setInputChanged(this.compiledBom);
     }
@@ -2323,10 +2337,11 @@ export default class Molecule extends Atom {
         }
       }
 
+      const creatorType = newAtomObj.isFabrication
+        ? "Fabrication"
+        : newAtomObj.atomType;
       for (var key in GlobalVariables.availableTypes) {
-        if (
-          GlobalVariables.availableTypes[key].atomType == newAtomObj.atomType
-        ) {
+        if (GlobalVariables.availableTypes[key].atomType == creatorType) {
           newAtomObj.parent = this;
           var atom = new GlobalVariables.availableTypes[key].creator(
             newAtomObj,

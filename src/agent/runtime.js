@@ -100,7 +100,14 @@ const MAX_STRING = 400;
  * editor's selection-rectangle helper (also hidden from the add menu), and a
  * GitHubMolecule needs the user to pick a repository.
  */
-const NOT_ADDABLE = new Set(["Output", "Box", "GitHubMolecule"]);
+const NOT_ADDABLE = new Set([
+  "Output",
+  "Box",
+  "GitHubMolecule",
+  // Made by the editor's Fabrication switch
+  "Fabrication",
+  "FinishedDesign",
+]);
 
 /**
  * Default `type` for the atoms GlobalVariables.isReferencableByName covers,

@@ -25,6 +25,9 @@ import Constant from "../molecules/constant.js";
 import Equation from "../molecules/equation.js";
 import ExtractTag from "../molecules/extracttag.js";
 import Molecule from "../molecules/molecule.js";
+import Fabrication from "../molecules/fabrication.js";
+import FinishedDesign from "../molecules/finishedDesign.js";
+import PickParts from "../molecules/pickParts.js";
 import Input from "../molecules/input.js";
 import Readme from "../molecules/readme.js";
 import Part from "../molecules/BOM.js";
@@ -106,6 +109,23 @@ class GlobalVariables {
         creator: ExtractTag,
         atomType: "ExtractTag",
         atomCategory: "Tags",
+      },
+      pickParts: {
+        creator: PickParts,
+        atomType: "PickParts",
+        atomCategory: "Tags",
+      },
+      // The Fabrication canvas is saved as a Molecule with isFabrication set,
+      // and makes its own Finished Design atom
+      fabrication: {
+        creator: Fabrication,
+        atomType: "Fabrication",
+        hidden: true,
+      },
+      finishedDesign: {
+        creator: FinishedDesign,
+        atomType: "FinishedDesign",
+        hidden: true,
       },
       regularPolygon: {
         creator: RegularPolygon,

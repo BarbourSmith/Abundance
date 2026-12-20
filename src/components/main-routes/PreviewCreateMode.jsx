@@ -2,6 +2,8 @@ import React, { useEffect, useState, useRef } from "react";
 import GlobalVariables from "../../js/globalvariables.js";
 import ChangeMode from "../secondary/ChangeMode.jsx";
 import FlowCanvas from "./flowCanvas.jsx";
+import CanvasSwitch from "../secondary/CanvasSwitch.jsx";
+import BomMenu from "../secondary/BomMenu.jsx";
 import LowerHalf from "./lowerHalf.jsx";
 import CodeWindow from "../secondary/codeWindow.jsx";
 import { useParams, useNavigate } from "react-router-dom";
@@ -154,7 +156,8 @@ function PreviewCreateMode() {
   /** Checks if activeAtom is topLevel to render goUp button */
   useEffect(() => {
     if (activeAtom && activeAtom.atomType === "Molecule") {
-      setTop(!activeAtom.topLevel);
+      // The switch at the top leaves the Fabrication canvas
+      setTop(!activeAtom.topLevel && !activeAtom.isFabrication);
     }
   }, [activeAtom]);
 
@@ -276,6 +279,14 @@ function PreviewCreateMode() {
         initialCollapsed={true}
         collapsedOffset={[45, 0]}
       />
+      <BomMenu
+        id="atom-bom-panel"
+        contentCollapsed={expandedMenu !== "bom"}
+        setContentCollapsed={() => setExpandedMenu("bom")}
+        closeMenu={() => setExpandedMenu("none")}
+        position={{ top: screenHeight / 2 + 35, left: 10 }}
+        collapsedOffset={[45, -45]}
+      />
       <div className="header-bar">
         <img
           className={
@@ -306,7 +317,8 @@ function PreviewCreateMode() {
         setIsReturningFromMode={setIsReturningFromMode}
       />
       <CodeWindow {...{ activeAtom }} />
-      {!GlobalVariables.currentMolecule?.topLevel ? <GoUpLevelButton /> : null}
+      {currentMoleculeTop ? <GoUpLevelButton /> : null}
+      <CanvasSwitch setExpandedMenu={setExpandedMenu} />
       <FlowCanvas
         {...{
           activeAtom,

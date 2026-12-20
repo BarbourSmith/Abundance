@@ -416,6 +416,7 @@ export default function GitSearchMenu({
       Color: "/imgs/Color.png",
       KeepOut: "/imgs/Color.png",
       ExtractTag: "/imgs/extracttag.png",
+      PickParts: "/imgs/extracttag.png",
       CutLayout: "/imgs/cutlayout.png",
       CutOrient: "/imgs/cutorient.png",
       GeneticAlgorithm: "/imgs/genetic.svg",

@@ -126,17 +126,18 @@ function inListOrder(items) {
  * that was never connected to the output, or was fused into something else.
  * Those inside GitHub molecules are left out, as they can't be changed here.
  * @param {object} molecule
+ * @param {object} [design] - Its finished design, when newer than its value
  * @returns {{extras: object[], missing: object[]}} The ones to list anyway,
  *   and the others
  */
-export function unusedParts(molecule) {
+export function unusedParts(molecule, design = molecule.value) {
   const used = new Set();
   const collect = (node) => {
     if (Array.isArray(node?.bom))
       node.bom.forEach((item) => used.add(item?.id));
     if (Array.isArray(node?.geometry)) node.geometry.forEach(collect);
   };
-  collect(molecule.value);
+  collect(design);
   const extras = [];
   const missing = [];
   const visit = ({ nodesOnTheScreen = [] }) => {

@@ -11,7 +11,9 @@ export default function BomMenu({
   collapsedOffset,
   closeMenu,
 }) {
-  const { activeAtom } = useAppState();
+  const { activeAtom: shown } = useAppState();
+  // The Fabrication canvas shows the list of the project it belongs to
+  const activeAtom = shown?.isFabrication ? shown.parent : shown;
   const [inputChanged, setInputChanged] = useState("");
   let bomParams = {};
 

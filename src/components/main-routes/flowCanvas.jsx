@@ -523,7 +523,9 @@ export default memo(function FlowCanvas({
       if (!clickHandledByMolecule) {
         /* Background click - molecule is active atom */
         setActiveAtom(GlobalVariables.currentMolecule);
-        setExpandedMenu("params");
+        setExpandedMenu(
+          GlobalVariables.currentMolecule.isFabrication ? "bom" : "params",
+        );
         GlobalVariables.currentMolecule.selected = true;
         GlobalVariables.currentMolecule.sendToRender();
       }
@@ -659,7 +661,9 @@ export default memo(function FlowCanvas({
         const mol = GlobalVariables.currentMolecule;
         setProjectEmpty(
           !!mol?.topLevel &&
-            mol.nodesOnTheScreen.every((a) => a.atomType === "Output"),
+            mol.nodesOnTheScreen.every(
+              (a) => a.atomType === "Output" || a.isFabrication,
+            ),
         );
       }
       animationFrameId = window.requestAnimationFrame(render);
@@ -754,7 +758,7 @@ export default memo(function FlowCanvas({
         <div
           style={{
             position: "absolute",
-            top: "20px",
+            top: "60px",
             left: "50%",
             transform: "translateX(-50%)",
             fontSize: "24px",

@@ -365,6 +365,22 @@ This atom used to be called Add BOM Tag. Projects that have one still work, and 
 <img width="908" alt="bom-tag-example" src="https://github.com/user-attachments/assets/094216c3-26bb-4fb2-be46-62d3b4170d49" />
 <img width="1014" alt="bom-molecule-example" src="https://github.com/user-attachments/assets/4cc3a257-262f-4145-8f7d-60ac10dfc9c6" />
 
+### Fabrication
+
+The **Design / Fabrication** switch at the top of the editor opens a second canvas, where the parts you tagged are prepared for cutting and printing. It starts from a **Finished Design** atom, which brings in the shape connected to the project's output.
+
+Each material gets a ready-made row of atoms, which you can change like any others:
+
+- **Sheet materials** such as plywood or MDF: Pick Parts, Cut Orient, Cut Layout and Gcode. Select Cut Layout and press **Compute Layout** to arrange the parts on sheets.
+- **Printed parts**: Pick Parts and Export, set to STEP.
+- **Other materials**, such as fabric: only Pick Parts. Add what you need after it.
+
+Tag a new material in the design and its row is added. A row you haven't changed goes away when nothing uses its material. If you delete a row it isn't added again, and the parts list says which material is missing.
+
+#### Pick Parts
+
+Picks every part with one material, as tagged by its Part atom.
+
 ### Inputs
 
 #### Input
