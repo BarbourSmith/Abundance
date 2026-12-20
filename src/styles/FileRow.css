@@ -107,3 +107,53 @@
   border-color: var(--abundance-color-brightPurple);
   color: var(--abundance-color-brightPurple);
 }
+
+/* With a picture of the sheet across the top */
+.file-row-pictured {
+  flex-wrap: wrap;
+}
+
+.file-row-pictured .file-row-name {
+  flex-basis: 0;
+}
+
+.file-row-picture {
+  flex: 0 0 100%;
+  margin-left: -5px;
+  box-sizing: content-box;
+  padding: 2px;
+  border: 1px solid transparent;
+  border-radius: var(--abundance-radius-sm);
+  background: none;
+  cursor: pointer;
+}
+
+.file-row-picture svg {
+  display: block;
+  width: 100%;
+  max-height: 180px;
+  overflow: visible;
+}
+
+.file-row-picture rect {
+  fill: var(--abundance-color-surfaceWell);
+  stroke: var(--abundance-color-mutedOnDark);
+  stroke-opacity: 0.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.file-row-picture path {
+  fill: none;
+  stroke: var(--abundance-color-lightPurple);
+  vector-effect: non-scaling-stroke;
+}
+
+.file-row-picture:hover:not(:disabled),
+.file-row-picture[aria-pressed="true"] {
+  border-color: var(--abundance-color-lightPurple);
+}
+
+.file-row-picture:focus-visible {
+  outline: 2px solid var(--control-accent);
+  outline-offset: 1px;
+}

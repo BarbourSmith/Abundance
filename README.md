@@ -187,7 +187,10 @@ Open the Share menu in the top bar and choose **Run mode**. This view of your pr
 
 <img width="1333" alt="run mode" src="https://github.com/user-attachments/assets/e2036acf-7233-41cb-83a9-b8af0b847dae">
 
-Notice that the "input" atoms of your project are rendered as user-modifiable values in this view. Changing them will update the project. Additionally, any export atoms in your project are rendered here as "Export <...>" buttons the user can click to download the linked component of your project in the format you selected.
+The switch at the top has two sides:
+
+- **Change it** has the project's description and its "input" atoms as values anyone can change. Changing them updates the model, not your project.
+- **Make it** has the parts list with everything needed to make the project: what to buy, then each material to cut or print with its files to download. A cut file can also be sent to a Maslow, and a click on the picture of a sheet shows its cuts in the 3D view. Files go with the material their **Pick Parts** atom takes; any others are listed at the end. Your readme comes last. When you are signed in as the owner, it also says what is missing; visitors don't see that.
 
 Additionally, from here other users of Abundance can choose **Make a copy** to fork your project and make deeper modifications, or **See how it's built** to look at its atoms. See the section on Forking and Pull Requests below.
 
@@ -207,7 +210,7 @@ Changes you haven't saved yet are waiting in the editor when you go back to it. 
 An AI agent running on your computer, such as Claude Code, can look at and edit the project open in Abundance. It can list atoms, read errors, render images of parts, export files, change parameters, write code atoms, and wire atoms together.
 
 1. Start the agent bridge. Claude Code starts it automatically from this repository's `.mcp.json`. See [bridge/README.md](bridge/README.md) for other setups.
-2. In Abundance, open **Connect an AI agent**: the sparkle button on the right in Run Mode, or the last button in the column on the left in Create Mode (also **AI Agent** in its menu). Adding `#agent` to the end of the page address opens it too.
+2. In Abundance, open your project in Create Mode and then **Connect an AI agent**: the last button in the column on the left (also **AI Agent** in its menu). In any mode, adding `#agent` to the end of the page address opens it too.
 3. Paste the bridge's pairing token and turn on **Connect local AI agent**.
 
 Once connected, the agent can change the project. Each change the agent makes is one step you can undo, labeled "AI:", and saved versions stay in the project's GitHub history. Use Chrome or Firefox, since Safari blocks this connection.
@@ -392,7 +395,7 @@ To make one part on its own, for example to cut a ruined post again, add a Pick 
 
 After changing which parts are picked, press **Compute Layout** again. Tick the same parts as before and their last layout comes back.
 
-Resizing a part also calls for a new layout, as the old one could leave parts overlapping or off the sheet. Until then there are no cut files to download. In run mode, **Compute Layout** is next to the files that are waiting for it.
+Resizing a part also calls for a new layout, as the old one could leave parts overlapping or off the sheet. Until then there are no cut files to download. In run mode, **Compute Layout** is in the material's section of **Make it**.
 
 ### Inputs
 

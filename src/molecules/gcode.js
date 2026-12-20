@@ -1,4 +1,5 @@
 import Atom from "../prototypes/atom.js";
+import { toolpathPicture } from "../js/toolpathPicture.js";
 import { isReferenceLeaf } from "../worker/references";
 import { groupPartsBySheet } from "../worker/cutLayoutSheets";
 import GlobalVariables from "../js/globalvariables.js";
@@ -1004,10 +1005,9 @@ export default class Gcode extends Atom {
    * Outside the editor there is no Cut Layout to select, so when these files
    * wait for one, offer its button here.
    */
-  createLayoutParams(setInputChanged) {
-    const layout = this.inputs.find((input) => input.name === "geometry")
-      ?.connectors[0]?.attachmentPoint1?.parentMolecule;
-    if (!layout?.needsLayout) return {};
+  createLayoutParams(setInputChanged, start = "") {
+    const layout = this.layoutAtom();
+    if (!layout) return {};
     layout.setInputChanged = setInputChanged;
     const key = `${this.uniqueID}-layout`;
     if (layout.computing) {
@@ -1024,26 +1024,99 @@ export default class Gcode extends Atom {
     return {
       [`${key}-note`]: {
         type: "note",
-        value: `${this.findIOValue("Part Name") || this.partName}: arrange the parts on sheets to get the cut files.`,
+        value: `${start}Arrange the parts on sheets to get the cut files. This can take a couple of minutes.`,
       },
       [key]: {
         type: "button",
         label: "Compute Layout",
-        title: "This can take a couple of minutes",
         onClick: () => layout.computeValueButton(setInputChanged),
       },
     };
   }
 
   /**
+   * The cut files in run mode, as rows of "Make it": the sheets to cut, then
+   * each one's picture and file.
+   * @param {function} setInputChanged - Rebuilds the panel
+   * @param {function} onPreview - Shows a sheet's file in the 3D view
+   * @param {boolean} [named] - Whether to say which files these are, where no
+   *   material's heading does
+   */
+  createDownloadRows(setInputChanged, onPreview, named = false) {
+    const partName = this.findIOValue("Part Name") || this.partName;
+    const start = named && partName ? `${partName}: ` : "";
+    const layoutRows = this.createLayoutParams(setInputChanged, start);
+    if (Object.keys(layoutRows).length) return layoutRows;
+
+    const note = (value) => ({
+      [`${this.uniqueID}-about`]: { type: "note", value: start + value },
+    });
+    if ([Status.ERROR, Status.UPSTREAM_ERROR].includes(this.status)) {
+      return note("The cut files couldn't be made.");
+    }
+    if (this.status !== Status.READY || !this.gcodeGenerated) {
+      return note("Getting the cut files ready…");
+    }
+
+    const unit =
+      GlobalVariables.topLevelMolecule?.unitsKey === "MM" ? "mm" : "in";
+    const sheet = this.sheetSize();
+    const count = this.gcodeFiles[0]?.sheetCount ?? 1;
+    const tool = `${this.findIOValue("Tool Size")} ${unit} tool`;
+    const rows = note(
+      sheet
+        ? `${count} ${count === 1 ? "sheet" : "sheets"} of ${sheet.join(" × ")} ${unit}, ${tool}`
+        : tool,
+    );
+    const files = this.createFileParams(partName);
+    Object.entries(files).forEach(([key, row]) => {
+      // The picture or the eye shows a sheet, so its name needn't
+      const { onSelect, selected, selectTitle, sheet: number, ...rest } = row;
+      rows[key] = number
+        ? {
+            ...rest,
+            eyeIcon: () => onPreview(number),
+            picture: this.sheetPicture(number),
+          }
+        : rest;
+    });
+    return rows;
+  }
+
+  /** The Cut Layout these files come from, if any. */
+  layoutAtom() {
+    const source = this.inputs.find((input) => input.name === "geometry")
+      ?.connectors[0]?.attachmentPoint1?.parentMolecule;
+    return source?.needsLayout ? source : null;
+  }
+
+  /** The width and height of the sheets, if the parts were laid out on any. */
+  sheetSize() {
+    const layout = this.layoutAtom();
+    if (!layout) return null;
+    const size = [
+      layout.findIOValue("Sheet Width"),
+      layout.findIOValue("Sheet Height"),
+    ];
+    return size.every((side) => side > 0) ? size : null;
+  }
+
+  /** A small picture of what is cut from a sheet, see toolpathPicture. */
+  sheetPicture(sheet) {
+    const toolpaths = this.gcodePreviewGroups?.get(sheet);
+    if (!toolpaths) return null;
+    toolpaths.userData.picture ??= toolpathPicture(toolpaths, this.sheetSize());
+    return toolpaths.userData.picture;
+  }
+
+  /**
    * One row per generated file (one per Cut Layout sheet), each with its file
    * name and buttons to download it and send it to a Maslow on the local
    * network, plus a line of send status. Shared by this atom's own panel and
-   * the export menu of the molecule it is in.
+   * run mode's "Make it".
    * @param {string} partName - Names the files
-   * @param {{eyeIcon?: Function}} [options] - eyeIcon adds a preview button
    */
-  createFileParams(partName, { eyeIcon } = {}) {
+  createFileParams(partName) {
     const params = {};
     const ready = this.status === Status.READY && this.gcodeGenerated;
     const files =
@@ -1053,8 +1126,8 @@ export default class Gcode extends Atom {
       params[`${this.uniqueID}-gcode-file-${file?.sheet ?? 1}`] = {
         type: "fileRow",
         label: fileName,
+        sheet: file?.sheet,
         disabled: !ready,
-        eyeIcon,
         // With several sheets, the preview shows one; clicking a file shows it.
         ...(files.length > 1
           ? {

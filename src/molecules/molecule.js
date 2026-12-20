@@ -30,6 +30,7 @@ import {
 } from "../js/BOM";
 import { clearHighlight, highlightPart } from "../js/partHighlight.js";
 import { makeBomPdf } from "../js/bomPdf.js";
+import { sectionPickedFor } from "../js/fileSection.js";
 import { convertToDisplayName } from "../js/projectNameUtils.js";
 
 import { ObservableEntity, Status } from "../prototypes/observableEntity.js";
@@ -414,47 +415,110 @@ export default class Molecule extends Atom {
     return { exportList, gcodeList };
   }
 
-  createExportMenuInputs(setInputChanged) {
-    let exportParams = {};
+  /** Go back to the model when a file is previewed. */
+  stopPreview() {
+    const atom = this._previewingAtom;
+    if (!atom?._isPreviewing) return;
+    if (GlobalVariables.topLevelMolecule === this) this.previewHandler(atom);
+    else atom._isPreviewing = false; // another project was opened
+  }
 
-    // Recursively find all Export and GCode atoms
-    const { exportList: exportAtoms, gcodeList: gcodeAtoms } =
-      this.collectExportAndGcodeAtoms();
+  /** Show a file in the 3D view, or the model if it is already shown. */
+  previewFile(atom, sheet) {
+    const other = sheet !== undefined && sheet !== atom.previewSheet;
+    if (other) atom.selectPreviewSheet(sheet);
+    if (!other || !atom._isPreviewing) this.previewHandler(atom);
+  }
 
-    exportAtoms.forEach((atom) => {
+  /**
+   * The files to download, each atom's with the section of the parts list they
+   * belong in.
+   * @param {function} setInputChanged - Rebuilds the panel
+   * @param {Set<string>} listed - The sections the list has
+   * @returns {Array<{section: string|null, rows: object}>} null for a file of
+   *   no one section
+   */
+  downloads(setInputChanged, listed) {
+    const { exportList, gcodeList } = this.collectExportAndGcodeAtoms();
+    return [...gcodeList, ...exportList].map((atom) => {
       atom.setInputChanged = setInputChanged;
-      const partName =
-        atom.inputs.filter((input) => input.name === "Part Name")[0]?.value ||
-        atom.partName ||
-        "Unnamed Part";
-      exportParams[`${atom.uniqueID}-export`] = {
-        type: "button",
-        label: `Export ${partName}`,
-        disabled: false,
-        onClick: () => {
-          atom.exportFile();
-          // Dispatch a custom event
-          const event = new CustomEvent("user-notification", {
-            detail: { message: "Preparing your export.", type: "notice" },
-          });
-          window.dispatchEvent(event);
-        },
-        eyeIcon: () => this.previewHandler(atom),
+      const picked = sectionPickedFor(atom);
+      const section = listed.has(picked) ? picked : null;
+      return {
+        section,
+        rows: atom.createDownloadRows(
+          setInputChanged,
+          (sheet) => this.previewFile(atom, sheet),
+          !section,
+        ),
       };
     });
+  }
 
-    gcodeAtoms.forEach((atom) => {
-      atom.setInputChanged = setInputChanged;
-      Object.assign(
-        exportParams,
-        atom.createLayoutParams(setInputChanged),
-        atom.createFileParams(atom.partName, {
-          eyeIcon: () => this.previewHandler(atom),
-        }),
+  /**
+   * Run mode's "Make it": the parts list with each material's files in its
+   * section, then any other files, and how to put it together.
+   * @param {function} setInputChanged - Rebuilds the panel
+   * @param {{isOwner?: boolean, readme?: string}} [options] - The owner also
+   *   sees what is missing, which only they can fix
+   */
+  createMakeParams(setInputChanged, { isOwner = false, readme = "" } = {}) {
+    const inSection = (rows) =>
+      Object.fromEntries(
+        Object.entries(rows).map(([key, row]) => [
+          key,
+          { ...row, inSection: true },
+        ]),
       );
+    const listed = new Set(
+      partSections(this.partsList()).map(({ title }) => title),
+    );
+    const files = {};
+    const otherFiles = {};
+    this.downloads(setInputChanged, listed).forEach(({ section, rows }) => {
+      const group = section ? (files[section] ??= {}) : otherFiles;
+      Object.assign(group, inSection(rows));
     });
 
-    return exportParams;
+    const params = this.createBom(setInputChanged, {
+      warnings: isOwner,
+      afterParts: ({ title, madeBy }) => {
+        if (files[title]) return files[title];
+        if (!isOwner || madeBy === "Buy" || !this.fabrication) return {};
+        return {
+          [`${title} no file`]: {
+            type: "note",
+            inSection: true,
+            value: "Visitors get no file for these. Add one in Fabrication.",
+          },
+        };
+      },
+      afterSections: Object.keys(otherFiles).length
+        ? {
+            "Other files": {
+              type: "heading",
+              label: listed.size ? "Other files" : "Files",
+            },
+            ...otherFiles,
+          }
+        : {},
+    });
+    if (!Object.keys(params).length) {
+      params["Nothing to make"] = {
+        type: "note",
+        value: "This project has no parts list or files yet.",
+      };
+    }
+    if (readme) {
+      params["Put it together"] = { type: "heading", label: "Put it together" };
+      params["Readme"] = {
+        type: "markdown",
+        value: readme,
+        inSection: true,
+        maxHeight: "none", // the panel scrolls instead
+      };
+    }
+    return params;
   }
 
   async reloadFork() {
@@ -1031,14 +1095,27 @@ export default class Molecule extends Atom {
     ].filter(Boolean);
   }
 
-  createBom(setInputChanged) {
+  /**
+   * The rows of the parts list panel.
+   * @param {function} setInputChanged - Rebuilds the panel
+   * @param {object} [options]
+   * @param {boolean} [options.warnings] - Whether to say what may be wrong
+   * @param {function} [options.afterParts] - The rows to end a section with
+   * @param {object} [options.afterSections] - The rows to put under the list
+   */
+  createBom(
+    setInputChanged,
+    { warnings = true, afterParts = () => ({}), afterSections = {} } = {},
+  ) {
     this.setInputChanged = setInputChanged;
     let bomParams = {};
     // Show this molecule’s parts list (top-level = full project; nested = local)
     const items = this.partsList();
-    this.partsListWarnings(items).forEach((value, i) => {
-      bomParams[`Warning ${i}`] = { type: "note", value, warning: true };
-    });
+    if (warnings) {
+      this.partsListWarnings(items).forEach((value, i) => {
+        bomParams[`Warning ${i}`] = { type: "note", value, warning: true };
+      });
+    }
     if (items.length > 0) {
       const units = GlobalVariables.topLevelMolecule?.unitsKey;
       partSections(items).forEach((section) => {
@@ -1081,16 +1158,17 @@ export default class Molecule extends Atom {
             };
           }
         }
+        Object.assign(bomParams, afterParts(section));
       });
-
+    }
+    Object.assign(bomParams, afterSections);
+    if (items.length > 0) {
       if (items.some((item) => affiliateUrl(item.source))) {
         bomParams["Affiliate Disclosure"] = {
           type: "note",
           value: AFFILIATE_DISCLOSURE,
         };
       }
-    }
-    if (items.length > 0) {
       bomParams["Download as PDF"] = {
         type: "button",
         label: "Download as PDF",

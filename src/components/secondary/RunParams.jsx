@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import { useState } from "react";
 import { SimpleControlPanel } from "./SimpleControlPanel.jsx";
 import { useControls } from "../../hooks/useControls";
 import { useAppState } from "../../contexts/index.js";
@@ -48,7 +48,6 @@ export default function RunParams({
   const [inputChanged, setInputChanged] = useState("");
 
   let inputParams = {};
-  let exportParams = {};
 
   if (activeAtom) {
     // Add a text control for the top-level molecule description
@@ -70,7 +69,6 @@ export default function RunParams({
         ),
       ),
     };
-    exportParams = activeAtom.createExportMenuInputs(setInputChanged);
 
     inputParams["molecule name" + activeAtom.uniqueID + "units"] = {
       type: "label",
@@ -79,19 +77,11 @@ export default function RunParams({
     };
   }
 
-  const inputParamsConfig = useMemo(() => {
-    return { ...exportParams, ...inputParams };
-  }, [inputParams, exportParams]);
-
   const [
     values,
     setControlValue,
     { controls, registerControl, removeControl },
-  ] = useControls(inputParamsConfig, [
-    activeAtom,
-    inputChanged,
-    projectLoadCount,
-  ]);
+  ] = useControls(inputParams, [activeAtom, inputChanged, projectLoadCount]);
 
   const screenHeight = window.innerHeight;
 

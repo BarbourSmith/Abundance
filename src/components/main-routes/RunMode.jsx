@@ -5,14 +5,14 @@ import ReplicadMesh from "../render/ReplicadMesh.jsx";
 import NonReplicadMesh from "../render/NonReplicadMesh.jsx";
 import ReferenceMeshes from "../render/ReferenceMeshes.jsx";
 import PartHighlight from "../render/PartHighlight.jsx";
+import FrameToolpaths from "../render/FrameToolpaths.jsx";
 
 import GlobalVariables from "../../js/globalvariables.js";
 
 import RunTopBar from "../secondary/RunTopBar.jsx";
-import { AgentButton } from "../secondary/AgentBridge.jsx";
 import RunParams from "../secondary/RunParams.jsx";
 import RenderMenu from "../secondary/RenderMenu.jsx";
-import BomMenu from "../secondary/BomMenu.jsx";
+import MakeMenu from "../secondary/MakeMenu.jsx";
 import ReadmePanel from "../secondary/ReadmePanel.jsx";
 import { useParams, useNavigate } from "react-router-dom";
 
@@ -197,11 +197,20 @@ function runMode({ processing, setProcessing }) {
     return () => window.removeEventListener("user-notification", handler);
   }, []);
 
+  // What the visitor is doing: "change" the project, or "make" it
+  const [view, setView] = useState("change");
+
   /** State for menu content collapsing */
-  // Which menu is expanded: "params", "render", "bom", or "none"
+  // Which menu is expanded: "params", "make", "render", "readme", or "none"
   const [expandedMenu, setExpandedMenu] = useState(
     GlobalVariables.isMobile() ? "none" : "params",
   );
+
+  /** Show "Change it" or "Make it", with its panel open. */
+  const showView = (next) => {
+    setView(next);
+    setExpandedMenu(next === "make" ? "make" : "params");
+  };
 
   // Open the controls when the project can't run until the visitor picks a
   // file: an import input with no file saved, or one whose file failed to load.
@@ -211,7 +220,7 @@ function runMode({ processing, setProcessing }) {
       const needsFile = molecule?.nodesOnTheScreen?.some(
         (atom) => atom.atomType === "Input" && atom.needsFile?.(),
       );
-      if (needsFile) setExpandedMenu("params");
+      if (needsFile) showView("change");
     };
     openIfFileNeeded();
     window.addEventListener("import-file-needed", openIfFileNeeded);
@@ -276,22 +285,38 @@ function runMode({ processing, setProcessing }) {
     };
   }
 
+  const isOwner = owner === GlobalVariables.currentUser;
+
   return (
     <>
       <RunTopBar
         owner={owner}
         repoName={repoName}
-        isOwner={owner === GlobalVariables.currentUser}
+        isOwner={isOwner}
+        view={view}
+        setView={showView}
       />
-      <RunParams
-        activeAtom={activeAtom}
-        {...menuSpot(0)}
-        id={"atom-run-params-panel"}
-        contentCollapsed={expandedMenu !== "params"}
-        setContentCollapsed={() => setExpandedMenu("params")}
-        closeMenu={() => setExpandedMenu("none")}
-        initialCollapsed={true}
-      />
+      {view === "make" ? (
+        <MakeMenu
+          id="atom-run-make-panel"
+          {...menuSpot(0)}
+          isOwner={isOwner}
+          readme={GlobalVariables.currentRepo?.readme || ""}
+          contentCollapsed={expandedMenu !== "make"}
+          setContentCollapsed={() => setExpandedMenu("make")}
+          closeMenu={() => setExpandedMenu("none")}
+        />
+      ) : (
+        <RunParams
+          activeAtom={activeAtom}
+          {...menuSpot(0)}
+          id={"atom-run-params-panel"}
+          contentCollapsed={expandedMenu !== "params"}
+          setContentCollapsed={() => setExpandedMenu("params")}
+          closeMenu={() => setExpandedMenu("none")}
+          initialCollapsed={true}
+        />
+      )}
       <RenderMenu
         {...{
           runMode: true,
@@ -312,29 +337,19 @@ function runMode({ processing, setProcessing }) {
         id={"atom-run-render-panel"}
       />
 
-      <BomMenu
-        {...{
-          activeAtom,
-          id: "atom-run-bom-panel",
-          contentCollapsed: expandedMenu !== "bom",
-          setContentCollapsed: () => setExpandedMenu("bom"),
-          closeMenu: () => setExpandedMenu("none"),
-          ...menuSpot(2),
-        }}
-      />
-
-      {/* ReadmePanel below BomMenu, collapsed by default */}
-      <ReadmePanel
-        readme={GlobalVariables.currentRepo?.readme || ""}
-        id="atom-run-readme-panel"
-        {...menuSpot(3)}
-        initialCollapsed={true}
-        contentCollapsed={expandedMenu !== "readme"}
-        setContentCollapsed={() => setExpandedMenu("readme")}
-        closeMenu={() => setExpandedMenu("none")}
-        activeAtom={activeAtom}
-      />
-      <AgentButton style={menuSpot(4).position} />
+      {/* "Make it" ends with the readme, so there it needs no panel */}
+      {view === "change" && (
+        <ReadmePanel
+          readme={GlobalVariables.currentRepo?.readme || ""}
+          id="atom-run-readme-panel"
+          {...menuSpot(2)}
+          initialCollapsed={true}
+          contentCollapsed={expandedMenu !== "readme"}
+          setContentCollapsed={() => setExpandedMenu("readme")}
+          closeMenu={() => setExpandedMenu("none")}
+          activeAtom={activeAtom}
+        />
+      )}
       <canvas
         style={{ display: "none" }}
         ref={canvasRef}
@@ -374,6 +389,7 @@ function runMode({ processing, setProcessing }) {
                   }}
                 />
                 <PartHighlight />
+                <FrameToolpaths />
               </ThreeContext>
             ) : (
               <div

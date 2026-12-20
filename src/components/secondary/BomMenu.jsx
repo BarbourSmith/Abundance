@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { SimpleControlPanel } from "./SimpleControlPanel";
 import { useControls } from "../../hooks/useControls";
+import { useMeasuredParts } from "../../hooks/useMeasuredParts.js";
 import { useAppState } from "../../contexts/index.js";
 
 export default function BomMenu({
@@ -36,14 +37,7 @@ export default function BomMenu({
     activeAtom?.measuredParts,
   ]);
 
-  // Sizes are measured when the list is open, and again when the design changes
-  const parts = activeAtom?.compiledBom;
-  useEffect(() => {
-    if (contentCollapsed || activeAtom?.atomType !== "Molecule") return;
-    activeAtom.measureParts().then(setInputChanged, (err) => {
-      console.warn("Couldn't measure the parts on the list:", err);
-    });
-  }, [activeAtom, parts, contentCollapsed]);
+  useMeasuredParts(activeAtom, !contentCollapsed, setInputChanged);
 
   const screenHeight = window.innerHeight;
 
