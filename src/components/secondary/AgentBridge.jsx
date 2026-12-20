@@ -1,5 +1,6 @@
 import React, {
   useCallback,
+  useContext,
   useEffect,
   useRef,
   useState,
@@ -9,6 +10,7 @@ import { agentBridge } from "../../agent/bridgeClient.js";
 import GlobalVariables from "../../js/globalvariables.js";
 import { useAppState } from "../../contexts/AppStateContext.jsx";
 import { useDevSettings } from "../../contexts/DevSettingsContext.jsx";
+import { PanelDockContext } from "./SimpleControlPanel.jsx";
 import { version as appVersion } from "../../../package.json";
 import "../../styles/DevSettingsModal.css";
 import "../../styles/AgentBridge.css";
@@ -46,13 +48,32 @@ export function AgentIcon({ size = 20, color = "#c4a3d5" }) {
  * Square button that opens the Connect an AI agent dialog. Each mode places it
  * next to its own buttons with `style` (position, top, right, ...). While the
  * bridge is on, it also shows the connection status: a colored dot on the
- * button, with details on hover or focus.
+ * button, with details on hover or focus, beside it towards `detailsSide`. In a
+ * PanelDock it's a row like the menus' headings.
  */
-export function AgentButton({ size = 40, style }) {
+export function AgentButton({ size = 40, style, detailsSide = "left" }) {
   const state = useAgentBridgeState();
   const enabled = state.settings.enabled;
+  const docked = useContext(PanelDockContext);
 
   const label = enabled ? statusText(state) : "Connect an AI agent";
+  if (docked) {
+    return (
+      <div className="scp scp--docked" role="status" aria-live="polite">
+        <button
+          id="Agent-button"
+          type="button"
+          className="scp-docked-header"
+          onClick={openAgentDialog}
+        >
+          <AgentIcon size={18} />
+          <span className="scp-title">{label}</span>
+          {enabled && <AgentStatusDot state={state} />}
+        </button>
+      </div>
+    );
+  }
+
   const button = (
     <button
       id="Agent-button"
@@ -90,6 +111,7 @@ export function AgentButton({ size = 40, style }) {
   return (
     <div
       className="agent-button-status"
+      data-details={detailsSide}
       role="status"
       aria-live="polite"
       style={{ position: "fixed", zIndex: 2, ...style }}

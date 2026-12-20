@@ -1,8 +1,9 @@
-/* The faint button in the 3D view's corner (ExpandViewButton.jsx) */
+/* The faint button at the right of the 3D view (ExpandViewButton.jsx).
+   lowerHalf.jsx sets where the view is. */
 .expand-view-button {
-  position: absolute;
-  bottom: 4px;
-  left: 4px;
+  position: fixed;
+  top: var(--view-buttons-top, 49%);
+  right: calc(1vw + 7px + var(--view-right, 0px));
   z-index: 2;
   display: flex;
   align-items: center;

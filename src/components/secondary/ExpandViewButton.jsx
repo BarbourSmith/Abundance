@@ -8,7 +8,7 @@ import "../../styles/ExpandViewButton.css";
 const OUT = "M9 3H3v6M15 3h6v6M9 21H3v-6M15 21h6v-6";
 const IN = "M3 9h6V3M21 9h-6V3M3 15h6v6M21 15h-6v6";
 
-/** In the 3D view's corner: covers the flow canvas with it, and back. */
+/** At the right of the 3D view: covers the flow canvas with it, and back. */
 export default function ExpandViewButton() {
   const expanded = useViewExpanded();
   const label = expanded ? "Show the canvas" : "Expand 3D view";

@@ -119,7 +119,9 @@ export function threeDViewPane(
       buttonsTop: height - dockHeight - viewHeight + 8,
     };
   }
-  return { width, height: expanded ? under : threeDViewHeight(height) };
+  return expanded
+    ? { width, height: under, buttonsTop: TOP_BAR_HEIGHT + 8 }
+    : { width, height: threeDViewHeight(height) };
 }
 
 // Where a side menu's button goes, by its place in the column: over the 3D

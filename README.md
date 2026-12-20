@@ -207,7 +207,7 @@ Changes you haven't saved yet are waiting in the editor when you go back to it. 
 An AI agent running on your computer, such as Claude Code, can look at and edit the project open in Abundance. It can list atoms, read errors, render images of parts, export files, change parameters, write code atoms, and wire atoms together.
 
 1. Start the agent bridge. Claude Code starts it automatically from this repository's `.mcp.json`. See [bridge/README.md](bridge/README.md) for other setups.
-2. In Abundance, open **Connect an AI agent**: the sparkle button on the right in Run Mode, or on the right of the 3D view in Create Mode (also **AI Agent** in its menu). Adding `#agent` to the end of the page address opens it too.
+2. In Abundance, open **Connect an AI agent**: the sparkle button on the right in Run Mode, or the last button in the column on the left in Create Mode (also **AI Agent** in its menu). Adding `#agent` to the end of the page address opens it too.
 3. Paste the bridge's pairing token and turn on **Connect local AI agent**.
 
 Once connected, the agent can change the project. Each change the agent makes is one step you can undo, labeled "AI:", and saved versions stay in the project's GitHub history. Use Chrome or Firefox, since Safari blocks this connection.

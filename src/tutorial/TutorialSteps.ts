@@ -120,7 +120,7 @@ const canvasBasics: TutorialStep[] = [
     target: "other-params-panels",
     messagePosition: { top: -200, left: 300 },
 
-    offset: { top: 300, left: 100, width: 50, height: 230 },
+    offset: { top: 300, left: 100, width: 50, height: 275 },
     messageArrow: "left",
   },
   {

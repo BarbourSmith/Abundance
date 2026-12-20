@@ -23,10 +23,10 @@ const LowerHalf = forwardRef(function LowerHalf(
   const { mesh, wireMesh, wireParam, solidParam, isViewingOutputMesh, selectionModeAtom } =
     useRendering();
 
-  // Where the buttons over the 3D view go (AgentButton in CreateMode.jsx): from
-  // the window's right side, and from its top
+  // Where the buttons over the 3D view go (ExpandViewButton.css): from the
+  // window's right side, and from its top
   const { buttonsTop } = pane;
-  const right = windowSize.width - pane.width;
+  const right = window.innerWidth - pane.width;
   useEffect(() => {
     const { style } = document.documentElement;
     style.setProperty("--view-right", `${right}px`);

@@ -693,19 +693,17 @@ function CreateMode() {
             maxHeight={screenHeight / 2}
             collapsedOffset={[45, -180]}
           />
+          {/* Above an open menu, which would cover its status */}
+          <AgentButton
+            style={{ ...sideMenuSpot(windowSize, 5), zIndex: 11 }}
+            detailsSide="right"
+          />
         </PanelDock>
         {exportPopUp ? (
           <NewProjectPopUp
             {...{ setExportPopUp, exporting: true, authorizedUserOcto }}
           />
         ) : null}
-        <AgentButton
-          size={38}
-          style={{
-            right: "calc(1vw + 7px + var(--view-right, 0px))",
-            top: "var(--view-buttons-top, 49%)",
-          }}
-        />
         {shortCutsOn ? (
           <div className="shortcut-div noselect">
             <li style={{ fontSize: "14px" }}>(CTRL +)</li>
