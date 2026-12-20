@@ -70,38 +70,53 @@ new Assembly({
 
 ## Replicad API
 
-The Replicad library is available as the global `replicad`. Here are commonly used methods:
+The Replicad library is available as the global `replicad`. Here are commonly used methods, with the names the app's replicad uses: a guessed spelling such as `threePointArcTo` (for `threePointsArcTo`) fails with "is not a function". Points are `[x, y]` arrays in 2D and `[x, y, z]` in 3D, and angles are in degrees.
 
 ### Creating 2D Sketches
+
+These are centered on the origin.
 
 - `replicad.drawCircle(radius)` → Drawing
 - `replicad.drawRectangle(width, height)` → Drawing
 - `replicad.drawRoundedRectangle(width, height, cornerRadius)` → Drawing
-- `replicad.drawPolygon(points)` → Drawing
+- `replicad.drawPolysides(radius, sides)` → Drawing (regular polygon; `radius` reaches the corners)
 
-### Building Custom 2D Sketches (Drawing Chain Methods)
+For an outline through points of your own, draw it with the pen below.
 
-- `drawing.moveTo(x, y)` → Drawing (move to point without drawing)
-- `drawing.lineTo(x, y)` → Drawing (draw line to point)
-- `drawing.threePointArc(x, y, xMid, yMid)` → Drawing (arc through point)
-- `drawing.tangentArc(x, y)` → Drawing (arc tangent to last line)
-- `drawing.quadraticCurveTo(controlX, controlY, x, y)` → Drawing (quadratic curve)
-- `drawing.bezierCurveTo(c1X, c1Y, c2X, c2Y, x, y)` → Drawing (cubic Bezier curve)
-- `drawing.close()` → Drawing (close the sketch to form a shape)
+### Building Custom 2D Sketches (the Drawing Pen)
+
+`replicad.draw([x, y])` starts a pen at a point (`[0, 0]` if left out). Each pen method draws on from where the last one ended and returns the pen, so the calls chain until `close()` or `done()` returns the Drawing. Methods ending in `To` take the end point itself. Some have a twin without `To` that takes the distances from the current point instead, as two numbers: `pen.line(dx, dy)`, `pen.sagittaArc(dx, dy, sagitta)`, `pen.tangentArc(dx, dy)`, and `pen.smoothSpline(dx, dy, config)`.
+
+- `pen.lineTo([x, y])` (straight line to a point)
+- `pen.hLine(dx)`, `pen.vLine(dy)` (horizontal or vertical line by a distance)
+- `pen.polarLine(length, angle)` (straight line at an angle from +X, counterclockwise)
+- `pen.threePointsArcTo(end, via)` (arc of a circle to `end`, passing through `via`)
+- `pen.sagittaArcTo(end, sagitta)` (arc to `end` whose middle stands `sagitta` off the straight line between its ends: positive bulges to the left of the direction of travel, negative to the right)
+- `pen.tangentArcTo(end)` (arc to `end` that continues smoothly from the previous segment)
+- `pen.ellipseTo(end, xRadius, yRadius)` (arc of an ellipse, as an SVG path's arc draws it)
+- `pen.quadraticBezierCurveTo(end, control)` (Bézier curve with one control point)
+- `pen.cubicBezierCurveTo(end, startControl, endControl)` (Bézier curve with two control points)
+- `pen.smoothSplineTo(end, { startTangent, endTangent })` (smooth curve leaving and arriving in the given directions, as angles or `[dx, dy]`; without them it leaves along the previous segment and arrives heading +X)
+- `pen.customCorner(radius)` (rounds the corner between the previous segment and the next one; `customCorner(size, "chamfer")` bevels it)
+- `pen.close()` → Drawing (closes the outline with a straight line back to the start)
+- `pen.closeWithMirror()` → Drawing (closes it with a mirror image of what's drawn, across the line from the start to the current point)
+- `pen.done()` → Drawing (ends without closing: an open curve)
+
+A pen draws one connected outline. Start each separate outline with its own `replicad.draw()`, and combine Drawings with `fuse`, `cut`, and `intersect`.
 
 ### Creating 3D Geometry
 
-- `replicad.makePlane()` → Plane
-- `replicad.makeBaseBox(width, depth, height)` → Shape (corner at origin)
-- `replicad.makeSphere(radius)` → Shape
-- `replicad.makeCylinder(radius, height)` → Shape
-- `replicad.makeWedge(width, depth, height, slope)` → Shape
+- `replicad.makePlane()` → Plane (the XY plane; `makePlane("XZ")` and `makePlane("YZ")` give the others)
+- `replicad.makeBaseBox(xLength, yLength, height)` → Shape (centered on the origin in X and Y, rising from z = 0)
+- `replicad.makeSphere(radius)` → Shape (centered on the origin)
+- `replicad.makeCylinder(radius, height)` → Shape (standing on the origin, along +Z; `makeCylinder(radius, height, base, direction)` places and points it)
 
 ### Sketches to 3D
 
-- `drawing.sketchOnPlane()` → Sketch
-- `sketch.extrude(distance)` → Shape3D
-- `sketch.extrude(distance, {}) → Shape3D with options
+- `drawing.sketchOnPlane()` → Sketch (on the XY plane; `sketchOnPlane("XZ")` or `sketchOnPlane("YZ")` picks another, and `sketchOnPlane("XY", z)` raises it to height `z`)
+- `sketch.extrude(distance)` → Shape3D (along the plane's normal)
+- `sketch.extrude(distance, { extrusionDirection: [x, y, z], twistAngle })` → Shape3D (in another direction, or twisting by `twistAngle` degrees on the way)
+- `sketch.revolve()` → Shape3D (a full turn about the Z axis through the sketch's origin; `revolve([x, y, z])` turns about another direction)
 
 ### Boolean Operations
 
@@ -115,9 +130,9 @@ The Replicad library is available as the global `replicad`. Here are commonly us
 - `shape.fillet(radius, filter)` → Shape (round filtered edges)
   - Example: `shape.fillet(1, (e) => e.inPlane("XY", z))` rounds only top-face edges
 - `shape.chamfer(distance)` → Shape (bevel all edges)
-- `shape.translate(x, y, z)` → Shape (move)
-- `shape.rotate(angle, [x, y, z])` → Shape (rotate around axis)
-- `shape.scale(factor)` → Shape (uniform scale)
+- `shape.translate(x, y, z)` or `shape.translate([x, y, z])` → Shape (move)
+- `shape.rotate(angle, center, axis)` → Shape (turns `angle` degrees about the axis through the point `center` along the direction `axis`, which default to `[0, 0, 0]` and `[0, 0, 1]`: `rotate(90, [0, 0, 0], [1, 0, 0])` turns about X)
+- `shape.scale(factor)` → Shape (uniform scale about the origin)
 
 **Note:** For complete Replicad API documentation, refer to https://replicad.xyz
 
@@ -136,7 +151,7 @@ function run(radius: number = 15, length: number = 50): Assembly {
   const outline = replicad
     .draw([length, 0])
     .lineTo([tx, ty])
-    .threePointArcTo([tx, -ty], [-radius, 0])
+    .threePointsArcTo([tx, -ty], [-radius, 0])
     .close();
   // Return the 2D outline; an Extrude atom beside this one gives it thickness.
   return new Assembly({ geometry: outline, tags: ["teardrop"] });
@@ -182,10 +197,10 @@ function run(
   const startCapMid = [radius, -width / 2];
   const outline = replicad
     .draw(pt(ro, 0))
-    .threePointArcTo(pt(ro, a), pt(ro, a / 2)) // outer edge
-    .threePointArcTo(pt(ri, a), endCapMid) // far round end
-    .threePointArcTo(pt(ri, 0), pt(ri, a / 2)) // inner edge
-    .threePointArcTo(pt(ro, 0), startCapMid) // near round end
+    .threePointsArcTo(pt(ro, a), pt(ro, a / 2)) // outer edge
+    .threePointsArcTo(pt(ri, a), endCapMid) // far round end
+    .threePointsArcTo(pt(ri, 0), pt(ri, a / 2)) // inner edge
+    .threePointsArcTo(pt(ro, 0), startCapMid) // near round end
     .close();
   return new Assembly({ geometry: outline, tags: ["slot"] });
 }
@@ -322,7 +337,7 @@ function run(input: Assembly | undefined): Assembly {
 
 1. ❌ Forgetting to wrap replicad geometry in `new Assembly()`
 2. ❌ Using undefined parameters without checking if they're connected
-3. ❌ Forgetting to translate shapes that default to corner-at-origin
+3. ❌ Assuming a box's corner sits at the origin: drawings and `makeBaseBox` are centered on it in X and Y
 4. ❌ Creating geometry that overlaps (causes boolean operation failures)
 5. ❌ Not providing reasonable default values for all parameters
 6. ❌ Returning raw replicad objects instead of Assembly instances
