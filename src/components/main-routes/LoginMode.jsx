@@ -1,4 +1,10 @@
-import React, { useEffect, useRef, useState, useMemo } from "react";
+import React, {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useMemo,
+} from "react";
 import GlobalVariables from "../../js/globalvariables.js";
 import { Link } from "react-router-dom";
 import globalvariables from "../../js/globalvariables.js";
@@ -245,6 +251,173 @@ const AddProject = ({
   );
 };
 
+const ThumbItem = ({
+  node,
+  src,
+  compact,
+  onNotFound,
+  onMenu,
+  onImageError,
+}) => {
+  return (
+    <div
+      className={"project-card" + (node.notFound ? " project-not-found" : "")}
+      id={node.repoName}
+      onClick={(e) => {
+        if (node.notFound) {
+          onNotFound(e, node);
+        } else {
+          GlobalVariables.currentAWSnode = node;
+        }
+      }}
+      onContextMenu={(e) => onMenu(e, node)}
+    >
+      <ProjectCard
+        picture={
+          src ? (
+            <img
+              src={src}
+              alt=""
+              loading="lazy"
+              onError={() => onImageError(getThumbnailUrl(node))}
+            />
+          ) : (
+            <ProjectThumbnail
+              item={{
+                owner: node.owner,
+                repoName: node.repoName,
+                // Its own address didn't load, so try the others
+                node: { ...node, pngURL: null },
+              }}
+            />
+          )
+        }
+        name={displayName(node.repoName)}
+        compact={compact}
+        detail={node.owner}
+        node={node}
+        isFork={Boolean(node.parentRepo)}
+      />
+    </div>
+  );
+};
+
+const ListItem = ({ node, onNotFound, onMenu }) => {
+  let dateCreated = new Date(node.dateCreated).toDateString(); //converts date to string
+  if (dateCreated == "Invalid Date") {
+    dateCreated = "Date Created";
+  }
+
+  // Get first 3 tags, excluding 'abundance-tool' tag
+  const displayTagsArr = node.topics
+    ? node.topics.filter((tag) => tag !== "abundance-tool").slice(0, 3)
+    : [];
+
+  return (
+    <div
+      className={`project-list ${node.notFound ? "project-not-found" : ""}`}
+      key={node.id}
+      id={node.id}
+      onClick={(e) => {
+        if (node.notFound) {
+          onNotFound(e, node);
+        } else {
+          GlobalVariables.currentAWSnode = node;
+        }
+      }}
+      onContextMenu={(e) => onMenu?.(e, node)} // <-- add right-click handler for list mode
+    >
+      <p className="project-name-list">{convertToDisplayName(node.repoName)}</p>
+
+      <p className="project-name-list">{node.owner}</p>
+
+      <p className="project-name-list">{dateCreated}</p>
+      <div
+        className={`project-name-list project-tags${displayTagsArr.length ? "" : " project-tags--empty"}`}
+      >
+        {displayTagsArr.length > 0 ? (
+          displayTagsArr.map((tag, idx) => (
+            <span key={tag + idx} className="bubble-tag">
+              {tag}
+            </span>
+          ))
+        ) : (
+          <span>No tags</span>
+        )}
+      </div>
+
+      <div className="list-stat">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          className="list-stat-star"
+          fill={getRankingColor(node.ranking)}
+          width="16"
+          height="16"
+        >
+          <path d="M8 .2l4.9 15.2L0 6h16L3.1 15.4z" />
+        </svg>
+        <p className="list-stat-value">
+          {typeof node.ranking === "number"
+            ? node.ranking.toFixed(2)
+            : node.ranking}
+        </p>
+      </div>
+
+      <div className="list-stat list-stat--likes">
+        <svg
+          xmlns="http://www.w3.org/2000/svg"
+          className="list-stat-heart"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+        >
+          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+        </svg>
+        <p className="list-stat-value">
+          {typeof node.userRanking === "number"
+            ? node.userRanking.toFixed(0)
+            : node.userRanking || "0"}
+        </p>
+      </div>
+    </div>
+  );
+};
+
+/**
+ * One project in the list. Memoized, and defined outside ProjectDiv, so one
+ * picture failing to load doesn't redraw every card.
+ */
+const ProjectLinkItem = React.memo(function ProjectLinkItem({
+  node,
+  browseType,
+  ...itemProps
+}) {
+  const previewProps = useProjectPreview();
+  const handleLinkClick = (e) => {
+    if (node.notFound) {
+      e.preventDefault();
+    }
+  };
+
+  return (
+    <Link
+      to={
+        node.owner == globalvariables.currentUser
+          ? `/${node.owner}/${node.repoName}`
+          : `/run/${node.owner}/${node.repoName}`
+      }
+      onClick={handleLinkClick}
+      {...previewProps(node)}
+    >
+      {browseType == "list" ? (
+        <ListItem node={node} {...itemProps} />
+      ) : (
+        <ThumbItem node={node} {...itemProps} />
+      )}
+    </Link>
+  );
+});
+
 export const ProjectDiv = ({
   nodes,
   browseType,
@@ -256,7 +429,6 @@ export const ProjectDiv = ({
   projectToShow,
 }) => {
   const { renameProject } = useProject();
-  const previewProps = useProjectPreview();
   const navigate = useNavigate();
 
   const [contextMenu, setContextMenu] = useState({
@@ -275,11 +447,11 @@ export const ProjectDiv = ({
   const [notFoundProject, setNotFoundProject] = useState(null);
 
   // Handler for clicking on a not-found project
-  const handleNotFoundProjectClick = (event, node) => {
+  const handleNotFoundProjectClick = useCallback((event, node) => {
     event.preventDefault();
     setNotFoundProject(node);
     setNotFoundDialog(true);
-  };
+  }, []);
 
   // Handler for retrying to load a not-found project
   const handleRetryNotFoundProject = async () => {
@@ -321,10 +493,10 @@ export const ProjectDiv = ({
   };
 
   // Handler for right-click on a project
-  const handleProjectRightClick = (event, node) => {
+  const handleProjectRightClick = useCallback((event, node) => {
     event.preventDefault();
     setContextMenu({ visible: true, x: event.clientX, y: event.clientY, node });
-  };
+  }, []);
 
   // Handler for closing the context menu
   const handleCloseContextMenu = () => {
@@ -369,9 +541,10 @@ export const ProjectDiv = ({
     }
   };
 
-  const handleImageError = (imageUrl) => {
-    setFailedImages((prev) => markImageFailed(prev, imageUrl));
-  };
+  const handleImageError = useCallback(
+    (imageUrl) => setFailedImages((prev) => markImageFailed(prev, imageUrl)),
+    [setFailedImages],
+  );
 
   // Memoize image URLs to avoid rebuilding on every render
   const imageUrlMap = useMemo(() => {
@@ -393,135 +566,6 @@ export const ProjectDiv = ({
 
   // Long lists, where seeing many at once matters more than details
   const compact = projectToShow !== "liked";
-
-  const ThumbItem = React.memo(({ node, svgCacheBuster }) => {
-    const src = getImageSrc(node);
-    return (
-      <div
-        className={"project-card" + (node.notFound ? " project-not-found" : "")}
-        id={node.repoName}
-        onClick={(e) => {
-          if (node.notFound) {
-            handleNotFoundProjectClick(e, node);
-          } else {
-            GlobalVariables.currentAWSnode = node;
-          }
-        }}
-        onContextMenu={(e) => handleProjectRightClick(e, node)}
-      >
-        <ProjectCard
-          picture={
-            src ? (
-              <img
-                src={src}
-                alt=""
-                loading="lazy"
-                onError={() => handleImageError(getThumbnailUrl(node))}
-              />
-            ) : (
-              <ProjectThumbnail
-                item={{
-                  owner: node.owner,
-                  repoName: node.repoName,
-                  // Its own address didn't load, so try the others
-                  node: { ...node, pngURL: null },
-                }}
-              />
-            )
-          }
-          name={displayName(node.repoName)}
-          compact={compact}
-          detail={node.owner}
-          node={node}
-          isFork={Boolean(node.parentRepo)}
-        />
-      </div>
-    );
-  });
-  const ListItem = (node) => {
-    let dateCreated = new Date(node.node.dateCreated).toDateString(); //converts date to string
-    if (dateCreated == "Invalid Date") {
-      dateCreated = "Date Created";
-    }
-
-    // Get first 3 tags, excluding 'abundance-tool' tag
-    const displayTagsArr = node.node.topics
-      ? node.node.topics.filter((tag) => tag !== "abundance-tool").slice(0, 3)
-      : [];
-
-    return (
-      <div
-        className={`project-list ${
-          node.node.notFound ? "project-not-found" : ""
-        }`}
-        key={node.node.id}
-        id={node.node.id}
-        onClick={(e) => {
-          if (node.node.notFound) {
-            handleNotFoundProjectClick(e, node.node);
-          } else {
-            GlobalVariables.currentAWSnode = node.node;
-          }
-        }}
-        onContextMenu={(e) => handleProjectRightClick(e, node.node)} // <-- add right-click handler for list mode
-      >
-        <p className="project-name-list">
-          {convertToDisplayName(node.node.repoName)}
-        </p>
-
-        <p className="project-name-list">{node.node.owner}</p>
-
-        <p className="project-name-list">{dateCreated}</p>
-        <div
-          className={`project-name-list project-tags${displayTagsArr.length ? "" : " project-tags--empty"}`}
-        >
-          {displayTagsArr.length > 0 ? (
-            displayTagsArr.map((tag, idx) => (
-              <span key={tag + idx} className="bubble-tag">
-                {tag}
-              </span>
-            ))
-          ) : (
-            <span>No tags</span>
-          )}
-        </div>
-
-        <div className="list-stat">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            className="list-stat-star"
-            fill={getRankingColor(node.node.ranking)}
-            width="16"
-            height="16"
-          >
-            <path d="M8 .2l4.9 15.2L0 6h16L3.1 15.4z" />
-          </svg>
-          <p className="list-stat-value">
-            {typeof node.node.ranking === "number"
-              ? node.node.ranking.toFixed(2)
-              : node.node.ranking}
-          </p>
-        </div>
-
-        <div className="list-stat list-stat--likes">
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            className="list-stat-heart"
-            width="16"
-            height="16"
-            viewBox="0 0 24 24"
-          >
-            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
-          </svg>
-          <p className="list-stat-value">
-            {typeof node.node.userRanking === "number"
-              ? node.node.userRanking.toFixed(0)
-              : node.node.userRanking || "0"}
-          </p>
-        </div>
-      </div>
-    );
-  };
 
   var sorters = {
     byName: function (a, b) {
@@ -585,33 +629,6 @@ export const ProjectDiv = ({
     [nodes, orderType, sorters],
   );
 
-  // Memoized project link item component
-  const ProjectLinkItem = React.memo(({ node }) => {
-    const handleLinkClick = (e) => {
-      if (node.notFound) {
-        e.preventDefault();
-      }
-    };
-
-    return (
-      <Link
-        to={
-          node.owner == globalvariables.currentUser
-            ? `/${node.owner}/${node.repoName}`
-            : `/run/${node.owner}/${node.repoName}`
-        }
-        onClick={handleLinkClick}
-        {...previewProps(node)}
-      >
-        {browseType == "list" ? (
-          <ListItem {...{ node }} />
-        ) : (
-          <ThumbItem {...{ node }} />
-        )}
-      </Link>
-    );
-  });
-
   return (
     <>
       <div
@@ -623,7 +640,16 @@ export const ProjectDiv = ({
       >
         {browseType == "list" ? <ListItem node={dummyNode} /> : null}
         {sortedNodes.map((node) => (
-          <ProjectLinkItem key={node.owner + node.repoName} node={node} />
+          <ProjectLinkItem
+            key={node.owner + node.repoName}
+            node={node}
+            src={getImageSrc(node)}
+            browseType={browseType}
+            compact={compact}
+            onNotFound={handleNotFoundProjectClick}
+            onMenu={handleProjectRightClick}
+            onImageError={handleImageError}
+          />
         ))}
       </div>
       {/* Context menu dropdown */}
