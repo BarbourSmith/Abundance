@@ -32,7 +32,6 @@
   color: var(--landing-ink);
 }
 
-/* Full width, so the logo sits near the left edge like a standard site header */
 .landing-header {
   box-sizing: border-box;
   width: 100%;
@@ -41,26 +40,7 @@
   flex-wrap: wrap;
   gap: 16px;
   align-items: center;
-  justify-content: space-between;
-}
-
-.landing-brand {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-
-.landing-brand img {
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-}
-
-.landing-brand span {
-  font-family: var(--abundance-font-display);
-  font-weight: 700;
-  font-size: var(--abundance-text-display-sm);
-  color: var(--landing-purple);
+  justify-content: flex-end;
 }
 
 .landing-nav {
@@ -70,37 +50,13 @@
   align-items: center;
 }
 
-.landing-nav-link {
-  padding: 10px 12px;
-  color: var(--landing-ink);
-  font-weight: 500;
-  text-decoration: none;
-}
-
-.landing-nav-link:hover {
-  color: #ffffff;
-  text-decoration: underline;
-}
-
 /* .landing-button builds on the shared button set in global.css.
    landing.css loads before it, so the variants here are scoped to .landing
    to win over the shared base. */
-.landing .landing-button-outline {
-  border: 1.5px solid var(--landing-ink);
-  background: transparent;
-  color: #ffffff;
-}
-
 .landing .landing-button-login {
   border: 1.5px solid var(--landing-purple);
   background: var(--landing-purple);
   color: #1d1a22;
-}
-
-/* The landing page's main call to action is deliberately larger */
-.landing .landing-button-primary {
-  padding: 13px 24px;
-  font-size: var(--abundance-text-base);
 }
 
 .landing a:focus-visible,
@@ -119,28 +75,102 @@
   box-sizing: border-box;
   width: 100%;
   max-width: 1280px;
-  margin: 3rem auto 0;
+  margin: 2.5rem auto 0;
   padding: 4px 32px 0;
   display: grid;
   grid-template-columns: 360px 280px minmax(0, 1fr);
   grid-template-rows: auto var(--landing-graph-height);
   grid-template-areas:
-    "title title intro"
+    "lockup lockup lockup"
     "atoms wires model";
   row-gap: 16px;
 }
 
+/* The logo, with the changing words and the intro to its right */
+.landing-lockup {
+  --landing-logo-size: 128px;
+  grid-area: lockup;
+  /* Sets the graph apart from the words */
+  margin-bottom: 36px;
+  display: grid;
+  grid-template-columns: var(--landing-logo-size) minmax(0, 1fr);
+  grid-template-areas:
+    "logo title"
+    "logo intro";
+  align-content: center;
+  align-items: center;
+  column-gap: 28px;
+  row-gap: 8px;
+}
+
+.landing-logo {
+  grid-area: logo;
+  width: var(--landing-logo-size);
+  height: var(--landing-logo-size);
+  perspective: 800px;
+}
+
+.landing-logo > div {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  transform-style: preserve-3d;
+  transition: transform 1s cubic-bezier(0.45, 0, 0.25, 1);
+}
+
+.landing-logo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  backface-visibility: hidden;
+}
+
+.landing-logo img + img {
+  transform: rotateY(180deg);
+}
+
 .landing-title {
   grid-area: title;
-  align-self: start;
+  align-self: end;
   margin: 0;
-  max-width: 10em;
-  font-family: var(--abundance-font-display);
-  font-weight: 750;
-  font-size: var(--abundance-text-display-lg);
-  line-height: 1.02;
+  font-family: var(--abundance-font-ui);
+  font-weight: 600;
+  /* As large as the longest line fits beside the logo */
+  font-size: min(calc((100vw - 280px) / 21), 50px);
+  line-height: 1.15;
   letter-spacing: -0.02em;
   color: #ffffff;
+}
+
+/* The lines share one place, so the page doesn't move as they change. New words
+   come in as the logo passes halfway. */
+.landing-words {
+  display: grid;
+  align-items: end;
+}
+
+.landing-words > span {
+  grid-area: 1 / 1;
+}
+
+.landing-words > span {
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+
+.landing-words .is-shown {
+  opacity: 1;
+  transition: opacity 0.45s 0.45s;
+}
+
+.landing-phrase {
+  white-space: nowrap;
+}
+
+.landing-name {
+  color: var(--landing-purple);
 }
 
 .landing-intro {
@@ -149,15 +179,14 @@
   display: flex;
   flex-direction: column;
   gap: 14px;
-  padding: 0 18px;
   font-family: var(--abundance-font-ui);
   color: #3c3a3a;
 }
 
 .landing-intro p {
-  margin: 0 0 8px;
-  max-width: 34em;
-  font-size: var(--abundance-text-md);
+  margin: 0;
+  max-width: 44em;
+  font-size: var(--abundance-text-base);
   line-height: 1.45;
   color: #cfcad5;
 }
@@ -271,16 +300,36 @@
   gap: 12px;
 }
 
-.landing-model > .landing-button-primary {
-  align-self: flex-end;
-}
-
 .landing-model-view {
   flex: 1 1 auto;
   min-height: 0;
   width: 100%;
   display: flex;
   flex-direction: column;
+}
+
+/* What the model is and who made it */
+.landing-credit {
+  margin: 0;
+  font-size: var(--abundance-text-md);
+  color: var(--landing-muted);
+  text-align: center;
+}
+
+.landing-credit a {
+  color: #ffffff;
+  font-size: var(--abundance-text-base);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.landing-credit span {
+  white-space: nowrap;
+}
+
+.landing-credit a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .landing-model .featured-model > .featured-image {
@@ -324,6 +373,10 @@
   .landing-more svg {
     animation: none;
   }
+
+  .landing-logo > div {
+    transition: none;
+  }
 }
 
 .landing-clips {
@@ -335,8 +388,8 @@
 
 .landing-clips h2 {
   margin: 0 0 24px;
-  font-family: var(--abundance-font-display);
-  font-weight: 700;
+  font-family: var(--abundance-font-ui);
+  font-weight: 600;
   font-size: var(--abundance-text-display-sm);
 }
 
@@ -460,12 +513,15 @@
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: none;
     grid-template-areas:
-      "title"
-      "intro"
+      "lockup"
       "model"
       "atoms";
     row-gap: 24px;
     padding-bottom: 16px;
+  }
+
+  .landing-lockup {
+    margin-bottom: 0;
   }
 
   .landing-wires {
@@ -475,10 +531,6 @@
   .landing-model-view {
     height: 420px;
     flex: none;
-  }
-
-  .landing-model > .landing-button-primary {
-    align-self: flex-start;
   }
 
   .landing-footer-inner {
@@ -509,20 +561,38 @@
     padding-right: 16px;
   }
 
-  .landing-brand img {
-    width: 40px;
-    height: 40px;
-  }
-
-  .landing-brand span {
-    font-size: var(--abundance-text-2xl);
+  .landing-lockup {
+    --landing-logo-size: 84px;
+    grid-template-areas:
+      "logo title"
+      "intro intro";
+    column-gap: 16px;
+    row-gap: 20px;
   }
 
   .landing-title {
-    font-size: var(--abundance-text-display-md);
+    align-self: center;
+    font-size: 28px;
   }
 
-  .landing-model-view {
+  .landing-words {
+    align-items: center;
+  }
+
+  .landing-model {
     display: none;
+  }
+
+  .landing-nav {
+    width: 100%;
+  }
+
+  .landing-nav > * {
+    flex: 1 1 auto;
+    justify-content: center;
+    padding-left: 8px;
+    padding-right: 8px;
+    text-align: center;
+    white-space: nowrap;
   }
 }
