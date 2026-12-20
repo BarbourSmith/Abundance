@@ -67,7 +67,6 @@ export default function RunParams({
         Object.entries(activeAtom.createInputParams(setInputChanged)).filter(
           ([key, param]) =>
             param.label !== "Molecule Name" &&
-            param.label !== "Molecule Readme" &&
             param.label !== "Molecule BOM" &&
             param.label !== "Reload from Github",
         ),

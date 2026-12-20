@@ -10,7 +10,8 @@ import { act, cleanup, render } from "@testing-library/react";
 import { AuthProvider, useAuth } from "../src/contexts/AuthContext.jsx";
 
 const mocks = vi.hoisted(() => ({ request: null }));
-vi.mock("../src/js/githubClient.js", () => ({
+vi.mock("../src/js/githubClient.js", async (importOriginal) => ({
+  ...(await importOriginal()),
   Octokit: class {
     request = (...args) => mocks.request(...args);
   },

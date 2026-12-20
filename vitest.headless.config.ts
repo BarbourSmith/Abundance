@@ -35,6 +35,8 @@ export default defineConfig({
       "three/examples/jsm/exporters/GLTFExporter.js",
       "workerpool",
       "react-router-dom",
+      "react-query",
+      "react-select/creatable",
       "@testing-library/react",
       "react-markdown",
       "rehype-raw",

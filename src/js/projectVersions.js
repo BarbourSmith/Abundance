@@ -72,6 +72,11 @@ const revertMessage = ({ id, date }) =>
 const REVERT_MESSAGE = /^Revert to version [0-9a-f]{7,40} from (\S+)$/;
 const SAVED_BEFORE_REVERT = "Save before reverting";
 
+const NAMED_VERSION = /^Version: (.+)$/;
+/** The commit message of a version the user named. */
+export const namedVersionMessage = (name) => `Version: ${name}`;
+export const isNamedVersion = (message) => NAMED_VERSION.test(message);
+
 const PLAIN_TITLES = {
   "Auto Save": { kind: "auto", title: "Auto save" },
   "User Save": { kind: "save", title: "Saved" },
@@ -83,11 +88,13 @@ const PLAIN_TITLES = {
 /**
  * What to call a version, from its commit message.
  * @param {{message: string}} version
- * @returns {{kind: "auto"|"save"|"ai"|"created"|"revert"|"other", title: string}}
+ * @returns {{kind: "auto"|"save"|"named"|"ai"|"created"|"revert"|"other", title: string}}
  */
 export function describeVersion({ message }) {
   const firstLine = (message || "").split("\n")[0].trim();
   if (Object.hasOwn(PLAIN_TITLES, firstLine)) return PLAIN_TITLES[firstLine];
+  const named = NAMED_VERSION.exec(firstLine);
+  if (named) return { kind: "named", title: named[1] };
   const aiSave = /^AI Save: (.+)$/.exec(firstLine);
   if (aiSave) return { kind: "ai", title: aiSave[1] };
   const revert = REVERT_MESSAGE.exec(firstLine);

@@ -34,6 +34,8 @@ describe("naming versions", () => {
     ["Settings Save", "save", "Saved from settings"],
     ["Initialize repo", "created", "Project created"],
     ["AI Save: Add a brace", "ai", "Add a brace"],
+    ["Version: First prototype", "named", "First prototype"],
+    ["Version: Auto Save", "named", "Auto Save"],
     ["Save before reverting", "save", "Saved before reverting"],
     ["Merge latest changes from a/b", "other", "Merge latest changes from a/b"],
     ["Update README\n\nwith details", "other", "Update README"],

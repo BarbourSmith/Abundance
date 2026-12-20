@@ -6,7 +6,9 @@ import React, {
   useCallback,
   useRef,
 } from "react";
-import RenderProgressBar from "./RenderProgressBar.jsx";
+import { createPortal } from "react-dom";
+import RenderProgressBar, { TopBarProgress } from "./RenderProgressBar.jsx";
+import { useTopBarSlot } from "../../contexts/TopBarContext.jsx";
 
 const ProgressBarContext = createContext();
 
@@ -84,9 +86,11 @@ export function useProgressBar(id, visible, progress, label, run = false) {
 }
 
 /**
- * Component that displays all registered progress bars with vertical stacking
+ * Component that displays all registered progress bars: in the top bar where
+ * the page has one, otherwise stacked vertically over the page
  */
 function ProgressBarDisplay({ bars }) {
+  const topBarSlot = useTopBarSlot();
   const barSpacing = 30; // pixels between bars
 
   // Get visible bars and sort them by a consistent order
@@ -99,6 +103,15 @@ function ProgressBarDisplay({ bars }) {
       const indexB = order.findIndex((prefix) => idB.startsWith(prefix));
       return indexA - indexB;
     });
+
+  if (topBarSlot) {
+    return createPortal(
+      visibleBars.map(([id, bar]) => (
+        <TopBarProgress key={id} progress={bar.progress} label={bar.label} />
+      )),
+      topBarSlot,
+    );
+  }
 
   return (
     <>

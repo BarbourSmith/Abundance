@@ -120,8 +120,14 @@ const createCMenu = (targetElement, setExpandedMenu, shortCuts) => {
   //      */
   function placeNewNode(e) {
     let clr = e.target.id;
-    const containerX = parseInt(cmenu._container.style.left, 10);
-    const containerY = parseInt(cmenu._container.style.top, 10);
+    // The menu is placed in window coordinates, atoms in the canvas's
+    const canvasRect = document
+      .getElementById("flow-canvas")
+      .getBoundingClientRect();
+    const containerX =
+      parseInt(cmenu._container.style.left, 10) - canvasRect.left;
+    const containerY =
+      parseInt(cmenu._container.style.top, 10) - canvasRect.top;
     GlobalVariables.currentMolecule.placeAtom(
       {
         x: GlobalVariables.pixelsToWidth(containerX),

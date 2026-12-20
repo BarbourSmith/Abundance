@@ -1,4 +1,5 @@
-import { useState } from "react";
+import React, { useState } from "react";
+import AppWindow, { Row } from "./AppWindow.jsx";
 import { submitBugReport } from "../../js/bugReport.js";
 
 function BugReportDialog({ onClose, octokit, reason, details }) {
@@ -8,7 +9,8 @@ function BugReportDialog({ onClose, octokit, reason, details }) {
   const [issueUrl, setIssueUrl] = useState(null);
   const [error, setError] = useState("");
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (event) => {
+    event.preventDefault();
     if (!title.trim()) {
       setError("Please add a short title.");
       return;
@@ -28,79 +30,84 @@ function BugReportDialog({ onClose, octokit, reason, details }) {
   };
 
   return (
-    <dialog
-      open
-      className="share-dialog dialog-shell dialog-shell-wide"
-      onKeyDown={(e) => {
-        e.stopPropagation();
-        if (e.key === "Escape") onClose();
-      }}
-    >
-      <h3>Report a Bug</h3>
-
+    <AppWindow id="bug-report" title="Report a bug" onClose={onClose} single>
       {issueUrl ? (
-        <>
-          <p>Thanks! Your report was filed:</p>
-          <a href={issueUrl} target="_blank" rel="noreferrer">
-            {issueUrl}
-          </a>
-          <div className="dialog-actions">
-            <button onClick={onClose} className="abundance-button abundance-button-secondary">
+        <div className="app-window-main">
+          <div className="app-window-body">
+            <p>Thanks! Your report was filed:</p>
+            <p>
+              <a href={issueUrl} target="_blank" rel="noreferrer">
+                {issueUrl}
+              </a>
+            </p>
+          </div>
+          <div className="app-window-foot">
+            <button
+              type="button"
+              className="app-window-button"
+              onClick={onClose}
+            >
               Close
             </button>
           </div>
-        </>
+        </div>
       ) : (
-        <>
-          <label>Title</label>
-          <input
-            type="text"
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="What went wrong?"
-            autoFocus
-            disabled={submitting}
-          />
-          <label>
-            Description
-          </label>
-          <textarea
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            placeholder="What were you doing, and what did you expect to happen?"
-            rows={6}
-            disabled={submitting}
-          />
-          <p className="dialog-note">
-            This opens a public issue on BarbourSmith/Abundance under your
-            GitHub account. A snapshot of this project and diagnostic logs
-            (with credentials and email addresses removed) will be pushed to a
-            new <code>bug-report/…</code> branch in this project&apos;s repo.
-          </p>
-          {error && (
-            <div className="dialog-error" role="alert">
-              {error}
-            </div>
-          )}
-          <div className="dialog-actions">
-            <button onClick={onClose} disabled={submitting} className="abundance-button abundance-button-secondary">
+        <form className="app-window-main" onSubmit={handleSubmit}>
+          <div className="app-window-body">
+            {error && (
+              <div className="app-window-errors" role="alert">
+                {error}
+              </div>
+            )}
+            <Row label="Title" htmlFor="bug-title" stacked>
+              <input
+                id="bug-title"
+                type="text"
+                autoComplete="off"
+                data-autofocus
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="What went wrong?"
+                disabled={submitting}
+              />
+            </Row>
+            <Row label="Description" htmlFor="bug-description" stacked>
+              <textarea
+                id="bug-description"
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="What were you doing, and what did you expect to happen?"
+                rows={6}
+                disabled={submitting}
+              />
+            </Row>
+            <p className="app-window-note">
+              This opens a public issue on BarbourSmith/Abundance under your
+              GitHub account. A snapshot of this project and diagnostic logs
+              (with credentials and email addresses removed) will be pushed to a
+              new <code>bug-report/…</code> branch in this project&apos;s repo.
+            </p>
+          </div>
+          <div className="app-window-foot">
+            <button
+              type="button"
+              className="app-window-button"
+              onClick={onClose}
+              disabled={submitting}
+            >
               Cancel
             </button>
             <button
-              onClick={handleSubmit}
+              type="submit"
+              className="app-window-button app-window-button-primary"
               disabled={submitting}
-              className="abundance-button abundance-button-primary"
             >
-              {submitting ? "Submitting…" : "Submit Report"}
+              {submitting ? "Submitting…" : "Submit report"}
             </button>
           </div>
-        </>
+        </form>
       )}
-
-      <a className="close-button" onClick={onClose}>
-        {"\u00D7"}
-      </a>
-    </dialog>
+    </AppWindow>
   );
 }
 

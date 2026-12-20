@@ -434,6 +434,7 @@
 }
 
 .context-menu-btn {
+  color: var(--abundance-color-ink);
   padding: 10px 18px;
   border: none;
   background: #fff;

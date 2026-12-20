@@ -75,7 +75,6 @@ let forkSvg = (
 
 function RunNavigation({
   authorizedUserOcto,
-  activeAtom,
   redirectType,
   setRedirectType,
   authRedirectHandler,
@@ -89,7 +88,6 @@ function RunNavigation({
   // Changing this key replays the spark animation on the star button
   const [sparkKey, setSparkKey] = useState(0);
   const { setNotification } = useAppState();
-  let [dialogContent, setDialog] = useState("");
 
   const { forkProject } = useProject();
 
@@ -271,9 +269,7 @@ function RunNavigation({
   return (
     <>
       {shareDialog ? (
-        <ShareDialog
-          {...{ shareDialog, setShareDialog, dialogContent, activeAtom }}
-        />
+        <ShareDialog onClose={() => setShareDialog(false)} />
       ) : null}
       <ForkConfirmDialog
         isOpen={showForkDialog}
@@ -285,10 +281,7 @@ function RunNavigation({
       <div className="run-navigation" style={{ display: "flex", gap: 10 }}>
         {/* Share Button */}
         <button
-          onClick={() => {
-            setDialog("share");
-            setShareDialog(true);
-          }}
+          onClick={() => setShareDialog(true)}
           id="Share-button"
           style={{
             position: "fixed",

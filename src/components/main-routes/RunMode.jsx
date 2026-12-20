@@ -431,7 +431,6 @@ function runMode({ processing, setProcessing }) {
         <RunNavigation
           {...{
             authorizedUserOcto,
-            activeAtom,
             redirectType,
             setRedirectType,
             authRedirectHandler,

@@ -50,7 +50,7 @@ const canvasBasics: TutorialStep[] = [
       "You can also click on the Abundance logo to go back to search your other projects and explore other people's projects.",
     overlay: "highlight",
     action: "click",
-    target: ".thumnail-logo",
+    target: ".top-bar-logo",
     messagePosition: { top: -50, left: 350 },
     messageArrow: "left",
   },
@@ -74,7 +74,7 @@ const canvasBasics: TutorialStep[] = [
   {
     id: "top-menu",
     message:
-      "This is the top menu. You will find options to save, export, or share your project here.",
+      "This is the project menu. You will find options to save, duplicate, or rename your project here. The buttons beside it save and share your project, and open help and settings.",
     overlay: "highlight",
     action: "click",
     target: "#top-menu-button",
@@ -114,13 +114,13 @@ const canvasBasics: TutorialStep[] = [
   {
     id: " Other parameters menus",
     message:
-      "These buttons will open other menus where you can adjust additional settings like toggle the grid or your project context, or search for github molecules.",
+      "These buttons will open other menus where you can adjust additional settings like toggle the grid or your project context, search for github molecules, or read the README.",
     overlay: "highlight",
     action: "click",
     target: "other-params-panels",
     messagePosition: { top: -200, left: 300 },
 
-    offset: { top: 300, left: 100, width: 50, height: 200 },
+    offset: { top: 300, left: 100, width: 50, height: 275 },
     messageArrow: "left",
   },
   {
@@ -271,11 +271,13 @@ const gettingStartedSteps: TutorialStep[] = [
   {
     id: "run-mode",
     message:
-      "To see how others see your project, or to share it with others, go to run mode.",
-    target: "#run-mode-btn",
+      "To see how others see your project, or to share it with others, open the Share menu and choose Run mode.",
+    target: "#share-menu-button",
+    // With room for the menu to open down to Run mode
+    offset: { left: -205, width: 205, height: 56 },
     overlay: "highlight",
-    messagePosition: { top: -100, left: -300 },
-    messageArrow: "right",
+    messagePosition: { top: 0, left: -60 },
+    messageArrow: "top",
     action: "click",
   },
 
@@ -390,7 +392,8 @@ const moleculesSteps: TutorialStep[] = [
     message:
       "Go back up a level and out of your molecule by clicking the up arrow",
     target: "#go-up-button",
-    messageArrow: "top",
+    messagePosition: { top: -50, left: 300 },
+    messageArrow: "left",
     overlay: "highlight",
     action: "click",
   },
@@ -594,11 +597,13 @@ const inputsEquationsValuesSteps: TutorialStep[] = [
     //go to run mode and show how inputs can be changed from there
     id: "inputs-run-mode",
     message:
-      "Go to run mode. You will see the inputs of your molecule on the right. You can change the values of your inputs from run mode as well and share your design with others while allowing them to customize it by changing the input values.",
-    target: "#run-mode-btn",
+      "Open the Share menu and choose Run mode. You will see the inputs of your molecule on the right. You can change the values of your inputs from run mode as well and share your design with others while allowing them to customize it by changing the input values.",
+    target: "#share-menu-button",
+    // With room for the menu to open down to Run mode
+    offset: { left: -205, width: 205, height: 56 },
     overlay: "highlight",
-    messagePosition: { top: -100, left: -300 },
-    messageArrow: "right",
+    messagePosition: { top: 0, left: -60 },
+    messageArrow: "top",
     action: "click",
   },
   {

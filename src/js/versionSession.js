@@ -115,7 +115,7 @@ export async function whenComputed(molecule, signal) {
 /**
  * The project open in the editor, if it's this one and it finished loading.
  */
-function findOpenProject(owner, repoName) {
+export function findOpenProject(owner, repoName) {
   const { topLevelMolecule: top, currentAWSnode: node } = GlobalVariables;
   const key = `${owner}/${repoName}`;
   const isOpen =

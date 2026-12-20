@@ -1,8 +1,0 @@
-/* Styles for GoUpLevelButton (src/components/secondary/GoUpLevelButton.jsx). */
-
-.go-up-button {
-  position: fixed;
-  right: 45px;
-  top: 0;
-  cursor: pointer;
-}

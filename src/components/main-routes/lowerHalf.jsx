@@ -7,18 +7,35 @@ import globalvariables from "../../js/globalvariables.js";
 import { useRendering } from "../../contexts/index.js";
 import NonReplicadMesh from "../render/NonReplicadMesh.jsx";
 import ReferenceMeshes from "../render/ReferenceMeshes.jsx";
-import { threeDViewHeight } from "../../js/editorLayout.js";
+import { threeDViewPane, TOP_BAR_HEIGHT } from "../../js/editorLayout.js";
+import { useViewExpanded } from "../../hooks/useViewExpanded.js";
+import ExpandViewButton from "../secondary/ExpandViewButton.jsx";
 
 const LowerHalf = forwardRef(function LowerHalf(
-  { windowSize, fullHeight = false },
+  { windowSize, fullHeight = false, dockHeight = 0, canExpand = true },
   ref,
 ) {
   // With the flow canvas hidden, the 3D view gets the whole window
-  const viewHeight = fullHeight
-    ? windowSize.height
-    : threeDViewHeight(windowSize.height);
-  const { mesh, wireMesh, wireParam, solidParam, isViewingOutputMesh, computingLabel, selectionModeAtom } =
+  const viewExpanded = useViewExpanded();
+  const pane = fullHeight
+    ? windowSize
+    : threeDViewPane(windowSize, viewExpanded, dockHeight);
+  const { mesh, wireMesh, wireParam, solidParam, isViewingOutputMesh, selectionModeAtom } =
     useRendering();
+
+  // Where the buttons over the 3D view go (ExpandViewButton.css): from the
+  // window's right side, and from its top
+  const { buttonsTop } = pane;
+  const right = window.innerWidth - pane.width;
+  useEffect(() => {
+    const { style } = document.documentElement;
+    style.setProperty("--view-right", `${right}px`);
+    if (buttonsTop) style.setProperty("--view-buttons-top", `${buttonsTop}px`);
+    return () => {
+      style.removeProperty("--view-right");
+      style.removeProperty("--view-buttons-top");
+    };
+  }, [right, buttonsTop]);
 
   const [cameraZoom, setCameraZoom] = useState(1);
 
@@ -39,18 +56,24 @@ const LowerHalf = forwardRef(function LowerHalf(
       <div
         className="jscad-container"
         style={{
-          width: windowSize.width * 1,
-          height: viewHeight,
+          width: pane.width,
+          height: pane.height,
+          ...(pane.beside && {
+            position: "absolute",
+            top: TOP_BAR_HEIGHT,
+            left: 0,
+          }),
         }}
       >
         <section
           id="threeDView"
           style={{
-            width: windowSize.width * 1,
-            height: viewHeight,
+            width: pane.width,
+            height: pane.height,
             position: "relative",
           }}
         >
+          {!fullHeight && canExpand && <ExpandViewButton />}
           {selectionModeAtom && (
             <div
               style={{
@@ -69,27 +92,6 @@ const LowerHalf = forwardRef(function LowerHalf(
               }}
             >
               Click parts to select them
-            </div>
-          )}
-          {computingLabel && (
-            <div
-              style={{
-                position: "absolute",
-                bottom: "8px",
-                right: "10px",
-                zIndex: 10,
-                fontSize: "11px",
-                color: "#666",
-                fontFamily: "var(--abundance-font-mono)",
-                pointerEvents: "none",
-                userSelect: "none",
-                maxWidth: "calc(100% - 20px)",
-                whiteSpace: "nowrap",
-                overflow: "hidden",
-                textOverflow: "ellipsis",
-              }}
-            >
-              {computingLabel}
             </div>
           )}
           {wireMesh ? (

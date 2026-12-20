@@ -133,6 +133,12 @@ export default function GitSearchMenu({
     setIsHovering(false);
     setParamsMenuExpanded();
   }
+  /** How far along the canvas a share of the part that's showing is. */
+  const visibleCanvasX = (share) => {
+    const scroller = GlobalVariables.canvasElement?.parentElement;
+    return scroller ? scroller.scrollLeft + scroller.clientWidth * share : 0;
+  };
+
   /**
    * Runs when a local atom option is clicked to place a new atom from the circular menu atoms.
    * @param {object} ev - The event triggered by clicking on a menu item.
@@ -143,7 +149,7 @@ export default function GitSearchMenu({
       {
         x: position
           ? position.x
-          : GlobalVariables.pixelsToWidth(window.innerWidth * 0.75),
+          : GlobalVariables.pixelsToWidth(visibleCanvasX(0.75)),
         y: position
           ? position.y
           : GlobalVariables.pixelsToHeight(window.innerHeight * 0.37),

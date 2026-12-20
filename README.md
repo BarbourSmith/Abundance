@@ -183,7 +183,7 @@ Add an export atom from the top right menu. Drag a connection from Difference ou
 
 Run mode allows anyone to view Abundance projects without logging in. This is the public face of all your non-private projects.
 
-Click the arrow on the top-right of the 3D view panel to go to Run Mode. This view of your project can be shared via url.
+Open the Share menu in the top bar and choose **Run mode**. This view of your project can be shared via url.
 
 <img width="1333" alt="run mode" src="https://github.com/user-attachments/assets/e2036acf-7233-41cb-83a9-b8af0b847dae">
 
@@ -193,7 +193,7 @@ Additionally, from here other users of Abundance can fork your project to make d
 
 ## Version History
 
-Every save adds a version of your project on GitHub. Choose **Version History** from the menu in Create Mode to go through them.
+Every save adds a version of your project on GitHub. To find one again easily, give it a name with **Save version** in the Project menu. Choose **Version history** from the Project menu in Create Mode to go through them.
 
 - **View** shows the model and its atoms as they were in the version you pick. You can look inside molecules and at each atom's settings, but nothing can be changed there.
 - **Compare** shows what changed between any two versions you check in the list: what was added in green, what was removed in see-through red, and what stayed the same in gray. Use the boxes below the list to hide any of the three.
@@ -207,7 +207,7 @@ Changes you haven't saved yet are waiting in the editor when you go back to it. 
 An AI agent running on your computer, such as Claude Code, can look at and edit the project open in Abundance. It can list atoms, read errors, render images of parts, export files, change parameters, write code atoms, and wire atoms together.
 
 1. Start the agent bridge. Claude Code starts it automatically from this repository's `.mcp.json`. See [bridge/README.md](bridge/README.md) for other setups.
-2. In Abundance, open **Connect an AI agent**: the sparkle button on the right in Run Mode, or under the Run Mode button in Create Mode (also **AI Agent** in its menu). Adding `#agent` to the end of the page address opens it too.
+2. In Abundance, open **Connect an AI agent**: the sparkle button on the right in Run Mode, or the last button in the column on the left in Create Mode (also **AI Agent** in its menu). Adding `#agent` to the end of the page address opens it too.
 3. Paste the bridge's pairing token and turn on **Connect local AI agent**.
 
 Once connected, the agent can change the project. Each change the agent makes is one step you can undo, labeled "AI:", and saved versions stay in the project's GitHub history. Use Chrome or Firefox, since Safari blocks this connection.
@@ -337,7 +337,7 @@ return scaledShape;
 
 #### README
 
-The README atom provides notes to the next person reading the project. The text of the readme input is added to the readme page of the project (similar to this page you are reading now).
+The README atom provides notes to the next person reading the project. The text of the readme input is added to the readme page of the project (similar to this page you are reading now), and shows in the README menu beside the 3D view.
 
 <img width="588" alt="readme-example" src="https://github.com/user-attachments/assets/5ca90c52-4341-4b96-bb9f-36dcc70ea744" />
 

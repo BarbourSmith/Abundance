@@ -145,6 +145,31 @@ describe("project save no-op handling", () => {
     expect(GlobalVariables.cad.sweepCache).toHaveBeenCalled();
   });
 
+  it("commits a named version with nothing new to save, so the history lists it", async () => {
+    const onGitHub = (sha) =>
+      git.getTree.mockResolvedValue({
+        data: { tree: [{ path: "project.abundance", sha }] },
+      });
+    git.getTree = vi.fn();
+    git.createBlob.mockImplementation(async ({ content }) => ({
+      data: { sha: content.endsWith("}\n") ? "with break" : "without" },
+    }));
+    git.createTree.mockResolvedValue({ data: { sha: "new tree" } });
+    const committedFile = () =>
+      git.createTree.mock.lastCall[0].tree.find(
+        ({ path }) => path === "project.abundance",
+      ).sha;
+
+    onGitHub("without");
+    expect(await save(true, "Version: First")).toEqual({ committed: true });
+    expect(committedFile()).toBe("with break");
+    expect(git.createCommit.mock.lastCall[0].message).toBe("Version: First");
+
+    onGitHub("with break");
+    await save(true, "Version: Second");
+    expect(committedFile()).toBe("without");
+  });
+
   it("skips an unchanged loaded project before any progress or remote requests", async () => {
     GlobalVariables.lastSavedProject = {
       ...baseline,

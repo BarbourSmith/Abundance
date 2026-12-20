@@ -1,0 +1,381 @@
+/* Styles for TopBar (src/components/secondary/TopBar.jsx): the bar across the
+   top of the editor. The bar is dark in both themes, so its colours don't
+   follow the theme's text colours. */
+
+.top-bar {
+  /* TOP_BAR_HEIGHT in editorLayout.js */
+  height: 44px;
+  position: relative;
+  z-index: var(--abundance-z-menu);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--abundance-space-2);
+  padding: 0 var(--abundance-space-2) 0 var(--abundance-space-3);
+  border-bottom: 1px solid var(--panel-border);
+  background: var(--abundance-color-surfaceRaised);
+}
+
+.top-bar-logo {
+  flex: none;
+  display: flex;
+  padding: 2px;
+  border: none;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.top-bar-logo img {
+  width: 26px;
+  height: 26px;
+}
+
+/* Where you are: project / molecule / molecule */
+.top-bar-path {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  /* Long names shorten before the progress bars and notifications do */
+  flex: 0 100 auto;
+  min-width: 110px;
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-md);
+  color: var(--abundance-color-mutedOnDark);
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+.top-bar-crumb {
+  min-width: 24px;
+  overflow: hidden;
+  padding: 4px 2px;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+button.top-bar-crumb {
+  cursor: pointer;
+}
+
+button.top-bar-crumb:hover {
+  color: var(--abundance-color-lightPurple);
+}
+
+button.top-bar-crumb:focus-visible {
+  outline-offset: -2px;
+}
+
+.top-bar-crumb[aria-current] {
+  color: var(--abundance-color-fontWhite);
+  font-weight: 600;
+}
+
+.top-bar-tag {
+  flex: none;
+  padding: 2px 8px;
+  border: 1px solid var(--abundance-color-mediumGrey);
+  border-radius: 999px;
+  color: var(--abundance-color-mutedOnDark);
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-xs);
+  font-weight: 600;
+}
+
+/* Progress and notifications, against the right edge beside the menu */
+.top-bar-status,
+.top-bar-slot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--abundance-space-3);
+  min-width: 0;
+  height: 100%;
+}
+
+.top-bar-status {
+  flex: 1 1 auto;
+  font-family: var(--abundance-font-ui);
+  font-size: var(--abundance-text-xs);
+  color: var(--abundance-color-fontWhite);
+}
+
+.top-bar-computing {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--abundance-color-mutedOnDark);
+  font-family: var(--abundance-font-mono);
+  font-size: var(--abundance-text-2xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.top-bar-progress {
+  flex: none;
+  width: 150px;
+  display: grid;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.top-bar-progress-label {
+  overflow: hidden;
+  line-height: 1.1;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.top-bar-progress-track {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--abundance-color-mediumGrey);
+}
+
+.top-bar-progress-track > div {
+  height: 100%;
+  border-radius: inherit;
+  background: var(--abundance-color-brightPurple);
+  transition: width 0.15s ease;
+}
+
+/* Two lines at most; hover or focus opens a longer message over the canvas */
+.top-bar-notice {
+  --tone: var(--abundance-color-lightPurple);
+  box-sizing: border-box;
+  align-self: flex-start;
+  display: flex;
+  align-items: center;
+  gap: var(--abundance-space-2);
+  min-height: 34px;
+  max-width: 440px;
+  margin-top: 4px;
+  padding: 2px 12px;
+  border: 1px solid var(--tone);
+  border-radius: var(--abundance-radius-md);
+  background: color-mix(
+    in srgb,
+    var(--tone) 16%,
+    var(--abundance-color-surfaceRaised)
+  );
+  line-height: 1.2;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.top-bar-notice > span {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.top-bar-notice:hover > span,
+.top-bar-notice:focus > span {
+  -webkit-line-clamp: unset;
+}
+
+.top-bar-notice-error {
+  --tone: #e05b5b;
+}
+
+.top-bar-notice-warning {
+  --tone: #d4a32c;
+}
+
+.top-bar-notice button {
+  flex: none;
+  padding: 4px 8px;
+  border: none;
+  border-radius: var(--abundance-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.top-bar-notice button:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* Buttons and menus, matching .gear and .lpop in the Maslow machine UI */
+.top-bar-button {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--panel-separator);
+  border-radius: 10px;
+  background: var(--abundance-color-surfaceWell);
+  color: var(--abundance-color-mutedOnDark);
+  cursor: pointer;
+}
+
+/* Fills the bar's height, so it's a 44px target to touch */
+.top-bar-button::after {
+  content: "";
+  position: absolute;
+  inset: -5px -4px;
+}
+
+.top-bar-button:hover,
+.top-bar-button[aria-expanded="true"] {
+  border-color: var(--abundance-color-lightPurple);
+  color: var(--abundance-color-lightPurple);
+}
+
+/* The project has changes to save */
+.top-bar-save.is-unsaved {
+  border-color: #d4a32c;
+  color: #d4a32c;
+}
+
+.top-bar-save.is-unsaved:hover {
+  background: color-mix(
+    in srgb,
+    #d4a32c 16%,
+    var(--abundance-color-surfaceWell)
+  );
+}
+
+.bar-menu {
+  position: relative;
+  flex: none;
+}
+
+.bar-menu-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 2;
+  box-sizing: border-box;
+  display: grid;
+  min-width: 200px;
+  max-height: calc(100dvh - 60px);
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--panel-border);
+  border-radius: var(--abundance-radius-md);
+  background: var(--panel-background);
+  box-shadow: 0 4px 16px rgba(20, 24, 31, 0.16);
+}
+
+.bar-menu-list button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 10px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--panel-foreground);
+  font: 500 var(--abundance-text-md) var(--abundance-font-ui);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.bar-menu-list button > span {
+  flex: 1;
+}
+
+.bar-menu-list svg {
+  flex: none;
+  color: var(--abundance-color-mutedOnDark);
+}
+
+.bar-menu-list button:hover:not(:disabled),
+.bar-menu-list button:focus-visible {
+  background: #292e3b;
+}
+
+.bar-menu-list button:hover:not(:disabled) svg:first-child {
+  color: var(--abundance-color-lightPurple);
+}
+
+.bar-menu-list button:focus-visible {
+  outline-offset: -2px;
+}
+
+.bar-menu-list button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.bar-menu-list button.is-danger,
+.bar-menu-list button.is-danger:hover svg,
+.bar-menu-list button.is-danger svg {
+  color: #e05b5b;
+}
+
+.bar-menu-heading {
+  margin-top: 4px;
+  padding: 10px 10px 4px;
+  border-top: 1px solid var(--panel-separator);
+  color: var(--abundance-color-mutedOnDark);
+  font: 500 var(--abundance-text-2xs) var(--abundance-font-mono);
+}
+
+@media (max-width: 600px) {
+  .top-bar {
+    gap: 4px;
+  }
+
+  .top-bar-button::after {
+    inset: -5px -2px;
+  }
+
+  /* Progress bars take the place of the parents' names */
+  .top-bar:has(.top-bar-slot > *) button.top-bar-crumb,
+  .top-bar:has(.top-bar-slot > *) .top-bar-slash {
+    display: none;
+  }
+
+  .top-bar-path {
+    flex: 1 1 0;
+    min-width: 48px;
+  }
+
+  .top-bar-status {
+    flex: none;
+  }
+
+  /* Save is in the project menu too */
+  .top-bar-computing,
+  .top-bar:has(.top-bar-slot > *) .top-bar-save {
+    display: none;
+  }
+
+  .top-bar-slot {
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 4px;
+  }
+
+  .top-bar-progress {
+    width: 96px;
+    gap: 2px;
+    font-size: var(--abundance-text-2xs);
+  }
+
+  /* Covers the path and the buttons while it's up */
+  .top-bar-notice {
+    position: absolute;
+    z-index: 1;
+    top: 0;
+    left: 46px;
+    right: 8px;
+    max-width: none;
+  }
+}
