@@ -1,5 +1,8 @@
 import * as replicad from "replicad";
 import Fonts from "../js/fonts.js";
+// @ts-ignore: plain JS module shared with the main thread
+import { fetchUnlessStalled } from "../js/patientFetch.js";
+import { heartbeat } from "./progress";
 
 /** How long to wait before each retry of a failed font download. */
 const RETRY_DELAYS_MS = [500, 1000, 2000];
@@ -30,7 +33,8 @@ async function downloadFont(
   url: string,
   cache: RequestCache,
 ): Promise<ArrayBuffer> {
-  const response = await fetch(url, { cache });
+  heartbeat("loading a font");
+  const response: Response = await fetchUnlessStalled(url, { cache });
   if (!response.ok) throw new Error(`the server answered ${response.status}`);
   const data = await response.arrayBuffer();
   if (!isCompleteFont(data)) throw new Error("the download was incomplete");

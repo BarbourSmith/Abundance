@@ -17,7 +17,10 @@ import {
   BOMEntry,
   affiliateUrl,
   convertLinks,
+  sourceUrl,
 } from "../js/BOM";
+import { makeBomPdf } from "../js/bomPdf.js";
+import { convertToDisplayName } from "../js/projectNameUtils.js";
 
 import { ObservableEntity, Status } from "../prototypes/observableEntity.js";
 import {
@@ -958,34 +961,16 @@ export default class Molecule extends Atom {
   createBom(setInputChanged) {
     this.setInputChanged = setInputChanged;
     let bomParams = {};
-    const normalizedBomSourceLink = (sourceLink) => {
-      if (typeof sourceLink !== "string") {
-        return "";
-      }
-      const trimmedSourceLink = sourceLink.trim();
-      if (trimmedSourceLink === "") {
-        return "";
-      }
-      if (
-        trimmedSourceLink.startsWith("http://") ||
-        trimmedSourceLink.startsWith("https://")
-      ) {
-        return trimmedSourceLink;
-      }
-      return `https://${trimmedSourceLink}`;
-    };
     // Show this molecule’s compiled BOM (top-level = full project; nested = local)
     const bomToShow = this.compiledBom;
     if (bomToShow) {
       if (bomToShow.length > 0) {
         bomToShow.map((item) => {
-          const sourceLink =
-            affiliateUrl(item.source) || normalizedBomSourceLink(item.source);
           bomParams[item.BOMitemName] = {
             type: "label",
             value: item.numberNeeded,
             label: item.BOMitemName,
-            sourceLink: sourceLink || undefined,
+            sourceLink: sourceUrl(item.source) || undefined,
             bomItem: true,
           };
         });
@@ -997,22 +982,54 @@ export default class Molecule extends Atom {
           };
         }
 
-        bomParams["Download List of Materials"] = {
+        bomParams["Download as PDF"] = {
           type: "button",
-          label: "Download List of Materials",
-          onClick: () => {
-            var fileName =
-              GlobalVariables.currentAWSnode.repoName +
-              "- Bill-of-Materials.txt";
-            var fileContent = this.formatBom();
-            var myFile = new Blob([fileContent], { type: "text/plain" });
-
-            saveAs(myFile, fileName + "." + "txt");
-          },
+          label: "Download as PDF",
+          onClick: () => this.downloadBom(),
         };
       }
     }
     return bomParams;
+  }
+
+  /**
+   * Save the bill of materials in the side panel as a PDF, with the model as
+   * it looks on screen and the input values the list was made with.
+   */
+  async downloadBom() {
+    try {
+      const { owner, repoName } = GlobalVariables.currentAWSnode;
+      const project = convertToDisplayName(repoName);
+      const part = this.topLevel ? null : convertToDisplayName(this.name);
+      const settings = this.inputs
+        .map((input) => [convertToDisplayName(input.name), input.getValue()])
+        .filter(
+          ([, value]) =>
+            ["number", "string", "boolean"].includes(typeof value) &&
+            value !== "",
+        );
+      const pdf = await makeBomPdf({
+        name: part ?? project,
+        partOf: part && project,
+        owner,
+        url: `${window.location.origin}/run/${owner}/${repoName}`,
+        items: this.compiledBom,
+        settings,
+        units: { MM: "mm", Inches: "inches" }[
+          GlobalVariables.topLevelMolecule.unitsKey
+        ],
+        picture: GlobalVariables.takeScreenshot?.(920, 690),
+      });
+      const name = [project, part, "Bill of Materials"].filter(Boolean);
+      saveAs(pdf, `${name.join(" - ")}.pdf`);
+    } catch (err) {
+      console.error("Error making the bill of materials PDF:", err);
+      window.dispatchEvent(
+        new CustomEvent("user-notification", {
+          detail: { message: "The bill of materials PDF could not be made." },
+        }),
+      );
+    }
   }
 
   /**

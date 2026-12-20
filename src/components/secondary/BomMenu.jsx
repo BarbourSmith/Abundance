@@ -23,7 +23,13 @@ export default function BomMenu({
     values,
     setControlValue,
     { controls, registerControl, removeControl },
-  ] = useControls(bomParams, [activeAtom, inputChanged]);
+  ] = useControls(bomParams, [
+    activeAtom,
+    inputChanged,
+    // The other panels also ask the molecule to call them back, and it only
+    // calls the last one, so inputChanged can miss a new list
+    activeAtom?.compiledBom,
+  ]);
 
   const screenHeight = window.innerHeight;
 
