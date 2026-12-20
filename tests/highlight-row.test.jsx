@@ -41,8 +41,10 @@ it("is on while the mouse is over it, whatever is clicked", () => {
   press("#a span", "mouse");
   press("#a input", "mouse");
   expect(on.mock.calls).toEqual([[true]]);
+  expect(container.querySelector("#a").className).toContain("is-shown");
   send("#a", "pointerout", "mouse");
   expect(on.mock.calls).toEqual([[true], [false]]);
+  expect(container.querySelector("#a").className).not.toContain("is-shown");
 });
 
 it("turns on and off with taps, one row at a time", () => {

@@ -1,14 +1,21 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useRef, useState } from "react";
 
 const TAPPED = "highlight-row-tapped";
 
 /**
  * A row of a panel. With `onHighlight`, pointing at the row calls it with
  * true, and leaving it with false. On a touch screen a tap on the row does
- * the same, and so does moving to its checkbox with the keyboard.
+ * the same, and so does moving to its checkbox with the keyboard. The row is
+ * marked while its part is shown.
  */
-export default function HighlightRow({ onHighlight, children, ...rowProps }) {
+export default function HighlightRow({
+  onHighlight,
+  className = "",
+  children,
+  ...rowProps
+}) {
   const isOn = useRef(false);
+  const [marked, setMarked] = useState(false);
   const pressedWith = useRef(null);
   const latest = useRef(onHighlight);
   latest.current = onHighlight;
@@ -16,6 +23,7 @@ export default function HighlightRow({ onHighlight, children, ...rowProps }) {
   const set = (on) => {
     if (on === isOn.current) return;
     isOn.current = on;
+    setMarked(on);
     latest.current?.(on);
   };
 
@@ -28,10 +36,16 @@ export default function HighlightRow({ onHighlight, children, ...rowProps }) {
     };
   }, []);
 
-  if (!onHighlight) return <div {...rowProps}>{children}</div>;
+  if (!onHighlight)
+    return (
+      <div {...rowProps} className={className}>
+        {children}
+      </div>
+    );
   return (
     <div
       {...rowProps}
+      className={`${className} scp-row--points${marked ? " is-shown" : ""}`}
       onPointerEnter={(e) => e.pointerType === "mouse" && set(true)}
       onPointerLeave={(e) => e.pointerType === "mouse" && set(false)}
       // Not every browser says on the click itself what it was made with

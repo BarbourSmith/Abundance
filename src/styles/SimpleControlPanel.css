@@ -137,6 +137,18 @@
   font-weight: 400;
   color: var(--control-text-muted);
 }
+/* Pointing at it shows its part in the 3D view. The shadows widen the colour
+   past the row's ends without moving anything. */
+.scp-row--points {
+  --row-color: transparent;
+  background: var(--row-color);
+  box-shadow:
+    -8px 0 0 var(--row-color),
+    8px 0 0 var(--row-color);
+}
+.scp-row--points.is-shown {
+  --row-color: color-mix(in srgb, var(--control-accent) 24%, transparent);
+}
 .scp-row--warning {
   padding: 6px 8px;
   border-left: 3px solid #d4a32c;
