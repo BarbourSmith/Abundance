@@ -4,6 +4,8 @@ import { Status } from "../prototypes/observableEntity.js";
 import { madeByOf, sectionTitle } from "../js/BOM.js";
 import { filterAssembly, walkAssembly } from "../worker/util";
 
+const nameOf = (entry) => entry.BOMitemName || "Part with no name";
+
 /** Takes one group of the parts list, such as "Cut from 18 mm plywood". */
 export default class PickParts extends Atom {
   constructor(values) {
@@ -12,11 +14,17 @@ export default class PickParts extends Atom {
     this.atomType = "PickParts";
     this.name = "Pick Parts";
     this.description =
-      "Picks the parts tagged with one material, to cut or print them together. Parts are tagged with Part atoms in the design.";
+      "Picks the parts tagged with one material, to cut or print them together. Untick a part to leave it out. Parts are tagged with Part atoms in the design.";
 
     /** Which parts to pick, as set on their Part atoms */
     this.madeBy = "Cut";
     this.material = "";
+    /**
+     * The names of the parts to leave out. Those left out are kept, not those
+     * picked, so a part added to the design later is picked.
+     * @type {string[]}
+     */
+    this.skipped = [];
 
     this.addAllIOs([
       { name: "geometry", valueType: "geometry" },
@@ -27,15 +35,46 @@ export default class PickParts extends Atom {
   }
 
   updateName() {
-    this.name = this.material ? `Pick ${this.material}` : "Pick Parts";
+    this.name = this.plainName();
+    if (!this.skipped.length) return;
+    const names = [...this.parts().keys()];
+    const picked = names.filter((name) => !this.skipped.includes(name));
+    if (picked.length === names.length) return;
+    this.name += ` (${picked.length} of ${names.length} parts)`;
   }
 
-  picks(entry) {
+  plainName() {
+    return this.material ? `Pick ${this.material}` : "Pick Parts";
+  }
+
+  /** Whether an entry is for a part of this material, picked or left out. */
+  inGroup(entry) {
     return (
       !!entry?.madeBy &&
       madeByOf(entry) === this.madeBy &&
       (entry.material ?? "") === this.material
     );
+  }
+
+  picks(entry) {
+    return this.inGroup(entry) && !this.skipped.includes(nameOf(entry));
+  }
+
+  /** The names of this material's parts, with how many there are of each. */
+  parts() {
+    const parts = new Map();
+    const shape = this.findIOValue("geometry");
+    if (!this.material || !shape?.geometry) return parts;
+    walkAssembly(shape, (node) => {
+      if (!Array.isArray(node.bom)) return;
+      node.bom
+        .filter((entry) => this.inGroup(entry))
+        .forEach((entry) => {
+          const name = nameOf(entry);
+          parts.set(name, (parts.get(name) ?? 0) + 1);
+        });
+    });
+    return parts;
   }
 
   /** Every group of parts to make in the connected shape. */
@@ -64,6 +103,7 @@ export default class PickParts extends Atom {
     } else if (!this.inputsAreReady()) {
       this.setWaiting();
     } else {
+      this.updateName();
       const picked = filterAssembly(
         this.findIOValue("geometry"),
         (node) =>
@@ -76,9 +116,11 @@ export default class PickParts extends Atom {
       } else {
         this.setWaiting();
         this.setInfo(
-          this.material
-            ? `No part is tagged ${this.material} to ${this.madeBy.toLowerCase()}.`
-            : "Choose which parts to pick.",
+          !this.material
+            ? "Choose which parts to pick."
+            : this.parts().size
+              ? "Every part is unticked. Tick the ones to pick."
+              : `No part is tagged ${this.material} to ${this.madeBy.toLowerCase()}.`,
         );
       }
     }
@@ -88,7 +130,7 @@ export default class PickParts extends Atom {
     super.createInputParams(setInputChanged);
     const groups = this.groups();
     const none = "Choose parts";
-    return {
+    const params = {
       [this.uniqueID + "parts"]: {
         type: "select",
         label: "Parts",
@@ -96,22 +138,41 @@ export default class PickParts extends Atom {
         options: [...(this.material ? [] : [none]), ...groups.keys()],
         onChange: (title) => {
           const group = groups.get(title);
-          if (!group || this.picks(group)) return;
+          if (!group || this.inGroup(group)) return;
           this.madeBy = group.madeBy;
           this.material = group.material;
+          this.skipped = [];
           this.updateName();
           this.onUpstreamChange();
           setInputChanged?.(title);
         },
       },
     };
+    this.parts().forEach((count, name) => {
+      params[`${this.uniqueID}part_${name}`] = {
+        type: "boolean",
+        label: count > 1 ? `${name} × ${count}` : name,
+        value: !this.skipped.includes(name),
+        onChange: (checked) => {
+          if (checked === !this.skipped.includes(name)) return;
+          this.skipped = this.skipped.filter((other) => other !== name);
+          if (!checked) this.skipped.push(name);
+          this.updateName();
+          this.onUpstreamChange();
+          setInputChanged?.(`${name} ${checked}`);
+        },
+      };
+    });
+    return params;
   }
 
   serialize(offset = { x: 0, y: 0 }) {
     return {
       ...super.serialize(offset),
+      name: this.plainName(), // the count follows from the design
       madeBy: this.madeBy,
       material: this.material,
+      ...(this.skipped.length && { skipped: this.skipped }),
     };
   }
 

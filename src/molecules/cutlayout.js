@@ -7,6 +7,24 @@ import * as THREE from "three";
 import { sheetCenter } from "../worker/cutLayoutSheets";
 
 /**
+ * The names of a shape's parts in order, by their Part tags, as one string.
+ * Null when none has a tag.
+ */
+function partsIn(shape) {
+  let tagged = false;
+  const namesIn = (node, inherited) => {
+    const tags = node?.bom?.map((entry) => entry.BOMitemName) ?? [];
+    if (tags.length) tagged = true;
+    const name = tags.length ? tags : inherited;
+    return Array.isArray(node?.geometry)
+      ? node.geometry.flatMap((child) => namesIn(child, name))
+      : [name];
+  };
+  const names = namesIn(shape, []);
+  return tagged ? JSON.stringify(names) : null;
+}
+
+/**
  * Rearrange all input geometries to fit on a sheet of material. Parts are packed
  * as densely as possible while still respecting part padding. In general, all parts
  * will be arranged to be as thin as possible, however there are some exceptions in
@@ -53,6 +71,10 @@ export default class CutLayout extends Atom {
      */
     this.placements = [];
     this.placementsFor = "";
+    /** The parts the placements are for, as listed by partsIn */
+    this.placedParts = undefined;
+    /** Placements set aside while their parts are away, by partsIn */
+    this.pastLayouts = new Map();
     // 2: placements are relative to each part's bounding-box centre.
     this.placementsVersion = undefined;
 
@@ -232,10 +254,41 @@ export default class CutLayout extends Atom {
   handleNewPlacements(placements, forGeom, isFinalPlacement = false) {
     this.placements = placements;
     this.placementsFor = forGeom;
+    this.placedParts = partsIn(forGeom) ?? this.placedParts;
     this.displayLayout(isFinalPlacement);
     if (this.setInputChanged) {
       this.setInputChanged(this.placements);
     }
+  }
+
+  /**
+   * Placements go by a part's place in the list. When there are other parts
+   * than the layout was made for, they would put parts in each other's places,
+   * so set that layout aside until its parts are back. Parts that only changed
+   * size keep their layout, and so do parts without a Part tag, as there is no
+   * name to know them by.
+   * @returns {boolean} Whether a layout was set aside, with none to replace it
+   */
+  matchPlacementsToParts() {
+    const parts = this.inputsAreReady()
+      ? partsIn(this.findIOValue("geometry"))
+      : null;
+    if (!parts || parts === this.placedParts) return false;
+    const hadLayout = this.getPlacements()?.length > 0;
+    if (this.placedParts) {
+      if (hadLayout) this.pastLayouts.set(this.placedParts, this.placements);
+      this.placements = this.pastLayouts.get(parts) ?? [];
+      this.placementsFor = "";
+    }
+    this.placedParts = parts;
+    return hadLayout && !this.placements.length;
+  }
+
+  waitForNewLayout() {
+    this.setWaiting();
+    this.setInfo(
+      "The parts have changed. Press Compute Layout to arrange them again.",
+    );
   }
 
   /**
@@ -386,6 +439,10 @@ export default class CutLayout extends Atom {
   }
 
   displayLayout(isFinalPlacement = false) {
+    if (this.matchPlacementsToParts()) {
+      this.waitForNewLayout();
+      return Promise.resolve();
+    }
     const placements = this.getPlacements();
 
     if (this.inputsAreReady()) {
@@ -414,6 +471,12 @@ export default class CutLayout extends Atom {
           this.displaySheet(placements.length);
           // Only update our status if this is the final placement
           if (isFinalPlacement) {
+            if (this.findIOValue("geometry") !== inputGeom) {
+              // The parts changed meanwhile, which was ignored until now
+              this.setWaiting();
+              this.onUpstreamChange();
+              return;
+            }
             // setReady stores the value and re-renders a selected atom.
             this.setReady(result);
             if (this.setInputChanged) {
@@ -454,9 +517,20 @@ export default class CutLayout extends Atom {
       return;
     }
 
+    // Until the new parts arrive, the old layout isn't one to cut
+    if (!this.inputsAreReady()) {
+      this.setWaiting();
+      return;
+    }
+
     // If the upstream geometry has changed, we need to reset our status as stale
     // However, computation must be manually triggered via the "compute layout" button
     // so there's not much else to do here.
+
+    if (this.matchPlacementsToParts()) {
+      this.waitForNewLayout();
+      return;
+    }
 
     // If we have saved placements, try to display them with the current geometry.
     // If the geometry structure has changed, displayLayout will fail and we'll warn the user and reset placements.
@@ -818,6 +892,9 @@ export default class CutLayout extends Atom {
     var valuesObj = super.serialize(values);
     valuesObj.placements = this.placements;
     valuesObj.placementsVersion = this.placementsVersion;
+    if (this.placements?.length && this.placedParts) {
+      valuesObj.placedParts = this.placedParts;
+    }
 
     return valuesObj;
   }

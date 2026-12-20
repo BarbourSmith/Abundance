@@ -381,6 +381,10 @@ Tag a new material in the design and its row is added. A row you haven't changed
 
 Picks every part with one material, as tagged by its Part atom.
 
+Each part has a checkbox. Untick the ones you don't want to cut or print now, for example to cut only the base. This doesn't change the design or the parts list, and parts you add to the design later start ticked. To make the parts in batches, add another Pick Parts for the same material and tick different parts in each.
+
+After changing which parts are picked, press **Compute Layout** again. Tick the same parts as before and their last layout comes back.
+
 ### Inputs
 
 #### Input

@@ -279,3 +279,125 @@ it("names each file after its material", async () => {
   expect(name).toMatchObject({ ioValue: "PLA parts" });
   expect(name.currentEquation).not.toBe("Fabrication");
 });
+
+const checkbox = (pick, label) =>
+  Object.values(pick.createInputParams(() => {})).find(
+    (p) => p.type === "boolean" && p.label === label,
+  );
+
+it("picks only the ticked parts, without changing the design or the list", async () => {
+  const top = await project([
+    part("base", "Cut", "plywood"),
+    part("lid", "Cut", "plywood"),
+  ]);
+  // The test's parts share one shape, so give it two separate ones
+  const entry = (name) => ({
+    BOMitemName: name,
+    madeBy: "Cut",
+    material: "plywood",
+    numberNeeded: 1,
+    costUSD: 0,
+  });
+  const leaf = (name) => ({
+    geometry: name,
+    geometryType: "replicad.Shape3D",
+    tags: [],
+    bom: [entry(name)],
+  });
+  const both = { geometry: [leaf("base"), leaf("lid")], tags: [], bom: [] };
+  const fabrication = await openFabrication();
+  const pick = find(fabrication, "PickParts");
+  const input = pick.inputs.find((i) => i.name === "geometry");
+  const feed = (value) => {
+    input.value = value;
+    pick.onUpstreamChange();
+  };
+  const findIOValue = pick.findIOValue.bind(pick);
+  pick.findIOValue = (name) =>
+    name === "geometry" ? input.value : findIOValue(name);
+  const names = () => pick.value.geometry.map((node) => node.geometry);
+  feed(both);
+  expect(names()).toEqual(["base", "lid"]);
+  expect(pick.name).toBe("Pick plywood");
+  const list = JSON.stringify(top.partsList());
+
+  checkbox(pick, "lid").onChange(false);
+  expect(names()).toEqual(["base"]);
+  expect(pick.name).toBe("Pick plywood (1 of 2 parts)");
+  expect(JSON.stringify(top.partsList())).toBe(list);
+  expect(pick.serialize()).toMatchObject({
+    name: "Pick plywood",
+    skipped: ["lid"],
+  });
+
+  // A part added to the design later starts ticked
+  feed({ ...both, geometry: [...both.geometry, leaf("leg"), leaf("leg")] });
+  expect(names()).toEqual(["base", "leg", "leg"]);
+  expect(checkbox(pick, "leg × 2").value).toBe(true);
+
+  ["base", "leg × 2"].forEach((name) => checkbox(pick, name).onChange(false));
+  expect(pick.status).toBe("waiting");
+  checkbox(pick, "base").onChange(true);
+  expect(names()).toEqual(["base"]);
+});
+
+it("doesn't reuse a layout for other parts, and brings it back with its own", async () => {
+  const { default: CutLayout } = await import("../src/molecules/cutlayout.js");
+  const layout = new CutLayout({ parent: GlobalVariables.currentMolecule });
+  const assembly = (...names) => ({
+    geometry: names.map((name) => ({
+      geometry: name,
+      tags: [],
+      bom: [{ BOMitemName: name }],
+    })),
+    tags: [],
+    bom: [],
+  });
+  let shape;
+  layout.inputsAreReady = () => true;
+  layout.findIOValue = () => shape;
+  const at = (id) => ({ id, translate: { x: id, y: 0 }, rotate: 0 });
+
+  shape = assembly("base", "lid");
+  layout.placements = [[at(0), at(1)]]; // saved before it noted its parts
+  expect(layout.matchPlacementsToParts()).toBe(false);
+  const saved = layout.serialize();
+  expect(saved.placedParts).toBeTruthy();
+
+  shape = assembly("lid");
+  expect(layout.matchPlacementsToParts()).toBe(true);
+  expect(layout.getPlacements()).toEqual([]);
+
+  shape = assembly("base", "lid");
+  expect(layout.matchPlacementsToParts()).toBe(false);
+  expect(layout.getPlacements()).toHaveLength(1);
+
+  // Also when the parts changed while it was closed
+  const again = new CutLayout(saved);
+  again.inputsAreReady = () => true;
+  again.findIOValue = () => assembly("base");
+  expect(again.matchPlacementsToParts()).toBe(true);
+});
+
+it("withdraws the layout while its parts are away", async () => {
+  await project([part("base", "Cut", "plywood")]);
+  const fabrication = await openFabrication();
+  const layout = find(fabrication, "CutLayout");
+  await vi.waitFor(() =>
+    expect(find(fabrication, "CutOrient").status).toBe("ready"),
+  );
+  GlobalVariables.cad.displayLayout = async (parts) => parts;
+  layout.handleNewPlacements(
+    [[{ id: 0, translate: { x: 5, y: 5 }, rotate: 0 }]],
+    layout.findIOValue("geometry"),
+    true,
+  );
+  await vi.waitFor(() => expect(layout.status).toBe("ready"));
+
+  const pick = find(fabrication, "PickParts");
+  checkbox(pick, "base").onChange(false);
+  expect(layout.status).toBe("waiting");
+  checkbox(pick, "base").onChange(true);
+  await vi.waitFor(() => expect(layout.status).toBe("ready"));
+  expect(layout.getPlacements()[0][0].translate).toEqual({ x: 5, y: 5 });
+});
