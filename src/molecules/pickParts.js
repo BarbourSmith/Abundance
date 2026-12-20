@@ -2,6 +2,7 @@ import Atom from "../prototypes/atom.js";
 import GlobalVariables from "../js/globalvariables.js";
 import { Status } from "../prototypes/observableEntity.js";
 import { madeByOf, sectionTitle } from "../js/BOM.js";
+import { clearHighlight, highlightPart } from "../js/partHighlight.js";
 import { filterAssembly, walkAssembly } from "../worker/util";
 
 const nameOf = (entry) => entry.BOMitemName || "Part with no name";
@@ -306,11 +307,35 @@ export default class PickParts extends Atom {
           if (checked === !this.skipped.includes(name)) return;
           this.skipped = this.skipped.filter((other) => other !== name);
           if (!checked) this.skipped.push(name);
+          const wasShown = this.highlighted === name;
           changed(`${name} ${checked}`);
+          if (wasShown) this.highlight(name);
         },
+        onHighlight: (on) => this.highlight(on ? name : null),
       };
     });
     return params;
+  }
+
+  /** Show one of the material's parts in the 3D view, faintly if left out. */
+  highlight(name) {
+    this.highlighted = name;
+    if (name === null) {
+      clearHighlight();
+      return;
+    }
+    // On the Fabrication canvas, the project knows which aren't in the model
+    const design = this.parent?.isFabrication
+      ? this.parent.parent
+      : {
+          value: this.findIOValue("geometry"),
+          getContext: () => this.getContext(),
+        };
+    highlightPart(
+      design,
+      (entry) => this.inGroup(entry) && nameOf(entry) === name,
+      { faint: this.skipped.includes(name) },
+    );
   }
 
   serialize(offset = { x: 0, y: 0 }) {

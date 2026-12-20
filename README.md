@@ -381,6 +381,8 @@ Tag a new material in the design and its row is added. A row you haven't changed
 
 Picks every part with one material, as tagged by its Part atom.
 
+Point at a part's checkbox to see which one it is in the 3D view, as you can in the parts list. On a touch screen, tap its name.
+
 Each part has a checkbox. Untick the ones you don't want to cut or print now, for example to cut only the base. This doesn't change the design or the parts list, and parts you add to the design later start ticked. To make the parts in batches, add another Pick Parts for the same material and tick different parts in each.
 
 To make one part on its own, for example to cut a ruined post again, add a Pick Parts and set **Pick By** to Name. Choose the part, and set **How Many** if you don't need every copy. This also works for parts with no material, which don't get a row of their own.

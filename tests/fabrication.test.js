@@ -465,3 +465,50 @@ it("picks one part by name, as many copies as asked", async () => {
   expect(names()).toEqual(["post"]);
   expect(pick.serialize()).not.toHaveProperty("pickBy");
 });
+
+it("shows the part pointed at in Pick Parts and in the parts list", async () => {
+  const { currentHighlight, clearHighlight } =
+    await import("../src/js/partHighlight.js");
+  const asked = [];
+  GlobalVariables.displayScheduler = {
+    cancel: () => {},
+    request: (slot, { args, onResult }) => {
+      asked.push([slot, args[0]]);
+      onResult({ mesh: [{ color: "#fff" }] });
+    },
+  };
+  try {
+    const top = await project(
+      [part("side", "Cut", "plywood")],
+      [part("jig", "Cut", "plywood", { "List Even If Unused": true })],
+    );
+    const fabrication = await openFabrication();
+    const pick = find(fabrication, "PickParts");
+    await vi.waitFor(() => expect(pick.status).toBe("ready"));
+
+    checkbox(pick, "side").onHighlight(true);
+    expect(asked.at(-1)[0]).toBe("highlight");
+    expect(currentHighlight()).toMatchObject({ alone: false, faint: false });
+    // Unticking it while pointing at it shows it faintly
+    checkbox(pick, "side").onChange(false);
+    expect(currentHighlight()).toMatchObject({ alone: false, faint: true });
+    checkbox(pick, "side").onHighlight(false);
+    expect(currentHighlight()).toBeNull();
+
+    // One that isn't in the model is shown without it
+    checkbox(pick, "jig").onHighlight(true);
+    expect(currentHighlight()).toMatchObject({ alone: true });
+
+    const row = (label) =>
+      Object.values(top.createBom(() => {})).find((p) => p.label === label);
+    row("side").onHighlight(true);
+    expect(currentHighlight()).toMatchObject({ alone: false, faint: false });
+    row("jig").onHighlight(true);
+    expect(currentHighlight()).toMatchObject({ alone: true });
+    row("jig").onHighlight(false);
+    expect(currentHighlight()).toBeNull();
+  } finally {
+    clearHighlight();
+    delete GlobalVariables.displayScheduler;
+  }
+});

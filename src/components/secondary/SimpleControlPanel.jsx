@@ -33,6 +33,7 @@ import { useControls } from "../../hooks/useControls";
 import ReactMarkdown from "react-markdown";
 import TrashCanIcon from "../icons/TrashCanIcon";
 import FileRow from "./FileRow.jsx";
+import HighlightRow from "./HighlightRow.jsx";
 import ForkStatusRow from "./ForkStatusRow.jsx";
 import { jogValue, restoreCaret } from "../../utils/caretJog";
 import { max } from "mathjs";
@@ -1193,7 +1194,11 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                     );
                   case "boolean":
                     return (
-                      <div key={key} className="scp-row">
+                      <HighlightRow
+                        key={key}
+                        className="scp-row"
+                        onHighlight={config.onHighlight}
+                      >
                         <span
                           className={`scp-label${isDisabled ? " is-disabled" : ""}`}
                           style={{
@@ -1233,7 +1238,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                             )}
                           </span>
                         </label>
-                      </div>
+                      </HighlightRow>
                     );
                   case "string":
                     return (
@@ -1401,8 +1406,9 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                     // A row of the parts list. The name takes the free space,
                     // the cost or size and the link only what they need.
                     return (
-                      <div
+                      <HighlightRow
                         key={key}
+                        onHighlight={config.onHighlight}
                         className={`scp-row scp-row--part${config.total ? " scp-row--total" : ""}`}
                       >
                         <span className="scp-label--part">
@@ -1436,7 +1442,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                             Not shown in the model
                           </span>
                         )}
-                      </div>
+                      </HighlightRow>
                     );
                   case "select":
                     return (

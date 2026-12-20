@@ -35,6 +35,12 @@ export class BOMEntry {
 /** The ways to get a part, in the order the parts list shows them. */
 export const MADE_BY = ["Buy", "Cut", "Print"];
 
+/** Whether two entries are for the same part of the parts list. */
+export const isSamePart = (a, b) =>
+  a?.BOMitemName === b?.BOMitemName &&
+  madeByOf(a) === madeByOf(b) &&
+  (madeByOf(a) === "Buy" || (a.material || "") === (b.material || ""));
+
 /** How to get an entry's part: one of MADE_BY, and "Buy" unless it says. */
 export const madeByOf = (entry) =>
   MADE_BY.find(

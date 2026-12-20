@@ -19,6 +19,7 @@ import {
   convertLinks,
   formatCost,
   formatSize,
+  isSamePart,
   madeByOf,
   missingNote,
   partSections,
@@ -26,6 +27,7 @@ import {
   unusedParts,
   withExtras,
 } from "../js/BOM";
+import { clearHighlight, highlightPart } from "../js/partHighlight.js";
 import { makeBomPdf } from "../js/bomPdf.js";
 import { convertToDisplayName } from "../js/projectNameUtils.js";
 
@@ -1035,6 +1037,12 @@ export default class Molecule extends Atom {
                 : ""
               : formatSize(item.size, units),
             sourceLink: (bought && sourceUrl(item.source)) || undefined,
+            onHighlight: (on) =>
+              on
+                ? highlightPart(this, (entry) => isSamePart(entry, item), {
+                    extra: item.extra,
+                  })
+                : clearHighlight(),
           };
         });
         const total = section.items.reduce((sum, i) => sum + i.costUSD, 0);
