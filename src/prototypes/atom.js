@@ -722,6 +722,18 @@ export default class Atom extends ObservableEntity {
     return this.status !== Status.DISABLED;
   }
 
+  /** Whether a point on the canvas, in pixels, is on this atom. */
+  isUnder(x, y) {
+    return (
+      GlobalVariables.distBetweenPoints(
+        x,
+        GlobalVariables.widthToPixels(this.x),
+        y,
+        GlobalVariables.heightToPixels(this.y),
+      ) < GlobalVariables.widthToPixels(this.radius)
+    );
+  }
+
   /**
    * Set the atom's response to a mouse click. This usually means selecting the atom and displaying it's contents in 3D
    * @param {number} x - The X coordinate of the click
@@ -729,16 +741,9 @@ export default class Atom extends ObservableEntity {
    * @param {boolean} clickProcessed - A flag to indicate if the click has already been processed
    */
   clickDown(x, y, clickProcessed) {
-    let xInPixels = GlobalVariables.widthToPixels(this.x);
-    let yInPixels = GlobalVariables.heightToPixels(this.y);
-    let radiusInPixels = GlobalVariables.widthToPixels(this.radius);
     let atomSelected;
     //If none of the inputs processed the click see if the atom should, if not clicked, then deselected
-    if (
-      !clickProcessed &&
-      GlobalVariables.distBetweenPoints(x, xInPixels, y, yInPixels) <
-        radiusInPixels
-    ) {
+    if (!clickProcessed && this.isUnder(x, y)) {
       this.isMoving = !GlobalVariables.readOnlyReason;
       this.selected = true;
       atomSelected = this;
@@ -770,23 +775,7 @@ export default class Atom extends ObservableEntity {
    */
   doubleClick(x, y) {
     //returns true if something was done with the click
-    let xInPixels = GlobalVariables.widthToPixels(this.x);
-    let yInPixels = GlobalVariables.heightToPixels(this.y);
-    let radiusInPixels = GlobalVariables.widthToPixels(this.radius);
-    var clickProcessed = false;
-
-    var distFromClick = GlobalVariables.distBetweenPoints(
-      x,
-      xInPixels,
-      y,
-      yInPixels,
-    );
-
-    if (distFromClick < radiusInPixels) {
-      clickProcessed = true;
-    }
-
-    return clickProcessed;
+    return this.isUnder(x, y);
   }
 
   /**
@@ -813,9 +802,8 @@ export default class Atom extends ObservableEntity {
    * @param {number} y - The Y cordinate of the click
    */
   mouseMove(x, y) {
-    let xInPixels = GlobalVariables.widthToPixels(this.x);
-    let yInPixels = GlobalVariables.heightToPixels(this.y);
-    let radiusInPixels = GlobalVariables.widthToPixels(this.radius);
+    // Before any move, as it was drawn
+    const isUnder = this.isUnder(x, y);
     if (this.isMoving == true) {
       const [wasX, wasY] = [this.x, this.y];
       if (this.atomType == "Input") {
@@ -842,19 +830,7 @@ export default class Atom extends ObservableEntity {
       this.output.mouseMove(x, y);
     }
 
-    var distFromClick = GlobalVariables.distBetweenPoints(
-      x,
-      xInPixels,
-      y,
-      yInPixels,
-    );
-
-    //If we are close to the attachment point move it to it's hover location to make it accessible
-    if (distFromClick < radiusInPixels) {
-      this.showHover = true;
-    } else {
-      this.showHover = false;
-    }
+    this.showHover = isUnder;
   }
 
   /**

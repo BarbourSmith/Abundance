@@ -1,0 +1,133 @@
+import React from "react";
+import { useNavigate } from "react-router-dom";
+import GlobalVariables from "../../js/globalvariables.js";
+import { useAppState, useAuth, useRendering } from "../../contexts/index.js";
+import GoUpLevelButton from "./GoUpLevelButton.jsx";
+import { useSetTopBarSlot } from "../../contexts/TopBarContext.jsx";
+
+import "../../styles/TopBar.css";
+
+const displayName = (molecule) =>
+  molecule.topLevel && GlobalVariables.currentAWSnode?.repoName
+    ? GlobalVariables.currentAWSnode.repoName
+    : molecule.name;
+
+/**
+ * The open molecule and its parents. Clicking a parent goes up to it, and the
+ * arrow after the path goes up one level.
+ */
+function MoleculePath() {
+  const { setActiveAtom } = useAppState();
+
+  const path = [];
+  let molecule = GlobalVariables.currentMolecule;
+  while (molecule) {
+    path.unshift(displayName(molecule));
+    molecule = molecule.parent;
+  }
+
+  const goUpTo = (name) => {
+    while (
+      GlobalVariables.currentMolecule &&
+      !GlobalVariables.currentMolecule.topLevel &&
+      GlobalVariables.currentMolecule.name !== name
+    ) {
+      GlobalVariables.currentMolecule.goToParentMolecule(name);
+      setActiveAtom(GlobalVariables.currentMolecule);
+    }
+  };
+
+  return (
+    <nav
+      id="molecule-path-link-div"
+      className="top-bar-path"
+      aria-label="Open molecule"
+    >
+      {path.map((name, index) => (
+        <React.Fragment key={index}>
+          {index > 0 && (
+            <span className="top-bar-slash" aria-hidden="true">
+              /
+            </span>
+          )}
+          {index < path.length - 1 ? (
+            <button
+              type="button"
+              className="top-bar-crumb"
+              onClick={() => goUpTo(name)}
+            >
+              {name}
+            </button>
+          ) : (
+            <span className="top-bar-crumb" aria-current="page">
+              {name}
+            </span>
+          )}
+        </React.Fragment>
+      ))}
+      {path.length > 1 && <GoUpLevelButton />}
+    </nav>
+  );
+}
+
+/**
+ * The bar across the top of the editor: the logo, the open molecule's path,
+ * the status area (progress, notifications) and the buttons, passed as children.
+ * `tag` says how the project is open when it can't be edited, and `onLeave`
+ * replaces what the logo does.
+ */
+export default function TopBar({ tag, showPath = true, onLeave, children }) {
+  const { userScopes } = useAuth();
+  const { computingLabel } = useRendering();
+  const setSlot = useSetTopBarSlot();
+  const navigate = useNavigate();
+  const privateAccess = !!userScopes?.includes("repo");
+
+  return (
+    <header className="top-bar">
+      <button
+        type="button"
+        className="top-bar-logo"
+        onClick={onLeave ?? (() => navigate("/"))}
+        aria-label="Back to projects"
+        title={
+          privateAccess
+            ? "Authenticated with private repository access"
+            : undefined
+        }
+      >
+        <img
+          className={privateAccess ? "logo-private-scope" : undefined}
+          src={
+            import.meta.env.VITE_APP_PATH_FOR_PICS + "/imgs/abundance_logo.png"
+          }
+          alt=""
+        />
+      </button>
+      {showPath && <MoleculePath />}
+      {tag && <span className="top-bar-tag">{tag}</span>}
+      <div className="top-bar-status">
+        {computingLabel && (
+          <span className="top-bar-computing" title={computingLabel}>
+            {computingLabel}
+          </span>
+        )}
+        <div className="top-bar-slot" ref={setSlot} />
+      </div>
+      {children}
+    </header>
+  );
+}
+
+/** A notification, shown in the top bar. */
+export function TopBarNotice({ type, children }) {
+  return (
+    <div
+      className={`top-bar-notice top-bar-notice-${type}`}
+      role={type === "error" ? "alert" : "status"}
+      tabIndex={0}
+    >
+      <span>{children}</span>
+    </div>
+  );
+}

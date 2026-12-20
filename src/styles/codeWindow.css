@@ -2,13 +2,24 @@
 
 .code-window-div {
   position: absolute;
-  top: 0;
+  /* Under the top bar (44px) */
+  top: 44px;
   left: 0;
   right: 0;
-  height: 46dvh;
+  height: calc(46dvh - 44px);
   width: 100%;
   z-index: var(--abundance-z-overlay);
   margin: 0;
+}
+
+/* On a phone on its side, over the flow canvas on the right
+   (isSideBySide in editorLayout.js) */
+@media (max-height: 500px) and (min-aspect-ratio: 6/5) {
+  .code-window-div {
+    left: 50%;
+    width: 50%;
+    height: calc(100dvh - 44px);
+  }
 }
 
 .code-window-div.code-off {

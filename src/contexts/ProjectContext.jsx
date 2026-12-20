@@ -16,6 +16,7 @@ import {
 } from "../js/projectSaveBaseline.js";
 import Molecule from "../molecules/molecule.js";
 import { isModelComputing, sweepCacheWhenIdle } from "../js/modelActivity.js";
+import { isNamedVersion } from "../js/projectVersions.js";
 import { licenses } from "../js/licenseOptions.js";
 import { useAuth } from "./AuthContext.jsx";
 import { useAppState } from "./AppStateContext.jsx";
@@ -1562,6 +1563,11 @@ export function ProjectProvider({ children, cad, loadProject }) {
             );
           }
 
+          const projectEntry = treeEntries.find(
+            ({ path }) => path === "project.abundance",
+          );
+          const projectSha = projectEntry?.sha;
+
           const maxAttempts = 3;
           for (let attempt = 1; attempt <= maxAttempts; attempt++) {
             // 2. Resolve the current HEAD commit and its tree. GitHub lets the
@@ -1584,6 +1590,30 @@ export function ProjectProvider({ children, cad, loadProject }) {
               commit_sha: currentCommitSha,
             });
             const currentTreeSha = commitResponse.data.tree.sha;
+
+            // The version history lists the commits that change the project
+            // file. A version named with nothing new to save has to be one, so
+            // its file ends in a line break or not, whichever GitHub's doesn't.
+            if (isNamedVersion(changes.commit)) {
+              const savedTree = await octokit.rest.git.getTree({
+                owner,
+                repo,
+                tree_sha: currentTreeSha,
+              });
+              const savedSha = savedTree.data.tree.find(
+                ({ path }) => path === "project.abundance",
+              )?.sha;
+              projectEntry.sha = projectSha;
+              if (savedSha === projectSha) {
+                const blob = await octokit.rest.git.createBlob({
+                  owner,
+                  repo,
+                  content: `${changes.files["project.abundance"]}\n`,
+                  encoding: "utf-8",
+                });
+                projectEntry.sha = blob.data.sha;
+              }
+            }
 
             // 3. Create a new tree that extends the current tree with our changes.
             const newTreeResponse = await octokit.rest.git.createTree({

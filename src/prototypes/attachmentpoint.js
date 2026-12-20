@@ -378,6 +378,11 @@ export default class AttachmentPoint extends ObservableEntity {
 
     let parentXInPixels = GlobalVariables.widthToPixels(this.parentMolecule.x);
     let parentYInPixels = GlobalVariables.heightToPixels(this.parentMolecule.y);
+    if (this.parentMolecule.atomType == "Input") {
+      // An Input is as long as its name: measure from its nearest point
+      const tip = GlobalVariables.widthToPixels(this.parentMolecule.tipX);
+      parentXInPixels = Math.max(parentXInPixels, Math.min(x, tip));
+    }
     if (
       GlobalVariables.distBetweenPoints(
         parentXInPixels,
@@ -416,7 +421,7 @@ export default class AttachmentPoint extends ObservableEntity {
       this.x = this.parentMolecule.x - this.parentMolecule.radius;
     } else {
       if (this.parentMolecule.atomType == "Input") {
-        this.x = GlobalVariables.atomSize * 3.5;
+        this.x = this.parentMolecule.tipX;
       } else {
         this.x = this.parentMolecule.x + this.parentMolecule.radius;
       }
@@ -437,15 +442,8 @@ export default class AttachmentPoint extends ObservableEntity {
 
     if (this.type == "output") {
       if (this.parentMolecule.atomType == "Input") {
-        // Position output at the right edge of the Input atom, accounting for dynamic width
-        const inputWidthInPixels =
-          this.parentMolecule.width ||
-          GlobalVariables.widthToPixels(GlobalVariables.atomSize * 3.25);
-        const inputWidthFractional = GlobalVariables.pixelsToWidth(
-          inputWidthInPixels * 0.75,
-        );
         return [
-          this.parentMolecule.x + inputWidthFractional,
+          this.parentMolecule.tipX + this.scaledRadius * 0.75,
           this.parentMolecule.y,
         ];
       } else {

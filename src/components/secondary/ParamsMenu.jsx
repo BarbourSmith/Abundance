@@ -112,6 +112,12 @@ export default function ParamsMenu({
       forkPanel,
     );
     //inputParams = unusedDefault;
+    if (activeAtom.topLevel && Object.keys(inputParams).length === 0) {
+      inputParams.noInputs = {
+        type: "note",
+        value: "This project has no Input atoms to adjust.",
+      };
+    }
     if (readOnly) inputParams = readOnlyControls(inputParams);
     else predictedParams = activeAtom.createPredictedParams();
   }

@@ -10,10 +10,8 @@
 .history-editor {
   position: relative;
 }
-.history-mode .go-up-button {
-  right: calc(var(--version-panel-width) + 10px);
-}
 .history-mode .code-window-div {
+  top: 0;
   right: auto;
   width: calc(100% - var(--version-panel-width));
 }
@@ -28,7 +26,8 @@
 
 .version-panel {
   position: fixed;
-  top: 0;
+  /* Under the top bar (TOP_BAR_HEIGHT in editorLayout.js) */
+  top: 44px;
   right: 0;
   bottom: 0;
   z-index: var(--abundance-z-panel);
@@ -342,5 +341,25 @@
     flex: none;
     padding: 8px 12px;
     font-size: var(--abundance-text-xs);
+  }
+}
+
+/* A phone on its side: the panel covers the canvas, beside the 3D view
+   (isSideBySide in editorLayout.js) */
+@media (max-height: 500px) and (min-aspect-ratio: 6/5) {
+  .history-mode {
+    --version-panel-width: 50%;
+  }
+  .version-panel {
+    top: 44px;
+    left: auto;
+    width: 50%;
+    height: auto;
+    border-top: none;
+    border-left: 1px solid var(--panel-separator);
+  }
+  .share-dialog.version-confirm {
+    left: 50%;
+    max-width: calc(100vw - 40px);
   }
 }

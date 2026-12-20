@@ -3,9 +3,10 @@ import GlobalVariables from "../../js/globalvariables.js";
 import ChangeMode from "../secondary/ChangeMode.jsx";
 import FlowCanvas from "./flowCanvas.jsx";
 import LowerHalf from "./lowerHalf.jsx";
+import ReadmePanel from "../secondary/ReadmePanel.jsx";
 import CodeWindow from "../secondary/codeWindow.jsx";
 import { useParams, useNavigate } from "react-router-dom";
-import GoUpLevelButton from "../secondary/GoUpLevelButton.jsx";
+import TopBar from "../secondary/TopBar.jsx";
 
 import ParamsMenu from "../secondary/ParamsMenu.jsx";
 import { useProgressBar } from "../secondary/ProgressBarManager.jsx";
@@ -18,6 +19,12 @@ import {
   useProject,
   useFileImport,
 } from "../../contexts/index.js";
+import {
+  panelDockHeight,
+  sideMenuSpot,
+  TOP_BAR_HEIGHT,
+} from "../../js/editorLayout.js";
+import PanelDock from "../secondary/PanelDock.jsx";
 
 import "../../styles/PreviewCreateMode.css";
 /**
@@ -30,7 +37,6 @@ function PreviewCreateMode() {
   const {
     authorizedUserOcto,
     authRedirectHandler,
-    userScopes,
     setIsReturningFromMode,
     isRestoringSession,
   } = useAuth();
@@ -129,7 +135,11 @@ function PreviewCreateMode() {
 
   /** State for menu content collapsing */
   const [expandedMenu, setExpandedMenu] = useState(
-    GlobalVariables.isMobile() ? "none" : "params",
+    // Where it would cover the model on a small screen, start with it closed
+    GlobalVariables.isMobile() &&
+      !panelDockHeight({ width: window.innerWidth, height: window.innerHeight })
+      ? "none"
+      : "params",
   );
 
   // Initialize state with undefined width/height so server and client renders match
@@ -263,35 +273,34 @@ function PreviewCreateMode() {
   }, []);
 
   const screenHeight = window.innerHeight;
+  const dockHeight = panelDockHeight(windowSize);
 
   return (
     <>
-      <ParamsMenu
-        position={{ top: screenHeight / 2 - 10, left: 10 }}
-        id={"atom-create-params-panel"}
-        contentCollapsed={expandedMenu !== "params"}
-        setContentCollapsed={() => setExpandedMenu("params")}
-        panelRef={panelRef}
-        closeMenu={() => setExpandedMenu("none")}
-        initialCollapsed={true}
-        collapsedOffset={[45, 0]}
-      />
-      <div className="header-bar">
-        <img
-          className={
-            "thumnail-logo" +
-            (userScopes && userScopes.includes("repo")
-              ? " logo-private-scope"
-              : "")
-          }
-          src={
-            import.meta.env.VITE_APP_PATH_FOR_PICS + "/imgs/abundance_logo.png"
-          }
-          alt="logo"
-          onClick={() => navigate("/")}
-          style={{ cursor: "pointer" }}
+      <TopBar tag="Preview" />
+      <PanelDock height={dockHeight}>
+        <ParamsMenu
+          position={sideMenuSpot(windowSize, 0)}
+          id={"atom-create-params-panel"}
+          contentCollapsed={expandedMenu !== "params"}
+          setContentCollapsed={() => setExpandedMenu("params")}
+          panelRef={panelRef}
+          closeMenu={() => setExpandedMenu("none")}
+          initialCollapsed={true}
+          collapsedOffset={[45, 0]}
         />
-      </div>
+        <ReadmePanel
+          activeAtom={activeAtom}
+          id="atom-readme-panel"
+          position={sideMenuSpot(windowSize, 1)}
+          contentCollapsed={expandedMenu !== "readme"}
+          setContentCollapsed={() => setExpandedMenu("readme")}
+          closeMenu={() => setExpandedMenu("none")}
+          initialCollapsed={true}
+          maxHeight={screenHeight / 2}
+          collapsedOffset={[45, -45]}
+        />
+      </PanelDock>
       <ChangeMode
         setActiveAtom={setActiveAtom}
         buttons={[
@@ -306,7 +315,6 @@ function PreviewCreateMode() {
         setIsReturningFromMode={setIsReturningFromMode}
       />
       <CodeWindow {...{ activeAtom }} />
-      {!GlobalVariables.currentMolecule?.topLevel ? <GoUpLevelButton /> : null}
       <FlowCanvas
         {...{
           activeAtom,
@@ -319,18 +327,22 @@ function PreviewCreateMode() {
           setMesh,
           cad,
           setWireMesh,
-          userNotification: null,
-          notificationType: "error",
-          setUserNotification: (msg, type) => setNotification(msg, type),
+          setUserNotification: setNotification,
           setExpandedMenu,
           windowSize,
+          topInset: TOP_BAR_HEIGHT,
+          dockHeight,
           redirectType,
           saveProject: null,
           isPreview: true,
         }}
       />
       <div className="parent flex-parent" id="lowerHalf">
-        <LowerHalf windowSize={windowSize} ref={meshRef} />
+        <LowerHalf
+          windowSize={windowSize}
+          dockHeight={dockHeight}
+          ref={meshRef}
+        />
       </div>
     </>
   );

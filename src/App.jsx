@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import React, { useState, useEffect, useRef } from "react";
 import { Octokit } from "./js/githubClient.js";
 import {
@@ -64,6 +65,11 @@ import { ProgressBarProvider } from "./components/secondary/ProgressBarManager.j
 import { DevSettingsProvider } from "./contexts/DevSettingsContext.jsx";
 import DevSettingsModal from "./components/secondary/DevSettingsModal.jsx";
 import { AgentBridgeHost } from "./components/secondary/AgentBridge.jsx";
+import { TopBarNotice } from "./components/secondary/TopBar.jsx";
+import {
+  TopBarProvider,
+  useTopBarSlot,
+} from "./contexts/TopBarContext.jsx";
 import GitHubRateLimitBanner from "./components/secondary/GitHubRateLimitBanner.jsx";
 import { watchGitHubRateLimit } from "./js/githubRateLimit.js";
 
@@ -1037,6 +1043,7 @@ function AppContent() {
   };
 
   const location = useLocation();
+  const topBarSlot = useTopBarSlot();
   let errorClass = `${notificationType}-notification`;
   if (location.pathname.includes("/run")) {
     errorClass = `${notificationType}-notification-run`;
@@ -1045,9 +1052,17 @@ function AppContent() {
   return (
     <main>
       {/* Error notification */}
-      {errorNotification && (
-        <div className={errorClass}>{errorNotification}</div>
-      )}{" "}
+      {errorNotification &&
+        (topBarSlot ? (
+          createPortal(
+            <TopBarNotice type={notificationType}>
+              {errorNotification}
+            </TopBarNotice>,
+            topBarSlot,
+          )
+        ) : (
+          <div className={errorClass}>{errorNotification}</div>
+        ))}{" "}
       <DevSettingsModal /> <AgentBridgeHost />
       <GitHubRateLimitBanner />
       <Routes>
@@ -1129,9 +1144,11 @@ export default function ReplicadApp() {
                 <FileImportProvider>
                   <TutorialProvider>
                     <RenderingProvider>
-                      <ProgressBarProvider>
-                        <AppContent />
-                      </ProgressBarProvider>
+                      <TopBarProvider>
+                        <ProgressBarProvider>
+                          <AppContent />
+                        </ProgressBarProvider>
+                      </TopBarProvider>
                     </RenderingProvider>
                   </TutorialProvider>
                 </FileImportProvider>

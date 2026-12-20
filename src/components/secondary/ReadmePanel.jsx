@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { SimpleControlPanel } from "./SimpleControlPanel.jsx";
+import GlobalVariables from "../../js/globalvariables.js";
 
 // Book icon for ReadmePanel (slightly bigger)
 const BookIcon = ({ size = 24 }) => (
@@ -42,20 +43,23 @@ export default function ReadmePanel({
   maxHeight,
   collapsedOffset = [0, 0],
   collapsedIcon,
-  title = "Project Readme",
+  title,
   activeAtom,
 }) {
-  // Add README text if this molecule has compiled README content
-  if (
-    activeAtom &&
-    activeAtom.compiledReadme &&
-    Array.isArray(activeAtom.compiledReadme) &&
-    activeAtom.compiledReadme.length > 0
-  ) {
-    // Combine all readme text into a single display
-    readme = activeAtom.compiledReadme
+  // The selected molecule's, or with another atom selected, the open one's
+  const molecule = activeAtom?.nodesOnTheScreen
+    ? activeAtom
+    : GlobalVariables.currentMolecule;
+  if (molecule?.compiledReadme?.length > 0) {
+    readme = molecule.compiledReadme
       .map((item) => item.readMeText)
       .join("\n\n");
+  }
+  if (!title) {
+    title =
+      !molecule || molecule.topLevel
+        ? "Project Readme"
+        : `${molecule.name} Readme`;
   }
 
   // Only one control: the readme as markdown
@@ -65,6 +69,7 @@ export default function ReadmePanel({
         type: "markdown",
         label: "Readme",
         value: readme || "No README available.",
+        maxHeight: "none", // the panel scrolls instead
         order: 0,
         disabled: true,
       },

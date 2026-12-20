@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo } from "react";
 import GlobalVariables from "../../js/globalvariables.js";
 import { useNavigate } from "react-router-dom";
 
@@ -28,7 +28,6 @@ function ChangeMode({
   targetRepo,
   setIsReturningFromMode,
 }) {
-  const [hoveredButton, setHoveredButton] = useState(null);
   const navigate = useNavigate();
 
   const previewOriginProject = useMemo(() => {
@@ -109,11 +108,6 @@ function ChangeMode({
     }
 
     switch (button.action) {
-      case "run":
-        setIsReturningFromMode(true);
-        //resetActiveAtom();
-        if (repo) navigateDeferred(`/run/${repo.owner}/${repo.repoName}`);
-        break;
       case "create":
         setIsReturningFromMode(true);
         resetActiveAtom();
@@ -168,15 +162,10 @@ function ChangeMode({
     return (
       <label
         key={key}
-        title={button.tooltipText ? undefined : title}
+        title={title}
         className={button.wrapperClassName ?? "switch-run"}
       >
-        <button
-          id={button.id}
-          onClick={handleButtonClick(button)}
-          onMouseEnter={() => setHoveredButton(key)}
-          onMouseLeave={() => setHoveredButton(null)}
-        >
+        <button id={button.id} onClick={handleButtonClick(button)}>
           {button.showIcon === false ? null : (
             <svg
               width="18"
@@ -204,9 +193,6 @@ function ChangeMode({
           )}
           {label ? (
             <p style={button.textStyle ?? buttonTextStyle}>{label}</p>
-          ) : null}
-          {button.tooltipText && hoveredButton === key ? (
-            <span className="runmode-tooltip">{button.tooltipText}</span>
           ) : null}
         </button>
       </label>

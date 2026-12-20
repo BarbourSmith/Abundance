@@ -624,6 +624,26 @@
   border-left: none;
 }
 
+/* Shown while the list has more below. Clear of the resize handle. */
+.scp-more {
+  position: absolute;
+  right: 44px;
+  bottom: 0;
+  left: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: var(--abundance-radius-sm);
+  background: transparent;
+  cursor: pointer;
+}
+.scp-more:hover {
+  background: var(--control-background-hover);
+}
+
 .scp-resize-handle {
   position: absolute;
   right: 0;
