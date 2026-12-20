@@ -17,6 +17,7 @@ import {
   flowCanvasWidth,
   isSideBySide,
 } from "../../js/editorLayout.js";
+import { sizeCanvas, watchPixelRatio } from "../../js/canvasResolution.js";
 import {
   setViewExpanded,
   useViewExpanded,
@@ -112,10 +113,13 @@ export default memo(function FlowCanvas({
   }, []);
 
   useLayoutEffect(() => {
-    if (canvasRef.current && windowSize) {
-      canvasRef.current.width = canvasWidth;
-      canvasRef.current.height = canvasHeight;
-    }
+    if (!canvasRef.current || !windowSize) return;
+    const resize = () => {
+      sizeCanvas(canvasRef.current, canvasWidth, canvasHeight);
+      canvasDirtyRef.current = true;
+    };
+    resize();
+    return watchPixelRatio(resize);
   }, [windowSize, canvasWidth, canvasHeight]);
 
   /** Handle GitHub molecule navigation and preview dialogs */
@@ -160,8 +164,8 @@ export default memo(function FlowCanvas({
   }, [GlobalVariables.currentAWSnode]);
 
   const draw = () => {
-    const canvas = GlobalVariables.canvasElement;
-    if (!canvas) return; // this view is going away, or the next one coming up
+    const canvasSize = GlobalVariables.canvasSize;
+    if (!canvasSize) return; // this view is going away, or the next one coming up
 
     // Open a molecule at its start, and come back to where it was left
     const scrolled = scrolledRef.current;
@@ -174,7 +178,7 @@ export default memo(function FlowCanvas({
       scrollerRef.current.scrollLeft = scrolled.left.get(molecule) ?? 0;
     }
 
-    GlobalVariables.c.clearRect(0, 0, canvas.width, canvas.height);
+    GlobalVariables.c.clearRect(0, 0, canvasSize.width, canvasSize.height);
 
     GlobalVariables.currentMolecule?.nodesOnTheScreen.forEach((atom) => {
       atom.update();

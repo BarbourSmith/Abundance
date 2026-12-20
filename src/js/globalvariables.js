@@ -1,5 +1,6 @@
 import { create, all } from "mathjs";
 import { meshKey } from "./displayScheduler.js";
+import { canvasLayoutSize } from "./canvasResolution.js";
 import {
   atomSizeFraction,
   clampAtomScale,
@@ -534,7 +535,7 @@ class GlobalVariables {
    * @return a tuple of [snapped x position, snapped y position], both in pixels
    */
   constrainToCanvasBordersPixels(xPixels, yPixels) {
-    const canvas = this.canvasElement;
+    const canvas = this.canvasSize;
     if (!canvas) {
       return [Math.max(0, xPixels), Math.max(0, yPixels)];
     }
@@ -556,12 +557,22 @@ class GlobalVariables {
   }
 
   /**
+   * Size of the canvas in the CSS pixels everything is drawn and clicked in, or
+   * null when no canvas is mounted. The canvas's own width and height are larger
+   * on high-density screens; see canvasResolution.js.
+   * @return {{width: number, height: number}|null}
+   */
+  get canvasSize() {
+    return canvasLayoutSize(this.canvasElement);
+  }
+
+  /**
    * Atom radius as a fraction of the canvas width. Recomputed from the canvas's
    * current size on every read, so it follows window resizes; see atomSizing.js.
    * @type {number}
    */
   get atomSize() {
-    const canvas = this.canvasElement;
+    const canvas = this.canvasSize;
     return atomSizeFraction(canvas?.width, canvas?.height, this.atomScale);
   }
 
@@ -601,7 +612,7 @@ class GlobalVariables {
    * @param {number} width
    */
   widthToPixels(width) {
-    const canvas = this.canvasElement;
+    const canvas = this.canvasSize;
     if (!canvas) {
       return 0;
     }
@@ -613,7 +624,7 @@ class GlobalVariables {
    * @param {number} width
    */
   pixelsToWidth(pixels) {
-    const canvas = this.canvasElement;
+    const canvas = this.canvasSize;
     if (!canvas) {
       return 0;
     }
@@ -625,7 +636,7 @@ class GlobalVariables {
    * @param {number} width
    */
   heightToPixels(height) {
-    const canvas = this.canvasElement;
+    const canvas = this.canvasSize;
     if (!canvas) {
       return 0;
     }
@@ -638,7 +649,7 @@ class GlobalVariables {
    * @param {number} width
    */
   pixelsToHeight(pixels) {
-    const canvas = this.canvasElement;
+    const canvas = this.canvasSize;
     if (!canvas) {
       return 0;
     }

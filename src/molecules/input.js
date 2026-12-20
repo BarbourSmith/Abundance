@@ -881,7 +881,7 @@ export default class Input extends Atom {
    * anything else is cut off at half the canvas, and shown in a tooltip.
    */
   measure() {
-    const { c, canvasFont, canvasElement } = GlobalVariables;
+    const { c, canvasFont, canvasSize } = GlobalVariables;
     const radius = GlobalVariables.widthToPixels(
       GlobalVariables.atomSize * 1.3,
     );
@@ -891,7 +891,7 @@ export default class Input extends Atom {
     c.font = canvasFont;
     const padding = 15; // 5px on the left, 10px on the right
     const minWidth = radius * 2.5;
-    const maxWidth = Math.max(minWidth, canvasElement.width / 2);
+    const maxWidth = Math.max(minWidth, canvasSize.width / 2);
     this.width = Math.max(
       minWidth,
       Math.min(maxWidth, c.measureText(this.name).width + padding),
@@ -903,8 +903,8 @@ export default class Input extends Atom {
    * canvas width.
    */
   get tipX() {
-    const { c, canvasElement, atomSize } = GlobalVariables;
-    if (!c || !canvasElement?.width) return atomSize * 3.9;
+    const { c, canvasSize, atomSize } = GlobalVariables;
+    if (!c || !canvasSize?.width) return atomSize * 3.9;
     this.measure();
     return GlobalVariables.pixelsToWidth(this.width) + atomSize * 0.65;
   }
