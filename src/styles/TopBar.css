@@ -75,6 +75,98 @@ button.top-bar-crumb:focus-visible {
   font-weight: 600;
 }
 
+/* A project that can't be opened up: its name, then whose it is */
+.top-bar-project {
+  margin: 0;
+  color: var(--abundance-color-fontWhite);
+  font-weight: 600;
+}
+
+.top-bar-owner {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* On a page that isn't a project: the app's name, and the project to go back to */
+.top-bar-name {
+  flex: none;
+  display: flex;
+  gap: 2px;
+}
+
+.top-bar-name img {
+  height: 16px;
+}
+
+.top-bar-back {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 34px;
+  height: 34px;
+  box-sizing: border-box;
+  margin-left: var(--abundance-space-2);
+  padding: 0 12px 0 8px;
+  border: 1px solid var(--panel-separator);
+  border-radius: 10px;
+  background: var(--abundance-color-surfaceWell);
+  color: var(--abundance-color-mutedOnDark);
+  font: 500 var(--abundance-text-sm) var(--abundance-font-ui);
+  text-decoration: none;
+}
+
+.top-bar-back:hover {
+  border-color: var(--abundance-color-lightPurple);
+  color: var(--abundance-color-lightPurple);
+}
+
+.top-bar-back svg {
+  flex: none;
+}
+
+.top-bar-back span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The page's main button */
+.top-bar-action {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 14px;
+  border: none;
+  border-radius: 10px;
+  background: var(--abundance-color-primary);
+  color: #ffffff;
+  font: 600 var(--abundance-text-md) var(--abundance-font-ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.top-bar-action:hover {
+  filter: brightness(1.08);
+}
+
+.top-bar-action:disabled,
+.top-bar-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.top-bar-action:has(svg) {
+  padding-left: 10px;
+}
+
+/* The projects page's focus ring is too dark for the menus */
+.bar-menu-list :focus-visible {
+  outline-color: var(--abundance-color-lightPurple);
+}
+
 .top-bar-tag {
   flex: none;
   padding: 2px 8px;
@@ -221,6 +313,25 @@ button.top-bar-crumb:focus-visible {
   cursor: pointer;
 }
 
+/* Says what it does, where there's room */
+@media (min-width: 901px) {
+  .top-bar-button.has-label {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    width: auto;
+    padding: 0 12px 0 10px;
+    font: 500 var(--abundance-text-sm) var(--abundance-font-ui);
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 900px) {
+  .top-bar-button.has-label > span {
+    display: none;
+  }
+}
+
 /* Fills the bar's height, so it's a 44px target to touch */
 .top-bar-button::after {
   content: "";
@@ -326,6 +437,11 @@ button.top-bar-crumb:focus-visible {
   font: 500 var(--abundance-text-2xs) var(--abundance-font-mono);
 }
 
+.bar-menu-heading:first-child {
+  margin-top: 0;
+  border-top: none;
+}
+
 @media (max-width: 600px) {
   .top-bar {
     gap: 4px;
@@ -333,6 +449,19 @@ button.top-bar-crumb:focus-visible {
 
   .top-bar-button::after {
     inset: -5px -2px;
+  }
+
+  /* An arrow, in the place of the app's name */
+  .top-bar:has(.top-bar-back) .top-bar-name,
+  .top-bar-back span,
+  .top-bar-owner {
+    display: none;
+  }
+
+  .top-bar-back {
+    justify-content: center;
+    margin-left: 4px;
+    padding: 0;
   }
 
   /* Progress bars take the place of the parents' names */
@@ -348,6 +477,15 @@ button.top-bar-crumb:focus-visible {
 
   .top-bar-status {
     flex: none;
+  }
+
+  /* No path to fill the space before the buttons */
+  .top-bar:has(.top-bar-name) .top-bar-status {
+    flex: 1;
+  }
+
+  .top-bar-name img {
+    height: 11px;
   }
 
   /* Save is in the project menu too */
@@ -377,5 +515,12 @@ button.top-bar-crumb:focus-visible {
     left: 46px;
     right: 8px;
     max-width: none;
+  }
+}
+
+/* The smallest phones: the logo alone, so the buttons fit */
+@media (max-width: 359px) {
+  .top-bar-name {
+    display: none;
   }
 }

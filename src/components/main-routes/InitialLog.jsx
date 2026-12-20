@@ -8,7 +8,9 @@ import {
   FEATURED_MODELS,
   featuredImageUrl,
   featuredModelUrl,
+  featuredTitle,
 } from "../../js/featuredModels.js";
+import LandingHeadline from "../secondary/LandingHeadline.jsx";
 import RegisteredMark from "../secondary/RegisteredMark.jsx";
 import "../../styles/landing.css";
 import { GUIDE_CLIPS } from "../../js/guideClips.js";
@@ -206,29 +208,15 @@ const InitialLog = ({ setNoUserBrowsing }) => {
     <div className="landing">
       <div className="landing-hero">
         <header className="landing-header">
-          <div className="landing-brand">
-            <img
-              src={
-                import.meta.env.VITE_APP_PATH_FOR_PICS +
-                "/imgs/abundance_logo.png"
-              }
-              alt=""
-            />
-            <span>
-              Abundance
-              <RegisteredMark />
-            </span>
-          </div>
           <nav className="landing-nav" aria-label="Main">
-            <Link to="/user-guide" className="landing-nav-link">
-              User guide
-            </Link>
-            <ExternalLink
-              href="https://github.com/signup"
-              className="landing-button landing-button-outline"
+            <button
+              type="button"
+              id="browseNonGit"
+              className="landing-button landing-button-primary"
+              onClick={() => setNoUserBrowsing(true)}
             >
-              Sign up for GitHub
-            </ExternalLink>
+              Explore the library
+            </button>
             <button
               type="button"
               id="loginButton"
@@ -243,17 +231,15 @@ const InitialLog = ({ setNoUserBrowsing }) => {
 
         <div className="landing-main">
           <div className="landing-flow">
-            <h1 className="landing-title">
-              Design it. Share it.
-              <br />
-              Make it.
-            </h1>
-            <div className="landing-intro">
-              <p>
-                Abundance® is free, open source CAD in your browser. Every
-                design is a graph of simple steps: change any one of them and the part
-                rebuilds. Share it, and anyone can remix it.
-              </p>
+            <div className="landing-lockup">
+              <LandingHeadline />
+              <div className="landing-intro">
+                <p>
+                  Abundance® is free, open source CAD in your browser. Every
+                  design is a graph of simple steps: change any one of them and the part
+                  rebuilds. Share it, and anyone can remix it.
+                </p>
+              </div>
             </div>
 
             <ul className="landing-atoms" aria-label="Features">
@@ -320,14 +306,12 @@ const InitialLog = ({ setNoUserBrowsing }) => {
                   />
                 )}
               </div>
-              <button
-                type="button"
-                id="browseNonGit"
-                className="landing-button landing-button-primary"
-                onClick={() => setNoUserBrowsing(true)}
-              >
-                Explore the library
-              </button>
+              <p className="landing-credit">
+                <Link to={`/run/${projectName}`}>
+                  {featuredTitle(project)}
+                </Link>{" "}
+                <span>by {project.owner}</span>
+              </p>
             </div>
           </div>
 

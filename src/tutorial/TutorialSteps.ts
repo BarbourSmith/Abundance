@@ -285,7 +285,7 @@ const gettingStartedSteps: TutorialStep[] = [
     id: "run-layout",
     target: "customHighlight3",
     message:
-      "This is Run Mode. Anyone with the link can access this view to see the output of your design. You can see other user's projects in their Run Mode version as well as like them, share them or fork them.",
+      "This is Run Mode. Anyone with the link can access this view to see the output of your design. You can see other user's projects in their Run Mode version as well as like them, share them or copy them.",
     overlay: "highlight",
     action: "click",
     messagePosition: { top: -480, left: 0 },
@@ -303,10 +303,10 @@ const gettingStartedSteps: TutorialStep[] = [
   },
   {
     id: "back-to-create",
-    message: "Go back to Create-Mode any time to edit your design.",
+    message: "Choose Edit to go back to Create Mode any time.",
     target: "#create-mode-btn",
-    messagePosition: { top: -80, left: 330 },
-    messageArrow: "left",
+    messagePosition: { top: 0, left: -160 },
+    messageArrow: "top",
     overlay: "highlight",
     action: "click",
   },
