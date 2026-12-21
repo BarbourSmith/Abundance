@@ -197,11 +197,8 @@ function runMode({ processing, setProcessing }) {
   // The open tab: "see" the project, "change" it, or "make" it
   const [view, setView] = useState("see");
   const [panelShown, setPanelShown] = useState(true);
-  // The kind of parts "Make it" opens at, when it's opened from "See it"
-  const [startAt, setStartAt] = useState(null);
-  const showView = (next, parts = null) => {
+  const showView = (next) => {
     setView(next);
-    setStartAt(parts);
     setPanelShown(true);
   };
 
@@ -329,10 +326,8 @@ function runMode({ processing, setProcessing }) {
             owner={owner}
             repoName={repoName}
             node={isThisProject ? node : undefined}
-            molecule={project}
             likesSince={likesSince}
             projectTags={projectTags}
-            onOpenParts={(kind) => showView("make", kind)}
           />
         )}
         {view === "change" && (
@@ -343,7 +338,6 @@ function runMode({ processing, setProcessing }) {
             id="atom-run-make-panel"
             isOwner={isOwner}
             readme={GlobalVariables.currentRepo?.readme || ""}
-            startAt={startAt}
           />
         )}
       </RunPanel>

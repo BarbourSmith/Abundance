@@ -13,21 +13,12 @@ vi.mock("../src/js/githubClient.js", async (original) => ({
   getSignedInOctokit: () => github,
 }));
 
-import { partsSummary } from "../src/js/BOM.js";
 import { runModePanes, TOP_BAR_HEIGHT } from "../src/js/editorLayout.js";
 import ProjectDetails, {
   projectDates,
 } from "../src/components/secondary/ProjectDetails.jsx";
 import RunPanel from "../src/components/secondary/RunPanel.jsx";
 
-const part = (madeBy, material, values = {}) => ({
-  BOMitemName: "Part",
-  numberNeeded: 1,
-  costUSD: 0,
-  madeBy,
-  material,
-  ...values,
-});
 const NO_TAGS = { tags: [], activeTags: new Set(), showTag: () => {} };
 const details = (node, props) =>
   render(
@@ -136,39 +127,23 @@ it("says when it was edited and created", () => {
   expect(dates("")).toBe("");
 });
 
-it("sums up the parts list and opens it at one kind of part", () => {
-  const items = [
-    part("Buy", undefined, { costUSD: 4.5 }),
-    part("Buy"),
-    part("Cut", "18 mm plywood"),
-    part("Cut", "18 mm plywood"),
-    part("Cut", "12 mm MDF"),
-    part("Cut", "3 mm acrylic"),
-    part("Print", ""),
-  ];
-  expect(partsSummary(items)).toEqual([
-    {
-      madeBy: "Buy",
-      title: "2 things to buy",
-      detail: "$4.50, without 1 item that has no price yet",
-    },
-    {
-      madeBy: "Cut",
-      title: "3 materials to cut",
-      detail: "18 mm plywood, 12 mm MDF and 3 mm acrylic",
-    },
-    { madeBy: "Print", title: "1 part to print", detail: "" },
-  ]);
-  const onOpenParts = vi.fn();
-  details({}, { molecule: { partsList: () => items }, onOpenParts });
-  fireEvent.click(screen.getByRole("button", { name: /3 materials to cut/ }));
-  expect(onOpenParts).toHaveBeenCalledWith("Cut");
-});
-
-it("lets parts with a tag be hidden", () => {
+it("lists every tag and tagged part, each of which can be hidden", () => {
   const showTag = vi.fn();
-  const projectTags = { tags: ["Jig"], activeTags: new Set(["Jig"]), showTag };
-  details({}, { projectTags });
+  const tags = ["Oak", "Jig", "part:Oak", "part:Bulb"];
+  details(
+    {},
+    { projectTags: { tags, activeTags: new Set(tags.slice(0, 3)), showTag } },
+  );
+  const names = (group) =>
+    [
+      ...screen.getByRole("group", { name: group }).querySelectorAll("label"),
+    ].map((label) => label.textContent);
+  expect(names("Materials and tags")).toEqual(["Oak", "Jig"]);
+  expect(names("Parts")).toEqual(["Oak", "Bulb"]);
+  const bulb = screen.getByRole("checkbox", { name: "Bulb" });
+  expect(bulb.checked).toBe(false);
+  fireEvent.click(bulb);
+  expect(showTag).toHaveBeenCalledWith("part:Bulb", true);
   fireEvent.click(screen.getByRole("checkbox", { name: "Jig" }));
   expect(showTag).toHaveBeenCalledWith("Jig", false);
 });

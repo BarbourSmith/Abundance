@@ -1,7 +1,7 @@
 import React from "react";
 import ReactMarkdown from "react-markdown";
 import { useContributorCount } from "../../hooks/useContributorCount.js";
-import { partsSummary } from "../../js/BOM.js";
+import { partOfTag } from "../../utils/geometryFilterByTags.js";
 import {
   convertToDisplayName,
   parseIndexDate,
@@ -57,24 +57,19 @@ function Stat({ icon, label, value }) {
 
 /**
  * Run mode's "See it": what the project is, who made it and when, how it's
- * liked and used, and what making it takes.
+ * liked and used, and which of its parts to show.
  * @prop {string} owner, repoName - The project in the page's address
  * @prop {object} [node] - Its record in the project index, once loaded
- * @prop {object} [molecule] - Its top molecule, for the parts list
  * @prop {number} likesSince - Likes added or taken back on this page, which
  *   the index doesn't count until later
  * @prop {object} projectTags - From useProjectTags
- * @prop {function} onOpenParts - Called with a kind of parts ("Buy", "Cut") to
- *   show in "Make it"
  */
 export default function ProjectDetails({
   owner,
   repoName,
   node,
-  molecule,
   likesSince = 0,
   projectTags: { tags, activeTags, showTag },
-  onOpenParts,
 }) {
   const people = useContributorCount(node?.owner, node?.repoName);
   const rating = Number(node?.ranking) || 0;
@@ -89,7 +84,11 @@ export default function ProjectDetails({
     ],
   ].filter(([, , value]) => value);
   const dates = node && projectDates(node);
-  const summary = partsSummary(molecule?.partsList?.() ?? []);
+  const isPart = (tag) => partOfTag(tag) !== null;
+  const groups = [
+    ["Materials and tags", tags.filter((tag) => !isPart(tag))],
+    ["Parts", tags.filter(isPart)],
+  ].filter(([, shown]) => shown.length > 0);
 
   return (
     <div className="run-details">
@@ -108,31 +107,25 @@ export default function ProjectDetails({
           ))}
         </div>
       )}
-      {summary.map(({ madeBy, title, detail }) => (
-        <button
-          key={madeBy}
-          type="button"
-          className="run-summary"
-          onClick={() => onOpenParts(madeBy)}
-        >
-          <b>{title}</b>
-          {detail && <span>{detail}</span>}
-        </button>
-      ))}
       {tags.length > 0 && (
-        <fieldset className="run-shown-tags">
-          <legend>Show in the model</legend>
-          {tags.map((tag) => (
-            <label key={tag}>
-              <input
-                type="checkbox"
-                checked={activeTags.has(tag)}
-                onChange={(event) => showTag(tag, event.target.checked)}
-              />
-              {tag}
-            </label>
+        <section className="run-shown-tags">
+          <h3>Show in the model</h3>
+          {groups.map(([title, shown]) => (
+            <fieldset key={title}>
+              <legend>{title}</legend>
+              {shown.map((tag) => (
+                <label key={tag}>
+                  <input
+                    type="checkbox"
+                    checked={activeTags.has(tag)}
+                    onChange={(event) => showTag(tag, event.target.checked)}
+                  />
+                  {partOfTag(tag) ?? tag}
+                </label>
+              ))}
+            </fieldset>
           ))}
-        </fieldset>
+        </section>
       )}
     </div>
   );

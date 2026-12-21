@@ -31,6 +31,7 @@ import {
 import { clearHighlight, highlightPart } from "../js/partHighlight.js";
 import { makeBomPdf } from "../js/bomPdf.js";
 import { sectionPickedFor } from "../js/fileSection.js";
+import { viewTagsOf } from "../utils/geometryFilterByTags.js";
 import { convertToDisplayName } from "../js/projectNameUtils.js";
 
 import { ObservableEntity, Status } from "../prototypes/observableEntity.js";
@@ -1227,7 +1228,8 @@ export default class Molecule extends Atom {
   }
 
   /**
-   * Extract all tags from the molecule's current geometry and cache them in projectAvailableTags.
+   * Extract all tags, and the names of the tagged parts, from the molecule's
+   * current geometry and cache them in projectAvailableTags.
    * This is called once when the molecule becomes ready to avoid repeated worker calls.
    * @returns {Promise<void>}
    */
@@ -1236,7 +1238,7 @@ export default class Molecule extends Atom {
       if (this.value) {
         const tags = [];
         walkAssembly(this.value, (leaf) => {
-          tags.push(...(leaf.tags || []));
+          tags.push(...viewTagsOf(leaf));
         });
         this.projectAvailableTags = [...new Set(tags)];
       }

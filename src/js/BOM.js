@@ -223,52 +223,6 @@ export function partSections(items) {
   }));
 }
 
-const plural = (count, one, many = one + "s") =>
-  `${count} ${count === 1 ? one : many}`;
-
-const inWords = (names) =>
-  names.length > 1
-    ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
-    : names[0];
-
-/**
- * A parts list in a few lines: what to buy, cut, print and so on.
- * @param {object[]} items
- * @returns {Array<{madeBy: string, title: string, detail: string}>}
- */
-export function partsSummary(items) {
-  const kinds = new Map();
-  partSections(items).forEach((section) => {
-    if (!kinds.has(section.madeBy)) kinds.set(section.madeBy, []);
-    kinds.get(section.madeBy).push(section);
-  });
-  return [...kinds].map(([madeBy, sections]) => {
-    const parts = sections.flatMap((section) => section.items);
-    if (madeBy === "Buy") {
-      const total = parts.reduce((sum, { costUSD }) => sum + costUSD, 0);
-      const unpriced = parts.filter(({ costUSD }) => !costUSD).length;
-      return {
-        madeBy,
-        title: `${plural(parts.length, "thing")} to buy`,
-        detail: !total
-          ? ""
-          : unpriced
-            ? `${formatCost(total)}, without ${plural(unpriced, "item that has", "items that have")} no price yet`
-            : formatCost(total),
-      };
-    }
-    const materials = sections.map(({ material }) => material).filter(Boolean);
-    const verb = madeBy.toLowerCase();
-    return {
-      madeBy,
-      title: materials.length
-        ? `${plural(materials.length, "material")} to ${verb}`
-        : `${plural(parts.length, "part")} to ${verb}`,
-      detail: materials.length ? inWords(materials) : "",
-    };
-  });
-}
-
 /**
  * A part's size as text, longest side first: "452 × 400 × 18 mm".
  * @param {number[]|undefined} size

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { SimpleControlPanel } from "./SimpleControlPanel.jsx";
 import { useControls } from "../../hooks/useControls";
 import { useMeasuredParts } from "../../hooks/useMeasuredParts.js";
@@ -9,9 +9,8 @@ import { useAppState } from "../../contexts/index.js";
  * files for it, and how to put it together.
  * @prop {boolean} isOwner - Also shows what only the project's owner can fix
  * @prop {string} readme - Used when the design has no readme of its own
- * @prop {string} [startAt] - The kind of parts ("Buy", "Cut") to open at
  */
-export default function MakeMenu({ id, isOwner, readme = "", startAt }) {
+export default function MakeMenu({ id, isOwner, readme = "" }) {
   const { activeAtom, projectLoadCount } = useAppState();
   const project = activeAtom?.atomType === "Molecule" ? activeAtom : null;
   const [changed, setChanged] = useState(0);
@@ -58,23 +57,12 @@ export default function MakeMenu({ id, isOwner, readme = "", startAt }) {
     };
   }, [project]);
 
-  const listRef = useRef(null);
-  useEffect(() => {
-    if (!startAt) return;
-    [...listRef.current.querySelectorAll(".scp-heading")]
-      .find((heading) => heading.textContent.startsWith(startAt))
-      ?.closest(".scp-section")
-      .scrollIntoView({ block: "start" });
-  }, [startAt]);
-
   return (
-    <div ref={listRef}>
-      <SimpleControlPanel
-        embedded
-        controls={controls}
-        id={id}
-        activeAtom={project}
-      />
-    </div>
+    <SimpleControlPanel
+      embedded
+      controls={controls}
+      id={id}
+      activeAtom={project}
+    />
   );
 }

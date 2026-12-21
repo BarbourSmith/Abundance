@@ -2,6 +2,7 @@ import { useState } from "react";
 import { SimpleControlPanel } from "./SimpleControlPanel";
 import GlobalVariables from "../../js/globalvariables.js";
 import { useControls } from "../../hooks/useControls";
+import { partOfTag } from "../../utils/geometryFilterByTags.js";
 import { useProjectTags } from "../../hooks/useProjectTags.js";
 import { useRendering } from "../../contexts/index.js";
 import { useAppState } from "../../contexts/index.js";
@@ -59,7 +60,8 @@ export default function RenderMenu({
     setShowTopLevelWireframe,
   } = useRendering();
   const [inputChanged, setInputChanged] = useState("");
-  const { tags: availableTags, activeTags, showTag } = useProjectTags();
+  const { tags, activeTags, showTag } = useProjectTags();
+  const availableTags = tags.filter((tag) => partOfTag(tag) === null);
 
   const { activeAtom } = useAppState();
 
@@ -149,7 +151,7 @@ export default function RenderMenu({
   ] = useControls(renderSettings, [
     inputChanged,
     showTopLevelWireframe,
-    availableTags,
+    tags,
     activeAtom,
   ]);
 
