@@ -1802,6 +1802,87 @@ describe("array params", () => {
   });
 });
 
+describe("range inputs", () => {
+  it("sets a range Input's Step, and shows its molecule's slider with it", async () => {
+    const mol = (
+      await runTool("add_atom", { type: "Molecule", name: "Couch" }, EDIT)
+    ).id;
+    const id = (
+      await runTool(
+        "add_atom",
+        {
+          type: "Input",
+          molecule: mol,
+          name: "Back_Angle",
+          params: { "Input Type": "range", "Min Value": 0, "Max Value": 113.9 },
+        },
+        EDIT,
+      )
+    ).id;
+    const slider = async () =>
+      (await runTool("get_atom", { atom: mol }, READ)).params.find(
+        (p) => p.label === "Back_Angle",
+      );
+    const step = async () =>
+      (await runTool("get_atom", { atom: id }, READ)).params.find(
+        (p) => p.label === "Step",
+      );
+
+    // No step set: tenths, from 113.9
+    expect(await slider()).toMatchObject({
+      type: "rangeSlider",
+      min: 0,
+      max: 113.9,
+      step: 0.1,
+    });
+    expect(await step()).toMatchObject({ type: "number", value: 0.1 });
+
+    const result = await runTool(
+      "set_param",
+      { atom: id, param: "Step", value: 5 },
+      EDIT,
+    );
+    expect(result.value).toBe(5);
+    expect(resolveAtom(id).step).toBe(5);
+    expect(await slider()).toMatchObject({ max: 113.9, step: 5 });
+
+    // The slider's max is still a value the molecule takes
+    await runTool(
+      "set_param",
+      { atom: mol, param: "Back_Angle", value: 113.9 },
+      EDIT,
+    );
+    expect(
+      resolveAtom(mol).inputs.find((ap) => ap.name === "Back_Angle").value,
+    ).toBe(113.9);
+
+    await runTool("undo", {}, EDIT);
+    await runTool("undo", {}, EDIT);
+    expect(resolveAtom(id).step).toBeUndefined();
+    expect((await slider()).step).toBe(0.1);
+  });
+
+  it("takes Step with the Input in add_atom", async () => {
+    const id = (
+      await runTool(
+        "add_atom",
+        {
+          type: "Input",
+          name: "Shelves",
+          params: {
+            "Input Type": "range",
+            "Min Value": 1,
+            "Max Value": 6,
+            Step: 1,
+          },
+        },
+        EDIT,
+      )
+    ).id;
+    expect(resolveAtom(id)).toMatchObject({ min: 1, max: 6, step: 1 });
+  });
+});
+
 describe("input selections", () => {
   /** A molecule whose input named Shape is an Input atom of `type`. */
   async function selectionMolecule(type = "edgeselect") {
