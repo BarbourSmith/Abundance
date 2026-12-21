@@ -4,6 +4,7 @@ import { Status } from "../prototypes/observableEntity.js";
 import { ValueChangeCommand } from "../js/undoCommands.js";
 import { Octokit } from "../js/githubClient.js";
 import { unitAbbreviation } from "../js/units.js";
+import { rangeStep, validStep } from "../js/rangeSlider.js";
 
 // Default values for range type inputs
 const DEFAULT_RANGE_MIN = 0;
@@ -114,6 +115,13 @@ export default class Input extends Atom {
     this.type = "number";
 
     this.radius = 1 / 75;
+
+    /**
+     * The step of a range Input's slider. Undefined (as in projects saved
+     * before it existed) steps by the finest decimal place of min and max.
+     * @type {number|undefined}
+     */
+    this.step = undefined;
 
     /**
      * Properties for point type inputs
@@ -284,11 +292,8 @@ export default class Input extends Atom {
         }
       }, this.uniqueID);
 
-      // If this is a range type, propagate min/max to parentAP (restored from serialized data)
-      if (
-        this.type === "range" &&
-        (this.min !== undefined || this.max !== undefined)
-      ) {
+      // If this is a range type, propagate min/max/step to parentAP (restored from serialized data)
+      if (this.type === "range") {
         this.updateParentAPRangeOptions();
       } else if (this.type === "dropdown" && Array.isArray(this.options)) {
         this.updateParentAPDropdownOptions();
@@ -1634,13 +1639,26 @@ export default class Input extends Atom {
   }
 
   /**
-   * Helper method to update parent attachment point options with current min/max values
+   * The step this range Input's slider moves by: its Step when set, else the
+   * finest decimal place of Min and Max (0 to 113.9 steps by 0.1).
+   */
+  rangeStep() {
+    return rangeStep(
+      this.min ?? DEFAULT_RANGE_MIN,
+      this.max ?? DEFAULT_RANGE_MAX,
+      this.step,
+    );
+  }
+
+  /**
+   * Helper method to update parent attachment point options with current min/max/step values
    */
   updateParentAPRangeOptions() {
     if (this.parentAP) {
       this.parentAP.options = {
         min: this.min,
         max: this.max,
+        step: this.rangeStep(),
       };
     }
   }
@@ -1780,6 +1798,8 @@ export default class Input extends Atom {
               this.setArrayDefaults(
                 Array.isArray(this.options) ? this.options : [],
               );
+            } else if (newType === "range") {
+              this.updateParentAPRangeOptions();
             } else if (
               this.parentAP.options?.importType ||
               this.parentAP.options?.dropdownType ||
@@ -1961,6 +1981,43 @@ export default class Input extends Atom {
           this.setInputChanged(val);
         },
       };
+
+      // Shows the step in use. Until one is set, that follows the decimals
+      // of Min and Max; 0 or an empty field goes back to that.
+      inputParams[this.uniqueID + "rangeStep"] = {
+        type: "number",
+        value: this.rangeStep(),
+        label: "Step",
+        disabled: false,
+        onChange: (val) => {
+          const newStep = validStep(val);
+          if (
+            newStep !== this.step &&
+            !GlobalVariables.isUndoing &&
+            this.parent
+          ) {
+            const oldStep = this.step;
+            GlobalVariables.pushUndoCommand(
+              new ValueChangeCommand(
+                this.uniqueID,
+                this.parent,
+                "rangeStep",
+                oldStep,
+                (atom, oldVal) => {
+                  atom.step = oldVal;
+                  atom.updateParentAPRangeOptions();
+                  if (typeof atom.setInputChanged === "function")
+                    atom.setInputChanged(oldVal);
+                },
+                `Change step`,
+              ),
+            );
+          }
+          this.step = newStep;
+          this.updateParentAPRangeOptions();
+          this.setInputChanged(val);
+        },
+      };
     }
 
     // If type is import, add controls for file upload
@@ -2056,10 +2113,11 @@ export default class Input extends Atom {
     superSerialObject.type = this.type;
     superSerialObject.options = this.options;
 
-    // Save range min/max if type is range
+    // Save range min/max, and step once one is set, if type is range
     if (this.type === "range") {
       superSerialObject.min = this.min;
       superSerialObject.max = this.max;
+      if (this.step !== undefined) superSerialObject.step = this.step;
     }
 
     // Save point coordinates if type is  point3d

@@ -12,7 +12,8 @@ describe("Range valuetype for Input atoms", () => {
     if (!Input) {
       Input = (await import("../src/molecules/input.js")).default;
       Molecule = (await import("../src/molecules/molecule.js")).default;
-      AttachmentPoint = (await import("../src/prototypes/attachmentpoint.js")).default;
+      AttachmentPoint = (await import("../src/prototypes/attachmentpoint.js"))
+        .default;
     }
 
     // Create a mock parent molecule
@@ -213,5 +214,153 @@ describe("Range valuetype for Input atoms", () => {
     expect(rangeControl.max).toBe(100);
     expect(rangeControl.step).toBe(1);
     expect(rangeControl.value).toBe(50);
+  });
+
+  it("should give a molecule's slider the step from the decimals of min and max when it has none", () => {
+    GlobalVariables.currentAWSnode = { repoName: "test-repo", description: "" };
+    const mockAP = {
+      name: "testRange",
+      valueType: "range",
+      value: 50,
+      options: { min: 0, max: 113.9 },
+      connectors: [],
+      getValue: () => 50,
+      setValue: () => {},
+    };
+    parentMolecule.inputs = [mockAP];
+    const rangeControl =
+      parentMolecule.createInputParams()[parentMolecule.uniqueID + "testRange"];
+    expect(rangeControl.step).toBe(0.1);
+  });
+
+  describe("step", () => {
+    /** A range Input from 0 to 113.9, as Folding_Couch's Back_Angle is saved. */
+    const rangeInput = (values = {}, parent = parentMolecule) =>
+      new Input({
+        x: 0.3,
+        y: 0.3,
+        parent,
+        uniqueID: GlobalVariables.generateUniqueID(),
+        name: "Back_Angle",
+        type: "range",
+        min: 0,
+        max: 113.9,
+        ...values,
+      });
+    const sliderOf = (molecule) =>
+      molecule.createInputParams()[molecule.uniqueID + "Back_Angle"];
+    const stepParam = (input) =>
+      input.createInputParams(vi.fn())[input.uniqueID + "rangeStep"];
+
+    beforeEach(() => {
+      GlobalVariables.currentAWSnode = {
+        repoName: "test-repo",
+        description: "",
+      };
+      GlobalVariables.undoCommandStack = [];
+    });
+
+    it("follows the decimals of min and max until one is set", () => {
+      const input = rangeInput();
+      expect(input.step).toBeUndefined();
+      expect(input.parentAP.options).toEqual({ min: 0, max: 113.9, step: 0.1 });
+      expect(sliderOf(parentMolecule)).toMatchObject({
+        type: "rangeSlider",
+        min: 0,
+        max: 113.9,
+        step: 0.1,
+      });
+      expect(stepParam(input)).toMatchObject({
+        type: "number",
+        label: "Step",
+        value: 0.1,
+      });
+
+      // Whole-number ends step by 1
+      const params = input.createInputParams(vi.fn());
+      params[input.uniqueID + "rangeMax"].onChange(120);
+      expect(sliderOf(parentMolecule).step).toBe(1);
+      expect(stepParam(input).value).toBe(1);
+    });
+
+    it("gives the molecule's slider a step that's set", () => {
+      const input = rangeInput();
+      stepParam(input).onChange(5);
+      expect(input.step).toBe(5);
+      expect(sliderOf(parentMolecule)).toMatchObject({ max: 113.9, step: 5 });
+      expect(stepParam(input).value).toBe(5);
+      // Changing the ends keeps it
+      input
+        .createInputParams(vi.fn())
+        [input.uniqueID + "rangeMax"].onChange(90);
+      expect(sliderOf(parentMolecule).step).toBe(5);
+    });
+
+    it("saves a step once one is set, and restores it on load", () => {
+      const input = rangeInput();
+      expect(JSON.parse(JSON.stringify(input.serialize()))).not.toHaveProperty(
+        "step",
+      );
+      stepParam(input).onChange(0.5);
+      const saved = JSON.parse(JSON.stringify(input.serialize()));
+      expect(saved).toMatchObject({
+        type: "range",
+        min: 0,
+        max: 113.9,
+        step: 0.5,
+      });
+
+      const reopened = new Molecule({
+        x: 0.5,
+        y: 0.5,
+        parent: null,
+        topLevel: true,
+        uniqueID: GlobalVariables.generateUniqueID(),
+      });
+      const loaded = new Input({ ...saved, parent: reopened });
+      expect(loaded.step).toBe(0.5);
+      expect(sliderOf(reopened)).toMatchObject({
+        min: 0,
+        max: 113.9,
+        step: 0.5,
+      });
+    });
+
+    it("goes back to the step from the decimals when Step is 0 or empty, and undoes", async () => {
+      const input = rangeInput({ step: 5 });
+      parentMolecule.nodesOnTheScreen.push(input);
+      expect(sliderOf(parentMolecule).step).toBe(5);
+
+      stepParam(input).onChange(0);
+      expect(input.step).toBeUndefined();
+      expect(sliderOf(parentMolecule).step).toBe(0.1);
+      expect(stepParam(input).value).toBe(0.1);
+      expect(GlobalVariables.undoCommandStack).toHaveLength(1);
+
+      await GlobalVariables.undoCommandStack.pop().undo();
+      expect(input.step).toBe(5);
+      expect(sliderOf(parentMolecule).step).toBe(5);
+
+      stepParam(input).onChange("");
+      expect(input.step).toBeUndefined();
+      stepParam(input).onChange(-2);
+      expect(input.step).toBeUndefined();
+    });
+
+    it("gives the molecule's slider the range's step when an Input becomes a range", () => {
+      const input = new Input({
+        x: 0.3,
+        y: 0.3,
+        parent: parentMolecule,
+        uniqueID: GlobalVariables.generateUniqueID(),
+        name: "Back_Angle",
+      });
+      input.min = 0;
+      input.max = 2.5;
+      input
+        .createInputParams(vi.fn())
+        [input.uniqueID + "type"].onChange("range");
+      expect(input.parentAP.options).toEqual({ min: 0, max: 2.5, step: 0.1 });
+    });
   });
 });

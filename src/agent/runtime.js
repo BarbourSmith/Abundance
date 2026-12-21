@@ -944,6 +944,10 @@ function describeParam({ label, config }) {
   }
   if (config.min !== undefined) entry.min = config.min;
   if (config.max !== undefined) entry.max = config.max;
+  // A slider stops only on its steps (and at both ends)
+  if (config.type === "rangeSlider" && config.step !== undefined) {
+    entry.step = config.step;
+  }
   if (config.disabled) entry.disabled = "driven by a connection";
   return entry;
 }
