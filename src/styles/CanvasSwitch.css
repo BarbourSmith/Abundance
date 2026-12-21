@@ -1,5 +1,5 @@
-/* Styles for the switches in the top bar: CanvasSwitch in the editor, and
-   RunSwitch in run mode (both in src/components/secondary). */
+/* Styles for CanvasSwitch (src/components/secondary/CanvasSwitch.jsx), in the
+   editor's top bar. */
 
 .canvas-switch {
   flex: none;
@@ -41,7 +41,7 @@
 
   /* The path beside it says which canvas is open. Both don't fit with the
      editor's buttons. */
-  .canvas-switch:not(.run-switch) button[aria-pressed="true"] {
+  .canvas-switch button[aria-pressed="true"] {
     display: none;
   }
 }

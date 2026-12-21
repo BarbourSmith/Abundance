@@ -4,7 +4,13 @@
  * Run: npx vitest run --config=vitest.headless.config.ts tests/run-make-it.test.jsx
  */
 import React, { useEffect } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import {
   BufferGeometry,
   Float32BufferAttribute,
@@ -20,7 +26,6 @@ import Gcode from "../src/molecules/gcode.js";
 import Export from "../src/molecules/export.js";
 import GlobalVariables from "../src/js/globalvariables.js";
 import MakeMenu from "../src/components/secondary/MakeMenu.jsx";
-import RunSwitch from "../src/components/secondary/RunSwitch.jsx";
 import { sectionPickedFor } from "../src/js/fileSection.js";
 import { toolpathPicture } from "../src/js/toolpathPicture.js";
 
@@ -111,14 +116,7 @@ const cutFiles = (source) => {
 function Panel({ molecule, ...props }) {
   const { setActiveAtom } = useAppState();
   useEffect(() => setActiveAtom(molecule), [molecule]);
-  return (
-    <MakeMenu
-      id="panel"
-      contentCollapsed={false}
-      closeMenu={() => {}}
-      {...props}
-    />
-  );
+  return <MakeMenu id="panel" {...props} />;
 }
 const show = (molecule, props) => {
   GlobalVariables.topLevelMolecule = molecule;
@@ -217,6 +215,23 @@ it("shows the sheet whose picture is clicked, then the model again", () => {
   GlobalVariables.displayedAtom = null;
 });
 
+it("shows no sheet as open once the view is back on the model", () => {
+  const cut = cutFiles(pick("Cut", "plywood"));
+  const molecule = project({ parts: [PLYWOOD], files: [cut] });
+  show(molecule);
+  const pressed = () =>
+    screen
+      .getAllByRole("button", { name: /^Show what/ })
+      .map((picture) => picture.getAttribute("aria-pressed"));
+  fireEvent.click(screen.getAllByRole("button", { name: /^Show what/ })[1]);
+  expect(pressed()).toEqual(["false", "true"]);
+  expect(molecule.previewedFile()).toBe(cut);
+  // "Back to the model"
+  act(() => molecule.stopPreview());
+  expect(pressed()).toEqual(["false", "false"]);
+  expect(molecule.previewedFile()).toBeNull();
+});
+
 it("asks for a layout by the material that waits for one", () => {
   const computeValueButton = vi.fn();
   const layout = {
@@ -290,14 +305,4 @@ it("draws what is cut from a sheet, each line once", () => {
   expect(picture.viewBox).toEqual([0, 0, 500, 250]);
   expect(picture.path).toBe("M0 125L500 125");
   expect(toolpathPicture(new Group(), [100, 50])).toBeNull();
-});
-
-it("switches between changing and making", () => {
-  const onChange = vi.fn();
-  render(<RunSwitch view="change" onChange={onChange} />);
-  const button = (name) => screen.getByRole("button", { name });
-  expect(button("Change it").getAttribute("aria-pressed")).toBe("true");
-  expect(button("Make it").getAttribute("aria-pressed")).toBe("false");
-  fireEvent.click(button("Make it"));
-  expect(onChange).toHaveBeenCalledWith("make");
 });

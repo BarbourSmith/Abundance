@@ -12,7 +12,17 @@ import CameraClipping from "./CameraClipping.jsx";
 
 THREE.Object3D.DEFAULT_UP.set(0, 0, 1);
 
-export default function ext({ children, cameraZoom, ...otherProps }) {
+// Run mode picks its zoom to fit the model, and at some zooms every line
+// thinner than a pixel falls between the pixels. Lighter, so it looks the same.
+const WHOLE_PIXEL_LINES = {
+  cellThickness: 1,
+  sectionThickness: 1,
+  cellColor: "#bdb6c4",
+  sectionColor: "#9b9b9a",
+};
+
+/** `orbitControl` keeps the X, Y, Z control when the axes are hidden. */
+export default function ext({ children, cameraZoom, orbitControl = false }) {
   const { outdatedMesh, gridParam, axesParam } = useRendering();
 
   const dpr = Math.min(window.devicePixelRatio, 2);
@@ -97,12 +107,14 @@ export default function ext({ children, cameraZoom, ...otherProps }) {
             fadeDistance={9000}
             rotation={[Math.PI / 2, 0, 0]}
             sectionSize={cellSection * 10}
+            {...(orbitControl ? WHOLE_PIXEL_LINES : {})}
           />
         ) : null}
 
         <Controls
           name="controls"
           axesParam={axesParam}
+          showGizmo={orbitControl || axesParam}
           enableDamping={false}
         ></Controls>
 

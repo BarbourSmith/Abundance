@@ -187,9 +187,10 @@ Open the Share menu in the top bar and choose **Run mode**. This view of your pr
 
 <img width="1333" alt="run mode" src="https://github.com/user-attachments/assets/e2036acf-7233-41cb-83a9-b8af0b847dae">
 
-The switch at the top has two sides:
+The model is on the left and a panel is on the right, or under the model on a phone. The icons over the model show or hide the grid, the axes, the model's surfaces and the panel. The panel has three tabs:
 
-- **Change it** has the project's description and its "input" atoms as values anyone can change. Changing them updates the model, not your project.
+- **See it** has the project's description, when it was last edited, its likes and copies, how many people worked on it, and a summary of what it takes to make. If other projects use it, it also has a rating for that from 2 to 5. Point at an icon to see what it means.
+- **Change it** has your "input" atoms as values anyone can change. Changing them updates the model, not your project. **Reset** puts them all back.
 - **Make it** has the parts list with everything needed to make the project: what to buy, then each material to cut or print with its files to download. A cut file can also be sent to a Maslow, and a click on the picture of a sheet shows its cuts in the 3D view. Files go with the material their **Pick Parts** atom takes; any others are listed at the end. Your readme comes last. When you are signed in as the owner, it also says what is missing; visitors don't see that.
 
 Additionally, from here other users of Abundance can choose **Make a copy** to fork your project and make deeper modifications, or **See how it's built** to look at its atoms. See the section on Forking and Pull Requests below.

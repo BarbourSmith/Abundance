@@ -597,7 +597,7 @@ const inputsEquationsValuesSteps: TutorialStep[] = [
     //go to run mode and show how inputs can be changed from there
     id: "inputs-run-mode",
     message:
-      "Open the Share menu and choose Run mode. You will see the inputs of your molecule on the right. You can change the values of your inputs from run mode as well and share your design with others while allowing them to customize it by changing the input values.",
+      "Open the Share menu and choose Run mode. The inputs of your molecule are under Change it, on the right. You can change the values of your inputs from run mode as well and share your design with others while allowing them to customize it by changing the input values.",
     target: "#share-menu-button",
     // With room for the menu to open down to Run mode
     offset: { left: -205, width: 205, height: 56 },

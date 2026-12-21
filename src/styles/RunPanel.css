@@ -1,0 +1,405 @@
+/* Run mode's panel (RunPanel.jsx) with what its tabs show, and the buttons
+   over the 3D view (RunViewButtons.jsx). */
+
+.run-container {
+  /* The 3D view's colours (ThreeContext.jsx), around the panel */
+  height: calc(100vh - 44px);
+  background: #f5f5f5;
+}
+
+.run-container.is-outdated {
+  background: #ababab;
+}
+
+.run-panel {
+  position: absolute;
+  top: 44px; /* TOP_BAR_HEIGHT */
+  right: 0;
+  bottom: 0;
+  z-index: 3;
+  box-sizing: border-box;
+  padding: 12px 12px 12px 0;
+}
+
+/* From the bottom up, so it stays over the on-screen keyboard */
+.run-panel.is-stacked {
+  top: auto;
+  max-height: calc(100% - 44px);
+  padding: 0 8px 8px;
+}
+
+.run-panel-bubble {
+  --panel-foreground: #e0e5ef;
+  --run-line: #3a3f4b;
+
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid var(--run-line);
+  border-radius: 14px;
+  background: var(--abundance-color-background);
+  box-shadow: 0 4px 16px rgba(20, 24, 31, 0.16);
+  color: var(--panel-foreground);
+  font: 400 var(--abundance-text-md) / 1.5 var(--abundance-font-ui);
+}
+
+.run-tabs {
+  flex: none;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: #1b1f27;
+}
+
+.run-tabs button {
+  height: 46px;
+  padding: 0;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--abundance-color-mutedOnDark);
+  font: 500 var(--abundance-text-md) var(--abundance-font-ui);
+  cursor: pointer;
+}
+
+.run-tabs button:hover {
+  color: var(--abundance-color-lightPurple);
+}
+
+.run-tabs button[aria-selected="true"] {
+  border-bottom-color: var(--abundance-color-lightPurple);
+  background: var(--abundance-color-background);
+  color: var(--abundance-color-lightPurple);
+  font-weight: 600;
+}
+
+.run-tabs button:focus-visible {
+  outline-offset: -3px;
+}
+
+.run-panel-body {
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px;
+}
+
+/* The parameters and the parts list, without a frame of their own */
+.scp.scp--embedded {
+  position: static;
+  width: auto;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
+  font-family: var(--abundance-font-ui);
+}
+
+.scp--embedded .scp-list {
+  padding: 0;
+}
+
+.scp--embedded .scp-input,
+.scp--embedded .scp-value,
+.scp--embedded .scp-range-scale {
+  font-family: var(--abundance-font-mono);
+}
+
+/* See it */
+.run-details h2 {
+  margin: 0 0 4px;
+  overflow-wrap: anywhere;
+  font: 600 var(--abundance-text-2xl) / 1.15 var(--abundance-font-ui);
+}
+
+.run-details-by {
+  margin: 0;
+  color: var(--abundance-color-mutedOnDark);
+  font-size: var(--abundance-text-sm);
+}
+
+.run-details-text {
+  margin-top: 14px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.run-details-text > * {
+  margin: 0 0 10px;
+}
+
+.run-details-text a {
+  color: var(--abundance-color-lightPurple);
+}
+
+.run-stats {
+  display: flex;
+  justify-content: space-between;
+  margin: 14px 0 6px;
+  padding: 6px 0;
+  border: solid var(--run-line);
+  border-width: 1px 0;
+}
+
+.run-stat {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 4px;
+  border: none;
+  border-radius: var(--abundance-radius-md);
+  background: none;
+  color: var(--abundance-color-lightPurple);
+  font: inherit;
+  cursor: default;
+}
+
+.run-stat b {
+  color: var(--panel-foreground);
+  font-size: var(--abundance-text-lg);
+  font-weight: 600;
+}
+
+.run-summary {
+  display: block;
+  width: 100%;
+  padding: 11px 0;
+  border: none;
+  border-top: 1px solid var(--run-line);
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.run-stats + .run-summary {
+  border-top: none;
+}
+
+.run-details-by + .run-summary {
+  margin-top: 14px;
+}
+
+.run-summary b {
+  display: block;
+  font-weight: 600;
+}
+
+.run-summary span {
+  color: var(--abundance-color-mutedOnDark);
+  font-size: var(--abundance-text-sm);
+}
+
+.run-summary:hover b {
+  color: var(--abundance-color-lightPurple);
+}
+
+.run-shown-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 6px 0 0;
+  padding: 11px 0 0;
+  border: none;
+  border-top: 1px solid var(--run-line);
+}
+
+.run-shown-tags legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  font-weight: 600;
+}
+
+.run-shown-tags label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  cursor: pointer;
+}
+
+.run-shown-tags input {
+  accent-color: var(--abundance-color-lightPurple);
+}
+
+/* Change it */
+.run-reset {
+  width: 100%;
+  min-height: 40px;
+  margin-top: 4px;
+  border: 1px solid var(--run-line);
+  border-radius: var(--abundance-radius-md);
+  background: none;
+  color: var(--abundance-color-lightPurple);
+  font: 600 var(--abundance-text-md) var(--abundance-font-ui);
+  cursor: pointer;
+}
+
+.run-reset:hover:not(:disabled) {
+  border-color: var(--abundance-color-lightPurple);
+}
+
+.run-reset:disabled {
+  color: var(--abundance-color-mutedOnDark);
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Make it: there's room to say what the files' buttons do */
+.scp--embedded .file-row {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.scp--embedded .file-row-name {
+  flex-basis: 90px;
+}
+
+/* A click on the picture does the same */
+.scp--embedded .file-row-pictured .file-row-icon:not(:has(.file-row-action)) {
+  display: none;
+}
+
+.scp--embedded .file-row-icon:has(.file-row-action) {
+  gap: 6px;
+  width: auto;
+  height: 32px;
+  padding: 0 10px;
+  border-color: var(--run-line);
+  font: 500 var(--abundance-text-sm) var(--abundance-font-ui);
+}
+
+.scp--embedded .file-row-action {
+  display: inline;
+}
+
+/* Over the 3D view */
+.run-view-options {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  z-index: 2;
+  display: flex;
+  gap: 6px;
+}
+
+.run-view-buttons.is-stacked .run-view-options {
+  flex-direction: column;
+}
+
+.run-view-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 1px solid #3a3f4b;
+  border-radius: var(--abundance-radius-md);
+  background: var(--abundance-color-background);
+  color: var(--abundance-color-mutedOnDark);
+  cursor: pointer;
+}
+
+.run-view-button:hover,
+.run-view-button[aria-pressed="true"] {
+  color: var(--abundance-color-lightPurple);
+}
+
+.run-view-button[aria-pressed="true"] {
+  border-color: var(--abundance-color-lightPurple);
+}
+
+.run-panel-toggle {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 2;
+}
+
+/* The panel is under the view, so the icon turns to match */
+.run-view-buttons.is-stacked .run-panel-toggle svg {
+  transform: rotate(90deg);
+}
+
+.run-back {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 40px;
+  padding: 0 14px 0 8px;
+  border: 1px solid #3a3f4b;
+  border-radius: var(--abundance-radius-md);
+  background: var(--abundance-color-background);
+  color: var(--abundance-color-lightPurple);
+  font: 500 var(--abundance-text-sm) var(--abundance-font-ui);
+  cursor: pointer;
+}
+
+/* What an icon means, when it's pointed at, tapped or focused */
+.run-stat[data-tip]::after,
+.run-view-button[data-tip]::after {
+  content: attr(data-tip);
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 5;
+  width: max-content;
+  max-width: 190px;
+  padding: 6px 10px;
+  border: 1px solid #3a3f4b;
+  border-radius: var(--abundance-radius-md);
+  background: #1b1f27;
+  color: #e0e5ef;
+  font: 400 var(--abundance-text-sm) / 1.35 var(--abundance-font-ui);
+  text-align: left;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s;
+}
+
+.run-stat:hover::after,
+.run-stat:focus::after,
+.run-view-button:hover::after,
+.run-view-button:focus-visible::after {
+  visibility: visible;
+  opacity: 1;
+}
+
+.run-stat:nth-child(n + 3)::after,
+.run-panel-toggle[data-tip]::after {
+  right: 0;
+  left: auto;
+}
+
+.run-view-options .run-view-button[data-tip]::after {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+
+.run-view-buttons.is-stacked
+  .run-view-options
+  .run-view-button[data-tip]::after {
+  bottom: 5px;
+  left: calc(100% + 6px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .run-stat::after,
+  .run-view-button::after {
+    transition: none;
+  }
+}

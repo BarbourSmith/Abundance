@@ -157,3 +157,8 @@
   outline: 2px solid var(--control-accent);
   outline-offset: 1px;
 }
+
+/* Run mode's panel has room for it (RunPanel.css) */
+.file-row-action {
+  display: none;
+}

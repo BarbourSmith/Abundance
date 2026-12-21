@@ -1,7 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { SimpleControlPanel } from "./SimpleControlPanel";
 import GlobalVariables from "../../js/globalvariables.js";
 import { useControls } from "../../hooks/useControls";
+import { useProjectTags } from "../../hooks/useProjectTags.js";
 import { useRendering } from "../../contexts/index.js";
 import { useAppState } from "../../contexts/index.js";
 
@@ -44,7 +45,6 @@ export default function RenderMenu({
   collapsedOffset,
   setContentCollapsed,
   closeMenu,
-  runMode = false,
 }) {
   const {
     gridParam,
@@ -57,41 +57,11 @@ export default function RenderMenu({
     setSolid,
     showTopLevelWireframe,
     setShowTopLevelWireframe,
-    activeTags,
-    setActiveTags,
   } = useRendering();
   const [inputChanged, setInputChanged] = useState("");
-  const [availableTags, setAvailableTags] = useState([]);
+  const { tags: availableTags, activeTags, showTag } = useProjectTags();
 
   const { activeAtom } = useAppState();
-
-  // Sync available tags from molecule and keep activeTags in sync
-  useEffect(() => {
-    // Get available tags from cached molecule
-    const currentAvailableTags =
-      GlobalVariables.topLevelMolecule?.projectAvailableTags || [];
-    setAvailableTags(currentAvailableTags);
-
-    // Sync activeTags to match available tags (add new ones, remove old ones)
-    if (currentAvailableTags.length > 0) {
-      const availableTagsSet = new Set(currentAvailableTags);
-      const updatedActiveTags = new Set(availableTagsSet);
-
-      const tagsToAdd = currentAvailableTags.filter(
-        (tag) => !activeTags.has(tag),
-      );
-      const tagsToRemove = Array.from(activeTags).filter(
-        (tag) => !availableTagsSet.has(tag),
-      );
-
-      if (tagsToAdd.length > 0 || tagsToRemove.length > 0) {
-        setActiveTags(updatedActiveTags);
-      } else if (activeTags.size === 0) {
-        // First load: initialize with all available tags
-        setActiveTags(availableTagsSet);
-      }
-    }
-  }, [GlobalVariables.topLevelMolecule?.projectAvailableTags]);
 
   // Create tag toggle controls for menu
   const tagControls = {};
@@ -102,17 +72,7 @@ export default function RenderMenu({
         type: "boolean",
         label: tag,
         value: activeTags.has(tag),
-        onChange: (isActive) => {
-          setActiveTags((prevActiveTags) => {
-            const newActiveTags = new Set(prevActiveTags);
-            if (isActive) {
-              newActiveTags.add(tag);
-            } else {
-              newActiveTags.delete(tag);
-            }
-            return newActiveTags;
-          });
-        },
+        onChange: (isActive) => showTag(tag, isActive),
       };
     });
   }
@@ -147,18 +107,14 @@ export default function RenderMenu({
         setAxes(value);
       },
     },
-    // Run mode only ever shows the top-level output, so the context
-    // overlays would just draw a ghost copy of the same shape.
-    ...(!runMode && {
-      wire: {
-        value: wireParam,
-        label: "Output Context",
-        type: "boolean",
-        onChange: (value) => {
-          setWire(value);
-        },
+    wire: {
+      value: wireParam,
+      label: "Output Context",
+      type: "boolean",
+      onChange: (value) => {
+        setWire(value);
       },
-    }),
+    },
     wireframe: {
       value: solidParam,
       label: "Wireframe",
@@ -167,16 +123,14 @@ export default function RenderMenu({
         setSolid(value);
       },
     },
-    ...(!runMode && {
-      topLevelContext: {
-        value: showTopLevelWireframe,
-        label: "Top Level Context",
-        type: "boolean",
-        onChange: (value) => {
-          setShowTopLevelWireframe(value);
-        },
+    topLevelContext: {
+      value: showTopLevelWireframe,
+      label: "Top Level Context",
+      type: "boolean",
+      onChange: (value) => {
+        setShowTopLevelWireframe(value);
       },
-    }),
+    },
     screenshot: {
       type: "button",
       label: "📸 Set New Project Thumbnail",

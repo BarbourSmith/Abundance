@@ -83,7 +83,7 @@ function MoleculePath() {
  * of the path where the project can't be opened up. Outside the editor,
  * `showName` puts Abundance's lettering there, with `back` after it. With
  * `setExpandedMenu`, which opens a side menu, the bar has the switch between the
- * design and its fabrication. `viewSwitch` goes in the same place.
+ * design and its fabrication.
  */
 export default function TopBar({
   tag,
@@ -93,7 +93,6 @@ export default function TopBar({
   back,
   onLeave,
   setExpandedMenu,
-  viewSwitch,
   children,
 }) {
   const { userScopes } = useAuth();
@@ -146,7 +145,6 @@ export default function TopBar({
       )}
       {back}
       {setExpandedMenu && <CanvasSwitch setExpandedMenu={setExpandedMenu} />}
-      {viewSwitch}
       {tag && <span className="top-bar-tag">{tag}</span>}
       <div className="top-bar-status">
         {computingLabel && !showName && (

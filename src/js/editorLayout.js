@@ -133,6 +133,45 @@ export function sideMenuSpot(windowSize, row) {
   return { top: top + row * 45, left: 10 };
 }
 
+// Run mode's panel takes a third of the window, or on an upright phone, what
+// the 3D view above it leaves
+const RUN_PANEL_MIN_WIDTH = 300;
+const RUN_STACKED_WIDTH = 600;
+const RUN_STACKED_VIEW_SHARE = 0.42;
+
+/**
+ * Where run mode's 3D view and its panel go, under the top bar.
+ * @param {{width: number, height: number}} windowSize
+ * @param {boolean} panelShown
+ * @returns {{stacked: boolean, view: object, panel: object}} The size of each
+ */
+export function runModePanes({ width, height }, panelShown = true) {
+  const under = Math.max(0, height - TOP_BAR_HEIGHT);
+  const stacked =
+    width <= RUN_STACKED_WIDTH && !isSideBySide({ width, height });
+  if (!panelShown) {
+    return {
+      stacked,
+      view: { width, height: under },
+      panel: { width: 0, height: 0 },
+    };
+  }
+  if (stacked) {
+    const viewHeight = Math.round(under * RUN_STACKED_VIEW_SHARE);
+    return {
+      stacked,
+      view: { width, height: viewHeight },
+      panel: { width, height: under - viewHeight },
+    };
+  }
+  const panelWidth = Math.max(RUN_PANEL_MIN_WIDTH, Math.round(width / 3));
+  return {
+    stacked,
+    view: { width: Math.max(0, width - panelWidth), height: under },
+    panel: { width: panelWidth, height: under },
+  };
+}
+
 // The X, Y, Z control in the 3D view's corner, in pixels: scale is the length
 // of an axis, headScale the size of its ends next to that, and margin how far
 // its middle is from the right and the bottom. It's smaller in a small view,

@@ -153,6 +153,7 @@ function FileRow({ config }) {
           onClick={() => config.onDownload()}
         >
           <DownloadIcon />
+          <span className="file-row-action">Download</span>
         </button>
       )}
       {config.send && (
@@ -166,6 +167,7 @@ function FileRow({ config }) {
           onClick={() => setConfirming(true)}
         >
           <SendIcon />
+          <span className="file-row-action">Send to Maslow</span>
         </button>
       )}
       {confirming && (

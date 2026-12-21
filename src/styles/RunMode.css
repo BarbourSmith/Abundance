@@ -22,9 +22,28 @@
   }
 }
 
-/* Leaves room for the switch on a phone */
-@media (max-width: 480px) {
-  .run-edit span {
+/* Share and Like say so at any width, unless a progress bar needs the room */
+.run-labelled.top-bar-button.has-label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: auto;
+  padding: 0 12px 0 10px;
+  font: 500 var(--abundance-text-sm) var(--abundance-font-ui);
+  white-space: nowrap;
+}
+
+.run-labelled.top-bar-button.has-label > span {
+  display: inline;
+}
+
+@media (max-width: 600px) {
+  .run-labelled.top-bar-button.has-label {
+    gap: 5px;
+    padding: 0 8px;
+  }
+
+  .top-bar:has(.top-bar-slot > *) .run-labelled.top-bar-button > span {
     display: none;
   }
 }

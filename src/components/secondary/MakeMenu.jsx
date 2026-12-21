@@ -1,32 +1,17 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { SimpleControlPanel } from "./SimpleControlPanel.jsx";
-import MenuIcon from "../icons/MenuIcons.jsx";
 import { useControls } from "../../hooks/useControls";
 import { useMeasuredParts } from "../../hooks/useMeasuredParts.js";
 import { useAppState } from "../../contexts/index.js";
 
-const ListIcon = ({ size = 20 }) => (
-  <span style={{ display: "flex", color: "var(--control-text-muted)" }}>
-    <MenuIcon name="list" size={size} />
-  </span>
-);
-
 /**
- * Run mode's "Make it" panel: what to buy, what to cut and print with the
+ * Run mode's "Make it": what to buy, what to cut and print with the
  * files for it, and how to put it together.
  * @prop {boolean} isOwner - Also shows what only the project's owner can fix
  * @prop {string} readme - Used when the design has no readme of its own
+ * @prop {string} [startAt] - The kind of parts ("Buy", "Cut") to open at
  */
-export default function MakeMenu({
-  id,
-  isOwner,
-  readme = "",
-  contentCollapsed,
-  setContentCollapsed,
-  position,
-  collapsedOffset,
-  closeMenu,
-}) {
+export default function MakeMenu({ id, isOwner, readme = "", startAt }) {
   const { activeAtom, projectLoadCount } = useAppState();
   const project = activeAtom?.atomType === "Molecule" ? activeAtom : null;
   const [changed, setChanged] = useState(0);
@@ -49,7 +34,7 @@ export default function MakeMenu({
     project?.measuredParts,
     ownReadme || readme,
   ]);
-  useMeasuredParts(project, !contentCollapsed, refresh);
+  useMeasuredParts(project, true, refresh);
 
   // Files wait for other atoms, which don't tell this panel when they change
   useEffect(() => {
@@ -68,26 +53,28 @@ export default function MakeMenu({
     return () => {
       clearTimeout(timer);
       window.removeEventListener("observable-entity-changed", onChange);
-      // "Change it" has no files, so it shows the model
+      // The other tabs have no files, so they show the model
       project.stopPreview();
     };
   }, [project]);
 
+  const listRef = useRef(null);
+  useEffect(() => {
+    if (!startAt) return;
+    [...listRef.current.querySelectorAll(".scp-heading")]
+      .find((heading) => heading.textContent.startsWith(startAt))
+      ?.closest(".scp-section")
+      .scrollIntoView({ block: "start" });
+  }, [startAt]);
+
   return (
-    <SimpleControlPanel
-      controls={controls}
-      id={id}
-      position={position}
-      title="Make it"
-      initialCollapsed={true}
-      minWidth={300}
-      maxHeight={window.innerHeight / 1.5}
-      collapsedIcon={ListIcon}
-      collapsedOffset={collapsedOffset}
-      contentCollapsed={contentCollapsed}
-      setContentCollapsed={setContentCollapsed}
-      closeMenu={closeMenu}
-      activeAtom={project}
-    />
+    <div ref={listRef}>
+      <SimpleControlPanel
+        embedded
+        controls={controls}
+        id={id}
+        activeAtom={project}
+      />
+    </div>
   );
 }

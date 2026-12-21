@@ -8,7 +8,6 @@ import MenuIcon from "../icons/MenuIcons.jsx";
 import BarMenu from "./BarMenu.jsx";
 import ForkConfirmDialog from "./ForkConfirmDialog.jsx";
 import { useProgressBar } from "./ProgressBarManager.jsx";
-import RunSwitch from "./RunSwitch.jsx";
 import ShareDialog from "./ShareDialog.jsx";
 import TopBar from "./TopBar.jsx";
 
@@ -17,14 +16,13 @@ import "../../styles/RunMode.css";
 const SPARK_COUNT = 8;
 
 /**
- * Run mode's top bar: the project, the switch between changing and making it,
- * then sharing, liking, and either editing it
+ * Run mode's top bar: the project, then sharing, liking, and either editing it
  * or, if it's someone else's, seeing how it's built and copying it.
  * @prop {string} owner, repoName - The project in the page's address
  * @prop {boolean} isOwner - It belongs to whoever is signed in
- * @prop {"change"|"make"} view, {function} setView - Which the switch shows
+ * @prop {function} onLike - Called with whether a like was added or taken back
  */
-export default function RunTopBar({ owner, repoName, isOwner, view, setView }) {
+export default function RunTopBar({ owner, repoName, isOwner, onLike }) {
   const { authorizedUserOcto, authRedirectHandler, setIsReturningFromMode } =
     useAuth();
   const { redirectType, setRedirectType, setNotification } = useAppState();
@@ -145,6 +143,7 @@ export default function RunTopBar({ owner, repoName, isOwner, view, setView }) {
       if (!response.ok) {
         throw new Error("Like request failed: " + response.status);
       }
+      onLike?.(shouldLike);
       if (shouldLike) {
         setSparkKey((key) => key + 1);
         setNotification("Liked project", "notice");
@@ -229,15 +228,11 @@ export default function RunTopBar({ owner, repoName, isOwner, view, setView }) {
 
   return (
     <>
-      <TopBar
-        project={{ name: repoName, owner }}
-        onLeave={browseProjects}
-        viewSwitch={<RunSwitch view={view} onChange={setView} />}
-      >
+      <TopBar project={{ name: repoName, owner }} onLeave={browseProjects}>
         <button
           id="Share-button"
           type="button"
-          className="top-bar-button has-label"
+          className="top-bar-button has-label run-labelled"
           aria-label="Share this project"
           title="Share this project"
           disabled={!loaded}
@@ -249,7 +244,7 @@ export default function RunTopBar({ owner, repoName, isOwner, view, setView }) {
         <button
           id="Star-button"
           type="button"
-          className="top-bar-button has-label run-like"
+          className="top-bar-button has-label run-labelled run-like"
           aria-label="Like this project"
           aria-pressed={starredState}
           title={starredState ? "Unlike this project" : "Like this project"}
@@ -274,7 +269,7 @@ export default function RunTopBar({ owner, repoName, isOwner, view, setView }) {
           <button
             id="create-mode-btn"
             type="button"
-            className="top-bar-action run-edit"
+            className="top-bar-action"
             aria-label="Edit"
             onClick={() => openIn("")}
           >

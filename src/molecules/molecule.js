@@ -388,6 +388,12 @@ export default class Molecule extends Atom {
       }
       atom._isPreviewing = false;
     }
+    window.dispatchEvent(new CustomEvent("file-preview-changed"));
+  }
+
+  /** The Export or Gcode atom the 3D view shows instead of the model, if any. */
+  previewedFile() {
+    return this._previewingAtom?._isPreviewing ? this._previewingAtom : null;
   }
 
   /**
@@ -417,8 +423,8 @@ export default class Molecule extends Atom {
 
   /** Go back to the model when a file is previewed. */
   stopPreview() {
-    const atom = this._previewingAtom;
-    if (!atom?._isPreviewing) return;
+    const atom = this.previewedFile();
+    if (!atom) return;
     if (GlobalVariables.topLevelMolecule === this) this.previewHandler(atom);
     else atom._isPreviewing = false; // another project was opened
   }

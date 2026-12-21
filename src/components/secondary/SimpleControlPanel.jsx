@@ -43,6 +43,7 @@ import {
 } from "../../js/rangeSlider.js";
 import { max } from "mathjs";
 import useMoreBelow from "../../hooks/useMoreBelow.js";
+import GlobalVariables from "../../js/globalvariables.js";
 import "../../styles/SimpleControlPanel.css";
 
 // SVG icons (Settings, X, CaretDown)
@@ -260,14 +261,25 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
     setContentCollapsed,
     closeMenu,
     activeAtom,
+    embedded = false, // only the controls: what it's in has the title
     badge, // optional { label, title } shown at the right of the header
   },
   ref,
 ) {
-  const docked = useContext(PanelDockContext);
+  const docked = useContext(PanelDockContext) || embedded;
   // Collapsed panel state
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [activeEye, setActiveEye] = useState({});
+  // The 3D view can also go back to the model from outside this panel
+  useEffect(() => {
+    const onChange = () => {
+      if (!GlobalVariables.topLevelMolecule?.previewedFile?.()) {
+        setActiveEye({});
+      }
+    };
+    window.addEventListener("file-preview-changed", onChange);
+    return () => window.removeEventListener("file-preview-changed", onChange);
+  }, []);
   const [groupStates, setGroupStates] = useState({});
   // Resizing state
   const [panelSize, setPanelSize] = useState({
@@ -608,7 +620,13 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
       id={id}
       ref={panelRef}
       className={
-        docked ? "scp scp--docked" : collapsed ? "scp scp--collapsed" : "scp"
+        embedded
+          ? "scp scp--embedded"
+          : docked
+            ? "scp scp--docked"
+            : collapsed
+              ? "scp scp--collapsed"
+              : "scp"
       }
       style={{
         ...(docked
@@ -635,7 +653,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
       }}
       tabIndex={-1}
     >
-      {docked && (
+      {docked && !embedded && (
         <button
           type="button"
           className="scp-docked-header"

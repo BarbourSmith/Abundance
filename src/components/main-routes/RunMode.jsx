@@ -5,15 +5,17 @@ import ReplicadMesh from "../render/ReplicadMesh.jsx";
 import NonReplicadMesh from "../render/NonReplicadMesh.jsx";
 import ReferenceMeshes from "../render/ReferenceMeshes.jsx";
 import PartHighlight from "../render/PartHighlight.jsx";
+import FrameModel from "../render/FrameModel.jsx";
 import FrameToolpaths from "../render/FrameToolpaths.jsx";
 
 import GlobalVariables from "../../js/globalvariables.js";
 
 import RunTopBar from "../secondary/RunTopBar.jsx";
 import RunParams from "../secondary/RunParams.jsx";
-import RenderMenu from "../secondary/RenderMenu.jsx";
+import RunPanel from "../secondary/RunPanel.jsx";
+import RunViewButtons from "../secondary/RunViewButtons.jsx";
+import ProjectDetails from "../secondary/ProjectDetails.jsx";
 import MakeMenu from "../secondary/MakeMenu.jsx";
-import ReadmePanel from "../secondary/ReadmePanel.jsx";
 import { useParams, useNavigate } from "react-router-dom";
 
 // Import contexts
@@ -26,7 +28,9 @@ import {
 import { useTutorial } from "../../tutorial/TutorialManager";
 import { TutorialOverlay } from "../../tutorial/TutorialOverlay";
 import { useProgressBar } from "../secondary/ProgressBarManager.jsx";
-import { TOP_BAR_HEIGHT } from "../../js/editorLayout.js";
+import { runModePanes } from "../../js/editorLayout.js";
+import { saveInputs } from "../../js/savedInputs.js";
+import { useProjectTags } from "../../hooks/useProjectTags.js";
 
 /**
  * Update document meta tags for social media link previews.
@@ -103,14 +107,7 @@ function runMode({ processing, setProcessing }) {
     renderProgress,
     renderBarVisible,
     renderStage,
-    gridParam,
-    setGrid,
-    axesParam,
-    setAxes,
-    wireParam,
-    setWire,
     solidParam,
-    setSolid,
   } = useRendering();
   const { loadProject, loadProjectManager } = useProject();
 
@@ -197,20 +194,47 @@ function runMode({ processing, setProcessing }) {
     return () => window.removeEventListener("user-notification", handler);
   }, []);
 
-  // What the visitor is doing: "change" the project, or "make" it
-  const [view, setView] = useState("change");
-
-  /** State for menu content collapsing */
-  // Which menu is expanded: "params", "make", "render", "readme", or "none"
-  const [expandedMenu, setExpandedMenu] = useState(
-    GlobalVariables.isMobile() ? "none" : "params",
-  );
-
-  /** Show "Change it" or "Make it", with its panel open. */
-  const showView = (next) => {
+  // The open tab: "see" the project, "change" it, or "make" it
+  const [view, setView] = useState("see");
+  const [panelShown, setPanelShown] = useState(true);
+  // The kind of parts "Make it" opens at, when it's opened from "See it"
+  const [startAt, setStartAt] = useState(null);
+  const showView = (next, parts = null) => {
     setView(next);
-    setExpandedMenu(next === "make" ? "make" : "params");
+    setStartAt(parts);
+    setPanelShown(true);
   };
+
+  // Whether the 3D view shows a file from "Make it" instead of the model
+  const [previewing, setPreviewing] = useState(false);
+  useEffect(() => {
+    const onChange = () =>
+      setPreviewing(Boolean(GlobalVariables.topLevelMolecule?.previewedFile()));
+    onChange();
+    window.addEventListener("file-preview-changed", onChange);
+    return () => window.removeEventListener("file-preview-changed", onChange);
+  }, [projectLoadCount]);
+
+  // Likes added or taken back here, which the index counts later
+  const [likesSince, setLikesSince] = useState(0);
+  useEffect(() => setLikesSince(0), [owner, repoName]);
+
+  // Here, so that a tag stays hidden when the tab with the tags closes
+  const projectTags = useProjectTags();
+
+  // What the parameters are when the project opens, for Reset
+  const [savedInputs, setSavedInputs] = useState(null);
+  useEffect(() => {
+    const molecule = GlobalVariables.topLevelMolecule;
+    setSavedInputs(
+      molecule && GlobalVariables.currentAWSnode
+        ? saveInputs(
+            molecule,
+            molecule.createInputParams(molecule.setInputChanged),
+          )
+        : null,
+    );
+  }, [projectLoadCount]);
 
   // Open the controls when the project can't run until the visitor picks a
   // file: an import input with no file saved, or one whose file failed to load.
@@ -265,16 +289,6 @@ function runMode({ processing, setProcessing }) {
     };
   }, [owner, repoName, isRestoringSession]);
 
-  // The column of side menus: below the top bar, against the right edge. An open
-  // menu goes beside it, level with the first.
-  const menuSpot = (row) => ({
-    position: {
-      top: TOP_BAR_HEIGHT + 12 + row * 45,
-      left: windowSize.width - 50,
-    },
-    collapsedOffset: [-315, row * -45],
-  });
-
   /* Since we can't see current atoms processing status, set outdated mesh when active atom goes to waiting */
   if (activeAtom) {
     activeAtom.onStatusChange = (status) => {
@@ -286,6 +300,14 @@ function runMode({ processing, setProcessing }) {
   }
 
   const isOwner = owner === GlobalVariables.currentUser;
+  const project = activeAtom?.atomType === "Molecule" ? activeAtom : null;
+  // The index's record, once it's this project's and not the last one's
+  const node = GlobalVariables.currentAWSnode;
+  const isThisProject =
+    `${node?.owner}/${node?.repoName}`.toLowerCase() ===
+    `${owner}/${repoName}`.toLowerCase();
+
+  const panes = runModePanes(windowSize, panelShown);
 
   return (
     <>
@@ -293,63 +315,38 @@ function runMode({ processing, setProcessing }) {
         owner={owner}
         repoName={repoName}
         isOwner={isOwner}
+        onLike={(added) => setLikesSince((count) => count + (added ? 1 : -1))}
+      />
+      {/* Only hidden, so that a cut file being looked at stays in view */}
+      <RunPanel
         view={view}
         setView={showView}
-      />
-      {view === "make" ? (
-        <MakeMenu
-          id="atom-run-make-panel"
-          {...menuSpot(0)}
-          isOwner={isOwner}
-          readme={GlobalVariables.currentRepo?.readme || ""}
-          contentCollapsed={expandedMenu !== "make"}
-          setContentCollapsed={() => setExpandedMenu("make")}
-          closeMenu={() => setExpandedMenu("none")}
-        />
-      ) : (
-        <RunParams
-          activeAtom={activeAtom}
-          {...menuSpot(0)}
-          id={"atom-run-params-panel"}
-          contentCollapsed={expandedMenu !== "params"}
-          setContentCollapsed={() => setExpandedMenu("params")}
-          closeMenu={() => setExpandedMenu("none")}
-          initialCollapsed={true}
-        />
-      )}
-      <RenderMenu
-        {...{
-          runMode: true,
-          activeAtom,
-          gridParam,
-          axesParam,
-          wireParam,
-          solidParam,
-          setGrid,
-          setAxes,
-          setWire,
-          setSolid,
-          contentCollapsed: expandedMenu !== "render",
-          setContentCollapsed: () => setExpandedMenu("render"),
-          closeMenu: () => setExpandedMenu("none"),
-          ...menuSpot(1),
-        }}
-        id={"atom-run-render-panel"}
-      />
-
-      {/* "Make it" ends with the readme, so there it needs no panel */}
-      {view === "change" && (
-        <ReadmePanel
-          readme={GlobalVariables.currentRepo?.readme || ""}
-          id="atom-run-readme-panel"
-          {...menuSpot(2)}
-          initialCollapsed={true}
-          contentCollapsed={expandedMenu !== "readme"}
-          setContentCollapsed={() => setExpandedMenu("readme")}
-          closeMenu={() => setExpandedMenu("none")}
-          activeAtom={activeAtom}
-        />
-      )}
+        panes={panes}
+        hidden={!panelShown}
+      >
+        {view === "see" && (
+          <ProjectDetails
+            owner={owner}
+            repoName={repoName}
+            node={isThisProject ? node : undefined}
+            molecule={project}
+            likesSince={likesSince}
+            projectTags={projectTags}
+            onOpenParts={(kind) => showView("make", kind)}
+          />
+        )}
+        {view === "change" && (
+          <RunParams id="atom-run-params-panel" saved={savedInputs} />
+        )}
+        {view === "make" && (
+          <MakeMenu
+            id="atom-run-make-panel"
+            isOwner={isOwner}
+            readme={GlobalVariables.currentRepo?.readme || ""}
+            startAt={startAt}
+          />
+        )}
+      </RunPanel>
       <canvas
         style={{ display: "none" }}
         ref={canvasRef}
@@ -358,26 +355,24 @@ function runMode({ processing, setProcessing }) {
         tabIndex={0}
       ></canvas>
       {isActive ? <TutorialOverlay /> : null}
-      <div className="run-container">
+      <div
+        className={outdatedMesh ? "run-container is-outdated" : "run-container"}
+      >
         <div
           className="jscad-container"
           style={{
-            width: windowSize.width,
-            height: windowSize.height - TOP_BAR_HEIGHT,
+            ...panes.view,
           }}
         >
           <section
             id="threeDView"
             style={{
-              // width: windowSize.width*.6,
-              height: windowSize.height - TOP_BAR_HEIGHT,
+              ...panes.view,
               position: "relative",
             }}
           >
             {wireMesh ? (
-              <ThreeContext
-                {...{ cameraZoom, gridParam, axesParam, outdatedMesh }}
-              >
+              <ThreeContext cameraZoom={cameraZoom} orbitControl>
                 <NonReplicadMesh />
                 <ReferenceMeshes />
                 <ReplicadMesh
@@ -389,7 +384,9 @@ function runMode({ processing, setProcessing }) {
                   }}
                 />
                 <PartHighlight />
+                {/* After it, which puts the view back when it's done */}
                 <FrameToolpaths />
+                <FrameModel cameraZoom={cameraZoom} opened={projectLoadCount} />
               </ThreeContext>
             ) : (
               <div
@@ -402,6 +399,14 @@ function runMode({ processing, setProcessing }) {
                 Loading...
               </div>
             )}
+            <RunViewButtons
+              stacked={panes.stacked}
+              panelShown={panelShown}
+              onTogglePanel={() => setPanelShown(!panelShown)}
+              onBackToModel={
+                previewing ? () => project?.stopPreview() : undefined
+              }
+            />
           </section>
         </div>
       </div>

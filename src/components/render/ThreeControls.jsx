@@ -112,7 +112,7 @@ function useDoubleClickPivot(orbitRef) {
 
 const Controls = React.memo(
   React.forwardRef(function Controls(
-    { axesParam, enableDamping },
+    { axesParam, showGizmo, enableDamping },
     controlsRef,
   ) {
     const { plane, geometryType } = useRendering();
@@ -191,23 +191,22 @@ const Controls = React.memo(
           </mesh>
         ) : null}
 
+        {showGizmo && (
+          <GizmoHelper
+            name="gizmo"
+            alignment="bottom-right"
+            margin={axisControl.margin}
+          >
+            <GizmoViewport
+              scale={axisControl.scale}
+              axisHeadScale={axisControl.headScale}
+              axisColors={["#9d4b4b", "#2f7f4f", "#3b5b9d"]}
+              labelColor="white"
+            />
+          </GizmoHelper>
+        )}
         {axesParam && (
-          <>
-            <GizmoHelper
-              name="gizmo"
-              alignment="bottom-right"
-              margin={axisControl.margin}
-            >
-              <GizmoViewport
-                scale={axisControl.scale}
-                axisHeadScale={axisControl.headScale}
-                axisColors={["#9d4b4b", "#2f7f4f", "#3b5b9d"]}
-                labelColor="white"
-              />
-            </GizmoHelper>
-
-            <primitive ref={axesRef} object={new THREE.AxesHelper(300)} />
-          </>
+          <primitive ref={axesRef} object={new THREE.AxesHelper(300)} />
         )}
       </>
     );
