@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import { useState } from "react";
 import { SimpleControlPanel } from "./SimpleControlPanel.jsx";
 import { useControls } from "../../hooks/useControls";
 import { useAppState } from "../../contexts/index.js";
@@ -47,47 +47,47 @@ export default function RunParams({
 
   const [inputChanged, setInputChanged] = useState("");
 
-  let inputParams = {};
-  let exportParams = {};
+  // The panel lists its rows in key order (the `order` field isn't used)
+  let panelParams = {};
 
   if (activeAtom) {
-    // Add a text control for the top-level molecule description
-    inputParams = {
+    /* Exclude certain parameters from the run molecule's input params */
+    const inputParams = Object.fromEntries(
+      Object.entries(activeAtom.createInputParams(setInputChanged)).filter(
+        ([key, param]) =>
+          param.label !== "Molecule Name" &&
+          param.label !== "Molecule BOM" &&
+          param.label !== "Reload from Github",
+      ),
+    );
+    panelParams = {
+      // The project's inputs first, right under the title: they're what a
+      // visitor came to change, and an import that needs a file asks here
+      ...inputParams,
+      // The units the inputs' numbers are in
+      ["molecule name" + activeAtom.uniqueID + "units"]: {
+        type: "label",
+        value: GlobalVariables.topLevelMolecule?.unitsKey || "MM",
+        label: "Project Units",
+      },
+      // Export buttons and G-code downloads
+      ...activeAtom.createExportMenuInputs(setInputChanged),
+      // The description last: it's the tallest row and would push the others
+      // out of view
       moleculeDescription: {
         type: "markdown",
         label: "Description",
         value: GlobalVariables.currentAWSnode.description || "",
-        order: 0,
         disabled: true,
       },
-      /* Exclude certain parameters from the run molecule's input params */
-      ...Object.fromEntries(
-        Object.entries(activeAtom.createInputParams(setInputChanged)).filter(
-          ([key, param]) =>
-            param.label !== "Molecule Name" &&
-            param.label !== "Molecule BOM" &&
-            param.label !== "Reload from Github",
-        ),
-      ),
-    };
-    exportParams = activeAtom.createExportMenuInputs(setInputChanged);
-
-    inputParams["molecule name" + activeAtom.uniqueID + "units"] = {
-      type: "label",
-      value: GlobalVariables.topLevelMolecule?.unitsKey || "MM",
-      label: "Project Units",
     };
   }
-
-  const inputParamsConfig = useMemo(() => {
-    return { ...exportParams, ...inputParams };
-  }, [inputParams, exportParams]);
 
   const [
     values,
     setControlValue,
     { controls, registerControl, removeControl },
-  ] = useControls(inputParamsConfig, [
+  ] = useControls(panelParams, [
     activeAtom,
     inputChanged,
     projectLoadCount,
