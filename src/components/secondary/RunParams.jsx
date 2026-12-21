@@ -47,33 +47,37 @@ export default function RunParams({
 
   const [inputChanged, setInputChanged] = useState("");
 
-  let inputParams = {};
+  // The panel lists its rows in key order (the `order` field isn't used)
+  let panelParams = {};
 
   if (activeAtom) {
-    // Add a text control for the top-level molecule description
-    inputParams = {
+    /* Exclude certain parameters from the run molecule's input params */
+    const inputParams = Object.fromEntries(
+      Object.entries(activeAtom.createInputParams(setInputChanged)).filter(
+        ([key, param]) =>
+          param.label !== "Molecule Name" &&
+          param.label !== "Molecule BOM" &&
+          param.label !== "Reload from Github",
+      ),
+    );
+    panelParams = {
+      // The project's inputs first, right under the title: they're what a
+      // visitor came to change, and an import that needs a file asks here
+      ...inputParams,
+      // The units the inputs' numbers are in
+      ["molecule name" + activeAtom.uniqueID + "units"]: {
+        type: "label",
+        value: GlobalVariables.topLevelMolecule?.unitsKey || "MM",
+        label: "Project Units",
+      },
+      // The description last: it's the tallest row and would push the others
+      // out of view
       moleculeDescription: {
         type: "markdown",
         label: "Description",
         value: GlobalVariables.currentAWSnode.description || "",
-        order: 0,
         disabled: true,
       },
-      /* Exclude certain parameters from the run molecule's input params */
-      ...Object.fromEntries(
-        Object.entries(activeAtom.createInputParams(setInputChanged)).filter(
-          ([key, param]) =>
-            param.label !== "Molecule Name" &&
-            param.label !== "Molecule BOM" &&
-            param.label !== "Reload from Github",
-        ),
-      ),
-    };
-
-    inputParams["molecule name" + activeAtom.uniqueID + "units"] = {
-      type: "label",
-      value: GlobalVariables.topLevelMolecule?.unitsKey || "MM",
-      label: "Project Units",
     };
   }
 
@@ -81,7 +85,11 @@ export default function RunParams({
     values,
     setControlValue,
     { controls, registerControl, removeControl },
-  ] = useControls(inputParams, [activeAtom, inputChanged, projectLoadCount]);
+  ] = useControls(panelParams, [
+    activeAtom,
+    inputChanged,
+    projectLoadCount,
+  ]);
 
   const screenHeight = window.innerHeight;
 

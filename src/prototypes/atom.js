@@ -5,6 +5,7 @@ import AttachmentPoint from "./attachmentpoint";
 import { ObservableEntity, Status } from "./observableEntity.js";
 import { getPredictedAtoms } from "../js/atomPrediction.js";
 import { checkAtomGeometry } from "../js/geometryCheck.js";
+import { rangeStep } from "../js/rangeSlider.js";
 import {
   MAX_SAVED_VALUE_LENGTH,
   noteDroppedValue,
@@ -2027,7 +2028,7 @@ export default class Atom extends ObservableEntity {
           // Handle range slider for range inputs
           const min = input.options?.min ?? 0;
           const max = input.options?.max ?? 100;
-          const step = input.options?.step ?? 1;
+          const step = rangeStep(min, max, input.options?.step);
           inputParams[this.uniqueID + input.name] = {
             type: "rangeSlider",
             value: input.value ?? min,

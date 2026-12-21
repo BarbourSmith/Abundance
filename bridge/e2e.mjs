@@ -176,7 +176,7 @@ try {
   await check("loads the project", async () => {
     try {
       await page
-        .getByRole("button", { name: "Connect an AI agent" })
+        .getByRole("button", { name: "Share this project" })
         .waitFor({ timeout: 60_000 });
     } catch {
       throw new Error(
@@ -189,14 +189,27 @@ try {
   });
   if (!results.at(-1).ok) throw PROJECT_DID_NOT_LOAD;
 
+  // People connect agents from the editor, so run mode has no AI agent button.
+  // These checks stay in run mode, which never saves, and open the dialog with
+  // an #agent link, which works on every page.
+  await check("shows no AI agent button in run mode", async () => {
+    assert.equal(
+      await page.getByRole("button", { name: "Connect an AI agent" }).count(),
+      0,
+    );
+  });
+
   const dialog = () =>
     page.getByRole("dialog", { name: "Connect an AI agent" });
-
-  await check("opens Connect an AI agent from an #agent link", async () => {
+  const openDialog = async () => {
     await page.evaluate(() => {
       window.location.hash = "agent";
     });
     await dialog().waitFor({ timeout: 5000 });
+  };
+
+  await check("opens Connect an AI agent from an #agent link", async () => {
+    await openDialog();
     assert.equal(await page.evaluate(() => window.location.hash), "");
     await dialog().getByRole("button", { name: "Done" }).click();
     await dialog().waitFor({ state: "detached", timeout: 5000 });
@@ -205,11 +218,11 @@ try {
   await check(
     "saves a pasted token even when the dialog is closed with Escape",
     async () => {
-      await page.getByRole("button", { name: "Connect an AI agent" }).click();
+      await openDialog();
       await dialog().getByLabel("Pairing token").fill("abd-not-the-real-token");
       await page.keyboard.press("Escape");
       await dialog().waitFor({ state: "detached", timeout: 5000 });
-      await page.getByRole("button", { name: "Connect an AI agent" }).click();
+      await openDialog();
       await dialog()
         .getByPlaceholder("Paired. Paste a new token to replace it.")
         .waitFor({ timeout: 5000 });
@@ -223,8 +236,8 @@ try {
     },
   );
 
-  await check("pairs through the AI agent button", async () => {
-    await page.getByRole("button", { name: "Connect an AI agent" }).click();
+  await check("pairs through the Connect an AI agent dialog", async () => {
+    await openDialog();
     await dialog().getByLabel("Pairing token").fill(token);
     await dialog().getByLabel("Port").fill(String(port));
     await dialog().getByLabel("Connect local AI agent").check();
@@ -604,11 +617,14 @@ try {
       );
       const { project } = await second.call(undefined, "get_project", {});
       assert.equal(`${project.owner}/${project.repo}`, PROJECT);
+      // The dialog shows the connection's status
+      await openDialog();
       await waitFor(
         async () =>
-          (await page.getByText("AI agents connected: 2 chats").count()) > 0,
+          (await dialog().getByText("AI agents connected: 2 chats").count()) >
+          0,
         5_000,
-        "the chip to count two chats",
+        "the dialog to count two chats",
       );
       // The first chat still works, and the tab stays connected to it alone
       // once the second chat closes
@@ -616,13 +632,15 @@ try {
       await second.stop();
       await waitFor(
         async () =>
-          (await page
+          (await dialog()
             .getByText("AI agent connected", { exact: true })
             .count()) > 0,
         5_000,
-        "the chip to count one chat",
+        "the dialog to count one chat",
       );
       assert.equal(hub.listSessions().length, 1);
+      await dialog().getByRole("button", { name: "Done" }).click();
+      await dialog().waitFor({ state: "detached", timeout: 5000 });
     } finally {
       await second.stop();
     }

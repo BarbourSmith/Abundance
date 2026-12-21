@@ -26,7 +26,7 @@ claude mcp add --scope user abundance -- npx -y @maslowcnc/abundance-bridge@late
 
    > Please find my Abundance pairing token. Start the Abundance connection if needed, then tell me the pairing token and port to enter on abundance.maslowcnc.com.
 
-2. Open Abundance in Chrome or Firefox and open **Connect an AI agent**: the sparkle button on the right in run mode, **AI Agent** in the editor's menu, or add `#agent` to the end of the page address.
+2. Open your project in the Abundance editor in Chrome or Firefox and open **Connect an AI agent**: the sparkle button at the end of the column of menus on the left, or add `#agent` to the end of the page address.
 3. Paste the token, check the port, and turn on **Connect local AI agent**.
 4. Ask your AI app:
 

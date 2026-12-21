@@ -100,6 +100,7 @@ Keep the project description up to date:
 
 Edit:
 - set_param uses the labels from get_atom's params. Number fields accept numbers or equations that reference inputs. Array fields take a list: set an array Input's defaults with its Default Values param, such as [40, 80, 120].
+- An Input of type range shows on its molecule as a slider from its Min Value to its Max Value, moving by its Step. Until Step is set, it follows the decimals of Min and Max (0 to 113.9 moves by 0.1); setting it to 0 goes back to that. The slider always reaches both ends.
 - Each edit is one undo step. Group related edits in apply_edits so the user can undo them together; if any edit in it fails, the whole batch rolls back.
 - Edits recompute asynchronously: afterwards call wait_for_settle, check its errors, and confirm the result with render_image or get_atom bounding boxes before reporting success.
 - add_atom takes params (labels from list_atom_types or get_atom, with their values) and inputs (input name to the atom that feeds it), so one call adds, sets up, and wires an atom.
