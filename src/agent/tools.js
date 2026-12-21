@@ -256,7 +256,7 @@ export const TOOLS = [
     name: "get_bom",
     permission: "read",
     description:
-      "The bill of materials compiled from an atom's output (defaults to the top-level molecule): the Add-BOM-Tag items in it with quantities and costs. It lists purchased parts only, not parts cut from stock. Check it after building; a purchased part missing here needs an Add-BOM-Tag.",
+      "The parts list compiled from an atom's output (defaults to the top-level molecule): what to buy with quantities and costs, and the parts to cut and print with their material, count, and size in project units, measured in the finished design. Check it after building; a part missing here needs a Part atom. tagged_but_not_in_design names tagged parts that never reach the output: connect them, or set List Even If Unused on their Part atom for flat sewing patterns, jigs and spares, which are then listed with not_shown_in_model.",
     inputSchema: { type: "object", properties: { atom: OPTIONAL_ATOM_REF } },
   },
   {

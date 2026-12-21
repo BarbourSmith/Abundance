@@ -5,6 +5,7 @@ import type { DisplayCallback } from "polygon-packer/src/types";
 import { Drawing, Face, Shape3D } from "replicad";
 import { RequestContext } from "./geometryProvider";
 import { sheetCenter, type CutLayoutSheetInfo } from "./cutLayoutSheets";
+import { releaseShape } from "./occtWorkarounds";
 import { reportCadProgress } from "./progress";
 import type { AbundanceLeaf, AbundanceObject } from "./util";
 import * as util from "./util";
@@ -430,6 +431,76 @@ async function layout(
 
     return [layedOutAssembly, positions];
   });
+}
+
+/** A part's width, height and the area inside its outline, seen from above. */
+type Footprint = [number, number, number];
+
+/** Footprints by project and geometry, so a change only measures what it changed. */
+const footprints = new Map<string, Footprint>();
+const MAX_FOOTPRINTS = 1000;
+
+function polygonArea(points: SimpleXY[]): number {
+  const twice = points.reduce((sum, p, i) => {
+    const next = points[(i + 1) % points.length];
+    return sum + p.x * next.y - next.x * p.y;
+  }, 0);
+  return Math.abs(twice) / 2;
+}
+
+/**
+ * How much of the sheet each part takes up, in the order placements count
+ * them. A saved layout is only good for parts with the same footprints. Holes
+ * don't count, and the area is 0 where the outline isn't a single flat face.
+ */
+async function partFootprints(
+  assembly: AbundanceObject,
+  context: RequestContext,
+): Promise<Footprint[]> {
+  await util.init();
+  const leaves = util
+    .flattenAssembly(await dropEmptyShapes(assembly))
+    .filter((leaf) => util.is2D(leaf) || util.is3D(leaf))
+    .filter((leaf) => !util.isReferenceLeaf(leaf));
+  const results: Footprint[] = [];
+  for (const leaf of leaves) {
+    const key = `${context.project}|${leaf.geometry}`;
+    let found = footprints.get(key);
+    if (!found) {
+      const shape = (await util.geometryProvider!.get(
+        leaf.geometry,
+        context,
+      )) as Shape3D | Drawing;
+      try {
+        const [[x0, y0], [x1, y1]] = shape.boundingBox.bounds;
+        let area = 0;
+        try {
+          if (util.is2D(leaf)) {
+            const sketched = (shape as Drawing).sketchOnPlane();
+            if (!(sketched instanceof replicad.Sketches)) {
+              area = polygonArea(faceToPolygon(sketched.face()));
+            }
+          } else {
+            const faces = new replicad.FaceFinder()
+              .inPlane("XY")
+              .find(shape as Shape3D);
+            if (faces.length === 1) area = polygonArea(faceToPolygon(faces[0]));
+          }
+        } catch (err) {
+          console.warn("Couldn't measure a part's outline:", err);
+        }
+        found = [x1 - x0, y1 - y0, area].map((n) =>
+          Number(n.toFixed(4)),
+        ) as Footprint; // saved with the project, so kept short
+      } finally {
+        releaseShape(shape);
+      }
+      if (footprints.size >= MAX_FOOTPRINTS) footprints.clear();
+      footprints.set(key, found);
+    }
+    results.push(found);
+  }
+  return results;
 }
 
 /**
@@ -1251,6 +1322,7 @@ export {
   layout,
   orient,
   displayOrientation,
+  partFootprints,
   LayoutConfig,
   Placement,
 };

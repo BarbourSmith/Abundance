@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import GlobalVariables from "../../js/globalvariables.js";
 import { useAppState, useAuth, useRendering } from "../../contexts/index.js";
 import GoUpLevelButton from "./GoUpLevelButton.jsx";
+import CanvasSwitch from "./CanvasSwitch.jsx";
 import RegisteredMark from "./RegisteredMark.jsx";
 import { useSetTopBarSlot } from "../../contexts/TopBarContext.jsx";
 
@@ -66,7 +67,10 @@ function MoleculePath() {
           )}
         </React.Fragment>
       ))}
-      {path.length > 1 && <GoUpLevelButton />}
+      {/* The switch beside the path leaves the Fabrication canvas */}
+      {path.length > 1 && !GlobalVariables.currentMolecule.isFabrication && (
+        <GoUpLevelButton />
+      )}
     </nav>
   );
 }
@@ -77,7 +81,9 @@ function MoleculePath() {
  * `tag` says how the project is open when it can't be edited, and `onLeave`
  * replaces what the logo does. `project`, its name and owner, goes in the place
  * of the path where the project can't be opened up. Outside the editor,
- * `showName` puts Abundance's lettering there, with `back` after it.
+ * `showName` puts Abundance's lettering there, with `back` after it. With
+ * `setExpandedMenu`, which opens a side menu, the bar has the switch between the
+ * design and its fabrication.
  */
 export default function TopBar({
   tag,
@@ -86,6 +92,7 @@ export default function TopBar({
   project,
   back,
   onLeave,
+  setExpandedMenu,
   children,
 }) {
   const { userScopes } = useAuth();
@@ -137,6 +144,7 @@ export default function TopBar({
         showPath && <MoleculePath />
       )}
       {back}
+      {setExpandedMenu && <CanvasSwitch setExpandedMenu={setExpandedMenu} />}
       {tag && <span className="top-bar-tag">{tag}</span>}
       <div className="top-bar-status">
         {computingLabel && !showName && (

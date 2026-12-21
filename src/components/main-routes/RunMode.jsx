@@ -4,6 +4,7 @@ import ThreeContext from "../render/ThreeContext.jsx";
 import ReplicadMesh from "../render/ReplicadMesh.jsx";
 import NonReplicadMesh from "../render/NonReplicadMesh.jsx";
 import ReferenceMeshes from "../render/ReferenceMeshes.jsx";
+import PartHighlight from "../render/PartHighlight.jsx";
 
 import GlobalVariables from "../../js/globalvariables.js";
 
@@ -372,6 +373,7 @@ function runMode({ processing, setProcessing }) {
                     setProcessing,
                   }}
                 />
+                <PartHighlight />
               </ThreeContext>
             ) : (
               <div

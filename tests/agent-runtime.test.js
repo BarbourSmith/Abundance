@@ -2027,3 +2027,66 @@ describe("input selections", () => {
     );
   });
 });
+
+describe("get_bom", () => {
+  const entries = [
+    { BOMitemName: "Screw", numberNeeded: 4, costUSD: 0.4, source: "" },
+    ...["Side", "Side"].map((BOMitemName) => ({
+      BOMitemName,
+      numberNeeded: 1,
+      costUSD: 0,
+      source: "",
+      madeBy: "Cut",
+      material: "18 mm plywood",
+    })),
+  ];
+  const items = [{ item: "Screw", quantity: 4, cost_usd: 0.4, source: null }];
+  let realCad;
+
+  beforeEach(() => {
+    realCad = GlobalVariables.cad;
+    top.status = "ready";
+    top.value = {
+      geometry: "g",
+      geometryType: "replicad.Shape3D",
+      tags: [],
+      bom: entries,
+    };
+    top.compiledBom = top.compileBom();
+  });
+  afterEach(() => {
+    GlobalVariables.cad = realCad;
+  });
+
+  it("lists what to buy, and what to make with sizes", async () => {
+    const measure = { size: [452, 400, 18], volume: 1 };
+    GlobalVariables.cad = {
+      measureParts: async () => [null, measure, measure],
+    };
+    expect(await runTool("get_bom", {}, READ)).toMatchObject({
+      items,
+      total_cost_usd: 0.4,
+      cut: [
+        {
+          part: "Side",
+          material: "18 mm plywood",
+          quantity: 2,
+          size: [452, 400, 18],
+        },
+      ],
+      print: [],
+    });
+  });
+
+  it("still lists the parts when they can't be measured", async () => {
+    GlobalVariables.cad = {
+      measureParts: async () => {
+        throw new Error("worker stopped");
+      },
+    };
+    const result = await runTool("get_bom", {}, READ);
+    expect(result.sizes_error).toMatch(/worker stopped/);
+    expect(result.items).toEqual(items);
+    expect(result.cut[0]).not.toHaveProperty("size");
+  });
+});

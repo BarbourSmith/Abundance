@@ -598,6 +598,7 @@ function CreateMode() {
         {isActive ? <TutorialOverlay /> : null}
         <TopMenu
           {...{
+            setExpandedMenu,
             savePopUp,
             setSavePopUp,
             saveProject,

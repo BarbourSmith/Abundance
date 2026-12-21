@@ -33,6 +33,7 @@ import { useControls } from "../../hooks/useControls";
 import ReactMarkdown from "react-markdown";
 import TrashCanIcon from "../icons/TrashCanIcon";
 import FileRow from "./FileRow.jsx";
+import HighlightRow from "./HighlightRow.jsx";
 import ForkStatusRow from "./ForkStatusRow.jsx";
 import { jogValue, restoreCaret } from "../../utils/caretJog";
 import {
@@ -196,6 +197,39 @@ function ArrayInputControl({
         />
       </div>
     </div>
+  );
+}
+
+/** The nearest number a number control allows. */
+function withinLimits(value, { min = -Infinity, max = Infinity, whole }) {
+  return Math.min(max, Math.max(min, whole ? Math.round(value) : value));
+}
+
+/**
+ * Draws each control, with a heading and the rows that belong to it together
+ * in a card.
+ */
+function inSections(keys, controls, draw) {
+  const drawn = [];
+  let section = null;
+  keys.forEach((key, idx) => {
+    const { type, inSection } = controls[key];
+    if (type === "heading") {
+      section = { key, rows: [] };
+      drawn.push(section);
+    } else if (type !== "part" && !inSection) {
+      section = null;
+    }
+    (section?.rows ?? drawn).push(draw(key, idx));
+  });
+  return drawn.map((item) =>
+    item?.rows ? (
+      <section key={item.key} className="scp-section">
+        {item.rows}
+      </section>
+    ) : (
+      item
+    ),
   );
 }
 
@@ -425,6 +459,13 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
           return next;
         });
         return; // Don't commit invalid values
+      }
+    }
+    if (config.type === "number") {
+      const allowed = withinLimits(value, config);
+      if (allowed !== value) {
+        value = allowed;
+        handleLocalChange(key, value); // show what was taken
       }
     }
 
@@ -683,7 +724,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                   : getControlListMaxHeight(panelSize.height),
               }}
             >
-              {controlKeys.map((key, idx) => {
+              {inSections(controlKeys, controls, (key, idx) => {
                 const config = controls[key];
 
                 // Skip controls that are children of groups
@@ -897,7 +938,11 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                             <button
                               type="button"
                               className="scp-jog-button"
-                              disabled={isDisabled}
+                              disabled={
+                                isDisabled ||
+                                (config.max !== undefined &&
+                                  Number(currentValue) >= config.max)
+                              }
                               tabIndex={isDisabled ? -1 : 0}
                               aria-label="Increment"
                               // Keep focus (and the caret) in the input
@@ -922,7 +967,11 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                             <button
                               type="button"
                               className="scp-jog-button"
-                              disabled={isDisabled}
+                              disabled={
+                                isDisabled ||
+                                (config.min !== undefined &&
+                                  Number(currentValue) <= config.min)
+                              }
                               tabIndex={isDisabled ? -1 : 0}
                               aria-label="Decrement"
                               // Keep focus (and the caret) in the input
@@ -1207,7 +1256,11 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                   }
                   case "boolean":
                     return (
-                      <div key={key} className="scp-row">
+                      <HighlightRow
+                        key={key}
+                        className="scp-row"
+                        onHighlight={config.onHighlight}
+                      >
                         <span
                           className={`scp-label${isDisabled ? " is-disabled" : ""}`}
                           style={{
@@ -1247,7 +1300,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                             )}
                           </span>
                         </label>
-                      </div>
+                      </HighlightRow>
                     );
                   case "string":
                     return (
@@ -1395,46 +1448,63 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                   case "label":
                     return (
                       <div key={key} className="scp-row">
-                        {/* Bill of materials rows: the item name takes the free
-                            space, the quantity and link only what they need. */}
                         <span
-                          className={
-                            config.bomItem
-                              ? "scp-label--bom"
-                              : `scp-label--short scp-label--muted${inputFullWidth ? " scp-label--none" : ""}`
-                          }
+                          className={`scp-label--short scp-label--muted${inputFullWidth ? " scp-label--none" : ""}`}
                         >
-                          {config.bomItem ? label : `${label}:`}
+                          {`${label}:`}
                         </span>
-                        <span
-                          className={`scp-value${config.bomItem ? " scp-value--bom" : ""}`}
-                        >
+                        <span className="scp-value">
                           {currentValue ?? config.value ?? ""}
                         </span>
-                        {(config.sourceLink || config.bomItem) && (
-                          <button
-                            type="button"
-                            disabled={!config.sourceLink}
-                            aria-hidden={!config.sourceLink || undefined}
-                            tabIndex={config.sourceLink ? undefined : -1}
-                            // A bill of materials row without a link keeps the
-                            // button's space so quantities line up.
-                            className={`scp-action scp-action--link${config.sourceLink ? "" : " scp-action--placeholder"}`}
-                            title={`Link to ${label}`}
-                            onClick={() => {
-                              if (typeof window !== "undefined") {
-                                window.open(
-                                  config.sourceLink,
-                                  "_blank",
-                                  "noopener,noreferrer",
-                                );
-                              }
-                            }}
-                          >
-                            Link
-                          </button>
-                        )}
                       </div>
+                    );
+                  case "heading":
+                    return (
+                      <h3 key={key} className="scp-heading">
+                        {label}
+                      </h3>
+                    );
+                  case "part":
+                    // A row of the parts list. The name takes the free space,
+                    // the cost or size and the link only what they need.
+                    return (
+                      <HighlightRow
+                        key={key}
+                        onHighlight={config.onHighlight}
+                        className={`scp-row scp-row--part${config.total ? " scp-row--total" : ""}`}
+                      >
+                        <span className="scp-label--part">
+                          {config.quantity !== undefined && (
+                            <>
+                              <span className="scp-quantity">
+                                {config.quantity} ×
+                              </span>{" "}
+                            </>
+                          )}
+                          <span>{label}</span>
+                        </span>
+                        {config.value && (
+                          <span className="scp-value--part">
+                            {config.value}
+                          </span>
+                        )}
+                        {config.sourceLink && (
+                          <a
+                            className="scp-part-link"
+                            href={config.sourceLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`Buy ${label}`}
+                          >
+                            Buy
+                          </a>
+                        )}
+                        {config.extra && (
+                          <span className="scp-part-extra">
+                            Not shown in the model
+                          </span>
+                        )}
+                      </HighlightRow>
                     );
                   case "select":
                     return (
@@ -1637,7 +1707,10 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                     );
                   case "note":
                     return (
-                      <div key={key} className="scp-row scp-row--note">
+                      <div
+                        key={key}
+                        className={`scp-row scp-row--note${config.warning ? " scp-row--warning" : ""}`}
+                      >
                         {config.value}
                       </div>
                     );

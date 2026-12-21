@@ -45,6 +45,7 @@ export function SaveButton({ onClick }) {
  * Settings), and the dialogs they open.
  */
 function TopMenu({
+  setExpandedMenu,
   savePopUp,
   setSavePopUp,
   saveProject,
@@ -432,7 +433,7 @@ function TopMenu({
 
   return (
     <>
-      <TopBar>
+      <TopBar setExpandedMenu={setExpandedMenu}>
         <BarMenu id="top-menu-button" label="Project" items={projectMenu}>
           <MenuIcon name="folder" />
         </BarMenu>

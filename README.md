@@ -349,12 +349,50 @@ The tag atom adds a tag to a part which can be later used to retrieve that part 
 <img width="986" alt="tag-example" src="https://github.com/user-attachments/assets/3b8a5270-6e7e-4a9e-9309-2902602a2ee2" />
 
 
-#### Add BOM Tag
+#### Part
 
-The Add BOM Tag atom tags a part with a bill of materials item. This item will appear in the project bill of materials one time each time the tagged part appears in the final shape. For example, if you have a table leg that needs four bolts, and the final model has four table legs, the bolt will automatically appear in the final bill of materials 16 times.
+The Part atom puts a part on the project's parts list. Place it at the end of the part's own molecule and choose how the part is made:
+
+- **Buy** takes a name, how many are needed, a cost and a link.
+- **Cut** and **Print** take a name and a material. The part is also tagged with its material, so Extract Tag can pick it out for cutting or export. Its size is measured in the finished design.
+
+A part is listed once for each time it appears in the final shape. For example, if you have a table leg that needs four bolts, and the final model has four table legs, the parts list will have 16 bolts. Parts that are fused together become one new part, which needs a Part atom of its own.
+
+Only parts in the final shape are listed, and the list names any tagged part that was left out. To list one that isn't part of the design, such as a spare, a drilling jig or a flat sewing pattern, turn on **List Even If Unused** and set how many you need. It is marked as not shown in the model.
+
+This atom used to be called Add BOM Tag. Projects that have one still work, and its item is listed under Buy.
 
 <img width="908" alt="bom-tag-example" src="https://github.com/user-attachments/assets/094216c3-26bb-4fb2-be46-62d3b4170d49" />
 <img width="1014" alt="bom-molecule-example" src="https://github.com/user-attachments/assets/4cc3a257-262f-4145-8f7d-60ac10dfc9c6" />
+
+### Fabrication
+
+The **Design / Fabrication** switch at the top of the editor opens a second canvas, where the parts you tagged are prepared for cutting and printing. It starts from a **Finished Design** atom, which brings in the shape connected to the project's output.
+
+Each material gets a ready-made row of atoms, which you can change like any others:
+
+- **Sheet materials** such as plywood or MDF: Pick Parts, Cut Orient, Cut Layout and Gcode. Select Cut Layout and press **Compute Layout** to arrange the parts on sheets.
+- **Printed parts**: Pick Parts and Export, set to STEP.
+- **Other materials**, such as fabric: only Pick Parts. Add what you need after it.
+- **Parts with no material**: a row each for those to cut and those to print. Set the material on their Part atoms to move them to the right row.
+
+Tag a new material in the design and its row is added. A row you haven't changed goes away when nothing uses its material. If you delete a row it isn't added again, and the parts list says which material is missing.
+
+Click the canvas background or the Finished Design atom to see the whole design with its parts list. Warnings are at the top of the list: materials missing here, parts with no material, and tagged parts that never reach the output.
+
+#### Pick Parts
+
+Picks every part with one material, as tagged by its Part atom.
+
+Point at a part's checkbox to see which one it is in the 3D view, as you can in the parts list. On a touch screen, tap its name.
+
+Each part has a checkbox. Untick the ones you don't want to cut or print now, for example to cut only the base. This doesn't change the design or the parts list, and parts you add to the design later start ticked. To make the parts in batches, add another Pick Parts for the same material and tick different parts in each.
+
+To make one part on its own, for example to cut a ruined post again, add a Pick Parts and set **Pick By** to Name. Choose the part, and set **How Many** if you don't need every copy.
+
+After changing which parts are picked, press **Compute Layout** again. Tick the same parts as before and their last layout comes back.
+
+Resizing a part also calls for a new layout, as the old one could leave parts overlapping or off the sheet. Until then there are no cut files to download. In run mode, **Compute Layout** is next to the files that are waiting for it.
 
 ### Inputs
 

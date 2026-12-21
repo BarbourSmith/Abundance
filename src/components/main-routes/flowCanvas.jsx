@@ -548,6 +548,8 @@ export default memo(function FlowCanvas({
         ) {
           // Show GitHub-specific options
           setExpandedMenu("git-search");
+        } else if (activeAtom.atomType === "FinishedDesign") {
+          setExpandedMenu("bom"); // it stands for the whole project
         } else {
           setExpandedMenu("params");
         }
@@ -580,7 +582,9 @@ export default memo(function FlowCanvas({
       if (!clickHandledByMolecule && !event.touches) {
         /* Background click - molecule is active atom */
         setActiveAtom(GlobalVariables.currentMolecule);
-        setExpandedMenu("params");
+        setExpandedMenu(
+          GlobalVariables.currentMolecule.isFabrication ? "bom" : "params",
+        );
         GlobalVariables.currentMolecule.selected = true;
         GlobalVariables.currentMolecule.sendToRender();
       }
@@ -721,7 +725,9 @@ export default memo(function FlowCanvas({
         const mol = GlobalVariables.currentMolecule;
         setProjectEmpty(
           !!mol?.topLevel &&
-            mol.nodesOnTheScreen.every((a) => a.atomType === "Output"),
+            mol.nodesOnTheScreen.every(
+              (a) => a.atomType === "Output" || a.isFabrication,
+            ),
         );
       }
       animationFrameId = window.requestAnimationFrame(render);

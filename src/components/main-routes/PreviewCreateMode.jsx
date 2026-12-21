@@ -3,6 +3,7 @@ import useWindowSize, { getWindowSize } from "../../hooks/useWindowSize.js";
 import GlobalVariables from "../../js/globalvariables.js";
 import ChangeMode from "../secondary/ChangeMode.jsx";
 import FlowCanvas from "./flowCanvas.jsx";
+import BomMenu from "../secondary/BomMenu.jsx";
 import LowerHalf from "./lowerHalf.jsx";
 import ReadmePanel from "../secondary/ReadmePanel.jsx";
 import CodeWindow from "../secondary/codeWindow.jsx";
@@ -260,7 +261,7 @@ function PreviewCreateMode() {
 
   return (
     <>
-      <TopBar tag="Preview" />
+      <TopBar tag="Preview" setExpandedMenu={setExpandedMenu} />
       <PanelDock height={dockHeight}>
         <ParamsMenu
           position={sideMenuSpot(windowSize, 0)}
@@ -272,16 +273,24 @@ function PreviewCreateMode() {
           initialCollapsed={true}
           collapsedOffset={[45, 0]}
         />
+        <BomMenu
+          id="atom-bom-panel"
+          position={sideMenuSpot(windowSize, 1)}
+          contentCollapsed={expandedMenu !== "bom"}
+          setContentCollapsed={() => setExpandedMenu("bom")}
+          closeMenu={() => setExpandedMenu("none")}
+          collapsedOffset={[45, -45]}
+        />
         <ReadmePanel
           activeAtom={activeAtom}
           id="atom-readme-panel"
-          position={sideMenuSpot(windowSize, 1)}
+          position={sideMenuSpot(windowSize, 2)}
           contentCollapsed={expandedMenu !== "readme"}
           setContentCollapsed={() => setExpandedMenu("readme")}
           closeMenu={() => setExpandedMenu("none")}
           initialCollapsed={true}
           maxHeight={screenHeight / 2}
-          collapsedOffset={[45, -45]}
+          collapsedOffset={[45, -90]}
         />
       </PanelDock>
       <ChangeMode
