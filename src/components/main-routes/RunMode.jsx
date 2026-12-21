@@ -8,7 +8,6 @@ import ReferenceMeshes from "../render/ReferenceMeshes.jsx";
 import GlobalVariables from "../../js/globalvariables.js";
 
 import RunTopBar from "../secondary/RunTopBar.jsx";
-import { AgentButton } from "../secondary/AgentBridge.jsx";
 import RunParams from "../secondary/RunParams.jsx";
 import RenderMenu from "../secondary/RenderMenu.jsx";
 import BomMenu from "../secondary/BomMenu.jsx";
@@ -333,7 +332,8 @@ function runMode({ processing, setProcessing }) {
         closeMenu={() => setExpandedMenu("none")}
         activeAtom={activeAtom}
       />
-      <AgentButton style={menuSpot(4).position} />
+      {/* No AI agent button: run mode can't save, so agents are connected
+          from the editor */}
       <canvas
         style={{ display: "none" }}
         ref={canvasRef}

@@ -311,7 +311,7 @@ export function createMcpServer(
         : [
             "No Abundance tab is connected. To pair:",
             "1. Open Abundance (https://abundance.maslowcnc.com or the local dev server) in Chrome or Firefox.",
-            '2. Open "Connect an AI agent": the sparkle button on the right in run mode or under the Run Mode button in the editor, "AI Agent" in the editor\'s menu, or add #agent to the end of the page address.',
+            '2. Open the project in the editor and open "Connect an AI agent": the sparkle button at the end of the column of menus on the left, or add #agent to the end of the page address.',
             `3. Paste this pairing token: ${tokenInfo.token}`,
             `4. Check the port is ${hub.port || hub.ownPort}, then turn on Connect local AI agent.`,
           ].join("\n");
