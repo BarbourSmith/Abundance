@@ -4,6 +4,17 @@ import BasePacker from "./base-packer";
 import { judgePlacements, PlacementJudge } from "./placement-judge";
 
 /**
+ * How many layouts the engine may try before it has to start over.
+ *
+ * It numbers its attempts in 16 bits and uses up to two numbers per layout.
+ * When they run out it begins at 0 again, so a new attempt can get the number
+ * of the best one so far, which keeps its number. The engine then gives the
+ * new attempt's score to the best one, thinks the new one has yet to be tried,
+ * and tries it over and over.
+ */
+const LAYOUTS_PER_START: u32 = 2 ** 15;
+
+/**
  * Multi-threaded polygon packer that uses Web Workers for parallel NFP calculation and placement.
  *
  * This packer distributes the computational workload across multiple worker threads,
@@ -40,12 +51,18 @@ export default class PolygonPacker extends BasePacker {
 
   #angleSplit: u8 = 1;
 
+  #startEngine: () => void = () => {};
+
+  #layoutsTried: u32 = 0;
+
+  #bestScore: f32 = Infinity;
+
   /**
    * Starts the multi-threaded nesting process.
    *
    * This method initializes the nesting algorithm and launches worker threads
    * to perform NFP calculations and placements in parallel. Progress and results
-   * are reported through callback functions.
+   * are reported through callback functions. The search goes on until `stop()`.
    *
    * @param configuration - Nesting configuration parameters (spacing, rotations, etc.)
    * @param polygons - Array of polygons to nest, represented as Float32Arrays
@@ -73,13 +90,20 @@ export default class PolygonPacker extends BasePacker {
     displayCallback?: DisplayCallback,
     judge?: PlacementJudge,
   ): void {
-    super.start(configuration, polygons, binPolygon);
+    this.#startEngine = () => super.start(configuration, polygons, binPolygon);
+    this.#startEngine();
 
     this.#isWorking = true;
     this.#judge = judge;
     this.#angleSplit = configuration.rotations;
 
-    this.#launchWorkers(displayCallback);
+    const launch = () => this.#launchWorkers(displayCallback);
+    if (this.#workersReady) {
+      launch();
+    } else {
+      // stop() ended the workers of the search before this one.
+      this.#setupWorkers().then(launch);
+    }
 
     this.#workerTimer = setInterval(
       () => progressCallback(this.#progress),
@@ -94,6 +118,11 @@ export default class PolygonPacker extends BasePacker {
    *                  If false, only stops workers but preserves state for potential resume.
    */
   public stop(isClean: boolean): void {
+    // The workers have been running since the constructor, so end them even if
+    // the search never started.
+    this.#paralele.terminate();
+    this.#workersReady = false;
+
     if (!this.#isWorking) {
       return;
     }
@@ -105,11 +134,10 @@ export default class PolygonPacker extends BasePacker {
       this.#workerTimer = 0;
     }
 
-    this.#paralele.terminate();
-    this.#setupWorkers();
-
     if (isClean) {
       super.stop(isClean);
+      this.#layoutsTried = 0;
+      this.#bestScore = Infinity;
     }
   }
 
@@ -139,9 +167,24 @@ export default class PolygonPacker extends BasePacker {
   };
 
   #launchWorkers(displayCallback: DisplayCallback) {
+    if (this.#layoutsTried === LAYOUTS_PER_START) {
+      this.wasmNesting.stop();
+      this.#layoutsTried = 0;
+      this.#startEngine();
+    }
+    ++this.#layoutsTried;
+
     const serializedPairs = this.wasmNesting.getPairs(this.#chunkSize);
     const pairs = serializedPairs.map((pair) => pair.buffer as ArrayBuffer);
     //console.log(pairs.map(p => p.byteLength));
+    if (pairs.length === 0) {
+      // The layout before this one left every no-fit polygon this one needs,
+      // as often happens with identical parts. All that remains is to place the
+      // parts. A worker does that too, so timers and messages still get their
+      // turn between layouts, however quick these are.
+      this.#onPair([], displayCallback);
+      return;
+    }
     this.#paralele.start(
       pairs,
       (generatedNfp: ArrayBuffer[]) =>
@@ -181,7 +224,13 @@ export default class PolygonPacker extends BasePacker {
       }
       const placementWrapper = this.wasmNesting.getPlacementResult(placements);
 
-      displayCallback(placementWrapper);
+      // The engine has a result when the layout is its best since it last
+      // started over, which may not be the best of the whole search.
+      const score = placementWrapper.placementsData[0];
+      if (placementWrapper.hasResult && score < this.#bestScore) {
+        this.#bestScore = score;
+        displayCallback(placementWrapper);
+      }
       this.#launchWorkers(displayCallback);
     }
   }
