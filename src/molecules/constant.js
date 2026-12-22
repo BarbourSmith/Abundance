@@ -120,17 +120,24 @@ export default class Constant extends Atom {
       onChange: (value) => {
         const newEquation = String(value).trim();
         if (!GlobalVariables.isUndoing) {
-          const oldEquation = this.currentEquation;
+          // A project saves only the value, so a Constant opened from one has
+          // no equation and its field shows the value. Undo puts back what
+          // the field showed: evaluating the missing equation would give 0.
+          const before = { equation: this.currentEquation, value: this.value };
           GlobalVariables.pushUndoCommand(
             new ValueChangeCommand(
               this.uniqueID,
               this.parent,
               "currentEquation",
-              oldEquation,
-              (atom, val) => {
-                atom.currentEquation = val;
+              before,
+              (atom, old) => {
+                atom.currentEquation = old.equation;
+                if (!old.equation) {
+                  atom.setReady(old.value ?? NaN);
+                  return;
+                }
                 try {
-                  const result = atom.evaluateEquation(val);
+                  const result = atom.evaluateEquation(old.equation);
                   atom.setReady(Number.isFinite(result) ? result : NaN);
                 } catch {
                   atom.setReady(NaN);
