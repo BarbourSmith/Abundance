@@ -30,6 +30,8 @@ function checkResponse(response) {
   if (!response.url.startsWith("https://api.github.com/")) return;
   if (response.status !== 403 && response.status !== 429) return;
   if (response.headers.get("x-ratelimit-remaining") !== "0") return;
+  // Searching has a small limit of its own, which nothing else waits for
+  if (response.headers.get("x-ratelimit-resource") === "search") return;
   const reset = Number(response.headers.get("x-ratelimit-reset"));
   const limit = Number(response.headers.get("x-ratelimit-limit"));
   // Without a reset time, GitHub's limits last at most an hour

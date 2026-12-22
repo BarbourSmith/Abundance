@@ -1,7 +1,5 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
-import GlobalVariables from "../../js/globalvariables.js";
-import { useAuth } from "../../contexts/AuthContext.jsx";
 import { safeGitHubUrl } from "../../js/safeUrl.js";
 import "../../styles/PRNotificationIcon.css";
 
@@ -10,16 +8,15 @@ import "../../styles/PRNotificationIcon.css";
  * Always shows the bell and dropdown refresh, with a count badge for open PRs
  *
  * @param {Array} allProjects - All project nodes to scan for PRs
+ * @param {function} onRefresh - Asks GitHub for them again
  */
-function PRNotificationIcon({ allProjects = [] }) {
+function PRNotificationIcon({ allProjects = [], onRefresh }) {
   const navigate = useNavigate();
   const [showDropdown, setShowDropdown] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const dropdownRef = useRef(null);
   const buttonRef = useRef(null);
-
-  const { githubToken } = useAuth();
 
   // Collect all PRs from all projects
   const allPRs = (() => {
@@ -35,7 +32,7 @@ function PRNotificationIcon({ allProjects = [] }) {
         });
       }
     });
-    return prs.sort((a, b) => b.id - a.id); // Most recent first (by ID as proxy)
+    return prs.sort((a, b) => (b.date ?? "").localeCompare(a.date ?? "")); // Most recent first
   })();
 
   const totalCount = allPRs.length;
@@ -62,49 +59,15 @@ function PRNotificationIcon({ allProjects = [] }) {
   }, [showDropdown]);
 
   const handlePRClick = (pr) => {
-    // Navigate to PR comparison page
-    // Format: /pull/{baseOwner}/{baseRepo}/{headOwner}/{headRepo}?owner={currentUser}
-    // base = target project, head = source project with the PR
-    // owner param grants merge permissions if user is the base project owner
-    navigate(
-      `/pull/${pr.projectOwner}/${pr.projectName}/${pr.owner}/${pr.repo}?owner=${pr.projectOwner}&pull_number=${pr.pullRequestNumber}`,
-    );
+    navigate(`/collaborate/${pr.projectOwner}/${pr.projectName}`);
     setShowDropdown(false);
   };
 
   const handleRefresh = async () => {
     if (isRefreshing) return;
-
     setIsRefreshing(true);
-    try {
-      // TODO: Call check-user-prs Lambda to refresh PRs for current user's projects
-      console.log(
-        "Refreshing pull requests for user:",
-        GlobalVariables.currentUser,
-      );
-
-      const response = await fetch(
-        "https://hg5gsgv9te.execute-api.us-east-2.amazonaws.com/abundance-stage/check-user-prs",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            Authorization: `Bearer ${githubToken}`,
-          },
-          body: JSON.stringify({ user: GlobalVariables.currentUser }),
-        },
-      );
-      const data = await response.json();
-      console.log("Refresh response data:", data);
-      // Update allProjects or trigger parent component refresh
-
-      // Simulate a small delay to show the loading state
-      await new Promise((resolve) => setTimeout(resolve, 1000));
-    } catch (error) {
-      console.error("Error refreshing pull requests:", error);
-    } finally {
-      setIsRefreshing(false);
-    }
+    await onRefresh?.();
+    setIsRefreshing(false);
   };
 
   return (
@@ -166,7 +129,7 @@ function PRNotificationIcon({ allProjects = [] }) {
               {recentPRs.length > 0 ? (
                 recentPRs.map((pr, idx) => (
                   <div
-                    key={`${pr.owner}-${pr.repo}-${pr.branch}-${idx}`}
+                    key={idx}
                     onClick={() => handlePRClick(pr)}
                     className="pr-item"
                   >
@@ -174,12 +137,9 @@ function PRNotificationIcon({ allProjects = [] }) {
                       {pr.projectName || pr.repo}
                     </div>
                     <div className="pr-item-repo">
-                      {pr.owner}/{pr.repo}
+                      {pr.title || `${pr.owner}/${pr.repo}`}
                     </div>
-                    <div className="pr-item-branch">
-                      Branch:{" "}
-                      <span className="pr-branch-name">{pr.branch}</span>
-                    </div>
+                    <div className="pr-item-branch">by {pr.by || pr.owner}</div>
                   </div>
                 ))
               ) : (
@@ -224,7 +184,7 @@ function PRNotificationIcon({ allProjects = [] }) {
             <div className="pr-modal-body">
               {allPRs.map((pr, idx) => (
                 <div
-                  key={`${pr.owner}-${pr.repo}-${pr.branch}-${idx}`}
+                  key={idx}
                   onClick={() => handlePRClick(pr)}
                   className="pr-item"
                 >
@@ -232,13 +192,10 @@ function PRNotificationIcon({ allProjects = [] }) {
                     {pr.projectName || pr.repo}
                   </div>
                   <div className="pr-item-repo">
-                    {pr.owner}/{pr.repo}
+                    {pr.title || `${pr.owner}/${pr.repo}`}
                   </div>
                   <div className="pr-item-branch">
-                    <span>
-                      Branch:{" "}
-                      <span className="pr-branch-name">{pr.branch}</span>
-                    </span>
+                    <span>by {pr.by || pr.owner}</span>
                     {safeGitHubUrl(pr.url) && (
                       <a
                         href={safeGitHubUrl(pr.url)}

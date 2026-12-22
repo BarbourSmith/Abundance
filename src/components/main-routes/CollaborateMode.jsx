@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import useWindowSize from "../../hooks/useWindowSize.js";
-import { noteWaitingCount } from "../../hooks/useWaitingCount.js";
+import { noteWaiting } from "../../hooks/useWaiting.js";
 import { forgetForkStatus } from "../../hooks/useForkStatus.js";
 import GlobalVariables from "../../js/globalvariables.js";
 import {
@@ -206,7 +206,10 @@ function Collaboration({ owner, repoName, firstNote, onProjectChanged }) {
       )
       .then((loaded) => {
         if (left) return;
-        noteWaitingCount(key, waitingIn(loaded));
+        noteWaiting(key, {
+          count: waitingIn(loaded),
+          requests: loaded.requests,
+        });
         setStatus(null);
         setProject(loaded);
       })

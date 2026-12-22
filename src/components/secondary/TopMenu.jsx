@@ -15,10 +15,11 @@ import {
 import useUnsavedChanges, {
   hasUnsavedChanges,
 } from "../../hooks/useUnsavedChanges.js";
-import useWaitingCount from "../../hooks/useWaitingCount.js";
+import useWaiting from "../../hooks/useWaiting.js";
 import { useProgressBar } from "./ProgressBarManager.jsx";
 import TopBar from "./TopBar.jsx";
 import CanvasSwitch from "./CanvasSwitch.jsx";
+import PullRequestNotice from "./PullRequestNotice.jsx";
 import { AgentButton } from "./AgentBridge.jsx";
 import BarMenu from "./BarMenu.jsx";
 import MenuIcon from "../icons/MenuIcons.jsx";
@@ -105,7 +106,7 @@ function TopMenu({
   }, []);
 
   const navigate = useNavigate();
-  const waiting = useWaitingCount(authorizedUserOcto);
+  const waiting = useWaiting(authorizedUserOcto);
 
   // Register progress bars with the manager
   useProgressBar("save", savePopUp, saveState, "Saving", false);
@@ -462,12 +463,17 @@ function TopMenu({
             <CanvasSwitch
               setExpandedMenu={setExpandedMenu}
               onCollaborate={openCollaborate}
-              waiting={waiting}
+              waiting={waiting.count}
             />
             <AgentButton />
           </>
         }
       >
+        <PullRequestNotice
+          project={waiting.key}
+          requests={waiting.requests}
+          onReview={openCollaborate}
+        />
         <BarMenu id="top-menu-button" label="Project" items={projectMenu}>
           <MenuIcon name="folder" />
         </BarMenu>

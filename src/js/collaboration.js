@@ -232,8 +232,11 @@ export async function loadCollaboration(octo, { owner, repo }) {
 export const waitingIn = ({ requests, fork }) =>
   requests.length + (fork?.isBehind ? 1 : 0);
 
-/** The same count, without loading the projects. */
-export async function countWaiting(octo, { owner, repo }) {
+/**
+ * The same count and the changes people sent, without loading the projects.
+ * @returns {Promise<{count: number, requests: object[]}>}
+ */
+export async function findWaiting(octo, { owner, repo }) {
   const data = await getRepo(octo, owner, repo);
   const branch = data.default_branch || "main";
   const countBehind = async () => {
@@ -252,7 +255,7 @@ export async function countWaiting(octo, { owner, repo }) {
     // An original that can't be read has nothing to get
     data.parent ? countBehind().catch(() => 0) : 0,
   ]);
-  return requests.length + behind;
+  return { count: requests.length + behind, requests };
 }
 
 /**

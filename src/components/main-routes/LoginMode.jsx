@@ -46,8 +46,15 @@ import FAQDisplay from "./FAQDisplay.jsx";
 import PRNotificationIcon from "../secondary/PRNotificationIcon.jsx";
 import InitialLog from "./InitialLog.jsx";
 import FeaturedShowcase from "./FeaturedShowcase.jsx";
-import ProjectCard, { ProjectThumbnail } from "../secondary/ProjectCard.jsx";
+import ProjectCard, {
+  ProjectThumbnail,
+  PullRequestBadge,
+} from "../secondary/ProjectCard.jsx";
 import { displayName } from "../../js/featuredShelves.js";
+import {
+  listOpenPullRequests,
+  withOpenPullRequests,
+} from "../../js/openPullRequests.js";
 import { githubAuthHeaders } from "../../js/indexApi.js";
 import { clearPendingOAuth } from "../../js/oauthState.js";
 import {
@@ -123,9 +130,12 @@ function visibleProjects(projectsLoaded, filters) {
 }
 
 /** How the projects are shown and sorted. */
-const ListControls = ({ projectToShow, projectsLoaded }) => {
-  const { updateBrowseType, orderType, updateOrderType, filters } =
-    useBrowseSettings();
+const ListControls = ({
+  projectToShow,
+  projectsLoaded,
+  refreshPullRequests,
+}) => {
+  const { updateBrowseType, orderType, updateOrderType } = useBrowseSettings();
   return (
     <div className="sorting-button-div">
       <button
@@ -182,7 +192,8 @@ const ListControls = ({ projectToShow, projectsLoaded }) => {
       </label>
       {projectToShow === "owned" && (
         <PRNotificationIcon
-          allProjects={visibleProjects(projectsLoaded, filters)}
+          allProjects={projectsLoaded?.repos}
+          onRefresh={refreshPullRequests}
         />
       )}
     </div>
@@ -251,6 +262,12 @@ const AddProject = ({
   );
 };
 
+/** How many pull requests wait for the user in one of their projects. */
+const openRequestsIn = (node) =>
+  node.owner === GlobalVariables.currentUser
+    ? (node.pullRequests?.length ?? 0)
+    : 0;
+
 const ThumbItem = ({
   node,
   src,
@@ -297,6 +314,7 @@ const ThumbItem = ({
         detail={node.owner}
         node={node}
         isFork={Boolean(node.parentRepo)}
+        openRequests={openRequestsIn(node)}
       />
     </div>
   );
@@ -327,7 +345,10 @@ const ListItem = ({ node, onNotFound, onMenu }) => {
       }}
       onContextMenu={(e) => onMenu?.(e, node)} // <-- add right-click handler for list mode
     >
-      <p className="project-name-list">{convertToDisplayName(node.repoName)}</p>
+      <p className="project-name-list project-name-marked">
+        <span>{convertToDisplayName(node.repoName)}</span>
+        <PullRequestBadge count={openRequestsIn(node)} />
+      </p>
 
       <p className="project-name-list">{node.owner}</p>
 
@@ -818,7 +839,7 @@ export const ShowProjects = ({
   });
 
   const {
-    data: myRepos,
+    data: myIndexedRepos,
     isLoading: isLoadingUser,
     isError: isErrorUser,
   } = useQuery({
@@ -826,6 +847,17 @@ export const ShowProjects = ({
     queryFn: fetchUserRepos,
     enabled: Boolean(signedInAs),
   });
+
+  const { data: openPullRequests, refetch: refreshPullRequests } = useQuery({
+    queryKey: ["openPullRequests", signedInAs],
+    queryFn: () => listOpenPullRequests(authorizedUserOcto, user),
+    enabled: Boolean(signedInAs),
+    staleTime: 60 * 1000,
+  });
+  const myRepos = useMemo(
+    () => withOpenPullRequests(myIndexedRepos, openPullRequests),
+    [myIndexedRepos, openPullRequests],
+  );
 
   const {
     data: featuredRepos,
@@ -1024,6 +1056,7 @@ export const ShowProjects = ({
         {isList ? (
           <>
             <ListControls
+              refreshPullRequests={refreshPullRequests}
               projectToShow={projectToShow}
               projectsLoaded={showDict[projectToShow]["data"]}
             />
