@@ -59,25 +59,30 @@ async function readProject(octo, owner, repo, entry) {
 
 const sameEntry = (a, b) => a?.sha === b?.sha && a?.mode === b?.mode;
 
-/** Compares the head branch against the base branch, by their current commits. */
-async function compareBranches(
+/**
+ * Compares the head branch against the base branch, by their current commits.
+ * @param {object} octo - Authorized Octokit instance
+ * @param {object} options - baseOwner, baseRepo, headOwner, headRepo, branch,
+ *   and headBranch if it isn't called the same
+ */
+export async function compareBranches(
   octo,
-  { baseOwner, baseRepo, headOwner, headRepo, branch },
+  { baseOwner, baseRepo, headOwner, headRepo, branch, headBranch = branch },
 ) {
   // Compare exact commits: comparing branch names can return stale results
   // for a few seconds after a push
-  const getBranchSha = async (owner, repo) =>
+  const getBranchSha = async (owner, repo, name) =>
     (
       await octo.request("GET /repos/{owner}/{repo}/git/ref/{ref}", {
         owner,
         repo,
-        ref: `heads/${branch}`,
+        ref: `heads/${name}`,
         headers: NO_CACHE,
       })
     ).data.object.sha;
   const [baseSha, headSha] = await Promise.all([
-    getBranchSha(baseOwner, baseRepo),
-    getBranchSha(headOwner, headRepo),
+    getBranchSha(baseOwner, baseRepo, branch),
+    getBranchSha(headOwner, headRepo, headBranch),
   ]);
 
   const { data: compare } = await octo.request(
@@ -284,6 +289,20 @@ export async function syncHeadWithBase(
   return { status: "synced", headSha: mergeCommit.sha };
 }
 
+const DESCRIPTION_HEADING = "Description:\n";
+const COMPARISON_HEADING = "## Comparison";
+
+/** What the sender wrote, from the body of a pull request. */
+export function pullRequestDescription(body) {
+  const text = (body ?? "").replace(/\r\n/g, "\n").split(COMPARISON_HEADING)[0];
+  if (text.includes(DESCRIPTION_HEADING)) {
+    return text.split(DESCRIPTION_HEADING).slice(1).join("").trim();
+  }
+  return text.startsWith("This pull request compares changes from")
+    ? ""
+    : text.trim();
+}
+
 /** The body of a pull request from a fork, with before and after pictures. */
 export function pullRequestBody({
   baseOwner,
@@ -294,9 +313,9 @@ export function pullRequestBody({
 }) {
   const svgPath = (owner, repo) =>
     `https://raw.githubusercontent.com/${owner}/${repo}/master/project.svg?sanitize=true`;
-  return `This pull request compares changes from ${headOwner}/${headRepo} to ${baseOwner}/${baseRepo}.${description ? `\n\nDescription:\n${description}` : ""}
+  return `This pull request compares changes from ${headOwner}/${headRepo} to ${baseOwner}/${baseRepo}.${description ? `\n\n${DESCRIPTION_HEADING}${description}` : ""}
 
-## Comparison
+${COMPARISON_HEADING}
 
 | Adding | Removing |
 |--------|----------|

@@ -354,6 +354,12 @@ class GlobalVariables {
      * @type {string|null}
      */
     this.readOnlyReason = null;
+    /**
+     * While a comparison is in the 3D view, the context it's drawn with.
+     * Atoms, which have contexts of their own, then don't draw over it.
+     * @type {object|null}
+     */
+    this.heldDisplay = null;
 
     /**
      * A counter for generating short, sequential unique IDs instead of long UUIDs.

@@ -193,7 +193,7 @@ The model is on the left and a panel is on the right, or under the model on a ph
 - **Change it** has your "input" atoms as values anyone can change. Changing them updates the model, not your project. **Reset** puts them all back.
 - **Make it** has the parts list with everything needed to make the project: what to buy, then each material to cut or print with its files to download. A cut file can also be sent to a Maslow, and a click on the picture of a sheet shows its cuts in the 3D view. Files go with the material their **Pick Parts** atom takes; any others are listed at the end. Your readme comes last. When you are signed in as the owner, it also says what is missing; visitors don't see that.
 
-Additionally, from here other users of Abundance can choose **Make a copy** to fork your project and make deeper modifications, or **See how it's built** to look at its atoms. See the section on Forking and Pull Requests below.
+Additionally, from here other users of Abundance can choose **Make a copy** to fork your project and make deeper modifications, or **See how it's built** to look at its atoms. See the section on Collaborate below.
 
 ## Version History
 
@@ -371,7 +371,7 @@ This atom used to be called Add BOM Tag. Projects that have one still work, and 
 
 ### Fabrication
 
-The **Design / Fabrication** switch at the top of the editor opens a second canvas, where the parts you tagged are prepared for cutting and printing. It starts from a **Finished Design** atom, which brings in the shape connected to the project's output.
+**Fabricate**, in the switch at the top of the editor, opens a second canvas, where the parts you tagged are prepared for cutting and printing. It starts from a **Finished Design** atom, which brings in the shape connected to the project's output.
 
 Each material gets a ready-made row of atoms, which you can change like any others:
 
@@ -397,6 +397,19 @@ To make one part on its own, for example to cut a ruined post again, add a Pick 
 After changing which parts are picked, press **Compute Layout** again. Tick the same parts as before and their last layout comes back.
 
 Resizing a part also calls for a new layout, as the old one could leave parts overlapping or off the sheet. Until then there are no cut files to download. In run mode, **Compute Layout** is in the material's section of **Make it**.
+
+### Collaborate
+
+The **Collaborate** tab beside Design and Fabricate is for working on a project with other people. A number on it says how many things are waiting for you.
+
+**If your project is a copy of someone else's**, it compares the two. Your changes are listed, colored on the atoms, and shown in the model: green for what you added, red for what is gone. Point at a change to see where it is.
+
+- **Get their changes** brings what the owner changed since into your copy. If you both changed the same thing, you choose which to keep.
+- **Send my changes** offers your changes to the owner, with a note from you. On GitHub this is a pull request. Anything you save until they answer is added to it.
+
+**If it is your own project**, it lists the changes people sent you. Open one to see what it would change, then **Accept** or **Decline** it. Accepted changes become a new version of your project, and you can go back in Version history. If nobody has sent any, you get a link to share.
+
+Your project is saved before the tab opens. The atoms can be looked at there but not changed.
 
 ### Inputs
 

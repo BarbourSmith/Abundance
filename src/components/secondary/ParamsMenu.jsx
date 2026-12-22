@@ -9,6 +9,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { unitAbbreviation } from "../../js/units.js";
 import GlobalVariables from "../../js/globalvariables.js";
 import { useForkStatus } from "../../hooks/useForkStatus.js";
+import { OPEN_COLLABORATE_EVENT } from "../../js/collaboration.js";
 
 /** An atom's controls when the project can be looked at but not changed. */
 function readOnlyControls(params) {
@@ -93,9 +94,13 @@ export default function ParamsMenu({
           refresh: fork.refresh,
           onSync: () => setConfirming("sync"),
           onReset: () => setConfirming("reset"),
-          // The Pull Request page compares a fork (head) with its parent (base)
           onOpenPullRequest: () => {
             const { parentOwner, parentRepo, owner, repo } = fork.status;
+            if (owner === GlobalVariables.currentUser) {
+              window.dispatchEvent(new Event(OPEN_COLLABORATE_EVENT));
+              return;
+            }
+            // Compares a fork (head) with its parent (base)
             navigate(`/pull/${parentOwner}/${parentRepo}/${owner}/${repo}`);
           },
         }

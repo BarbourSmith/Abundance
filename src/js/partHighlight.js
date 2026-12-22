@@ -61,20 +61,33 @@ export function highlightPart(design, isPart, { extra, faint = false } = {}) {
   const shape =
     placed ??
     unusedParts(design).extras.find((part) => matches(part.value))?.value;
+  highlightShape(shape, design.getContext(), { alone: !placed, faint });
+}
+
+/**
+ * Highlight part of what the 3D view shows.
+ * @param {object} [shape] - Nothing is highlighted without one
+ * @param {object} context - The project it belongs to
+ * @param {{alone?: boolean, faint?: boolean}} [options] - See Highlight
+ */
+export function highlightShape(
+  shape,
+  context,
+  { alone = false, faint = false } = {},
+) {
   if (!shape) {
     clearHighlight();
     return;
   }
   const request = {};
   wanted = request;
-  const context = design.getContext();
   GlobalVariables.displayScheduler?.request("highlight", {
     args: [shape, context],
     key: meshKey(shape, context),
     onResult: ({ mesh }) => {
       if (wanted !== request) return;
       const { meshes } = splitDisplayMesh(mesh);
-      show(meshes.length ? { meshes, alone: !placed, faint } : null);
+      show(meshes.length ? { meshes, alone, faint } : null);
     },
     onError: (e) => console.warn("Couldn't highlight the part:", e),
   });

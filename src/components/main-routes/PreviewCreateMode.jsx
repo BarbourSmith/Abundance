@@ -9,6 +9,7 @@ import ReadmePanel from "../secondary/ReadmePanel.jsx";
 import CodeWindow from "../secondary/codeWindow.jsx";
 import { useParams, useNavigate } from "react-router-dom";
 import TopBar from "../secondary/TopBar.jsx";
+import CanvasSwitch from "../secondary/CanvasSwitch.jsx";
 
 import ParamsMenu from "../secondary/ParamsMenu.jsx";
 import { useProgressBar } from "../secondary/ProgressBarManager.jsx";
@@ -261,7 +262,10 @@ function PreviewCreateMode() {
 
   return (
     <>
-      <TopBar tag="Preview" setExpandedMenu={setExpandedMenu} />
+      <TopBar
+        tag="Preview"
+        canvasSwitch={<CanvasSwitch setExpandedMenu={setExpandedMenu} />}
+      />
       <PanelDock height={dockHeight}>
         <ParamsMenu
           position={sideMenuSpot(windowSize, 0)}

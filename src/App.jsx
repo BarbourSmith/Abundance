@@ -36,6 +36,7 @@ import PullMode from "./components/main-routes/PullMode.jsx";
 import CreateMode from "./components/main-routes/CreateMode.jsx";
 import PreviewCreateMode from "./components/main-routes/PreviewCreateMode.jsx";
 import HistoryMode from "./components/main-routes/HistoryMode.jsx";
+import CollaborateMode from "./components/main-routes/CollaborateMode.jsx";
 import UserGuidePage from "./components/main-routes/UserGuidePage.jsx";
 import cadWorker from "./worker/worker.ts?worker";
 import RenderURL from "./worker/meshWorker.ts?url&worker";
@@ -649,6 +650,9 @@ function AppContent() {
       backgroundMolecule = false,
       nonReplicadGeometryFromAtom = null,
     ) => {
+      const { heldDisplay } = GlobalVariables;
+      if (heldDisplay && context !== heldDisplay) return;
+
       if (!moleculeValue) {
         // A non-null structure which still generates the default mesh
         moleculeValue = EMPTY_DISPLAY_VALUE;
@@ -810,7 +814,11 @@ function AppContent() {
     }
 
     // Only filter if we're viewing the top-level molecule AND not in export/gcode preview mode
-    if (activeAtom === GlobalVariables.topLevelMolecule && activeAtom?.value) {
+    if (
+      activeAtom === GlobalVariables.topLevelMolecule &&
+      activeAtom?.value &&
+      !GlobalVariables.heldDisplay // or it would draw over the comparison
+    ) {
       const context = activeAtom.getContext();
       const filteredGeometry = filterGeometryByTags(
         activeAtom.value,
@@ -1117,6 +1125,10 @@ function AppContent() {
           }
         />
         <Route path="/history/:owner/:repoName" element={<HistoryMode />} />
+        <Route
+          path="/collaborate/:owner/:repoName"
+          element={<CollaborateMode />}
+        />
         <Route
           path="/preview/:owner/:repoName"
           element={

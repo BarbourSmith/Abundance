@@ -10,7 +10,7 @@ import { NO_CACHE, syncHeadWithBase } from "./pullRequestSync.js";
  * can be written by anyone, so the parent always comes from GitHub itself.
  * Reuses the data the project load already fetched when it is for this repo.
  */
-async function getRepo(octo, owner, repo) {
+export async function getRepo(octo, owner, repo) {
   const loaded = GlobalVariables.currentRepo;
   if (
     loaded?.parent &&

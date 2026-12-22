@@ -236,7 +236,8 @@ function dropNumericEquations(node) {
   }
 }
 
-const normalize = (project) => {
+/** A copy of a project without what saving adds and drops on its own. */
+export const normalizeProject = (project) => {
   if (project === undefined) return undefined;
   const copy = structuredClone(project);
   dropNumericEquations(copy);
@@ -253,9 +254,9 @@ const normalize = (project) => {
  * @returns {{merged: object, conflicts: Array<{id, label, base, main, head}>}}
  */
 export function mergeProjects(base, main, head, resolutions = {}) {
-  base = normalize(base);
-  main = normalize(main);
-  head = normalize(head);
+  base = normalizeProject(base);
+  main = normalizeProject(main);
+  head = normalizeProject(head);
   const renumberedHead = renumberCollidingIds(base, main, head);
   const context = { conflicts: [], resolutions };
   const merged = merge3(base, main, renumberedHead, [], [], context);

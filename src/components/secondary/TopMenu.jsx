@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useState } from "react";
+import React, { memo, useEffect, useRef, useState } from "react";
 import GlobalVariables from "../../js/globalvariables.js";
 import SaveVersionDialog from "./SaveVersionDialog.jsx";
 import ShareDialog from "./ShareDialog.jsx";
@@ -15,14 +15,17 @@ import {
 import useUnsavedChanges, {
   hasUnsavedChanges,
 } from "../../hooks/useUnsavedChanges.js";
+import useWaitingCount from "../../hooks/useWaitingCount.js";
 import { useProgressBar } from "./ProgressBarManager.jsx";
 import TopBar from "./TopBar.jsx";
+import CanvasSwitch from "./CanvasSwitch.jsx";
 import BarMenu from "./BarMenu.jsx";
 import MenuIcon from "../icons/MenuIcons.jsx";
 import BugReportDialog from "./BugReportDialog.jsx";
 import { openBugReport, OPEN_BUG_REPORT_EVENT } from "../../js/bugReport.js";
 import { namedVersionMessage } from "../../js/projectVersions.js";
 import { arrangeOpenMolecule } from "../../js/arrangeAtoms.js";
+import { OPEN_COLLABORATE_EVENT } from "../../js/collaboration.js";
 
 /** Changes color while the project has changes to save. */
 export function SaveButton({ onClick }) {
@@ -101,6 +104,7 @@ function TopMenu({
   }, []);
 
   const navigate = useNavigate();
+  const waiting = useWaitingCount(authorizedUserOcto);
 
   // Register progress bars with the manager
   useProgressBar("save", savePopUp, saveState, "Saving", false);
@@ -310,13 +314,31 @@ function TopMenu({
     setRecomputeProgress(0);
   };
 
-  /** Compare with the project this was forked from, or with itself */
-  const openPullRequest = () => {
-    const repo = GlobalVariables.currentRepo;
-    // parent.full_name is "owner/repo"
-    const base = repo.parent?.full_name ?? `${repo.owner.login}/${repo.name}`;
-    navigate(`/pull/${base}/${repo.owner.login}/${repo.name}`);
+  /** Compare with the original or look at what others sent */
+  const openCollaborate = async () => {
+    if (GlobalVariables.projectIsLoading) {
+      setNotification(
+        "Wait for the project to finish loading, then open Collaborate.",
+        "warning",
+      );
+      return;
+    }
+    const { pathname } = window.location;
+    // Everything there works from what's on GitHub
+    if (!(await saveChangesFirst("Collaborate wasn't opened"))) return;
+    if (window.location.pathname !== pathname) return; // left in the meantime
+    // The project stays open in the background, so coming back is instant
+    setIsReturningFromMode(true);
+    const { owner, repoName } = GlobalVariables.currentAWSnode;
+    navigate(`/collaborate/${owner}/${repoName}`);
   };
+  const openCollaborateRef = useRef();
+  openCollaborateRef.current = openCollaborate;
+  useEffect(() => {
+    const open = () => openCollaborateRef.current();
+    window.addEventListener(OPEN_COLLABORATE_EVENT, open);
+    return () => window.removeEventListener(OPEN_COLLABORATE_EVENT, open);
+  }, []);
 
   const openOnGitHub = (path = "") =>
     window.open(GlobalVariables.currentRepo.html_url + path);
@@ -389,7 +411,7 @@ function TopMenu({
       {
         label: "Pull request",
         icon: "pullRequest",
-        onClick: openPullRequest,
+        onClick: openCollaborate,
         disabled,
       },
       {
@@ -433,7 +455,15 @@ function TopMenu({
 
   return (
     <>
-      <TopBar setExpandedMenu={setExpandedMenu}>
+      <TopBar
+        canvasSwitch={
+          <CanvasSwitch
+            setExpandedMenu={setExpandedMenu}
+            onCollaborate={openCollaborate}
+            waiting={waiting}
+          />
+        }
+      >
         <BarMenu id="top-menu-button" label="Project" items={projectMenu}>
           <MenuIcon name="folder" />
         </BarMenu>

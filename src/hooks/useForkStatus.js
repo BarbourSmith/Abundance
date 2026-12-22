@@ -14,6 +14,9 @@ import { useOptionalProject } from "../contexts/ProjectContext.jsx";
 const STATUS_MAX_AGE_MS = 60 * 1000;
 const statusCache = new Map(); // "owner/repo" -> { status, fetchedAt }
 
+/** Ask GitHub again next time: the fork ("owner/repo") was changed. */
+export const forgetForkStatus = (key) => statusCache.delete(key);
+
 function notify(message, type) {
   window.dispatchEvent(
     new CustomEvent("user-notification", { detail: { message, type } }),

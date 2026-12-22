@@ -1,7 +1,9 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import GlobalVariables from "../../js/globalvariables.js";
 import { openDesign, openFabrication } from "../../molecules/fabrication.js";
 import { useAppState } from "../../contexts/index.js";
+import MenuIcon from "../icons/MenuIcons.jsx";
 
 import "../../styles/CanvasSwitch.css";
 
@@ -14,14 +16,70 @@ function inFabrication() {
 }
 
 /**
- * Switches the editor between the design and the canvas where its parts are
- * prepared for cutting and printing.
+ * The switch itself.
+ * @prop {"design"|"fabricate"|"collaborate"} selected
+ * @prop {(tab: string) => void} onSelect
+ * @prop {boolean} canCollaborate - Whether to have that tab
+ * @prop {number} waiting - How many things wait in Collaborate
+ * @prop {boolean} disabled
  */
-export default function CanvasSwitch({ setExpandedMenu }) {
+export function CanvasTabs({
+  selected,
+  onSelect,
+  canCollaborate = true,
+  waiting = 0,
+  disabled,
+}) {
+  const tab = (id, label) => (
+    <button
+      type="button"
+      aria-pressed={selected === id}
+      disabled={disabled}
+      onClick={() => selected !== id && onSelect(id)}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div className="canvas-switch" role="group" aria-label="Canvas">
+      {tab("design", "Design")}
+      {tab("fabricate", "Fabricate")}
+      {canCollaborate &&
+        tab(
+          "collaborate",
+          <>
+            <MenuIcon name="users" size={16} />
+            <span className="canvas-switch-label">Collaborate</span>
+            {waiting > 0 && (
+              <span
+                className="canvas-switch-count"
+                aria-label={`${waiting} waiting`}
+              >
+                {waiting}
+              </span>
+            )}
+          </>,
+        )}
+    </div>
+  );
+}
+
+/**
+ * Switches the editor between the design, the canvas where its parts are
+ * prepared for cutting and printing, and working on it with others, which is
+ * a page of its own. That one says which canvas to open on the way back, in
+ * the address's state. Without `onCollaborate`, only the canvases are there.
+ */
+export default function CanvasSwitch({
+  setExpandedMenu,
+  onCollaborate,
+  waiting,
+}) {
   // Opening a molecule sets the active atom, which renders this again
   const { setActiveAtom } = useAppState();
   const [opening, setOpening] = useState(false);
-  const fabrication = inFabrication();
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const show = async (open, menu) => {
     setOpening(true);
@@ -36,24 +94,30 @@ export default function CanvasSwitch({ setExpandedMenu }) {
     }
   };
 
+  const select = (tab) => {
+    if (tab === "collaborate") return onCollaborate();
+    return tab === "fabricate"
+      ? show(openFabrication, "bom")
+      : show(openDesign, "params");
+  };
+
+  const asked = useRef(location.state?.canvas);
+  useEffect(() => {
+    const canvas = asked.current;
+    asked.current = null;
+    if (!canvas) return;
+    // Not again when the page is reloaded
+    navigate(location.pathname, { replace: true, state: null });
+    if ((canvas === "fabricate") !== inFabrication()) select(canvas);
+  }, []);
+
   return (
-    <div className="canvas-switch" role="group" aria-label="Canvas">
-      <button
-        type="button"
-        aria-pressed={!fabrication}
-        disabled={opening}
-        onClick={() => fabrication && show(openDesign, "params")}
-      >
-        Design
-      </button>
-      <button
-        type="button"
-        aria-pressed={fabrication}
-        disabled={opening}
-        onClick={() => !fabrication && show(openFabrication, "bom")}
-      >
-        Fabrication
-      </button>
-    </div>
+    <CanvasTabs
+      selected={inFabrication() ? "fabricate" : "design"}
+      onSelect={select}
+      canCollaborate={!!onCollaborate}
+      waiting={waiting}
+      disabled={opening}
+    />
   );
 }

@@ -33,9 +33,18 @@
   font-weight: 600;
 }
 
+.canvas-switch svg {
+  display: none;
+}
+
 @media (max-width: 480px) {
+  /* Room for it among the editor's buttons */
+  .top-bar:has(.canvas-switch) .top-bar-button {
+    width: 30px;
+  }
+
   .canvas-switch button {
-    padding: 0 6px;
+    padding: 0 4px;
     font-size: var(--abundance-text-xs);
   }
 
@@ -44,4 +53,74 @@
   .canvas-switch button[aria-pressed="true"] {
     display: none;
   }
+
+  /* An icon in its place, which screen readers still hear as its name */
+  .canvas-switch svg {
+    display: inline;
+    vertical-align: middle;
+  }
+  .canvas-switch-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  /* On the icon's corner */
+  .canvas-switch button {
+    position: relative;
+  }
+  .canvas-switch-count {
+    position: absolute;
+    top: -1px;
+    right: -4px;
+    min-width: 14px;
+    margin: 0;
+    padding: 0 3px;
+    line-height: 14px;
+  }
+}
+
+.canvas-switch button:disabled {
+  cursor: default;
+}
+
+.canvas-switch-count {
+  display: inline-block;
+  min-width: 18px;
+  margin-left: 6px;
+  padding: 0 5px;
+  box-sizing: border-box;
+  border-radius: 9px;
+  background: var(--abundance-color-primary);
+  color: #ffffff;
+  font-size: var(--abundance-text-2xs);
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+
+/* Collaborate has no editor buttons, so there all of it fits */
+.collaborate-mode.is-phone .top-bar-path {
+  display: none;
+}
+.collaborate-mode.is-phone .canvas-switch {
+  flex: 1;
+  margin-right: 8px;
+}
+.collaborate-mode.is-phone .canvas-switch button {
+  display: block;
+  flex: auto;
+  white-space: nowrap;
+}
+.collaborate-mode .canvas-switch svg {
+  display: none;
+}
+.collaborate-mode .canvas-switch-label,
+.collaborate-mode .canvas-switch-count {
+  position: static;
+  clip-path: none;
+}
+.collaborate-mode .canvas-switch-count {
+  margin-left: 4px;
 }
