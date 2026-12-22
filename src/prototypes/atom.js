@@ -77,6 +77,9 @@ export default class Atom extends ObservableEntity {
   static DEFAULT_COLOR = "#F3EFEF";
   // Distinct from UPSTREAM_ERROR's yellow
   static WARNING_COLOR = "#f28c28";
+  // What a save stores in place of a geometry input's value: shapes aren't
+  // saved. It isn't a value.
+  static GEOMETRY_PLACEHOLDER = "__GEOMETRY_INPUT__";
 
   static statusAsColor(status, selected = false) {
     if (selected) {
@@ -269,8 +272,14 @@ export default class Atom extends ObservableEntity {
           (savedVal) =>
             savedVal.name === ap.name || ap.oldNames?.includes(savedVal.name),
         );
+        // A save leaves GEOMETRY_PLACEHOLDER in place of a geometry input's
+        // value. It isn't one, so the input stays empty, as it was before the
+        // save. (Loaded as text, a Readme added it to the project's README.)
+        const isPlaceholder =
+          matchingSavedVal?.ioValue === Atom.GEOMETRY_PLACEHOLDER &&
+          !this.keepsGeometryPlaceholder();
 
-        if (matchingSavedVal && ap.type == "input") {
+        if (matchingSavedVal && ap.type == "input" && !isPlaceholder) {
           ap.value = matchingSavedVal.ioValue;
           if (
             "currentEquation" in matchingSavedVal &&
@@ -282,6 +291,15 @@ export default class Atom extends ObservableEntity {
         }
       });
     }
+  }
+
+  /**
+   * Whether a saved GEOMETRY_PLACEHOLDER is loaded back into a geometry input
+   * as its value. Only Code atoms read it (see Code).
+   * @returns {boolean}
+   */
+  keepsGeometryPlaceholder() {
+    return false;
   }
 
   /**
@@ -965,7 +983,7 @@ export default class Atom extends ObservableEntity {
             typeof value === "number" && Number.isFinite(value);
           ioValues.push({
             name: ap.name,
-            ioValue: keepNumber ? value : "__GEOMETRY_INPUT__",
+            ioValue: keepNumber ? value : Atom.GEOMETRY_PLACEHOLDER,
           });
           return;
         }
