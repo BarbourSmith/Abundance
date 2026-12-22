@@ -37,6 +37,11 @@ export default function PullModeMenu({
   closeMenu,
   baseRepo,
   headRepo,
+  // The branch on each side, and what to call the sides if not by repository
+  baseBranch = "main",
+  headBranch = "main",
+  baseLabel = baseRepo,
+  headLabel = headRepo,
   prOwner,
   createPullRequest,
   mergePullRequest,
@@ -55,10 +60,8 @@ export default function PullModeMenu({
     setContentCollapsed(false);
   }, []);
 
-  const baseBranch = "main";
-  const baseUser = baseRepo.split("/")[0];
   const headUser = headRepo.split("/")[0];
-  const headBranch = "main";
+  const comparisonOnGitHub = `https://github.com/${baseRepo}/compare/${encodeURIComponent(baseBranch)}...${headUser}:${encodeURIComponent(headBranch)}`;
 
   // What's going on, then a toggle for each part of the comparison
   const statusControls = status?.text
@@ -79,7 +82,7 @@ export default function PullModeMenu({
     "label-Head": {
       label: "Head",
       type: "string",
-      value: headRepo,
+      value: headLabel,
       disabled: true,
     },
     Arrow: {
@@ -89,7 +92,7 @@ export default function PullModeMenu({
     "label-Base": {
       type: "string",
       label: "Base",
-      value: baseRepo,
+      value: baseLabel,
       disabled: true,
     },
     space: {
@@ -106,9 +109,7 @@ export default function PullModeMenu({
       type: "button",
       label: "View GitHub Comparison",
       onClick: () => {
-        window.open(
-          `https://github.com/${baseRepo}/compare/${baseBranch}...${headUser}:${headBranch}`,
-        );
+        window.open(comparisonOnGitHub);
       },
     },
     prButton: {
@@ -127,9 +128,7 @@ export default function PullModeMenu({
       type: "button",
       label: "Open on GitHub",
       onClick: () => {
-        window.open(
-          `https://github.com/${baseRepo}/compare/${baseBranch}...${headUser}:${headBranch}`,
-        );
+        window.open(comparisonOnGitHub);
       },
     },
     mergeButton: {
@@ -168,6 +167,10 @@ export default function PullModeMenu({
     prOwner,
     isMergeSuccessful,
     canMerge,
+    baseBranch,
+    headBranch,
+    baseLabel,
+    headLabel,
   ]);
 
   const screenHeight = window.innerHeight;

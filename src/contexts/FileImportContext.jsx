@@ -3,6 +3,7 @@ import GlobalVariables from "../js/globalvariables.js";
 import { useAuth } from "./AuthContext.jsx";
 import { useAppState } from "./AppStateContext.jsx";
 import { Octokit } from "../js/githubClient.js";
+import { openBranchRef, openBranchTarget } from "../js/projectBranches.js";
 
 const FileImportContext = createContext();
 
@@ -37,6 +38,7 @@ export function FileImportProvider({ children }) {
             owner: GlobalVariables.currentAWSnode.owner,
             repo: GlobalVariables.currentAWSnode.repoName,
             path: "",
+            ...openBranchRef(),
           });
 
           let fileName = file.name;
@@ -65,6 +67,7 @@ export function FileImportProvider({ children }) {
               path: uniqueFileName,
               message: "Import File",
               content: base64result,
+              ...openBranchTarget(),
             }),
             new Promise((_, reject) =>
               setTimeout(
@@ -127,6 +130,7 @@ export function FileImportProvider({ children }) {
         path: fileName,
         message: "Deleted node",
         sha: fileSha,
+        ...openBranchTarget(),
       });
 
       // Show delete notification
@@ -174,14 +178,19 @@ export function FileImportProvider({ children }) {
 
   /**
    * Fetch a file from a GitHub repository.
-   * `ref` (a branch, tag, or commit) defaults to the repository's default branch.
+   * `ref` (a branch, tag, or commit) defaults to the repository's default
+   * branch, or for the open project's own files, to the branch it's open on.
    */
   const fetchFileContent = async (owner, repo, path, ref) => {
+    const node = GlobalVariables.currentAWSnode;
+    const isOpenProject =
+      `${owner}/${repo}`.toLowerCase() ===
+      `${node?.owner}/${node?.repoName}`.toLowerCase();
     return readerOcto().rest.repos.getContent({
       owner,
       repo,
       path,
-      ...(ref ? { ref } : {}),
+      ...(ref ? { ref } : isOpenProject ? openBranchRef() : {}),
     });
   };
 

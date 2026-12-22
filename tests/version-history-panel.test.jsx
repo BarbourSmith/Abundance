@@ -210,3 +210,89 @@ describe("the list itself", () => {
     expect(screen.getByRole("status").className).toContain("is-error");
   });
 });
+
+describe("branches", () => {
+  const branchMenu = () => ({
+    name: "main",
+    busy: null,
+    items: () => [
+      { heading: "Switch to" },
+      { label: "main", icon: "check", onClick: vi.fn() },
+      { label: "idea", icon: "branch", onClick: props.onSwitch },
+    ],
+  });
+
+  it("aren't mentioned unless the page has some to offer", () => {
+    show({ mode: "compare", selectedIds: ["now", "first"] });
+    expect(screen.queryByRole("button", { name: /Branch/ })).toBeNull();
+    expect(screen.queryByRole("combobox")).toBeNull();
+  });
+
+  it("names the one that's shown, and opens a menu of the others", () => {
+    props.onSwitch = vi.fn();
+    show({ branchMenu: branchMenu() });
+    fireEvent.click(screen.getByRole("button", { name: "Branch: main" }));
+    const menu = within(screen.getByRole("menu"));
+    expect(
+      menu.getAllByRole("menuitem").map((item) => item.textContent),
+    ).toEqual(["main", "idea"]);
+    fireEvent.click(menu.getByRole("menuitem", { name: "idea" }));
+    expect(props.onSwitch).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("offers another branch to compare with, only when comparing", () => {
+    const more = { otherBranches: ["idea"], onOtherBranchChange: vi.fn() };
+    const { unmount } = show(more);
+    expect(screen.queryByRole("combobox")).toBeNull();
+    unmount();
+
+    show({ ...more, mode: "compare", selectedIds: ["now", "first"] });
+    const choice = screen.getByRole("combobox");
+    expect(choice.value).toBe("");
+    expect(rows("checkbox")).toHaveLength(3);
+    fireEvent.change(choice, { target: { value: "idea" } });
+    expect(more.onOtherBranchChange).toHaveBeenCalledWith("idea");
+    fireEvent.change(choice, { target: { value: "" } });
+    expect(more.onOtherBranchChange).toHaveBeenLastCalledWith(null);
+  });
+
+  it("shows what two branches differ in, in place of the versions", () => {
+    const onPullRequest = vi.fn();
+    show({
+      mode: "compare",
+      selectedIds: [],
+      otherBranches: ["idea"],
+      otherBranch: "idea",
+      branchSides: { base: "main", head: "idea" },
+      onPullRequest,
+    });
+    expect(screen.queryAllByRole("checkbox", { name: /Save/ })).toEqual([]);
+    expect(document.querySelectorAll(".version-row")).toHaveLength(0);
+    expect(footer().getByText("main").tagName).toBe("STRONG");
+    expect(footer().getByText("idea").tagName).toBe("STRONG");
+    expect(footer().getAllByRole("checkbox")).toHaveLength(3); // the parts
+    fireEvent.click(
+      footer().getByRole("button", { name: "Open Pull Request" }),
+    );
+    expect(onPullRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves pull requests to those who can open one", () => {
+    show({
+      mode: "compare",
+      selectedIds: [],
+      otherBranches: ["idea"],
+      otherBranch: "idea",
+      branchSides: { base: "main", head: "idea" },
+    });
+    expect(screen.queryByRole("button", { name: /Pull Request/ })).toBeNull();
+  });
+
+  it("can compare with a branch though there's only one version here", () => {
+    show({ versions: versions.slice(0, 1), otherBranches: ["idea"] });
+    expect(screen.getByRole("button", { name: "Compare" }).disabled).toBe(
+      false,
+    );
+  });
+});

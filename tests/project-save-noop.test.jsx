@@ -306,6 +306,39 @@ describe("project save no-op handling", () => {
     expect(body.attributeUpdates.githubMoleculesUsed).toEqual([]);
   });
 
+  it("saves to the branch the project is open on, and leaves the index to the default one", async () => {
+    GlobalVariables.currentBranch = "idea";
+    git.createTree.mockResolvedValue({ data: { sha: "new-tree" } });
+    try {
+      expect(await save()).toEqual({ committed: true });
+    } finally {
+      GlobalVariables.currentBranch = null;
+    }
+    expect(git.getRef.mock.calls[0][0].ref).toBe("heads/idea");
+    expect(git.updateRef).toHaveBeenCalledWith({
+      owner: "tester",
+      repo: "Proj",
+      ref: "heads/idea",
+      sha: "new-commit",
+      force: false,
+    });
+    // The index describes the project everyone sees
+    expect(fetch).not.toHaveBeenCalled();
+    expect(GlobalVariables.lastSavedProject.json).not.toBe(baseline.json);
+  });
+
+  it("treats the default branch by name as the default branch", async () => {
+    GlobalVariables.currentBranch = "main";
+    git.createTree.mockResolvedValue({ data: { sha: "new-tree" } });
+    try {
+      expect(await save()).toEqual({ committed: true });
+    } finally {
+      GlobalVariables.currentBranch = null;
+    }
+    expect(git.updateRef.mock.calls[0][0].ref).toBe("heads/main");
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
   it.each([409, 422])(
     "skips AWS if another writer supplies the same tree during a %s retry",
     async (status) => {

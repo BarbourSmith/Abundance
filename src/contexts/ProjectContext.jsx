@@ -17,6 +17,7 @@ import {
 import Molecule from "../molecules/molecule.js";
 import { isModelComputing, sweepCacheWhenIdle } from "../js/modelActivity.js";
 import { isNamedVersion } from "../js/projectVersions.js";
+import { openBranchRef, setOpenBranch } from "../js/projectBranches.js";
 import { licenses } from "../js/licenseOptions.js";
 import { useAuth } from "./AuthContext.jsx";
 import { useAppState } from "./AppStateContext.jsx";
@@ -206,6 +207,11 @@ export function ProjectProvider({ children, cad, loadProject }) {
    * Detects whether to use localStorage based on reauthentication/return flags
    * Handles all loading logic in one place
    *
+   * `branch` is the branch to open the project on (null for the default one),
+   * given by the editor, whose project's owner may have switched branches.
+   * Everything else leaves it out: a project still open from the editor is
+   * shown as it is, and one loaded afresh comes from the default branch.
+   *
    * FLOW:
    * 1. Determine load source (fresh URL vs recovery from localStorage)
    * 2. If recovering from localStorage, deserialize atoms into memory
@@ -214,7 +220,7 @@ export function ProjectProvider({ children, cad, loadProject }) {
    * 5. Clean up localStorage after successful load
    */
   const loadProjectManager = useCallback(
-    async (owner, repoName) => {
+    async (owner, repoName, { branch } = {}) => {
       const projectKey = `${owner}/${repoName}`;
       const thisLoad = ++latestLoad;
       const isSuperseded = () => thisLoad !== latestLoad;
@@ -250,10 +256,16 @@ export function ProjectProvider({ children, cad, loadProject }) {
         if (loadSource === "return" && GlobalVariables.currentAWSnode) {
           const currentProjectKey = `${GlobalVariables.currentAWSnode.owner}/${GlobalVariables.currentAWSnode.repoName}`;
           const inMemory = GlobalVariables.topLevelMolecule;
+          // The editor names the branch it wants, which may not be the one
+          // open: run mode, opened by its link, loads the default branch
+          const onWantedBranch =
+            branch === undefined ||
+            (GlobalVariables.currentBranch ?? null) === branch;
           if (
             currentProjectKey === projectKey &&
             inMemory &&
-            (inMemory.loadedProjectKey ?? projectKey) === projectKey
+            (inMemory.loadedProjectKey ?? projectKey) === projectKey &&
+            onWantedBranch
           ) {
             // Same project - skip loading entirely
             setLoadingProject(false);
@@ -264,6 +276,10 @@ export function ProjectProvider({ children, cad, loadProject }) {
             loadSource = "fresh-url";
           }
         }
+        // The project is read from this branch and saved to it. One still
+        // open from before (above) stays on the branch it was opened on.
+        setOpenBranch(branch ?? null);
+
         //if loading a new project, reset the view
         GlobalVariables.resetView();
 
@@ -418,6 +434,7 @@ export function ProjectProvider({ children, cad, loadProject }) {
               setLoadError({
                 owner,
                 repoName,
+                branch,
                 message: lookupErrorMessage(error),
               });
             },
@@ -464,7 +481,12 @@ export function ProjectProvider({ children, cad, loadProject }) {
 
         // Trying again must still recover the work saved before signing in
         if (recovering) setIsReauthentication(true);
-        setLoadError({ owner, repoName, message: lookupErrorMessage(error) });
+        setLoadError({
+          owner,
+          repoName,
+          branch,
+          message: lookupErrorMessage(error),
+        });
         setLoadingProject(false);
       }
     },
@@ -1017,6 +1039,7 @@ export function ProjectProvider({ children, cad, loadProject }) {
               owner: currentRepo.owner.login,
               repo: currentRepo.name,
               path: filePath,
+              ...openBranchRef(),
             },
           );
 
@@ -1499,7 +1522,11 @@ export function ProjectProvider({ children, cad, loadProject }) {
           : false;
         updateSaveProgress(40);
 
-        base = repoResponse.data.default_branch;
+        // A project whose owner switched branches saves to that branch
+        const defaultBranch = repoResponse.data.default_branch;
+        const openBranch = GlobalVariables.currentBranch;
+        const onDefaultBranch = !openBranch || openBranch === defaultBranch;
+        base = onDefaultBranch ? defaultBranch : openBranch;
 
         // Keep the GitHub repository's description in step with the project's.
         // GitHub rejects control characters and anything over its length
@@ -1665,6 +1692,13 @@ export function ProjectProvider({ children, cad, loadProject }) {
         updateSaveProgress(80);
         if (!result.committed) {
           console.log("Project already matches GitHub. AWS update skipped.");
+          return result;
+        }
+
+        // The index describes the project as everyone sees it, which is its
+        // default branch
+        if (!onDefaultBranch) {
+          console.log(`Saved to the ${base} branch. Index update skipped.`);
           return result;
         }
 
@@ -2176,7 +2210,9 @@ export function ProjectProvider({ children, cad, loadProject }) {
           projectKey={`${loadError.owner}/${loadError.repoName}`}
           message={loadError.message}
           onRetry={() =>
-            loadProjectManager(loadError.owner, loadError.repoName)
+            loadProjectManager(loadError.owner, loadError.repoName, {
+              branch: loadError.branch,
+            })
           }
         />
       )}

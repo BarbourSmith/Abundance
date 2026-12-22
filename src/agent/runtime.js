@@ -1532,6 +1532,11 @@ function projectInfo() {
     owner: node.owner,
     repo: node.repoName,
     name: node.name || node.repoName,
+    // Only when the user switched the project to a branch of its own, which
+    // is then what's open and where saves go
+    ...(GlobalVariables.currentBranch
+      ? { branch: GlobalVariables.currentBranch }
+      : {}),
   };
 }
 

@@ -68,6 +68,37 @@ describe("openPullRequest", () => {
     expect(requests.some((r) => r.route.startsWith("POST"))).toBe(false);
   });
 
+  it("opens one between two branches of a project", async () => {
+    const { octo, requests } = fakeOcto({});
+    const result = await openPullRequest(octo, {
+      baseOwner: "me",
+      baseRepo: "chair",
+      headOwner: "me",
+      headRepo: "chair",
+      baseBranch: "main",
+      headBranch: "taller-legs",
+    });
+    expect(result.status).toBe("created");
+    const refs = requests
+      .filter((r) => r.route.endsWith("/git/ref/{ref}"))
+      .map((r) => r.params.ref);
+    expect(refs).toEqual(["heads/main", "heads/taller-legs"]);
+    const create = requests.find(
+      (r) => r.route === "POST /repos/{owner}/{repo}/pulls",
+    ).params;
+    expect(create).toMatchObject({
+      owner: "me",
+      repo: "chair",
+      title: "Merge taller-legs into main",
+      head: "me:taller-legs",
+      base: "main",
+    });
+    expect(create.body).toContain(
+      "merges the changes on the taller-legs branch into main",
+    );
+    expect(create.body).toContain("/me/chair/taller-legs/project.svg");
+  });
+
   it("opens nothing when the fork has no changes", async () => {
     const { octo } = fakeOcto({ aheadBy: 0 });
     expect(await openPullRequest(octo, OPTIONS)).toEqual({

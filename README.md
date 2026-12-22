@@ -201,6 +201,15 @@ Every save adds a version of your project on GitHub. To find one again easily, g
 
 Changes you haven't saved yet are waiting in the editor when you go back to it. If you revert, they're saved as a version first.
 
+### Branches
+
+Most projects never need them, but a branch lets you try something without touching the project everyone sees. It's a copy of the project with versions of its own, kept in the same GitHub repository. Everything about branches is in the version history, under the button beside **View** and **Compare** that names the branch you're on (usually `main`).
+
+- **New branch** starts one from the version you're looking at, and switches to it.
+- Choosing a branch from the list **switches** to it: the list shows its versions, and **Back to Editor** opens the project on it. From then on your saves go to that branch, and the editor shows its name in the top bar until you switch back. Your project's link, its thumbnail and what others see in Run Mode stay as they are on the main branch.
+- **Compare** can show what a branch changed: choose "this branch with…" above the list.
+- **Open Pull Request** (or "Pull request into main" in the branch list) opens the pull request page for the two branches, where you can see the changes once more and merge them.
+
 
 # Working with an AI Agent
 

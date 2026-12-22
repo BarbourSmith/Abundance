@@ -160,8 +160,8 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-function openPullRequest(query = "") {
-  const address = `/pull/${BASE.owner}/${BASE.repo}/${HEAD.owner}/${HEAD.repo}${query}`;
+function openPullRequest(query = "", base = BASE) {
+  const address = `/pull/${base.owner}/${base.repo}/${HEAD.owner}/${HEAD.repo}${query}`;
   render(
     <MemoryRouter initialEntries={[address]}>
       <Routes>
@@ -327,6 +327,93 @@ describe("the pull request view", () => {
     await act(async () => release());
     await waitFor(() => expect(merge().disabled).toBe(false), {
       timeout: 5000,
+    });
+  });
+
+  describe("between two branches of one project", () => {
+    let refsAsked;
+    beforeEach(() => {
+      refsAsked = [];
+      const diameterAt = { "main-sha": 10, "idea-sha": 20 };
+      mocks.octokit.request.mockImplementation(async (route, params) => {
+        if (route.includes("/git/ref/")) {
+          refsAsked.push(`${params.owner}/${params.repo} ${params.ref}`);
+          const sha = `${params.ref.replace("heads/", "")}-sha`;
+          if (!(sha in diameterAt)) {
+            throw Object.assign(new Error("Not Found"), { status: 404 });
+          }
+          return { data: { object: { sha } } };
+        }
+        if (route.includes("/compare/")) {
+          expect(params.basehead).toBe("main-sha...me:idea-sha");
+          return { data: { merge_base_commit: { sha: "main-sha" } } };
+        }
+        if (route.endsWith("/pulls/{pull_number}")) {
+          return { data: { base: { ref: "main" }, head: { ref: "idea" } } };
+        }
+        throw new Error(`Unexpected request ${route}`);
+      });
+      globalThis.fetch = vi.fn(async (url) => {
+        const sha = new URL(url).pathname.split("/")[3];
+        const json = project(diameterAt[sha]);
+        return { ok: true, json: async () => json };
+      });
+    });
+
+    it("compares the branches the address names, by name", async () => {
+      openPullRequest("?base=main&head=idea", HEAD);
+      await compared();
+      expect(refsAsked.sort()).toEqual([
+        "me/chair heads/idea",
+        "me/chair heads/main",
+      ]);
+      const [base, head] = GlobalVariables.cad.compareShapes.mock.lastCall;
+      expect(base.geometry).toBe("circle-10");
+      expect(head.geometry).toBe("circle-20");
+      expect(screen.getByDisplayValue("idea")).toBeTruthy();
+      expect(screen.getByDisplayValue("main")).toBeTruthy();
+      expect(screen.queryByDisplayValue("me/chair")).toBeNull();
+    });
+
+    it("finds the branches of a pull request it's given only the number of", async () => {
+      openPullRequest("?owner=me&pull_number=3", HEAD);
+      await compared();
+      expect(refsAsked.sort()).toEqual([
+        "me/chair heads/idea",
+        "me/chair heads/main",
+      ]);
+      await waitFor(() =>
+        expect(screen.getByDisplayValue("idea")).toBeTruthy(),
+      );
+      expect(
+        screen.getByRole("button", { name: "Merge Changes" }).disabled,
+      ).toBe(false);
+    });
+
+    it("says which branch has no shape", async () => {
+      globalThis.fetch = vi.fn(async (url) => {
+        const sha = new URL(url).pathname.split("/")[3];
+        const json = project(sha === "idea-sha" ? undefined : 10);
+        return { ok: true, json: async () => json };
+      });
+      openPullRequest("?base=main&head=idea", HEAD);
+      await compared();
+      await settled();
+      expect(status()).toBe(
+        "The idea branch has nothing connected to its output, so it has no shape.",
+      );
+    });
+
+    it("doesn't fall back on other branches when one of them is gone", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      openPullRequest("?base=main&head=deleted", HEAD);
+      await waitFor(() => expect(status()).toBe("Not Found"), {
+        timeout: 5000,
+      });
+      expect(globalThis.fetch).not.toHaveBeenCalled();
+      expect(
+        screen.getByRole("button", { name: "Open Pull Request" }),
+      ).toBeTruthy();
     });
   });
 });

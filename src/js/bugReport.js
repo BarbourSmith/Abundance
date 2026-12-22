@@ -65,7 +65,8 @@ function branchName(date = new Date()) {
 /** Commits the in-memory project and diagnostics to a new branch in the project's repo. */
 async function pushSnapshotBranch(octokit, { owner, repo, report }) {
   const repoInfo = await octokit.rest.repos.get({ owner, repo });
-  const base = repoInfo.data.default_branch;
+  // The branch the project is open on has the versions the report is about
+  const base = GlobalVariables.currentBranch || repoInfo.data.default_branch;
   const baseRef = await octokit.rest.git.getRef({
     owner,
     repo,

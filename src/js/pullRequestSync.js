@@ -1,6 +1,7 @@
 /**
  * Brings a pull request's head branch up to date with its base branch by
- * committing a merge on the head (fork) branch through the GitHub API.
+ * committing a merge on the head branch through the GitHub API. The head is
+ * a fork's branch, or another branch of the base's own repository.
  *
  * GitHub can't merge the files Abundance regenerates on every save (project.png
  * is binary) or line-merge project.abundance reliably, so a fork that has
@@ -59,14 +60,19 @@ async function readProject(octo, owner, repo, entry) {
 
 const sameEntry = (a, b) => a?.sha === b?.sha && a?.mode === b?.mode;
 
+/** Whether a pull request's two sides are branches of one repository. */
+const sameRepo = ({ baseOwner, baseRepo, headOwner, headRepo }) =>
+  `${baseOwner}/${baseRepo}`.toLowerCase() ===
+  `${headOwner}/${headRepo}`.toLowerCase();
+
 /** Compares the head branch against the base branch, by their current commits. */
 async function compareBranches(
   octo,
-  { baseOwner, baseRepo, headOwner, headRepo, branch },
+  { baseOwner, baseRepo, headOwner, headRepo, baseBranch, headBranch },
 ) {
   // Compare exact commits: comparing branch names can return stale results
   // for a few seconds after a push
-  const getBranchSha = async (owner, repo) =>
+  const getBranchSha = async (owner, repo, branch) =>
     (
       await octo.request("GET /repos/{owner}/{repo}/git/ref/{ref}", {
         owner,
@@ -76,8 +82,8 @@ async function compareBranches(
       })
     ).data.object.sha;
   const [baseSha, headSha] = await Promise.all([
-    getBranchSha(baseOwner, baseRepo),
-    getBranchSha(headOwner, headRepo),
+    getBranchSha(baseOwner, baseRepo, baseBranch),
+    getBranchSha(headOwner, headRepo, headBranch),
   ]);
 
   const { data: compare } = await octo.request(
@@ -133,6 +139,8 @@ export function pullRequestHeadMismatch(
  * @param {string} options.headOwner
  * @param {string} options.headRepo
  * @param {string} [options.branch] - Branch name on both sides
+ * @param {string} [options.baseBranch] - The base's branch, if not `branch`
+ * @param {string} [options.headBranch] - The head's branch, if not `branch`
  * @param {object} [options.resolutions] - Conflict id -> "main" | "head", from a previous "conflicts" result
  * @param {string} [options.expectedHeadSha] - Refuse (throw) unless the head
  *   branch is still at this commit, so nothing newer is merged unseen
@@ -149,6 +157,8 @@ export async function syncHeadWithBase(
     headOwner,
     headRepo,
     branch = "main",
+    baseBranch = branch,
+    headBranch = branch,
     resolutions,
     expectedHeadSha,
   },
@@ -158,7 +168,8 @@ export async function syncHeadWithBase(
     baseRepo,
     headOwner,
     headRepo,
-    branch,
+    baseBranch,
+    headBranch,
   });
   if (expectedHeadSha && headSha !== expectedHeadSha) {
     throw new Error(
@@ -171,7 +182,7 @@ export async function syncHeadWithBase(
     octo.request("PATCH /repos/{owner}/{repo}/git/refs/{ref}", {
       owner: headOwner,
       repo: headRepo,
-      ref: `heads/${branch}`,
+      ref: `heads/${headBranch}`,
       sha,
       force: false,
     });
@@ -275,7 +286,11 @@ export async function syncHeadWithBase(
     {
       owner: headOwner,
       repo: headRepo,
-      message: `Merge latest changes from ${baseOwner}/${baseRepo}`,
+      message: `Merge latest changes from ${
+        sameRepo({ baseOwner, baseRepo, headOwner, headRepo })
+          ? baseBranch
+          : `${baseOwner}/${baseRepo}`
+      }`,
       tree: treeSha,
       parents: [headSha, baseSha],
     },
@@ -284,34 +299,58 @@ export async function syncHeadWithBase(
   return { status: "synced", headSha: mergeCommit.sha };
 }
 
-/** The body of a pull request from a fork, with before and after pictures. */
+/**
+ * The body of a pull request from a fork, or between two branches of one
+ * project, with before and after pictures.
+ */
 export function pullRequestBody({
   baseOwner,
   baseRepo,
   headOwner,
   headRepo,
+  baseBranch = "master",
+  headBranch = "master",
   description,
 }) {
-  const svgPath = (owner, repo) =>
-    `https://raw.githubusercontent.com/${owner}/${repo}/master/project.svg?sanitize=true`;
-  return `This pull request compares changes from ${headOwner}/${headRepo} to ${baseOwner}/${baseRepo}.${description ? `\n\nDescription:\n${description}` : ""}
+  const svgPath = (owner, repo, branch) =>
+    `https://raw.githubusercontent.com/${owner}/${repo}/${encodeURIComponent(branch)}/project.svg?sanitize=true`;
+  const summary = sameRepo({ baseOwner, baseRepo, headOwner, headRepo })
+    ? `This pull request merges the changes on the ${headBranch} branch into ${baseBranch}.`
+    : `This pull request compares changes from ${headOwner}/${headRepo} to ${baseOwner}/${baseRepo}.`;
+  return `${summary}${description ? `\n\nDescription:\n${description}` : ""}
 
 ## Comparison
 
 | Adding | Removing |
 |--------|----------|
-| ![Adding](${svgPath(headOwner, headRepo)}) | ![Removing](${svgPath(baseOwner, baseRepo)}) |
+| ![Adding](${svgPath(headOwner, headRepo, headBranch)}) | ![Removing](${svgPath(baseOwner, baseRepo, baseBranch)}) |
 `;
 }
 
+/** What a new pull request is called unless someone names it. */
+export function pullRequestTitle({
+  baseOwner,
+  baseRepo,
+  headOwner,
+  headRepo,
+  baseBranch,
+  headBranch,
+}) {
+  return sameRepo({ baseOwner, baseRepo, headOwner, headRepo })
+    ? `Merge ${headBranch} into ${baseBranch}`
+    : `Compare ${headRepo} changes`;
+}
+
 /**
- * Opens a pull request from the head fork to its base, or finds the one
- * already open. Unlike the Pull Request page, it doesn't merge the base's
+ * Opens a pull request from the head (a fork, or a branch of the base's own
+ * repository) to its base, or finds the one already open. Unlike the Pull Request page, it doesn't merge the base's
  * newer changes into the head: that commits to the head behind the open
  * editor's back, and its next save would undo them.
  *
  * @param {object} octo - Authorized Octokit instance
- * @param {object} options - baseOwner, baseRepo, headOwner, headRepo, and optionally title, description, branch
+ * @param {object} options - baseOwner, baseRepo, headOwner, headRepo, and
+ *   optionally title, description, and branch (the branch on both sides) or
+ *   baseBranch and headBranch
  * @returns {Promise<{status: "created" | "existing" | "behind" | "no-changes", pr?: object, behindBy?: number}>}
  *   "behind" means the base has changes the head doesn't; nothing was opened.
  */
@@ -325,25 +364,29 @@ export async function openPullRequest(
     title,
     description,
     branch = "main",
+    baseBranch = branch,
+    headBranch = branch,
   },
 ) {
-  const { data: open } = await octo.request("GET /repos/{owner}/{repo}/pulls", {
-    owner: baseOwner,
-    repo: baseRepo,
-    state: "open",
-    head: `${headOwner}:${branch}`,
-    base: branch,
-    headers: NO_CACHE,
-  });
-  if (open.length > 0) return { status: "existing", pr: open[0] };
-
-  const { compare } = await compareBranches(octo, {
+  const sides = {
     baseOwner,
     baseRepo,
     headOwner,
     headRepo,
-    branch,
+    baseBranch,
+    headBranch,
+  };
+  const { data: open } = await octo.request("GET /repos/{owner}/{repo}/pulls", {
+    owner: baseOwner,
+    repo: baseRepo,
+    state: "open",
+    head: `${headOwner}:${headBranch}`,
+    base: baseBranch,
+    headers: NO_CACHE,
   });
+  if (open.length > 0) return { status: "existing", pr: open[0] };
+
+  const { compare } = await compareBranches(octo, sides);
   if (compare.behind_by > 0) {
     return { status: "behind", behindBy: compare.behind_by };
   }
@@ -352,16 +395,10 @@ export async function openPullRequest(
   const { data: pr } = await octo.request("POST /repos/{owner}/{repo}/pulls", {
     owner: baseOwner,
     repo: baseRepo,
-    title: title || `Compare ${headRepo} changes`,
-    body: pullRequestBody({
-      baseOwner,
-      baseRepo,
-      headOwner,
-      headRepo,
-      description,
-    }),
-    head: `${headOwner}:${branch}`,
-    base: branch,
+    title: title || pullRequestTitle(sides),
+    body: pullRequestBody({ ...sides, description }),
+    head: `${headOwner}:${headBranch}`,
+    base: baseBranch,
   });
   return { status: "created", pr };
 }
