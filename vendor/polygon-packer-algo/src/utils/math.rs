@@ -13,6 +13,8 @@
 ///
 /// # Examples
 /// ```
+/// use polygon_packer::utils::math::cycle_index;
+///
 /// assert_eq!(cycle_index(2, 5, 1), 3);
 /// assert_eq!(cycle_index(2, 5, -1), 1);
 /// assert_eq!(cycle_index(4, 5, 1), 0); // wraps around
