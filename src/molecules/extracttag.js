@@ -1,5 +1,6 @@
 import Atom from "../prototypes/atom.js";
 import GlobalVariables from "../js/globalvariables.js";
+import { ValueChangeCommand } from "../js/undoCommands.js";
 import { Status } from "../prototypes/observableEntity.js";
 import { groupTags } from "../js/tagGroups.js";
 import { filterAssembly, extractKeepOut, isLeaf } from "../worker/util";
@@ -140,12 +141,14 @@ export default class ExtractTag extends Atom {
     let inputParams = {};
 
     const addTag = (tag, indent = 0, missing = false) => {
+      const label = missing ? `${tag} (missing)` : tag;
       inputParams[this.uniqueID + "tag_" + tag] = {
         type: "boolean",
         value: this.selectedTags.includes(tag),
-        label: missing ? `${tag} (missing)` : tag,
+        label,
         indent,
         onChange: (checked) => {
+          this.recordTagSelectionUndo(`tag:${tag}`, label);
           if (checked) {
             if (!this.selectedTags.includes(tag)) {
               this.selectedTags = [...this.selectedTags, tag];
@@ -182,6 +185,7 @@ export default class ExtractTag extends Atom {
       value: this.includeUntagged,
       label: "Untagged",
       onChange: (checked) => {
+        this.recordTagSelectionUndo("untagged", "Untagged");
         this.includeUntagged = checked;
         this.updateName();
         this.onUpstreamChange();
@@ -193,6 +197,7 @@ export default class ExtractTag extends Atom {
       value: this.notKeepOut,
       label: "Not Keep Out",
       onChange: (checked) => {
+        this.recordTagSelectionUndo("notKeepOut", "Not Keep Out");
         this.notKeepOut = checked;
         this.updateName();
         this.onUpstreamChange();
@@ -213,6 +218,56 @@ export default class ExtractTag extends Atom {
     }
     const tags = new Set(this.tagList.tags.map(({ tag }) => tag));
     return this.selectedTags.filter((tag) => !tags.has(tag));
+  }
+
+  /**
+   * What the checkboxes choose, and the name they gave this atom.
+   * @returns {{selectedTags: string[], includeUntagged: boolean, notKeepOut: boolean, name: string}}
+   */
+  getTagSelection() {
+    return {
+      selectedTags: [...this.selectedTags],
+      includeUntagged: this.includeUntagged,
+      notKeepOut: this.notKeepOut,
+      name: this.name,
+    };
+  }
+
+  /**
+   * Put a selection from getTagSelection back: the same tags in the same order,
+   * so a ticked tag the input no longer has is listed as missing again, and
+   * the name this atom had then.
+   */
+  restoreTagSelection(selection) {
+    this.selectedTags = [...selection.selectedTags];
+    this.includeUntagged = selection.includeUntagged;
+    this.notKeepOut = selection.notKeepOut;
+    this.name = selection.name;
+    this.onUpstreamChange();
+    if (typeof this.setInputChanged === "function") {
+      this.setInputChanged(String(Date.now()));
+    }
+  }
+
+  /**
+   * Record an undo step that puts the selection back as it is now, before a
+   * checkbox changes it. The AI agent bridge also undoes these steps to roll
+   * back a batch of edits that failed partway.
+   * @param {string} field Which checkbox (clicks on one in a row are one step)
+   * @param {string} label The checkbox's label, for the undo notification
+   */
+  recordTagSelectionUndo(field, label) {
+    if (GlobalVariables.isUndoing || !this.parent) return;
+    GlobalVariables.pushUndoCommand(
+      new ValueChangeCommand(
+        this.uniqueID,
+        this.parent,
+        field,
+        this.getTagSelection(),
+        (atom, selection) => atom.restoreTagSelection(selection),
+        `Change ${this.name} "${label}"`,
+      ),
+    );
   }
 
   /**

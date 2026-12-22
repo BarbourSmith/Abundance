@@ -13,6 +13,7 @@ import { ValueChangeCommand } from "../src/js/undoCommands.js";
 import { agentBridge } from "../src/agent/bridgeClient.js";
 import { ERROR_CODES } from "../src/agent/protocol.js";
 import { setSignedInOctokit } from "../src/js/githubClient.js";
+import { isDeferred } from "../src/js/demand.js";
 import {
   AGENT_EDIT_EVENT,
   AGENT_SELECT_EVENT,
@@ -2024,6 +2025,265 @@ describe("input selections", () => {
       ),
       ERROR_CODES.INVALID_PARAMS,
       /picks whole parts/,
+    );
+  });
+});
+
+describe("Extract Tag", () => {
+  /** One part per tag: Extract Tag lists and picks tags without the CAD worker. */
+  const parts = (...tags) => ({
+    geometry: tags.map((tag) => ({ geometry: `shape-${tag}`, tags: [tag] })),
+    tags: [],
+  });
+
+  /** A Constant standing in for the project's parts. */
+  async function partsSource(...tags) {
+    const { id } = await runTool(
+      "add_atom",
+      { type: "Constant", name: "Parts" },
+      EDIT,
+    );
+    const source = resolveAtom(id);
+    source.setReady(parts(...tags));
+    return source;
+  }
+
+  /** An Extract Tag in `molecule` wired to `from`, with `tags` ticked. */
+  async function extractTag(from, tags, molecule) {
+    const { id } = await runTool(
+      "add_atom",
+      {
+        type: "ExtractTag",
+        inputs: { geometry: from },
+        ...(molecule ? { molecule } : {}),
+      },
+      EDIT,
+    );
+    for (const tag of tags) {
+      await runTool("set_param", { atom: id, param: tag, value: true }, EDIT);
+    }
+    return resolveAtom(id);
+  }
+
+  /** Each tag checkbox get_atom lists, with whether it's ticked. */
+  async function tagBoxes(atom) {
+    const { params } = await runTool("get_atom", { atom: atom.uniqueID }, READ);
+    return params
+      .filter((p) => !["Untagged", "Not Keep Out"].includes(p.label))
+      .map((p) => [p.label, p.value]);
+  }
+
+  /** What a failed batch must leave as it was. */
+  const stateOf = (atom) => ({
+    name: atom.name,
+    selectedTags: [...atom.selectedTags],
+    includeUntagged: atom.includeUntagged,
+    notKeepOut: atom.notKeepOut,
+    value: JSON.stringify(atom.value),
+  });
+
+  /** The parts' tags were renamed: the ones these Extract Tags tick are gone. */
+  async function renamedTags() {
+    const source = await partsSource("wood 18mm", "wood 12mm");
+    const first = await extractTag(source.uniqueID, ["wood 18mm"]);
+    const second = await extractTag(source.uniqueID, ["wood 12mm"]);
+    await runTool(
+      "set_param",
+      { atom: first.uniqueID, param: "Untagged", value: true },
+      EDIT,
+    );
+    first.name = "Sheet A parts";
+    source.setReady(
+      parts("cnc 18mm blank A", "cnc 18mm blank B", "panel saw 18mm"),
+    );
+    await settle();
+    GlobalVariables.undoCommandStack = [];
+    return { first, second };
+  }
+
+  it("leaves every Extract Tag as it was when a batch fails", async () => {
+    const { first, second } = await renamedTags();
+    const boxesBefore = await tagBoxes(first);
+    expect(boxesBefore).toEqual([
+      ["cnc 18mm blank A", false],
+      ["cnc 18mm blank B", false],
+      ["panel saw 18mm", false],
+      ["wood 18mm (missing)", true],
+    ]);
+    const before = [stateOf(first), stateOf(second)];
+
+    const err = await expectToolError(
+      runTool(
+        "apply_edits",
+        {
+          description: "re-point the cut sheets",
+          edits: [
+            {
+              tool: "set_param",
+              arguments: {
+                atom: first.uniqueID,
+                param: "wood 18mm (missing)",
+                value: false,
+              },
+            },
+            {
+              tool: "set_param",
+              arguments: {
+                atom: first.uniqueID,
+                param: "cnc 18mm blank A",
+                value: true,
+              },
+            },
+            {
+              tool: "set_param",
+              arguments: {
+                atom: second.uniqueID,
+                param: "wood 12mm (missing)",
+                value: false,
+              },
+            },
+            {
+              tool: "set_param",
+              arguments: {
+                atom: second.uniqueID,
+                param: "Not Keep Out",
+                value: true,
+              },
+            },
+            {
+              tool: "set_param",
+              arguments: {
+                atom: second.uniqueID,
+                param: "plywood",
+                value: true,
+              },
+            },
+          ],
+        },
+        EDIT,
+      ),
+      ERROR_CODES.NOT_FOUND,
+    );
+    expect(err.message).toMatch(
+      /Edit 5 \(set_param\) failed, so none of the 5 edits were applied/,
+    );
+    await settle();
+    expect([stateOf(first), stateOf(second)]).toEqual(before);
+    expect(await tagBoxes(first)).toEqual(boxesBefore);
+    expect(GlobalVariables.undoCommandStack).toHaveLength(0);
+  });
+
+  it("undoes changes to an Extract Tag, one agent step each", async () => {
+    const { first } = await renamedTags();
+    const before = stateOf(first);
+    await runTool(
+      "set_param",
+      { atom: first.uniqueID, param: "wood 18mm (missing)", value: false },
+      EDIT,
+    );
+    const result = await runTool(
+      "set_param",
+      { atom: first.uniqueID, param: "cnc 18mm blank A", value: true },
+      EDIT,
+    );
+    expect(result.renamed).toMatchObject({
+      to: "Extract cnc 18mm blank A, Untagged",
+    });
+    expect(GlobalVariables.undoCommandStack).toHaveLength(2);
+
+    await runTool("undo", {}, EDIT);
+    await runTool("undo", {}, EDIT);
+    await settle();
+    expect(stateOf(first)).toEqual(before);
+  });
+
+  it("computes a deferred Extract Tag before matching its tags", async () => {
+    const source = await partsSource("wood 6mm", "wood 12mm", "wood 18mm");
+    // Nothing uses the Extract Tags in this molecule
+    await runTool("add_atom", { type: "Molecule", name: "Cut Sheets" }, EDIT);
+    await runTool(
+      "add_atom",
+      {
+        type: "Input",
+        molecule: "Cut Sheets",
+        name: "Shapes",
+        params: { "Input Type": "geometry" },
+      },
+      EDIT,
+    );
+    await runTool(
+      "connect",
+      { from: source.uniqueID, to: "Cut Sheets", input: "Shapes" },
+      EDIT,
+    );
+    // Computed once with its molecule open, then deferred when it's left
+    await runTool("open_molecule", { molecule: "Cut Sheets" }, READ);
+    const used = await extractTag(
+      "Cut Sheets/Shapes",
+      ["wood 12mm"],
+      "Cut Sheets",
+    );
+    const neverComputed = resolveAtom(
+      (
+        await runTool(
+          "add_atom",
+          {
+            type: "ExtractTag",
+            molecule: "Cut Sheets",
+            inputs: { geometry: "Cut Sheets/Shapes" },
+          },
+          EDIT,
+        )
+      ).id,
+    );
+    await settle();
+    expect(used.tagList.tags.map((t) => t.tag)).toEqual([
+      "wood 6mm",
+      "wood 12mm",
+      "wood 18mm",
+    ]);
+    await runTool("open_molecule", { molecule: "" }, READ);
+    expect(isDeferred(used)).toBe(true);
+    expect(isDeferred(neverComputed)).toBe(true);
+    // As when the project opens: nothing has listed its input's tags yet
+    neverComputed.tagList = { source: undefined, tags: [] };
+    neverComputed.readyEpoch = undefined;
+
+    // The parts' tags change while nothing computes the Extract Tags, so
+    // they still list the old ones
+    source.setReady(parts("cnc 18mm blank A", "panel saw 18mm"));
+    await settle();
+    expect(used.tagList.tags.map((t) => t.tag)).toContain("wood 6mm");
+
+    await runTool(
+      "set_param",
+      { atom: used.uniqueID, param: "wood 12mm (missing)", value: false },
+      EDIT,
+    );
+    await runTool(
+      "set_param",
+      { atom: used.uniqueID, param: "cnc 18mm blank A", value: true },
+      EDIT,
+    );
+    expect(used.selectedTags).toEqual(["cnc 18mm blank A"]);
+    await runTool(
+      "set_param",
+      { atom: neverComputed.uniqueID, param: "panel saw 18mm", value: true },
+      EDIT,
+    );
+    expect(neverComputed.selectedTags).toEqual(["panel saw 18mm"]);
+    await settle();
+    expect(used.value.geometry.map((p) => p.tags)).toEqual([
+      ["cnc 18mm blank A"],
+    ]);
+  });
+
+  it("says when an atom's parameters wait on its inputs", async () => {
+    const { id } = await runTool("add_atom", { type: "ExtractTag" }, EDIT);
+    await expectToolError(
+      runTool("set_param", { atom: id, param: "wood", value: true }, EDIT),
+      ERROR_CODES.NOT_FOUND,
+      /Parameters: Untagged, Not Keep Out\. .*inputs/,
     );
   });
 });

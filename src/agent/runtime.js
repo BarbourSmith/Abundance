@@ -916,6 +916,15 @@ function collectParams(atom) {
   return out;
 }
 
+/**
+ * Why a parameter may not be listed yet, for set_param's error: some come
+ * from an atom's inputs, and this atom's inputs have no result to read.
+ */
+function inputsPendingNote(atom) {
+  if (atom.inputsAreReady?.() !== false) return "";
+  return " Some parameters come from an atom's inputs, like the tags an Extract Tag lists, and this one's inputs have no result yet. Connect them and call wait_for_settle, then get_atom to see its parameters.";
+}
+
 /** An array param's value: the whole list when it's a short list of values. */
 function summarizeList(value) {
   if (
@@ -2670,16 +2679,22 @@ const handlers = {
 
   // ------------------------------------------------------------- edits
 
-  async set_param({ atom: ref, param, value }) {
+  async set_param({ atom: ref, param, value }, ctx) {
     const atom = resolveAtom(ref, { allowEmpty: false });
     assertEditable(atom);
+    // A deferred atom's fields are as it was last computed: an Extract Tag
+    // lists the tags its input had then. Compute it first if what it uses has
+    // changed since, or it never computed, as get_atom does.
+    if (isDeferred(atom) && (atom.readyEpoch === undefined || isStale(atom))) {
+      await computeIfDeferred(atom, ctx, 30000);
+    }
     const params = collectParams(atom);
     const matches = params.filter((p) => p.label === param);
     const target = matches[0] || params.find((p) => p.key === param);
     if (!target) {
       throw new ToolError(
         ERROR_CODES.NOT_FOUND,
-        `${atomPath(atom)} has no editable parameter "${param}". Parameters: ${params.map((p) => p.label).join(", ") || "none"}.`,
+        `${atomPath(atom)} has no editable parameter "${param}". Parameters: ${params.map((p) => p.label).join(", ") || "none"}.${inputsPendingNote(atom)}`,
       );
     }
     if (target.config.disabled) {

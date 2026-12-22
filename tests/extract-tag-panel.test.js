@@ -1,12 +1,13 @@
 /**
  * Extract Tag's panel keeps a checkbox for each ticked tag, including one the
- * input no longer has, so it can always be unticked.
+ * input no longer has, so it can always be unticked. Each click can be undone.
  *
  * Run: npx vitest run --config=vitest.headless.config.ts tests/extract-tag-panel.test.js
  */
 import { describe, expect, it } from "vitest";
 import "../src/prototypes/attachmentpoint.js";
 import ExtractTag from "../src/molecules/extracttag.js";
+import GlobalVariables from "../src/js/globalvariables.js";
 
 const entries = (tags) => tags.map((tag) => ({ tag, depth: 0, shared: false }));
 
@@ -39,6 +40,29 @@ describe("Extract Tag panel", () => {
     expect(changed).toBe(1);
     expect(tagLabels(atom.createInputParams(() => {}))).toEqual([
       ["wood", true],
+    ]);
+  });
+
+  it("undoes each click, bringing back the selection and name it had", async () => {
+    const atom = makeAtom(["wood"], ["wood", "plan"]);
+    atom.name = "Shop parts";
+    atom.parent = { nodesOnTheScreen: [atom] };
+    GlobalVariables.undoCommandStack = [];
+    const params = atom.createInputParams(() => {});
+
+    params.xtag_plan.onChange(false);
+    params.xuntagged.onChange(true);
+    expect(atom.name).toBe("Extract wood, Untagged");
+    expect(GlobalVariables.undoCommandStack).toHaveLength(2);
+
+    await GlobalVariables.undoCommandStack.pop().undo();
+    await GlobalVariables.undoCommandStack.pop().undo();
+    expect(atom.selectedTags).toEqual(["wood", "plan"]);
+    expect(atom.includeUntagged).toBe(false);
+    expect(atom.name).toBe("Shop parts");
+    expect(tagLabels(atom.createInputParams(() => {}))).toEqual([
+      ["wood", true],
+      ["plan (missing)", true],
     ]);
   });
 
