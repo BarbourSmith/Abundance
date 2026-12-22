@@ -127,6 +127,13 @@
   font-family: var(--abundance-font-mono);
 }
 
+/* The parameters' names look the same as in run mode */
+.editor-panel .scp-label,
+.editor-panel .scp-label--short,
+.editor-panel .scp-label--group {
+  font-family: var(--abundance-font-ui);
+}
+
 .editor-panel .run-shown-tags label {
   font-size: var(--abundance-text-sm);
 }
