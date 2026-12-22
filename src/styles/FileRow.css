@@ -125,6 +125,9 @@
   border: 1px solid transparent;
   border-radius: var(--abundance-radius-sm);
   background: none;
+}
+
+button.file-row-picture {
   cursor: pointer;
 }
 
@@ -148,7 +151,7 @@
   vector-effect: non-scaling-stroke;
 }
 
-.file-row-picture:hover:not(:disabled),
+button.file-row-picture:hover:not(:disabled),
 .file-row-picture[aria-pressed="true"] {
   border-color: var(--abundance-color-lightPurple);
 }

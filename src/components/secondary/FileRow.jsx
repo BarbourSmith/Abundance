@@ -57,9 +57,16 @@ const EyeIcon = () => (
   </svg>
 );
 
-/** What is cut from a sheet, seen from above. */
+/** What is cut from a sheet, seen from above. A button if it can be shown. */
 function SheetPicture({ picture, fileName, shown, disabled, onClick }) {
   const [, , width, height] = picture.viewBox;
+  const drawing = (
+    <svg viewBox={picture.viewBox.join(" ")} aria-hidden="true">
+      {picture.sheet && <rect width={width} height={height} />}
+      <path d={picture.path} />
+    </svg>
+  );
+  if (!onClick) return <div className="file-row-picture">{drawing}</div>;
   return (
     <button
       type="button"
@@ -70,10 +77,7 @@ function SheetPicture({ picture, fileName, shown, disabled, onClick }) {
       title={`Show what ${fileName} cuts in the 3D view`}
       onClick={onClick}
     >
-      <svg viewBox={picture.viewBox.join(" ")} aria-hidden="true">
-        {picture.sheet && <rect width={width} height={height} />}
-        <path d={picture.path} />
-      </svg>
+      {drawing}
     </button>
   );
 }
@@ -87,7 +91,7 @@ function SheetPicture({ picture, fileName, shown, disabled, onClick }) {
  * getAddress, saveAddress, onSend}, eyeIcon, eyeActive, onEye, and for
  * choosing which of several files to preview: onSelect, selected,
  * selectTitle. `picture` is a sheet's from toolpathPicture, which previews it
- * when clicked}
+ * when clicked, if there's a choice}
  */
 function FileRow({ config }) {
   const [confirming, setConfirming] = useState(false);
@@ -107,9 +111,9 @@ function FileRow({ config }) {
         <SheetPicture
           picture={config.picture}
           fileName={fileName}
-          shown={Boolean(config.eyeActive)}
+          shown={Boolean(config.selected || config.eyeActive)}
           disabled={disabled}
-          onClick={config.onEye}
+          onClick={config.onSelect ?? (config.eyeIcon && config.onEye)}
         />
       )}
       {config.onSelect ? (

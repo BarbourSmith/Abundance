@@ -7,6 +7,7 @@ import globalvariables from "../../js/globalvariables.js";
 import { useRendering } from "../../contexts/index.js";
 import PartHighlight from "../render/PartHighlight.jsx";
 import NonReplicadMesh from "../render/NonReplicadMesh.jsx";
+import FrameToolpaths from "../render/FrameToolpaths.jsx";
 import ReferenceMeshes from "../render/ReferenceMeshes.jsx";
 import { threeDViewPane, TOP_BAR_HEIGHT } from "../../js/editorLayout.js";
 import { useViewExpanded } from "../../hooks/useViewExpanded.js";
@@ -123,6 +124,8 @@ const LowerHalf = forwardRef(function LowerHalf(
                 cameraZoom={cameraZoom}
               />
               <PartHighlight />
+              {/* After it, which puts the view back when it's done */}
+              <FrameToolpaths />
             </ThreeContext>
           ) : (
             <div

@@ -1076,7 +1076,6 @@ export default class Gcode extends Atom {
         ? {
             ...rest,
             eyeIcon: () => onPreview(number),
-            picture: this.sheetPicture(number),
           }
         : rest;
     });
@@ -1110,8 +1109,8 @@ export default class Gcode extends Atom {
   }
 
   /**
-   * One row per generated file (one per Cut Layout sheet), each with its file
-   * name and buttons to download it and send it to a Maslow on the local
+   * One row per generated file (one per Cut Layout sheet), each with a picture
+   * of what it cuts, its file name and buttons to download it and send it to a Maslow on the local
    * network, plus a line of send status. Shared by this atom's own panel and
    * run mode's "Make it".
    * @param {string} partName - Names the files
@@ -1127,6 +1126,7 @@ export default class Gcode extends Atom {
         type: "fileRow",
         label: fileName,
         sheet: file?.sheet,
+        picture: file && this.sheetPicture(file.sheet),
         disabled: !ready,
         // With several sheets, the preview shows one; clicking a file shows it.
         ...(files.length > 1

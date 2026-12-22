@@ -25,6 +25,7 @@ import Molecule from "../src/molecules/molecule.js";
 import Gcode from "../src/molecules/gcode.js";
 import Export from "../src/molecules/export.js";
 import GlobalVariables from "../src/js/globalvariables.js";
+import FileRow from "../src/components/secondary/FileRow.jsx";
 import MakeMenu from "../src/components/secondary/MakeMenu.jsx";
 import { sectionPickedFor } from "../src/js/fileSection.js";
 import { toolpathPicture } from "../src/js/toolpathPicture.js";
@@ -295,6 +296,29 @@ it("updates when a file gets ready", async () => {
     }),
   );
   expect(await screen.findByText("plywood parts-sheet-1.gcode")).toBeTruthy();
+});
+
+it("shows the pictures in the G-code atom's own panel too", () => {
+  const cut = cutFiles(pick("Cut", "plywood"));
+  const showRows = () => {
+    cleanup();
+    const rows = Object.entries(cut.createFileParams("plywood parts"));
+    render(rows.map(([key, row]) => <FileRow key={key} config={row} />));
+  };
+  showRows();
+  const pictures = () =>
+    screen.queryAllByRole("button", { name: /^Show what/ });
+  expect(pictures()).toHaveLength(2);
+  // There, clicking one picks the sheet the 3D view shows
+  fireEvent.click(pictures()[1]);
+  expect(cut.previewSheet).toBe(2);
+  showRows();
+  expect(pictures()[1].getAttribute("aria-pressed")).toBe("true");
+  // With only one there's nothing to pick
+  cut.gcodeFiles = cut.gcodeFiles.slice(0, 1);
+  showRows();
+  expect(document.querySelectorAll(".file-row-picture")).toHaveLength(1);
+  expect(pictures()).toHaveLength(0);
 });
 
 it("draws what is cut from a sheet, each line once", () => {
