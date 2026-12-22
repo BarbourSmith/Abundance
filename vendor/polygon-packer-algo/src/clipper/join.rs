@@ -189,6 +189,25 @@ impl Join {
         entry.3 = hash2;
     }
 
+    /// Makes every join that refers to one of `points` refer to it in record
+    /// `rec_index`, for when a polygon is split and those points go to a new record.
+    pub fn move_points(&mut self, points: &[usize], rec_index: usize) {
+        let moved = |hash: usize| -> usize {
+            let point = hash >> 16;
+
+            if points.contains(&point) {
+                (point << 16) | (rec_index & 0xFFFF)
+            } else {
+                hash
+            }
+        };
+
+        for entry in self.joins.iter_mut() {
+            entry.2 = moved(entry.2);
+            entry.3 = moved(entry.3);
+        }
+    }
+
     /// Clears both regular joins and ghost joins arrays
     /// Equivalent to TypeScript reset(): void
     pub fn reset(&mut self) {

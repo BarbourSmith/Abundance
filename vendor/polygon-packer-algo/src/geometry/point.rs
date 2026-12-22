@@ -393,8 +393,14 @@ impl<T: Number> Point<T> {
         point: *const Point<T>,
         line2: *const Point<T>,
     ) -> f64 {
+        // The line is a*x + b*y + c = 0. With `- c` here this measured the
+        // distance to that line mirrored through the origin, so cleaning a
+        // polygon left collinear points in and took out any corner that
+        // happened to lie on the mirror image of the line through its
+        // neighbours: the point of a dart whose back is on the other side of
+        // its bounding box, for one.
         let (a, b, c) = Self::line_equation(line2, line1);
-        let c_val = a * ((*point).x.to_f64().unwrap()) + b * ((*point).y.to_f64().unwrap()) - c;
+        let c_val = a * ((*point).x.to_f64().unwrap()) + b * ((*point).y.to_f64().unwrap()) + c;
         let denom = a * a + b * b;
 
         (c_val * c_val) / denom
