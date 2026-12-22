@@ -424,8 +424,20 @@ function OwnerView({ requests, copies, shareUrl, note, onOpen }) {
   );
 }
 
-/** Which parts of the comparison the 3D view shows. */
-export function ComparisonKey({ shown, onShownChange }) {
+/**
+ * Which parts of the comparison the 3D view shows. While it shows an atom
+ * instead, `onBack` is given, which brings the comparison back.
+ */
+export function ComparisonKey({ shown, onShownChange, onBack }) {
+  if (onBack) {
+    return (
+      <div className="collab-key">
+        <button type="button" onClick={onBack}>
+          Back to the comparison
+        </button>
+      </div>
+    );
+  }
   return (
     <div className="collab-key" role="group" aria-label="Show in the model">
       {COMPARISON_PARTS.map(({ key, label, color }) => (

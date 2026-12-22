@@ -409,7 +409,7 @@ The **Collaborate** tab beside Design and Fabricate is for working on a project 
 
 **If it is your own project**, it lists the changes people sent you. Open one to see what it would change, then **Accept** or **Decline** it. Accepted changes become a new version of your project, and you can go back in Version history. If nobody has sent any, you get a link to share.
 
-Your project is saved before the tab opens. The atoms can be looked at there but not changed.
+Your project is saved before the tab opens. The atoms can be looked at there but not changed. Click an atom, or open a molecule, to see its shape. **Back to the comparison** returns the model to the colored one.
 
 ### Inputs
 

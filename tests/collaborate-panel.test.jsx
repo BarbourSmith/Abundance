@@ -8,7 +8,9 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { page } from "@vitest/browser/context";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import "../src/js/globalvariables.js";
-import CollaboratePanel from "../src/components/secondary/CollaboratePanel.jsx";
+import CollaboratePanel, {
+  ComparisonKey,
+} from "../src/components/secondary/CollaboratePanel.jsx";
 import { CanvasTabs } from "../src/components/secondary/CanvasSwitch.jsx";
 
 const change = {
@@ -169,4 +171,12 @@ it("counts what is waiting on the switch", () => {
     <CanvasTabs selected="design" canCollaborate={false} onSelect={onSelect} />,
   );
   expect(button(/Collaborate/)).toBeNull();
+});
+
+it("offers the way back while the model shows a clicked atom", () => {
+  const onBack = vi.fn();
+  render(<ComparisonKey shown={{}} onShownChange={vi.fn()} onBack={onBack} />);
+  expect(screen.queryAllByRole("checkbox")).toEqual([]);
+  fireEvent.click(button("Back to the comparison"));
+  expect(onBack).toHaveBeenCalled();
 });

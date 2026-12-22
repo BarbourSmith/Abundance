@@ -318,13 +318,43 @@ function Collaboration({ owner, repoName, firstNote, onProjectChanged }) {
     return () => controller.abort();
   }, [session, compared]);
 
+  // An atom that was clicked, or a molecule that was opened, shows its own
+  // shape. Back at the top, or pointing at a change, shows the comparison.
+  const lookingAround =
+    canvasReady &&
+    !pointedAt &&
+    activeAtom != null &&
+    activeAtom !== GlobalVariables.topLevelMolecule;
+
   useEffect(() => {
-    if (!comparison) return;
+    if (!compared || !canvasReady) return;
+    GlobalVariables.heldDisplay = lookingAround ? null : display.current;
+    GlobalVariables.resetView();
+    if (lookingAround) {
+      activeAtom.sendToRender();
+      GlobalVariables.currentMolecule?.getOutputAtom()?.sendToRender();
+    }
+    // Once let go, atoms draw themselves as they're clicked
+  }, [compared, canvasReady, lookingAround]);
+
+  useEffect(() => {
+    if (!comparison || lookingAround) return;
     GlobalVariables.writeToDisplay(
       comparisonGeometry(comparison.result, shown),
       display.current,
     );
-  }, [comparison, shown]);
+  }, [comparison, shown, lookingAround]);
+
+  const backToComparison = () => {
+    const top = GlobalVariables.topLevelMolecule;
+    while (GlobalVariables.currentMolecule?.parent) {
+      GlobalVariables.currentMolecule.goToParentMolecule();
+    }
+    top.nodesOnTheScreen.forEach((atom) => {
+      atom.selected = false;
+    });
+    setActiveAtom(top);
+  };
 
   // -- Pointing at a change ---------------------------------------------------
 
@@ -560,7 +590,13 @@ function Collaboration({ owner, repoName, firstNote, onProjectChanged }) {
         onPoint={setPointedAt}
         onOpen={open}
       />
-      {comparison && <ComparisonKey shown={shown} onShownChange={setShown} />}
+      {comparison && (
+        <ComparisonKey
+          shown={shown}
+          onShownChange={setShown}
+          onBack={lookingAround ? backToComparison : null}
+        />
+      )}
     </div>
   );
 }
