@@ -31,7 +31,11 @@ import {
   NO_CACHE,
 } from "../../js/pullRequestSync.js";
 import { describeConflictValue, mergeProjects } from "../../js/projectMerge.js";
-import { withGitHubToken } from "../../js/indexApi.js";
+import {
+  closePullRequest as closePullRequestOnGitHub,
+  fetchPullRequest,
+  mergePullRequest as mergePullRequestOnGitHub,
+} from "../../js/pullRequests.js";
 
 /**
  * Fetches a project's serialized data from GitHub
@@ -486,35 +490,16 @@ function PullMode({ setProcessing }) {
     userScopes,
   ]);
 
-  /**
-   * Fetches a pull request, waiting while GitHub computes whether it can merge.
-   * Pass the head commit after a push: until GitHub has caught up, it reports
-   * the mergeability of the previous commit.
-   */
-  const fetchPRStatus = async (number, expectedHeadSha) => {
-    let pr;
-    for (let attempt = 0; attempt < 10; attempt++) {
-      if (attempt > 0)
-        await new Promise((resolve) => setTimeout(resolve, 2000));
-      pr = (
-        await authorizedUserOcto.request(
-          "GET /repos/{owner}/{repo}/pulls/{pull_number}",
-          {
-            owner: baseOwner,
-            repo: baseRepo,
-            pull_number: number,
-            headers: NO_CACHE,
-          },
-        )
-      ).data;
-      const headCaughtUp = !expectedHeadSha || pr.head.sha === expectedHeadSha;
-      if (headCaughtUp && pr.mergeable !== null && pr.mergeable !== undefined)
-        break;
-    }
-    const hasConflicts =
-      pr.mergeable === false || pr.mergeable_state === "dirty";
-    return { pr, hasConflicts };
-  };
+  /** The pull request on this page's base with this number. */
+  const refTo = (number) => ({
+    baseOwner,
+    baseRepo,
+    headOwner,
+    headRepo,
+    number,
+  });
+  const fetchPRStatus = (number, expectedHeadSha) =>
+    fetchPullRequest(authorizedUserOcto, refTo(number), expectedHeadSha);
 
   /** Shows the conflict dialog; resolves with the user's choices, or null if cancelled */
   const askForResolutions = (conflicts) =>
@@ -695,29 +680,11 @@ function PullMode({ setProcessing }) {
     setIsClosingPR(true);
 
     try {
-      // Close the pull request
-      await authorizedUserOcto.request(
-        "PATCH /repos/{owner}/{repo}/pulls/{pull_number}",
-        {
-          owner: baseOwner,
-          repo: baseRepo,
-          pull_number: pullNumber,
-          state: "closed",
-        },
+      await closePullRequestOnGitHub(
+        authorizedUserOcto,
+        refTo(pullNumber),
+        closeComment,
       );
-
-      // Add comment if provided
-      if (closeComment.trim()) {
-        await authorizedUserOcto.request(
-          "POST /repos/{owner}/{repo}/issues/{issue_number}/comments",
-          {
-            owner: baseOwner,
-            repo: baseRepo,
-            issue_number: pullNumber,
-            body: closeComment,
-          },
-        );
-      }
 
       setNotification("Pull request closed successfully", "notice");
       setShowCloseConfirm(false);
@@ -815,66 +782,12 @@ function PullMode({ setProcessing }) {
         }
       }
 
-      const response = await authorizedUserOcto.request(
-        "PUT /repos/{owner}/{repo}/pulls/{pull_number}/merge",
-        {
-          owner: baseOwner,
-          repo: baseRepo,
-          pull_number: pullNumber,
-          sha: mergeSha,
-          commit_title: "Merge pull request from " + headOwner + "/" + headRepo,
-          commit_message: "Add a new value to the merge_method enum",
-          headers: {
-            "X-GitHub-Api-Version": "2026-03-10",
-          },
-        },
+      const mergedSha = await mergePullRequestOnGitHub(
+        authorizedUserOcto,
+        refTo(pullNumber),
+        mergeSha,
       );
-
-      // Update AWS project item to remove the merged PR from open PRs list
-      try {
-        const apiUpdateUrl =
-          "https://hg5gsgv9te.execute-api.us-east-2.amazonaws.com/abundance-stage/update-item";
-        // In PullMode.jsx after successful merge:
-        const updatedPRs = await authorizedUserOcto.request(
-          "GET /repos/{owner}/{repo}/pulls",
-          {
-            owner: baseOwner,
-            repo: baseRepo,
-            state: "open",
-            per_page: 100,
-          },
-        );
-
-        // Filter and map to match your storage format
-        const pullRequests = updatedPRs.data
-          .map((pr) => ({
-            owner: pr.head.repo?.owner?.login,
-            repo: pr.head.repo?.name,
-            branch: pr.head.ref,
-            pullRequestNumber: pr.number,
-            url: pr.html_url,
-          }))
-          .filter((pr) => pr.pullRequestNumber !== parseInt(pullNumber));
-
-        // Then update with the fresh list
-        await fetch(apiUpdateUrl, {
-          method: "POST",
-          body: JSON.stringify(
-            await withGitHubToken({
-              owner: baseOwner,
-              repoName: baseRepo,
-              attributeUpdates: {
-                pullRequests: pullRequests,
-              },
-            }),
-          ),
-        });
-      } catch (updateError) {
-        console.error("Error updating project PR list:", updateError);
-        // Don't fail the entire operation if updating fails
-      }
-
-      setNotification(`Pull request merged: ${response.data.sha}`, "notice");
+      setNotification(`Pull request merged: ${mergedSha}`, "notice");
       setShowMergeConfirm(false);
       setMergeHasConflicts(false);
       setIsMergeSuccessful(true);
@@ -1156,14 +1069,9 @@ function PullMode({ setProcessing }) {
                 onClick={async () => {
                   setIsClosingPR(true);
                   try {
-                    await authorizedUserOcto.request(
-                      "PATCH /repos/{owner}/{repo}/pulls/{pull_number}",
-                      {
-                        owner: baseOwner,
-                        repo: baseRepo,
-                        pull_number: existingPRData.number,
-                        state: "closed",
-                      },
+                    await closePullRequestOnGitHub(
+                      authorizedUserOcto,
+                      refTo(existingPRData.number),
                     );
                     setNotification("Pull request closed.", "notice");
                     setShowExistingPRDialog(false);

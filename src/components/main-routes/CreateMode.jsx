@@ -1,18 +1,17 @@
 import React, { useEffect, useState, useRef } from "react";
 import useWindowSize, { getWindowSize } from "../../hooks/useWindowSize.js";
 import GlobalVariables from "../../js/globalvariables.js";
-import { AgentButton } from "../secondary/AgentBridge.jsx";
 import TopMenu from "../secondary/TopMenu.jsx";
 import FlowCanvas from "./flowCanvas.jsx";
 import LowerHalf from "./lowerHalf.jsx";
-import ReadmePanel from "../secondary/ReadmePanel.jsx";
 import CodeWindow from "../secondary/codeWindow.jsx";
 import { useParams, useNavigate } from "react-router-dom";
 import ProjectLoadError from "../secondary/ProjectLoadError.jsx";
 import NewProjectPopUp from "../secondary/NewProjectPopUp.jsx";
 
 import ParamsMenu from "../secondary/ParamsMenu.jsx";
-import RenderMenu from "../secondary/RenderMenu.jsx";
+import EditorPanel from "../secondary/EditorPanel.jsx";
+import EditorViewButtons from "../secondary/EditorViewButtons.jsx";
 import BomMenu from "../secondary/BomMenu.jsx";
 import GitSearchMenu from "../secondary/GitSearchMenu.jsx";
 import { useTutorial } from "../../tutorial/TutorialManager";
@@ -28,12 +27,9 @@ import {
   useFileImport,
   useProject,
 } from "../../contexts/index.js";
-import {
-  panelDockHeight,
-  sideMenuSpot,
-  TOP_BAR_HEIGHT,
-} from "../../js/editorLayout.js";
-import PanelDock from "../secondary/PanelDock.jsx";
+import { panelDockHeight, TOP_BAR_HEIGHT } from "../../js/editorLayout.js";
+import { useEditorPanel } from "../../hooks/useEditorPanel.js";
+import { useProjectTags } from "../../hooks/useProjectTags.js";
 import { useDevSettings } from "../../contexts/DevSettingsContext.jsx";
 import { agentBridge } from "../../agent/bridgeClient.js";
 import { openPullRequest } from "../../js/pullRequestSync.js";
@@ -236,7 +232,7 @@ function CreateMode() {
   }, [showTopLevelWireframe]);
 
   /** State for menu content collapsing */
-  // Which menu is expanded: "params", "render", "bom", or "none"
+  // What the panel shows: "params", "bom", "git-search", or "none"
   const [expandedMenu, setExpandedMenu] = useState(
     // Where it would cover the model on a small screen, start with it closed
     GlobalVariables.isMobile() && !panelDockHeight(getWindowSize())
@@ -537,8 +533,15 @@ function CreateMode() {
   }, []);
 
   const { start, isActive } = useTutorial();
-  const screenHeight = windowSize.height;
   const dockHeight = panelDockHeight(windowSize);
+  const panel = useEditorPanel(
+    windowSize,
+    dockHeight,
+    expandedMenu,
+    setExpandedMenu,
+  );
+  // Here, so that tags are kept in step whatever the panel shows
+  const projectTags = useProjectTags();
 
   // Show loading screen while project is being fetched and loaded
   // ALSO check if currentAWSnode is populated - if not, keep loading
@@ -598,6 +601,7 @@ function CreateMode() {
         {isActive ? <TutorialOverlay /> : null}
         <TopMenu
           {...{
+            setExpandedMenu,
             savePopUp,
             setSavePopUp,
             saveProject,
@@ -614,68 +618,29 @@ function CreateMode() {
             setRecomputeProgress,
           }}
         />
-        <PanelDock height={dockHeight}>
-          <ParamsMenu
-            position={sideMenuSpot(windowSize, 0)}
-            id={"atom-create-params-panel"}
-            contentCollapsed={expandedMenu !== "params"}
-            setContentCollapsed={() => setExpandedMenu("params")}
-            panelRef={panelRef}
-            closeMenu={() => setExpandedMenu("none")}
-            initialCollapsed={true}
-            collapsedOffset={[45, 0]}
-          />
-          <RenderMenu
-            {...{
-              contentCollapsed: expandedMenu !== "render",
-              setContentCollapsed: () => setExpandedMenu("render"),
-              position: sideMenuSpot(windowSize, 1),
-              collapsedOffset: [45, -45],
-              closeMenu: () => setExpandedMenu("none"),
-            }}
-            id={"atom-create-render-panel"}
-          />
-          <BomMenu
-            {...{
-              id: "atom-bom-panel",
-              contentCollapsed: expandedMenu !== "bom",
-              setContentCollapsed: () => setExpandedMenu("bom"),
-              closeMenu: () => setExpandedMenu("none"),
-              position: sideMenuSpot(windowSize, 2),
-              collapsedOffset: [45, -90],
-            }}
-          />
-          <GitSearchMenu
-            {...{
-              activeAtom,
-              id: "atom-git-search-panel",
-              contentCollapsed: expandedMenu !== "git-search",
-              setContentCollapsed: () => setExpandedMenu("git-search"),
-              closeMenu: () => setExpandedMenu("none"),
-              setParamsMenuExpanded: () => setExpandedMenu("params"),
-              position: sideMenuSpot(windowSize, 3),
-              collapsedOffset: [45, -135],
-              gitRef: gitRef,
-              setUserNotification,
-            }}
-          />
-          <ReadmePanel
-            activeAtom={activeAtom}
-            id="atom-readme-panel"
-            position={sideMenuSpot(windowSize, 4)}
-            contentCollapsed={expandedMenu !== "readme"}
-            setContentCollapsed={() => setExpandedMenu("readme")}
-            closeMenu={() => setExpandedMenu("none")}
-            initialCollapsed={true}
-            maxHeight={screenHeight / 2}
-            collapsedOffset={[45, -180]}
-          />
-          {/* Above an open menu, which would cover its status */}
-          <AgentButton
-            style={{ ...sideMenuSpot(windowSize, 5), zIndex: 11 }}
-            detailsSide="right"
-          />
-        </PanelDock>
+        <EditorPanel {...{ panel, setExpandedMenu, activeAtom }}>
+          {panel.tab === "params" && (
+            <ParamsMenu
+              embedded
+              comparesWithOriginal
+              panelRef={panelRef}
+              projectTags={projectTags}
+            />
+          )}
+          {panel.tab === "bom" && <BomMenu />}
+          {panel.tab === "git-search" && (
+            <GitSearchMenu
+              {...{
+                activeAtom,
+                panelRight: panel.pane.width,
+                setParamsMenuExpanded: () => setExpandedMenu("params"),
+                gitRef,
+                setUserNotification,
+              }}
+            />
+          )}
+        </EditorPanel>
+        <EditorViewButtons {...{ panel, dockHeight }} canSetThumbnail />
         {exportPopUp ? (
           <NewProjectPopUp
             {...{ setExportPopUp, exporting: true, authorizedUserOcto }}
@@ -725,6 +690,7 @@ function CreateMode() {
             windowSize,
             topInset: TOP_BAR_HEIGHT,
             dockHeight,
+            panelWidth: panel.pane.taken,
             redirectType,
             saveProject,
           }}
@@ -733,6 +699,7 @@ function CreateMode() {
           <LowerHalf
             windowSize={windowSize}
             dockHeight={dockHeight}
+            panelWidth={panel.pane.taken}
             ref={meshRef}
           />
         </div>

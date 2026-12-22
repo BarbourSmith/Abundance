@@ -463,10 +463,12 @@ export async function updateIndexAfterRevert({ owner, repo, project }) {
 // project as it was before the revert. So it's told to read the version the
 // project went back to, which has the same files and has been there all along.
 let nextLoad = null;
+// By then GitHub answers with the latest, and there may be newer saves
+const NEXT_LOAD_MS = 2 * 60 * 1000;
 
 /** Make the next load of this project read it at `id` (a commit). */
 export function loadNextAt(projectKey, id) {
-  nextLoad = { projectKey, id };
+  nextLoad = { projectKey, id, since: Date.now() };
 }
 
 /**
@@ -476,5 +478,26 @@ export function loadNextAt(projectKey, id) {
 export function takeNextLoad(projectKey) {
   const load = nextLoad;
   nextLoad = null;
-  return load && sameText(load.projectKey, projectKey) ? load.id : undefined;
+  return load &&
+    sameText(load.projectKey, projectKey) &&
+    Date.now() - load.since < NEXT_LOAD_MS
+    ? load.id
+    : undefined;
 }
+
+// Projects being changed on GitHub by something other than a save, such as
+// getting the original's changes. Opened meanwhile, a project would be out of
+// date, and saving it would undo the change.
+const changing = new Map();
+
+/** Have loads of this project wait until `work`, a promise, is done. */
+export function holdLoads(projectKey, work) {
+  const key = projectKey.toLowerCase();
+  const held = Promise.allSettled([changing.get(key), work]).then(() => {
+    if (changing.get(key) === held) changing.delete(key);
+  });
+  changing.set(key, held);
+}
+
+/** Resolves once this project can be loaded; undefined if it can be now. */
+export const loadsHeld = (projectKey) => changing.get(projectKey.toLowerCase());

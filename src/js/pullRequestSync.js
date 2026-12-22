@@ -59,25 +59,38 @@ async function readProject(octo, owner, repo, entry) {
 
 const sameEntry = (a, b) => a?.sha === b?.sha && a?.mode === b?.mode;
 
-/** Compares the head branch against the base branch, by their current commits. */
-async function compareBranches(
+/**
+ * Compares the head branch against the base branch, by their current commits.
+ * @param {object} octo - Authorized Octokit instance
+ * @param {object} options - baseOwner, baseRepo, headOwner, headRepo, branch,
+ *   and baseBranch or headBranch if one isn't called the same
+ */
+export async function compareBranches(
   octo,
-  { baseOwner, baseRepo, headOwner, headRepo, branch },
+  {
+    baseOwner,
+    baseRepo,
+    headOwner,
+    headRepo,
+    branch,
+    baseBranch = branch,
+    headBranch = branch,
+  },
 ) {
   // Compare exact commits: comparing branch names can return stale results
   // for a few seconds after a push
-  const getBranchSha = async (owner, repo) =>
+  const getBranchSha = async (owner, repo, name) =>
     (
       await octo.request("GET /repos/{owner}/{repo}/git/ref/{ref}", {
         owner,
         repo,
-        ref: `heads/${branch}`,
+        ref: `heads/${name}`,
         headers: NO_CACHE,
       })
     ).data.object.sha;
   const [baseSha, headSha] = await Promise.all([
-    getBranchSha(baseOwner, baseRepo),
-    getBranchSha(headOwner, headRepo),
+    getBranchSha(baseOwner, baseRepo, baseBranch),
+    getBranchSha(headOwner, headRepo, headBranch),
   ]);
 
   const { data: compare } = await octo.request(
@@ -132,7 +145,8 @@ export function pullRequestHeadMismatch(
  * @param {string} options.baseRepo
  * @param {string} options.headOwner
  * @param {string} options.headRepo
- * @param {string} [options.branch] - Branch name on both sides
+ * @param {string} [options.branch] - The head's branch, and the base's
+ * @param {string} [options.baseBranch] - The base's, if it isn't the same
  * @param {object} [options.resolutions] - Conflict id -> "main" | "head", from a previous "conflicts" result
  * @param {string} [options.expectedHeadSha] - Refuse (throw) unless the head
  *   branch is still at this commit, so nothing newer is merged unseen
@@ -149,6 +163,7 @@ export async function syncHeadWithBase(
     headOwner,
     headRepo,
     branch = "main",
+    baseBranch = branch,
     resolutions,
     expectedHeadSha,
   },
@@ -159,6 +174,7 @@ export async function syncHeadWithBase(
     headOwner,
     headRepo,
     branch,
+    baseBranch,
   });
   if (expectedHeadSha && headSha !== expectedHeadSha) {
     throw new Error(
@@ -284,6 +300,20 @@ export async function syncHeadWithBase(
   return { status: "synced", headSha: mergeCommit.sha };
 }
 
+const DESCRIPTION_HEADING = "Description:\n";
+const COMPARISON_HEADING = "## Comparison";
+
+/** What the sender wrote, from the body of a pull request. */
+export function pullRequestDescription(body) {
+  const text = (body ?? "").replace(/\r\n/g, "\n").split(COMPARISON_HEADING)[0];
+  if (text.includes(DESCRIPTION_HEADING)) {
+    return text.split(DESCRIPTION_HEADING).slice(1).join("").trim();
+  }
+  return text.startsWith("This pull request compares changes from")
+    ? ""
+    : text.trim();
+}
+
 /** The body of a pull request from a fork, with before and after pictures. */
 export function pullRequestBody({
   baseOwner,
@@ -294,9 +324,9 @@ export function pullRequestBody({
 }) {
   const svgPath = (owner, repo) =>
     `https://raw.githubusercontent.com/${owner}/${repo}/master/project.svg?sanitize=true`;
-  return `This pull request compares changes from ${headOwner}/${headRepo} to ${baseOwner}/${baseRepo}.${description ? `\n\nDescription:\n${description}` : ""}
+  return `This pull request compares changes from ${headOwner}/${headRepo} to ${baseOwner}/${baseRepo}.${description ? `\n\n${DESCRIPTION_HEADING}${description}` : ""}
 
-## Comparison
+${COMPARISON_HEADING}
 
 | Adding | Removing |
 |--------|----------|
@@ -311,7 +341,7 @@ export function pullRequestBody({
  * editor's back, and its next save would undo them.
  *
  * @param {object} octo - Authorized Octokit instance
- * @param {object} options - baseOwner, baseRepo, headOwner, headRepo, and optionally title, description, branch
+ * @param {object} options - baseOwner, baseRepo, headOwner, headRepo, and optionally title, description, branch, baseBranch
  * @returns {Promise<{status: "created" | "existing" | "behind" | "no-changes", pr?: object, behindBy?: number}>}
  *   "behind" means the base has changes the head doesn't; nothing was opened.
  */
@@ -325,6 +355,7 @@ export async function openPullRequest(
     title,
     description,
     branch = "main",
+    baseBranch = branch,
   },
 ) {
   const { data: open } = await octo.request("GET /repos/{owner}/{repo}/pulls", {
@@ -332,7 +363,7 @@ export async function openPullRequest(
     repo: baseRepo,
     state: "open",
     head: `${headOwner}:${branch}`,
-    base: branch,
+    base: baseBranch,
     headers: NO_CACHE,
   });
   if (open.length > 0) return { status: "existing", pr: open[0] };
@@ -343,6 +374,7 @@ export async function openPullRequest(
     headOwner,
     headRepo,
     branch,
+    baseBranch,
   });
   if (compare.behind_by > 0) {
     return { status: "behind", behindBy: compare.behind_by };
@@ -361,7 +393,7 @@ export async function openPullRequest(
       description,
     }),
     head: `${headOwner}:${branch}`,
-    base: branch,
+    base: baseBranch,
   });
   return { status: "created", pr };
 }

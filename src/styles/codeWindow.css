@@ -12,11 +12,11 @@
   margin: 0;
 }
 
-/* On a phone on its side, over the flow canvas on the right
-   (set in useWindowSize.js) */
+/* On a phone on its side (set in useWindowSize.js), over the flow canvas on the
+   right, or more where that's too narrow to write in */
 [data-side-by-side] .code-window-div {
-  left: 50%;
-  width: 50%;
+  left: auto;
+  width: max(var(--view-right, 50%), 35%);
   height: calc(100dvh - 44px);
 }
 

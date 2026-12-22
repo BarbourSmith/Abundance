@@ -66,7 +66,10 @@ function MoleculePath() {
           )}
         </React.Fragment>
       ))}
-      {path.length > 1 && <GoUpLevelButton />}
+      {/* The switch beside the path leaves the Fabrication canvas */}
+      {path.length > 1 && !GlobalVariables.currentMolecule.isFabrication && (
+        <GoUpLevelButton />
+      )}
     </nav>
   );
 }
@@ -77,7 +80,8 @@ function MoleculePath() {
  * `tag` says how the project is open when it can't be edited, and `onLeave`
  * replaces what the logo does. `project`, its name and owner, goes in the place
  * of the path where the project can't be opened up. Outside the editor,
- * `showName` puts Abundance's lettering there, with `back` after it.
+ * `showName` puts Abundance's lettering there, with `back` after it. With
+ * `canvasSwitch`, the bar has the switch between the project's canvases.
  */
 export default function TopBar({
   tag,
@@ -86,6 +90,7 @@ export default function TopBar({
   project,
   back,
   onLeave,
+  canvasSwitch,
   children,
 }) {
   const { userScopes } = useAuth();
@@ -137,6 +142,7 @@ export default function TopBar({
         showPath && <MoleculePath />
       )}
       {back}
+      {canvasSwitch}
       {tag && <span className="top-bar-tag">{tag}</span>}
       <div className="top-bar-status">
         {computingLabel && !showName && (

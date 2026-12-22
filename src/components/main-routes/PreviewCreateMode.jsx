@@ -1,13 +1,18 @@
 import React, { useEffect, useState, useRef } from "react";
 import useWindowSize, { getWindowSize } from "../../hooks/useWindowSize.js";
 import GlobalVariables from "../../js/globalvariables.js";
-import ChangeMode from "../secondary/ChangeMode.jsx";
+import PreviewBackButton from "../secondary/PreviewBackButton.jsx";
 import FlowCanvas from "./flowCanvas.jsx";
+import BomMenu from "../secondary/BomMenu.jsx";
 import LowerHalf from "./lowerHalf.jsx";
-import ReadmePanel from "../secondary/ReadmePanel.jsx";
+import EditorPanel from "../secondary/EditorPanel.jsx";
+import EditorViewButtons from "../secondary/EditorViewButtons.jsx";
+import { useEditorPanel } from "../../hooks/useEditorPanel.js";
+import { useProjectTags } from "../../hooks/useProjectTags.js";
 import CodeWindow from "../secondary/codeWindow.jsx";
 import { useParams, useNavigate } from "react-router-dom";
 import TopBar from "../secondary/TopBar.jsx";
+import CanvasSwitch from "../secondary/CanvasSwitch.jsx";
 
 import ParamsMenu from "../secondary/ParamsMenu.jsx";
 import { useProgressBar } from "../secondary/ProgressBarManager.jsx";
@@ -20,14 +25,8 @@ import {
   useProject,
   useFileImport,
 } from "../../contexts/index.js";
-import {
-  panelDockHeight,
-  sideMenuSpot,
-  TOP_BAR_HEIGHT,
-} from "../../js/editorLayout.js";
-import PanelDock from "../secondary/PanelDock.jsx";
+import { panelDockHeight, TOP_BAR_HEIGHT } from "../../js/editorLayout.js";
 
-import "../../styles/PreviewCreateMode.css";
 /**
  * Preview Create Mode component - displays the flow canvas and nodes for a project
  * that the current user does not own. The TopMenu and save functionality are hidden
@@ -152,24 +151,12 @@ function PreviewCreateMode() {
   }, [activeAtom]);
 
   const panelRef = useRef();
-  const gitRef = useRef();
 
   const forwardKeyToPanel = (event) => {
     if (panelRef.current && panelRef.current.triggerPanelKeyDown) {
       panelRef.current.triggerPanelKeyDown(event);
     }
   };
-  const forwardKeyToGitPanel = (event) => {
-    if (gitRef.current && gitRef.current.triggerPanelKeyDown) {
-      gitRef.current.triggerPanelKeyDown(event);
-    }
-  };
-
-  const expandedMenuRef = useRef(expandedMenu);
-  useEffect(() => {
-    expandedMenuRef.current = expandedMenu;
-  }, [expandedMenu]);
-
   /**
    * Handles keydown events (no save shortcut in preview mode).
    */
@@ -212,27 +199,7 @@ function PreviewCreateMode() {
       }
     }
 
-    if (
-      (e.key === "Alt" || e.key === "AltGraph") &&
-      !GlobalVariables.ctrlDown
-    ) {
-      setExpandedMenu(
-        expandedMenuRef.current === "git-search" ? "params" : "git-search",
-      );
-    } else {
-      if (
-        expandedMenuRef.current === "git-search" &&
-        !GlobalVariables.ctrlDown
-      ) {
-        forwardKeyToGitPanel(e);
-      }
-      if (
-        expandedMenuRef.current !== "git-search" &&
-        !GlobalVariables.ctrlDown
-      ) {
-        forwardKeyToPanel(e);
-      }
-    }
+    if (!GlobalVariables.ctrlDown) forwardKeyToPanel(e);
   };
 
   const handleKeyUp = (e) => {
@@ -255,48 +222,41 @@ function PreviewCreateMode() {
     };
   }, []);
 
-  const screenHeight = windowSize.height;
   const dockHeight = panelDockHeight(windowSize);
+  const panel = useEditorPanel(
+    windowSize,
+    dockHeight,
+    // There's nothing to add here
+    expandedMenu === "git-search" ? "params" : expandedMenu,
+    setExpandedMenu,
+  );
+  // Here, so that tags are kept in step whatever the panel shows
+  const projectTags = useProjectTags();
 
   return (
     <>
-      <TopBar tag="Preview" />
-      <PanelDock height={dockHeight}>
-        <ParamsMenu
-          position={sideMenuSpot(windowSize, 0)}
-          id={"atom-create-params-panel"}
-          contentCollapsed={expandedMenu !== "params"}
-          setContentCollapsed={() => setExpandedMenu("params")}
-          panelRef={panelRef}
-          closeMenu={() => setExpandedMenu("none")}
-          initialCollapsed={true}
-          collapsedOffset={[45, 0]}
-        />
-        <ReadmePanel
-          activeAtom={activeAtom}
-          id="atom-readme-panel"
-          position={sideMenuSpot(windowSize, 1)}
-          contentCollapsed={expandedMenu !== "readme"}
-          setContentCollapsed={() => setExpandedMenu("readme")}
-          closeMenu={() => setExpandedMenu("none")}
-          initialCollapsed={true}
-          maxHeight={screenHeight / 2}
-          collapsedOffset={[45, -45]}
-        />
-      </PanelDock>
-      <ChangeMode
-        setActiveAtom={setActiveAtom}
-        buttons={[
-          {
-            key: "preview-to-run",
-            action: "preview-back",
-            id: "back-to-run-mode-btn",
-            wrapperClassName: "back-to-runmode",
-            iconRotation: -90,
-          },
-        ]}
-        setIsReturningFromMode={setIsReturningFromMode}
+      <TopBar
+        tag="Preview"
+        back={
+          <PreviewBackButton
+            owner={owner}
+            repoName={repoName}
+            onLeave={() => {
+              setIsReturningFromMode(true);
+              setActiveAtom(GlobalVariables.topLevelMolecule);
+            }}
+          />
+        }
+        canvasSwitch={<CanvasSwitch setExpandedMenu={setExpandedMenu} />}
       />
+      <EditorPanel {...{ panel, setExpandedMenu, activeAtom }}>
+        {panel.tab === "params" ? (
+          <ParamsMenu embedded panelRef={panelRef} projectTags={projectTags} />
+        ) : (
+          <BomMenu />
+        )}
+      </EditorPanel>
+      <EditorViewButtons {...{ panel, dockHeight }} />
       <CodeWindow {...{ activeAtom }} />
       <FlowCanvas
         {...{
@@ -315,6 +275,7 @@ function PreviewCreateMode() {
           windowSize,
           topInset: TOP_BAR_HEIGHT,
           dockHeight,
+          panelWidth: panel.pane.taken,
           redirectType,
           saveProject: null,
           isPreview: true,
@@ -324,6 +285,7 @@ function PreviewCreateMode() {
         <LowerHalf
           windowSize={windowSize}
           dockHeight={dockHeight}
+          panelWidth={panel.pane.taken}
           ref={meshRef}
         />
       </div>

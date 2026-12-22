@@ -25,15 +25,13 @@ import React, {
   useRef,
   forwardRef,
   useImperativeHandle,
-  createContext,
-  useContext,
   use,
 } from "react";
 import { useControls } from "../../hooks/useControls";
 import ReactMarkdown from "react-markdown";
 import TrashCanIcon from "../icons/TrashCanIcon";
 import FileRow from "./FileRow.jsx";
-import ForkStatusRow from "./ForkStatusRow.jsx";
+import HighlightRow from "./HighlightRow.jsx";
 import { jogValue, restoreCaret } from "../../utils/caretJog";
 import {
   sliderPosition,
@@ -42,6 +40,7 @@ import {
 } from "../../js/rangeSlider.js";
 import { max } from "mathjs";
 import useMoreBelow from "../../hooks/useMoreBelow.js";
+import GlobalVariables from "../../js/globalvariables.js";
 import "../../styles/SimpleControlPanel.css";
 
 // SVG icons (Settings, X, CaretDown)
@@ -199,8 +198,38 @@ function ArrayInputControl({
   );
 }
 
-/** Whether panels stack in a PanelDock instead of floating. */
-export const PanelDockContext = createContext(false);
+/** The nearest number a number control allows. */
+function withinLimits(value, { min = -Infinity, max = Infinity, whole }) {
+  return Math.min(max, Math.max(min, whole ? Math.round(value) : value));
+}
+
+/**
+ * Draws each control, with a heading and the rows that belong to it together
+ * in a card.
+ */
+function inSections(keys, controls, draw) {
+  const drawn = [];
+  let section = null;
+  keys.forEach((key, idx) => {
+    const { type, inSection } = controls[key];
+    if (type === "heading") {
+      section = { key, rows: [] };
+      drawn.push(section);
+    } else if (type !== "part" && !inSection) {
+      section = null;
+    }
+    (section?.rows ?? drawn).push(draw(key, idx));
+  });
+  return drawn.map((item) =>
+    item?.rows ? (
+      <section key={item.key} className="scp-section">
+        {item.rows}
+      </section>
+    ) : (
+      item
+    ),
+  );
+}
 
 /**
  * @param {{
@@ -226,14 +255,24 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
     setContentCollapsed,
     closeMenu,
     activeAtom,
+    embedded = false, // only the controls: what it's in has the title
     badge, // optional { label, title } shown at the right of the header
   },
   ref,
 ) {
-  const docked = useContext(PanelDockContext);
   // Collapsed panel state
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [activeEye, setActiveEye] = useState({});
+  // The 3D view can also go back to the model from outside this panel
+  useEffect(() => {
+    const onChange = () => {
+      if (!GlobalVariables.topLevelMolecule?.previewedFile?.()) {
+        setActiveEye({});
+      }
+    };
+    window.addEventListener("file-preview-changed", onChange);
+    return () => window.removeEventListener("file-preview-changed", onChange);
+  }, []);
   const [groupStates, setGroupStates] = useState({});
   // Resizing state
   const [panelSize, setPanelSize] = useState({
@@ -267,7 +306,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
     // Only run on first mount, when controls/content change, or when the window
     // (a phone being turned) leaves a different amount of room
     // eslint-disable-next-line
-  }, [controls, collapsed, contentCollapsed, maxHeight, docked]);
+  }, [controls, collapsed, contentCollapsed, maxHeight]);
   // Sync collapsed state with contentCollapsed if initialCollapsed is true
   // Also reset focus when the panel opens so stale focusedIndex doesn't carry over
   useEffect(() => {
@@ -278,19 +317,6 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
       }
     }
   }, [contentCollapsed, initialCollapsed]);
-
-  // Docked panels scroll together: bring the top of a newly opened one, or of
-  // the atom just selected, into view
-  useEffect(() => {
-    if (docked && !collapsed) {
-      const list = panelRef.current.closest(".panel-dock-list");
-      if (list) {
-        list.scrollTop +=
-          panelRef.current.getBoundingClientRect().top -
-          list.getBoundingClientRect().top;
-      }
-    }
-  }, [docked, collapsed, title]);
 
   useImperativeHandle(ref, () => ({
     triggerPanelKeyDown: (event) => {
@@ -425,6 +451,13 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
           return next;
         });
         return; // Don't commit invalid values
+      }
+    }
+    if (config.type === "number") {
+      const allowed = withinLimits(value, config);
+      if (allowed !== value) {
+        value = allowed;
+        handleLocalChange(key, value); // show what was taken
       }
     }
 
@@ -567,10 +600,14 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
       id={id}
       ref={panelRef}
       className={
-        docked ? "scp scp--docked" : collapsed ? "scp scp--collapsed" : "scp"
+        embedded
+          ? "scp scp--embedded"
+          : collapsed
+            ? "scp scp--collapsed"
+            : "scp"
       }
       style={{
-        ...(docked
+        ...(embedded
           ? {}
           : collapsed
             ? position
@@ -594,25 +631,8 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
       }}
       tabIndex={-1}
     >
-      {docked && (
-        <button
-          type="button"
-          className="scp-docked-header"
-          aria-expanded={!collapsed}
-          onClick={() => (collapsed ? setContentCollapsed() : closeMenu())}
-        >
-          {React.createElement(collapsedIcon, { size: 18 })}
-          <span className="scp-title">{title}</span>
-          {badge && (
-            <span className="scp-badge" title={badge.title}>
-              {badge.label}
-            </span>
-          )}
-          <CaretDownIcon size={18} collapsed={collapsed} />
-        </button>
-      )}
       {/* Collapsed panel */}
-      {collapsed && !docked && (
+      {collapsed && !embedded && (
         <div
           className="scp-collapsed-target"
           onClick={() => (setCollapsed(false), setContentCollapsed())}
@@ -624,7 +644,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
       {/* Expanded panel */}
       {!collapsed && (
         <>
-          {!docked && (
+          {!embedded && (
             <>
               {/* Collapse/expand arrow */}
               <button
@@ -678,12 +698,12 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
               ref={contentRef}
               className="scp-list"
               style={{
-                maxHeight: docked
+                maxHeight: embedded
                   ? undefined
                   : getControlListMaxHeight(panelSize.height),
               }}
             >
-              {controlKeys.map((key, idx) => {
+              {inSections(controlKeys, controls, (key, idx) => {
                 const config = controls[key];
 
                 // Skip controls that are children of groups
@@ -897,7 +917,11 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                             <button
                               type="button"
                               className="scp-jog-button"
-                              disabled={isDisabled}
+                              disabled={
+                                isDisabled ||
+                                (config.max !== undefined &&
+                                  Number(currentValue) >= config.max)
+                              }
                               tabIndex={isDisabled ? -1 : 0}
                               aria-label="Increment"
                               // Keep focus (and the caret) in the input
@@ -922,7 +946,11 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                             <button
                               type="button"
                               className="scp-jog-button"
-                              disabled={isDisabled}
+                              disabled={
+                                isDisabled ||
+                                (config.min !== undefined &&
+                                  Number(currentValue) <= config.min)
+                              }
                               tabIndex={isDisabled ? -1 : 0}
                               aria-label="Decrement"
                               // Keep focus (and the caret) in the input
@@ -1207,7 +1235,11 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                   }
                   case "boolean":
                     return (
-                      <div key={key} className="scp-row">
+                      <HighlightRow
+                        key={key}
+                        className="scp-row"
+                        onHighlight={config.onHighlight}
+                      >
                         <span
                           className={`scp-label${isDisabled ? " is-disabled" : ""}`}
                           style={{
@@ -1247,7 +1279,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                             )}
                           </span>
                         </label>
-                      </div>
+                      </HighlightRow>
                     );
                   case "string":
                     return (
@@ -1395,46 +1427,63 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                   case "label":
                     return (
                       <div key={key} className="scp-row">
-                        {/* Bill of materials rows: the item name takes the free
-                            space, the quantity and link only what they need. */}
                         <span
-                          className={
-                            config.bomItem
-                              ? "scp-label--bom"
-                              : `scp-label--short scp-label--muted${inputFullWidth ? " scp-label--none" : ""}`
-                          }
+                          className={`scp-label--short scp-label--muted${inputFullWidth ? " scp-label--none" : ""}`}
                         >
-                          {config.bomItem ? label : `${label}:`}
+                          {`${label}:`}
                         </span>
-                        <span
-                          className={`scp-value${config.bomItem ? " scp-value--bom" : ""}`}
-                        >
+                        <span className="scp-value">
                           {currentValue ?? config.value ?? ""}
                         </span>
-                        {(config.sourceLink || config.bomItem) && (
-                          <button
-                            type="button"
-                            disabled={!config.sourceLink}
-                            aria-hidden={!config.sourceLink || undefined}
-                            tabIndex={config.sourceLink ? undefined : -1}
-                            // A bill of materials row without a link keeps the
-                            // button's space so quantities line up.
-                            className={`scp-action scp-action--link${config.sourceLink ? "" : " scp-action--placeholder"}`}
-                            title={`Link to ${label}`}
-                            onClick={() => {
-                              if (typeof window !== "undefined") {
-                                window.open(
-                                  config.sourceLink,
-                                  "_blank",
-                                  "noopener,noreferrer",
-                                );
-                              }
-                            }}
-                          >
-                            Link
-                          </button>
-                        )}
                       </div>
+                    );
+                  case "heading":
+                    return (
+                      <h3 key={key} className="scp-heading">
+                        {label}
+                      </h3>
+                    );
+                  case "part":
+                    // A row of the parts list. The name takes the free space,
+                    // the cost or size and the link only what they need.
+                    return (
+                      <HighlightRow
+                        key={key}
+                        onHighlight={config.onHighlight}
+                        className={`scp-row scp-row--part${config.total ? " scp-row--total" : ""}`}
+                      >
+                        <span className="scp-label--part">
+                          {config.quantity !== undefined && (
+                            <>
+                              <span className="scp-quantity">
+                                {config.quantity} ×
+                              </span>{" "}
+                            </>
+                          )}
+                          <span>{label}</span>
+                        </span>
+                        {config.value && (
+                          <span className="scp-value--part">
+                            {config.value}
+                          </span>
+                        )}
+                        {config.sourceLink && (
+                          <a
+                            className="scp-part-link"
+                            href={config.sourceLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            aria-label={`Buy ${label}`}
+                          >
+                            Buy
+                          </a>
+                        )}
+                        {config.extra && (
+                          <span className="scp-part-extra">
+                            Not shown in the model
+                          </span>
+                        )}
+                      </HighlightRow>
                     );
                   case "select":
                     return (
@@ -1573,12 +1622,6 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                         />
                       </div>
                     );
-                  case "forkStatus":
-                    return (
-                      <div key={key} className="scp-row">
-                        <ForkStatusRow {...config} />
-                      </div>
-                    );
                   case "buttongroup":
                     return (
                       <div
@@ -1637,7 +1680,10 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                     );
                   case "note":
                     return (
-                      <div key={key} className="scp-row scp-row--note">
+                      <div
+                        key={key}
+                        className={`scp-row scp-row--note${config.warning ? " scp-row--warning" : ""}`}
+                      >
                         {config.value}
                       </div>
                     );
@@ -1810,7 +1856,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
         </>
       )}
       {/* In the same strip as the resize handle, so it covers no control */}
-      {!docked && !collapsed && !contentCollapsed && moreBelow && (
+      {!embedded && !collapsed && !contentCollapsed && moreBelow && (
         <button
           type="button"
           className="scp-more"
@@ -1823,7 +1869,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
         </button>
       )}
       {/* Resize handle: bottom-right corner, inside the strip below the list */}
-      {!docked && !collapsed && (
+      {!embedded && !collapsed && (
         <div
           className="scp-resize-handle"
           onMouseDown={handleResizeMouseDown}

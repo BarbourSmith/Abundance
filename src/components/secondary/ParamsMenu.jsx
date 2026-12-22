@@ -1,14 +1,13 @@
 import React from "react";
-import { useState, useMemo, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState, useMemo } from "react";
 import { SimpleControlPanel } from "./SimpleControlPanel";
-import SyncForkConfirmDialog from "./SyncForkConfirmDialog.jsx";
+import ForkStatusLine from "./ForkStatusLine.jsx";
+import TagSwitches from "./TagSwitches.jsx";
 import { useControls } from "../../hooks/useControls";
 import { useAppState } from "../../contexts/index.js";
 import { useAuth } from "../../contexts/AuthContext";
-import { unitAbbreviation } from "../../js/units.js";
+import { unitsBadge } from "../../js/unitsBadge.js";
 import GlobalVariables from "../../js/globalvariables.js";
-import { useForkStatus } from "../../hooks/useForkStatus.js";
 
 /** An atom's controls when the project can be looked at but not changed. */
 function readOnlyControls(params) {
@@ -21,6 +20,14 @@ function readOnlyControls(params) {
   return readOnly;
 }
 
+/**
+ * The selected atom's controls. For the project itself, also how it compares
+ * with the one it was copied from, and which of its tags to show.
+ * @prop {boolean} embedded - In an EditorPanel, which says whose they are
+ * @prop {boolean} comparesWithOriginal - Whether Collaborate can be opened
+ * @prop {object} [projectTags] - From useProjectTags
+ * @prop {boolean} readOnly - The project can be looked at but not changed
+ */
 export default function ParamsMenu({
   position,
   id,
@@ -31,6 +38,9 @@ export default function ParamsMenu({
   initialCollapsed = false,
   collapsedOffset = [0, 0],
   readOnly = false,
+  embedded = false,
+  comparesWithOriginal = false,
+  projectTags,
 }) {
   // Molecule icon: large circle with a smaller center circle
   const AtomIcon = ({ size = 20 }) => (
@@ -65,41 +75,6 @@ export default function ParamsMenu({
   const { authorizedUserOcto, userScopes } = useAuth();
 
   const [inputChanged, setInputChanged] = useState("");
-  const navigate = useNavigate();
-
-  // A forked project's top molecule shows how it compares with its parent
-  // (not on a read-only page such as the version history)
-  const showsForkStatus = Boolean(
-    !readOnly &&
-    activeAtom?.topLevel &&
-    GlobalVariables.currentAWSnode?.parentRepo != null,
-  );
-  const fork = useForkStatus(authorizedUserOcto, showsForkStatus);
-  // Which fork update the user is being asked to confirm: "sync" or "reset"
-  const [confirming, setConfirming] = useState(null);
-  const closeForkDialog = useCallback(() => setConfirming(null), []);
-  const confirmForkUpdate = useCallback(() => {
-    const action = confirming;
-    setConfirming(null);
-    if (action === "sync") fork.sync();
-    else if (action === "reset") fork.reset();
-  }, [confirming, fork.sync, fork.reset]);
-  const forkPanel =
-    showsForkStatus && authorizedUserOcto
-      ? {
-          status: fork.status,
-          error: fork.error,
-          busy: fork.busy,
-          refresh: fork.refresh,
-          onSync: () => setConfirming("sync"),
-          onReset: () => setConfirming("reset"),
-          // The Pull Request page compares a fork (head) with its parent (base)
-          onOpenPullRequest: () => {
-            const { parentOwner, parentRepo, owner, repo } = fork.status;
-            navigate(`/pull/${parentOwner}/${parentRepo}/${owner}/${repo}`);
-          },
-        }
-      : undefined;
 
   let inputParams = {};
   let predictedParams = {};
@@ -109,7 +84,6 @@ export default function ParamsMenu({
       setInputChanged,
       authorizedUserOcto,
       userScopes,
-      forkPanel,
     );
     //inputParams = unusedDefault;
     if (activeAtom.topLevel && Object.keys(inputParams).length === 0) {
@@ -130,30 +104,29 @@ export default function ParamsMenu({
     values,
     setControlValue,
     { controls, registerControl, removeControl },
-  ] = useControls(inputParamsConfig, [
-    activeAtom,
-    inputChanged,
-    fork.status,
-    fork.error,
-    fork.busy,
-  ]);
+  ] = useControls(inputParamsConfig, [activeAtom, inputChanged]);
 
   const screenHeight = window.innerHeight;
 
-  // Flag GitHub molecules made in other units than the project
-  let unitsBadge;
-  if (
-    activeAtom?.atomType === "GitHubMolecule" &&
-    activeAtom.hasUnitMismatch()
-  ) {
-    const source = activeAtom.unitsKey;
-    const host = activeAtom.getHostUnits();
-    unitsBadge = {
-      label: unitAbbreviation(source),
-      title: activeAtom.scaleToProjectUnits
-        ? `This molecule takes inputs in ${source}. Its output is scaled to ${host}.`
-        : `This molecule takes inputs in ${source}. Its output is not scaled to ${host}.`,
-    };
+  if (embedded) {
+    return (
+      <>
+        {comparesWithOriginal &&
+          activeAtom?.topLevel &&
+          GlobalVariables.currentAWSnode?.parentRepo != null && (
+            <ForkStatusLine />
+          )}
+        <SimpleControlPanel
+          embedded
+          id="atom-params"
+          controls={controls}
+          ref={panelRef}
+        />
+        {activeAtom?.topLevel && projectTags && (
+          <TagSwitches projectTags={projectTags} />
+        )}
+      </>
+    );
   }
 
   return (
@@ -173,20 +146,7 @@ export default function ParamsMenu({
         collapsedOffset={collapsedOffset}
         collapsedIcon={AtomIcon}
         activeAtom={activeAtom}
-        badge={unitsBadge}
-      />
-      <SyncForkConfirmDialog
-        isOpen={confirming !== null && Boolean(fork.status)}
-        mode={confirming}
-        onClose={closeForkDialog}
-        onConfirm={confirmForkUpdate}
-        parentName={
-          fork.status
-            ? `${fork.status.parentOwner}/${fork.status.parentRepo}`
-            : ""
-        }
-        behindBy={fork.status?.behindBy ?? 0}
-        aheadBy={fork.status?.aheadBy ?? 0}
+        badge={unitsBadge(activeAtom)}
       />
       {/* <button onClick={handleAddControl} style={{ marginTop: 16 }}>
         Add Custom Control

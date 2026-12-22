@@ -16,6 +16,7 @@ import {
   loadSavedBom,
   serializeProjectForChangeDetection,
 } from "./js/projectSaveBaseline.js";
+import { hiddenTagsOf, shownTagsOf } from "./js/hiddenTags.js";
 import { takeNextLoad } from "./js/projectVersions.js";
 import { unknownAtomsMessage } from "./js/unknownAtoms.js";
 import { fetchUnlessStalled, isWorthRetrying } from "./js/patientFetch.js";
@@ -29,12 +30,14 @@ import {
   meshKey,
   splitDisplayMesh,
 } from "./js/displayScheduler.js";
+import { clearHighlight } from "./js/partHighlight.js";
 import LoginMode from "./components/main-routes/LoginMode.jsx";
 import RunMode from "./components/main-routes/RunMode.jsx";
 import PullMode from "./components/main-routes/PullMode.jsx";
 import CreateMode from "./components/main-routes/CreateMode.jsx";
 import PreviewCreateMode from "./components/main-routes/PreviewCreateMode.jsx";
 import HistoryMode from "./components/main-routes/HistoryMode.jsx";
+import CollaborateMode from "./components/main-routes/CollaborateMode.jsx";
 import UserGuidePage from "./components/main-routes/UserGuidePage.jsx";
 import cadWorker from "./worker/worker.ts?worker";
 import RenderURL from "./worker/meshWorker.ts?url&worker";
@@ -626,6 +629,7 @@ function AppContent() {
 
   useEffect(() => {
     GlobalVariables.resetView = () => {
+      clearHighlight();
       GlobalVariables.displayedAtom = null;
       setOutdatedMesh(true);
       targetKeyRef.current = null;
@@ -647,6 +651,9 @@ function AppContent() {
       backgroundMolecule = false,
       nonReplicadGeometryFromAtom = null,
     ) => {
+      const { heldDisplay } = GlobalVariables;
+      if (heldDisplay && context !== heldDisplay) return;
+
       if (!moleculeValue) {
         // A non-null structure which still generates the default mesh
         moleculeValue = EMPTY_DISPLAY_VALUE;
@@ -671,6 +678,9 @@ function AppContent() {
       }
 
       const key = meshKey(moleculeValue, context);
+
+      // It belongs to what was shown until now
+      if (!backgroundMolecule) clearHighlight();
 
       if (backgroundMolecule) {
         backgroundKeyRef.current = key;
@@ -703,9 +713,9 @@ function AppContent() {
         return;
       }
 
-      setActiveTags(
-        new Set(GlobalVariables.topLevelMolecule?.projectAvailableTags || []),
-      ); // Trigger re-application of tag filtering to ensure correct tags are applied for new geometry
+      // Trigger re-application of tag filtering to ensure correct tags are applied for new geometry
+      const top = GlobalVariables.topLevelMolecule;
+      setActiveTags(shownTagsOf(top));
 
       if (nonReplicadGeometryFromAtom?.hideMainMesh) {
         // Drop any pending mesh render so it doesn't override the
@@ -722,11 +732,21 @@ function AppContent() {
       targetKeyRef.current = key;
       setIsViewingOutputMesh(backgroundKeyRef.current === key);
       setOutdatedMesh(true);
-      const displayedValue = moleculeValue;
-      // Display geometry unfiltered - tag filtering only applies to top-level background view
+      // Only the project as a whole has parts hidden. It's done here too, as
+      // the tags that are shown can be the same as for the last result.
+      const hiddenTags = hiddenTagsOf(top);
+      const hidesParts =
+        hiddenTags.size > 0 &&
+        moleculeValue === top.value &&
+        !GlobalVariables.readOnlyReason;
+      const displayedValue = hidesParts
+        ? (filterGeometryByTags(moleculeValue, {
+            has: (tag) => !hiddenTags.has(tag),
+          }) ?? EMPTY_DISPLAY_VALUE)
+        : moleculeValue;
       displayScheduler.request("foreground", {
         args: [displayedValue, context],
-        key,
+        key: hidesParts ? meshKey(displayedValue, context) : key,
         onResult: (m) => {
           // Superseded by a newer foreground request (or a reset).
           if (targetKeyRef.current !== key) return;
@@ -736,7 +756,7 @@ function AppContent() {
           setOutdatedMesh(false);
           setProcessing(false);
           // Also update top-level wireframe if this is the top-level molecule's mesh
-          if (key === currentTopLevelKey()) {
+          if (!hidesParts && key === currentTopLevelKey()) {
             setTopLevelWireMesh(meshes);
             topLevelKeyRef.current = key;
           }
@@ -805,7 +825,14 @@ function AppContent() {
     }
 
     // Only filter if we're viewing the top-level molecule AND not in export/gcode preview mode
-    if (activeAtom === GlobalVariables.topLevelMolecule && activeAtom?.value) {
+    if (
+      activeAtom === GlobalVariables.topLevelMolecule &&
+      activeAtom?.value &&
+      // Collaborate and Version history have no switches for tags. Their tags
+      // are only known once the project has computed, and until then this
+      // would hide every tagged part.
+      !GlobalVariables.readOnlyReason
+    ) {
       const context = activeAtom.getContext();
       const filteredGeometry = filterGeometryByTags(
         activeAtom.value,
@@ -884,6 +911,7 @@ function AppContent() {
         GlobalVariables.loadedRepo = response.data;
         GlobalVariables.currentRepo = response.data;
         GlobalVariables.currentRepoName = project.repoName;
+        window.dispatchEvent(new CustomEvent("project-repo-loaded"));
       });
 
     return octokit.rest.repos
@@ -1112,6 +1140,10 @@ function AppContent() {
           }
         />
         <Route path="/history/:owner/:repoName" element={<HistoryMode />} />
+        <Route
+          path="/collaborate/:owner/:repoName"
+          element={<CollaborateMode />}
+        />
         <Route
           path="/preview/:owner/:repoName"
           element={

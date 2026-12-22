@@ -86,6 +86,9 @@ export function serializeProjectForChangeDetection(
     if (atom.atomType === "Code") {
       delete snapshot.compiledCode;
     }
+    // What a Cut Layout's placements were made for, noted when it loads
+    delete snapshot.placedParts;
+    delete snapshot.placedSizes;
     return snapshot;
   };
 

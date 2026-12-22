@@ -26,9 +26,12 @@ import Constant from "../molecules/constant.js";
 import Equation from "../molecules/equation.js";
 import ExtractTag from "../molecules/extracttag.js";
 import Molecule from "../molecules/molecule.js";
+import Fabrication from "../molecules/fabrication.js";
+import FinishedDesign from "../molecules/finishedDesign.js";
+import PickParts from "../molecules/pickParts.js";
 import Input from "../molecules/input.js";
 import Readme from "../molecules/readme.js";
-import AddBOMTag from "../molecules/BOM.js";
+import Part from "../molecules/BOM.js";
 import Rotate from "../molecules/rotate.js";
 import GitHubMolecule from "../molecules/githubmolecule.js";
 import Output from "../molecules/output.js";
@@ -96,11 +99,10 @@ class GlobalVariables {
       },
 
       readme: { creator: Readme, atomType: "Readme", atomCategory: "Tags" },
-      addBOMTag: {
-        creator: AddBOMTag,
-        atomType: "Add-BOM-Tag",
-        atomCategory: "Tags",
-      },
+      part: { creator: Part, atomType: "Part", atomCategory: "Tags" },
+      // What Part was called before it had cut and printed parts. Saved
+      // projects still contain it, but it isn't offered for new ones.
+      addBOMTag: { creator: Part, atomType: "Add-BOM-Tag", hidden: true },
       color: { creator: Color, atomType: "Color", atomCategory: "Tags" },
       keepout: { creator: KeepOut, atomType: "KeepOut", atomCategory: "Tags" },
       tag: { creator: Tag, atomType: "Tag", atomCategory: "Tags" },
@@ -108,6 +110,23 @@ class GlobalVariables {
         creator: ExtractTag,
         atomType: "ExtractTag",
         atomCategory: "Tags",
+      },
+      pickParts: {
+        creator: PickParts,
+        atomType: "PickParts",
+        atomCategory: "Tags",
+      },
+      // The Fabrication canvas is saved as a Molecule with isFabrication set,
+      // and makes its own Finished Design atom
+      fabrication: {
+        creator: Fabrication,
+        atomType: "Fabrication",
+        hidden: true,
+      },
+      finishedDesign: {
+        creator: FinishedDesign,
+        atomType: "FinishedDesign",
+        hidden: true,
       },
       regularPolygon: {
         creator: RegularPolygon,
@@ -243,12 +262,6 @@ class GlobalVariables {
      */
     this.projectIsLoading = false;
     /**
-     * Whether a forked project is being synced with its parent. Saves wait
-     * until the synced project has been opened (see useForkStatus).
-     * @type {boolean}
-     */
-    this.forkSyncInProgress = false;
-    /**
      * The project as last loaded from or committed to GitHub, used to skip
      * saves when nothing has changed. `json` compares authored state, not the
      * full saved payload; `bom` is remote text, null if absent, or unknown.
@@ -335,6 +348,12 @@ class GlobalVariables {
      * @type {string|null}
      */
     this.readOnlyReason = null;
+    /**
+     * While a comparison is in the 3D view, the context it's drawn with.
+     * Atoms, which have contexts of their own, then don't draw over it.
+     * @type {object|null}
+     */
+    this.heldDisplay = null;
 
     /**
      * A counter for generating short, sequential unique IDs instead of long UUIDs.

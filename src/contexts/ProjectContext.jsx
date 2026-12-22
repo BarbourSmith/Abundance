@@ -16,7 +16,7 @@ import {
 } from "../js/projectSaveBaseline.js";
 import Molecule from "../molecules/molecule.js";
 import { isModelComputing, sweepCacheWhenIdle } from "../js/modelActivity.js";
-import { isNamedVersion } from "../js/projectVersions.js";
+import { isNamedVersion, loadsHeld } from "../js/projectVersions.js";
 import { licenses } from "../js/licenseOptions.js";
 import { useAuth } from "./AuthContext.jsx";
 import { useAppState } from "./AppStateContext.jsx";
@@ -241,6 +241,15 @@ export function ProjectProvider({ children, cad, loadProject }) {
           // Project should already be loaded in memory from the previous edit/create mode
           loadSource = "return";
           setIsReturningFromMode(false); // Clear flag after using
+        }
+
+        // It's being changed on GitHub, which was started in Collaborate. Load
+        // it once that's done, so that the next save doesn't undo it.
+        const held = loadsHeld(projectKey);
+        if (held) {
+          if (loadSource === "return") loadSource = "fresh-url";
+          await held;
+          if (isSuperseded()) return;
         }
 
         // ===== STEP 1b: Handle project switching during return =====
@@ -1836,18 +1845,6 @@ export function ProjectProvider({ children, cad, loadProject }) {
           saveIsOver = resolve;
         });
 
-        // A fork sync is replacing the project on GitHub and will reopen it;
-        // saving the old project now would undo the sync
-        if (GlobalVariables.forkSyncInProgress) {
-          if (typeSave !== "Auto Save") {
-            setNotification(
-              "Save blocked: syncing with the original project. Try again once it has reloaded.",
-              "error",
-            );
-          }
-          return;
-        }
-
         // Block the save if the project is still loading/deserializing to prevent
         // saving an incomplete project structure that would wipe out atoms on load
         if (GlobalVariables.projectIsLoading) {
@@ -2182,14 +2179,6 @@ export function ProjectProvider({ children, cad, loadProject }) {
       )}
     </ProjectContext.Provider>
   );
-}
-
-/**
- * The ProjectContext, or null outside a ProjectProvider (the version history
- * page has none), for components that work with or without one.
- */
-export function useOptionalProject() {
-  return useContext(ProjectContext) ?? null;
 }
 
 /**

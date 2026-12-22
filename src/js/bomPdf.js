@@ -1,4 +1,12 @@
-import { AFFILIATE_DISCLOSURE, affiliateUrl, sourceUrl } from "./BOM.js";
+import {
+  AFFILIATE_DISCLOSURE,
+  affiliateUrl,
+  formatCost,
+  formatSize,
+  madeByOf,
+  partSections,
+  sourceUrl,
+} from "./BOM.js";
 import { Pdf } from "./pdf.js";
 
 // The light page colors from src/styles/global.css
@@ -11,6 +19,7 @@ const PAPER = "#f3eff6";
 const LABEL = { size: 8, bold: true, color: PURPLE, leading: 12, spacing: 0.6 };
 const TITLE = { size: 24, bold: true, color: INK, leading: 29 };
 const BYLINE = { size: 9.5, color: MUTED, leading: 14 };
+const SECTION = { size: 13, bold: true, color: INK, leading: 18 };
 const HEADING = { size: 8, bold: true, color: MUTED, leading: 12 };
 const ITEM = { size: 9.5, bold: true, color: INK, leading: 13 };
 const FIGURE = { size: 9.5, color: INK, leading: 13 };
@@ -23,11 +32,10 @@ const MARGIN = 48;
 const ROW_PADDING = 8;
 const PICTURE = { width: 184, height: 138 };
 const COLUMN_GAP = 18;
-const COLUMNS = { tick: 20, shop: 120, quantity: 54, cost: 66 };
+const COLUMNS = { tick: 20, shop: 120, quantity: 54, cost: 66, size: 150 };
 
 /** Regions whose standard paper is US Letter; it's A4 everywhere else. */
-const LETTER_REGIONS =
-  "BZ CA CL CO CR GT MX NI PA PH PR SV US VE".split(" ");
+const LETTER_REGIONS = "BZ CA CL CO CR GT MX NI PA PH PR SV US VE".split(" ");
 
 const paperSize = () =>
   LETTER_REGIONS.includes(navigator.language.split("-").pop())
@@ -50,9 +58,6 @@ const formatQuantity = (value) =>
   Number.isFinite(Number(value))
     ? Number(value).toLocaleString("en-US", { maximumFractionDigits: 2 })
     : "–";
-
-const formatCost = (value) =>
-  value.toLocaleString("en-US", { style: "currency", currency: "USD" });
 
 /**
  * The picture of the model as a JPEG on the page's tint, or null if there is
@@ -83,10 +88,19 @@ async function modelPicture(dataUrl) {
   };
 }
 
+/** "Seat foam: firm, cut to ..." is a name with its details. */
+const splitName = ({ BOMitemName, extra }) => {
+  const [, title, details] = /^(.*?)(?::\s+(.*))?$/s.exec(
+    String(BOMitemName).trim(),
+  );
+  const note = extra && "Not shown in the model";
+  return [title, [details, note].filter(Boolean).join(". ")];
+};
+
 /**
- * Lay out a bill of materials as a PDF to print or send: what to get, how
- * many, where from and what it costs. The cost and shop columns are left out
- * when no item has one.
+ * Lay out a parts list as a PDF to print or send. What to buy comes first: how
+ * many, where from and what it costs, without the cost and shop columns when
+ * no item has one. Then a table for each material to cut or print parts from.
  * @param {object} bom
  * @param {string} bom.name - The project, or the part of it this list is for
  * @param {string} [bom.partOf] - The project, when the list is for a part
@@ -95,7 +109,7 @@ async function modelPicture(dataUrl) {
  * @param {import("./BOM.js").BOMEntry[]} bom.items
  * @param {Array<[string, string|number|boolean]>} [bom.settings] - Names and
  *   values of the inputs the list was made with
- * @param {string} [bom.units] - What the sizes in the settings are in, if known
+ * @param {string} [bom.unitsKey] - The project's units, "MM" or "Inches"
  * @param {string|null} [bom.picture] - The model, as an image data URL
  * @param {{width: number, height: number}} [bom.paper] - In points
  * @returns {Promise<Blob>}
@@ -107,16 +121,19 @@ export async function makeBomPdf({
   url,
   items,
   settings = [],
-  units,
+  unitsKey,
   picture,
   paper = paperSize(),
 }) {
-  const pdf = new Pdf({ title: `${name} - Bill of Materials`, ...paper });
+  const units = { MM: "mm", Inches: "inches" }[unitsKey];
+  const pdf = new Pdf({ title: `${name} - Parts List`, ...paper });
   const left = MARGIN;
   const right = paper.width - MARGIN;
   const bottom = paper.height - MARGIN - 20;
 
-  const rows = items.map((item) => {
+  const bought = items.filter((item) => madeByOf(item) === "Buy");
+  const made = partSections(items.filter((item) => madeByOf(item) !== "Buy"));
+  const rows = bought.map((item) => {
     const link = sourceUrl(item.source);
     const shop = link
       ? new URL(link).hostname.replace(/^www\./, "")
@@ -128,6 +145,7 @@ export async function makeBomPdf({
       shopLines: pdf.wrap(shop, COLUMNS.shop, LINK, 3),
     };
   });
+  const hasSizes = items.some((item) => item.size);
   const unpriced = rows.filter((row) => !row.cost).length;
   const hasCosts = unpriced < rows.length;
   const widestShop = widest(
@@ -152,7 +170,7 @@ export async function makeBomPdf({
     pdf.picture(photo, right - width, MARGIN, width, height, 8);
   }
   const headerWidth = right - left - (photo ? PICTURE.width + 24 : 0);
-  let y = pdf.text("BILL OF MATERIALS", left, MARGIN, LABEL) + 4;
+  let y = pdf.text("PARTS LIST", left, MARGIN, LABEL) + 4;
   y = pdf.text(pdf.wrap(name, headerWidth, TITLE, 3), left, y, TITLE) + 4;
   if (partOf) {
     const line = pdf.wrap(`Part of ${partOf}`, headerWidth, BYLINE, 2);
@@ -179,7 +197,7 @@ export async function makeBomPdf({
   }
   y = Math.max(y, photo ? MARGIN + PICTURE.height : 0) + 28;
 
-  const columnHeadings = () => {
+  const buyHeadings = () => {
     pdf.text("Item", itemLeft, y, HEADING);
     if (widestShop) pdf.text(SHOP, shopLeft, y, HEADING);
     pdf.text("Quantity", quantityRight, y, HEADING, "right");
@@ -187,6 +205,7 @@ export async function makeBomPdf({
     y += HEADING.leading + 5;
     pdf.line(left, y, right, y, INK, 0.75);
   };
+  let columnHeadings = buyHeadings;
   const nextPage = () => {
     pdf.addPage();
     y = MARGIN;
@@ -210,12 +229,12 @@ export async function makeBomPdf({
     (hasCosts ? TOTAL.leading + 12 : 0) +
     (noteLines.length ? noteLines.length * DETAIL.leading + 8 : 0);
 
-  columnHeadings();
+  if (made.length && rows.length) {
+    y = pdf.text("Buy", left, y, SECTION) + 6;
+  }
+  if (rows.length) columnHeadings();
   rows.forEach((row, i) => {
-    // "Seat foam: firm, cut to ..." is a name with its details
-    const [, title, details] = /^(.*?)(?::\s+(.*))?$/s.exec(
-      String(row.BOMitemName).trim(),
-    );
+    const [title, details] = splitName(row);
     const titleLines = pdf.wrap(title, itemWidth, ITEM, 6);
     const detailLines = details ? pdf.wrap(details, itemWidth, DETAIL) : [];
     const height =
@@ -259,18 +278,71 @@ export async function makeBomPdf({
     if (!last) pdf.line(left, y, right, y, BORDER, 0.75);
   });
 
-  pdf.line(left, y, right, y, INK, 0.75);
+  if (rows.length) pdf.line(left, y, right, y, INK, 0.75);
   if (hasCosts) {
     const total = rows.reduce((sum, row) => sum + row.cost, 0);
     pdf.text("Total", itemLeft, y + 8, TOTAL);
     y = pdf.text(formatCost(total), right, y + 8, TOTAL, "right") + 4;
   }
-  pdf.text(noteLines, left, y + 8, DETAIL);
+  y = pdf.text(noteLines, left, y + 8, DETAIL);
+
+  const sizeRight = right - COLUMNS.quantity;
+  const madeHeadings = () => {
+    pdf.text("Part", itemLeft, y, HEADING);
+    if (hasSizes) pdf.text("Size", sizeRight, y, HEADING, "right");
+    pdf.text("Quantity", right, y, HEADING, "right");
+    y += HEADING.leading + 5;
+    pdf.line(left, y, right, y, INK, 0.75);
+  };
+  const madeWidth =
+    sizeRight - (hasSizes ? COLUMNS.size : 0) - COLUMN_GAP - itemLeft;
+  made.forEach((section, n) => {
+    if (n || rows.length) y += 24;
+    const sectionRows = section.items.map((item) => {
+      const [title, details] = splitName(item);
+      const titleLines = pdf.wrap(title, madeWidth, ITEM, 6);
+      const detailLines = details ? pdf.wrap(details, madeWidth, DETAIL) : [];
+      const height =
+        ROW_PADDING * 2 +
+        titleLines.length * ITEM.leading +
+        detailLines.length * DETAIL.leading;
+      return { item, titleLines, detailLines, height };
+    });
+    const titleLines = pdf.wrap(section.title, right - left, SECTION, 2);
+    const headHeight =
+      titleLines.length * SECTION.leading + 6 + HEADING.leading + 5;
+    // Keep a heading with the first part under it
+    if (y + headHeight + sectionRows[0].height > bottom) {
+      pdf.addPage();
+      y = MARGIN;
+    }
+    y = pdf.text(titleLines, left, y, SECTION) + 6;
+    columnHeadings = madeHeadings;
+    columnHeadings();
+    sectionRows.forEach(({ item, titleLines, detailLines, height }, i) => {
+      if (y + height > bottom) nextPage();
+      const top = y + ROW_PADDING;
+      pdf.box(left + 0.5, top + 2, 9, 9, 2, MUTED, 0.75);
+      pdf.text(
+        detailLines,
+        itemLeft,
+        pdf.text(titleLines, itemLeft, top, ITEM),
+        DETAIL,
+      );
+      const size = formatSize(item.size, unitsKey);
+      if (size) pdf.text(size, sizeRight, top, FIGURE, "right");
+      const quantity = formatQuantity(item.numberNeeded);
+      pdf.text(quantity, right, top, FIGURE, "right");
+      y += height;
+      const last = i === sectionRows.length - 1;
+      pdf.line(left, y, right, y, last ? INK : BORDER, 0.75);
+    });
+  });
 
   pdf.pages.forEach((page, i) => {
     pdf.page = page;
     const top = paper.height - MARGIN;
-    pdf.text(`${name}, bill of materials`, left, top, FOOTER);
+    pdf.text(`${name}, parts list`, left, top, FOOTER);
     const count = `Page ${i + 1} of ${pdf.pages.length}`;
     pdf.text(count, right, top, FOOTER, "right");
   });

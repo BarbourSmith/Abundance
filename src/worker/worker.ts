@@ -14,6 +14,7 @@ import { executeCode as code } from "./code";
 import {
   createAndDisplayDefaultLayout,
   displayLayout,
+  partFootprints,
   layout,
   orient,
   displayOrientation,
@@ -21,6 +22,7 @@ import {
 } from "./cutlayout";
 import { compareShapes, stopComparing } from "./compare";
 import { RequestContext } from "./geometryProvider";
+import { measureParts } from "./measureParts";
 import { reportCadProgress, reportCadWorkerLoaded } from "./progress";
 import { outlineProjection } from "./projectionOutline";
 import {
@@ -34,6 +36,7 @@ import {
 } from "./interaction";
 import { circle, rectangle, regularPolygon, text, vertex } from "./shapes";
 import { AbundanceObject, AbundanceLeaf } from "./util";
+import { findCopies } from "./samePart";
 import * as util from "./util";
 import {
   ReferenceGeometryType,
@@ -1102,6 +1105,7 @@ if (
     difference,
     layout,
     displayLayout,
+    partFootprints,
     orient,
     displayOrientation,
     createAndDisplayDefaultLayout,
@@ -1115,6 +1119,8 @@ if (
     resetView,
     visualizeGcodeIncremental,
     getBoundingBox,
+    measureParts,
+    findCopies,
     isAssembly,
     extractParts,
     sweepCache,
@@ -1196,6 +1202,7 @@ export {
   createAndDisplayDefaultLayout,
   difference,
   displayLayout,
+  partFootprints,
   downExport,
   exportMeshes,
   extractParts,
@@ -1203,6 +1210,8 @@ export {
   fillet,
   findFlatFaces,
   getBoundingBox,
+  measureParts,
+  findCopies,
   importingSTEP,
   importingSTL,
   readSTLAsSolid,

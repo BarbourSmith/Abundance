@@ -11,15 +11,27 @@ import {
   ReplaceConnectionCommand,
 } from "../js/undoCommands.js";
 
-import { Octokit, getSignedInOctokit } from "../js/githubClient.js";
+import { Octokit } from "../js/githubClient.js";
 import {
   AFFILIATE_DISCLOSURE,
-  BOMEntry,
   affiliateUrl,
+  compileParts,
   convertLinks,
+  formatCost,
+  formatSize,
+  isSamePart,
+  madeByOf,
+  missingNote,
+  noMaterialNote,
+  partSections,
   sourceUrl,
+  unusedParts,
+  withExtras,
 } from "../js/BOM";
+import { clearHighlight, highlightPart } from "../js/partHighlight.js";
 import { makeBomPdf } from "../js/bomPdf.js";
+import { sectionPickedFor } from "../js/fileSection.js";
+import { viewTagsOf } from "../utils/geometryFilterByTags.js";
 import { convertToDisplayName } from "../js/projectNameUtils.js";
 
 import { ObservableEntity, Status } from "../prototypes/observableEntity.js";
@@ -130,6 +142,8 @@ export default class Molecule extends Atom {
      */
     this.BOMlist;
 
+    // Not an array until the design is computed: saving then leaves the BOM
+    // file on GitHub alone
     this.compiledBom = {};
 
     /**
@@ -253,15 +267,7 @@ export default class Molecule extends Atom {
       : null;
   }
 
-  /**
-   * @param {Function} setInputChanged - Rebuilds the panel
-   * @param {object} [_octokit] - Unused here; passed by the panel
-   * @param {Array} [_userScopes] - Unused here; passed by the panel
-   * @param {object} [forkPanel] - For a forked project's top molecule: how it
-   *   compares with its parent and what Sync and Open pull request do (see
-   *   useForkStatus). Left out where those rows shouldn't show.
-   */
-  createInputParams(setInputChanged, _octokit, _userScopes, forkPanel) {
+  createInputParams(setInputChanged) {
     let inputParams = { ...super.createInputParams(setInputChanged) };
 
     // The project's own name is the panel's title, and can't be changed here
@@ -276,52 +282,7 @@ export default class Molecule extends Atom {
         },
       };
     }
-    if (GlobalVariables.currentAWSnode.parentRepo != null && this.topLevel) {
-      // No "last reloaded" date here: the fork status (commits behind and
-      // ahead of the parent) says whether a reload or sync is needed
-      inputParams["Reload from Github"] = {
-        type: "button",
-        label: "Reload from Github",
-        disabled: Boolean(forkPanel?.busy),
-        onClick: () => {
-          // Where the user can push to the fork, reset it to its parent on
-          // GitHub (after asking), so the fork really matches it: copying the
-          // parent's project in and saving it left the fork's history behind.
-          if (forkPanel?.status?.canPush) {
-            forkPanel.onReset();
-            return;
-          }
-          // Rebuild the panel and recheck the status once reloaded
-          this.reloadFork().then(() => {
-            setInputChanged?.(Date.now());
-            forkPanel?.refresh();
-          });
-        },
-      };
-      if (forkPanel) {
-        Object.assign(inputParams, this.createForkStatusParams(forkPanel));
-      }
-    }
     return inputParams;
-  }
-
-  /**
-   * The row showing how a fork compares with its parent, with Sync and Open
-   * pull request buttons while they apply (see ForkStatusRow).
-   */
-  createForkStatusParams({ status, error, busy, onSync, onOpenPullRequest }) {
-    return {
-      "Fork Status": {
-        type: "forkStatus",
-        label: "Compared With Parent",
-        parentName: status ? `${status.parentOwner}/${status.parentRepo}` : "",
-        status,
-        error,
-        busy,
-        onSync,
-        onOpenPullRequest,
-      },
-    };
   }
 
   previewHandler(atom) {
@@ -375,6 +336,12 @@ export default class Molecule extends Atom {
       }
       atom._isPreviewing = false;
     }
+    window.dispatchEvent(new CustomEvent("file-preview-changed"));
+  }
+
+  /** The Export or Gcode atom the 3D view shows instead of the model, if any. */
+  previewedFile() {
+    return this._previewingAtom?._isPreviewing ? this._previewingAtom : null;
   }
 
   /**
@@ -402,117 +369,110 @@ export default class Molecule extends Atom {
     return { exportList, gcodeList };
   }
 
-  createExportMenuInputs(setInputChanged) {
-    let exportParams = {};
-
-    // Recursively find all Export and GCode atoms
-    const { exportList: exportAtoms, gcodeList: gcodeAtoms } =
-      this.collectExportAndGcodeAtoms();
-
-    exportAtoms.forEach((atom) => {
-      atom.setInputChanged = setInputChanged;
-      const partName =
-        atom.inputs.filter((input) => input.name === "Part Name")[0]?.value ||
-        atom.partName ||
-        "Unnamed Part";
-      exportParams[`${atom.uniqueID}-export`] = {
-        type: "button",
-        label: `Export ${partName}`,
-        disabled: false,
-        onClick: () => {
-          atom.exportFile();
-          // Dispatch a custom event
-          const event = new CustomEvent("user-notification", {
-            detail: { message: "Preparing your export.", type: "notice" },
-          });
-          window.dispatchEvent(event);
-        },
-        eyeIcon: () => this.previewHandler(atom),
-      };
-    });
-
-    gcodeAtoms.forEach((atom) => {
-      atom.setInputChanged = setInputChanged;
-      Object.assign(
-        exportParams,
-        atom.createFileParams(atom.partName, {
-          eyeIcon: () => this.previewHandler(atom),
-        }),
-      );
-    });
-
-    return exportParams;
+  /** Go back to the model when a file is previewed. */
+  stopPreview() {
+    const atom = this.previewedFile();
+    if (!atom) return;
+    if (GlobalVariables.topLevelMolecule === this) this.previewHandler(atom);
+    else atom._isPreviewing = false; // another project was opened
   }
 
-  async reloadFork() {
-    const octokit =
-      getSignedInOctokit() ??
-      new Octokit({
-        headers: { "X-GitHub-Api-Version": "2022-11-28" },
-      });
-    // Ask GitHub which repository this project was forked from. The index's
-    // parentRepo field can be written by anyone, so it only decides whether
-    // the button is shown, never where the replacement project comes from.
-    const { owner, repoName } = GlobalVariables.currentAWSnode;
-    const { data: repoData } = await octokit.request(
-      "GET /repos/{owner}/{repo}",
-      { owner, repo: repoName },
-    );
-    const parent = repoData.parent;
-    if (!parent) {
-      console.warn(
-        `${owner}/${repoName} is not a fork on GitHub; nothing to reload.`,
-      );
-      return;
-    }
-    return this.replaceProjectFromGithub(octokit, {
-      owner: parent.owner.login,
-      repo: parent.name,
+  /** Show a file in the 3D view, or the model if it is already shown. */
+  previewFile(atom, sheet) {
+    const other = sheet !== undefined && sheet !== atom.previewSheet;
+    if (other) atom.selectPreviewSheet(sheet);
+    if (!other || !atom._isPreviewing) this.previewHandler(atom);
+  }
+
+  /**
+   * The files to download, each atom's with the section of the parts list they
+   * belong in.
+   * @param {function} setInputChanged - Rebuilds the panel
+   * @param {Set<string>} listed - The sections the list has
+   * @returns {Array<{section: string|null, rows: object}>} null for a file of
+   *   no one section
+   */
+  downloads(setInputChanged, listed) {
+    const { exportList, gcodeList } = this.collectExportAndGcodeAtoms();
+    return [...gcodeList, ...exportList].map((atom) => {
+      atom.setInputChanged = setInputChanged;
+      const picked = sectionPickedFor(atom);
+      const section = listed.has(picked) ? picked : null;
+      return {
+        section,
+        rows: atom.createDownloadRows(
+          setInputChanged,
+          (sheet) => this.previewFile(atom, sheet),
+          !section,
+        ),
+      };
     });
   }
 
   /**
-   * Replaces the open project with the project.abundance in a GitHub repo.
-   * @param {object} octokit - Octokit instance to read the repo with
-   * @param {object} source - owner, repo and optionally ref (a commit or branch)
+   * Run mode's "Make it": the parts list with each material's files in its
+   * section, then any other files, and how to put it together.
+   * @param {function} setInputChanged - Rebuilds the panel
+   * @param {{isOwner?: boolean, readme?: string}} [options] - The owner also
+   *   sees what is missing, which only they can fix
    */
-  async replaceProjectFromGithub(octokit, { owner, repo, ref }) {
-    // Download and parse the new project before touching the open one, so a
-    // failed download (large projects take a second request) leaves the
-    // current project on screen instead of an empty canvas.
-    const response = await octokit.rest.repos.getContent({
-      owner,
-      repo,
-      path: "project.abundance",
-      ...(ref ? { ref } : {}),
+  createMakeParams(setInputChanged, { isOwner = false, readme = "" } = {}) {
+    const inSection = (rows) =>
+      Object.fromEntries(
+        Object.entries(rows).map(([key, row]) => [
+          key,
+          { ...row, inSection: true },
+        ]),
+      );
+    const listed = new Set(
+      partSections(this.partsList()).map(({ title }) => title),
+    );
+    const files = {};
+    const otherFiles = {};
+    this.downloads(setInputChanged, listed).forEach(({ section, rows }) => {
+      const group = section ? (files[section] ??= {}) : otherFiles;
+      Object.assign(group, inSection(rows));
     });
-    const rawFileContent = await fetchGitHubFileContent(response.data, {
-      octokit,
-    });
-    const rawFile = await this.asyncJsonParse(rawFileContent);
 
-    // Set loading flag before clearing atoms to prevent saves during the clear+reload window
-    GlobalVariables.projectIsLoading = true;
-    try {
-      // Clear the nodesOnTheScreen array before deserialization to avoid
-      // doubling. deleteNode removes the atom from this array, so loop over a
-      // copy, or every other atom would be skipped.
-      [...GlobalVariables.topLevelMolecule.nodesOnTheScreen].forEach((atom) => {
-        atom.deleteNode();
-      });
-      GlobalVariables.topLevelMolecule.nodesOnTheScreen = [];
-      // Reset ID counter to avoid collisions with existing IDs
-      GlobalVariables.resetIdCounter(rawFile);
-      // Older file versions are deserialized the same way, as on page load
-      await GlobalVariables.topLevelMolecule.deserialize(rawFile, {
-        lastReloadedFromGithubAt: Date.now(),
-      });
-      GlobalVariables.currentMolecule.selected = true;
-    } finally {
-      // Ensure flag is cleared even if deserialize fails
-      // (deserialize's own .finally() also clears the flag when it runs)
-      GlobalVariables.projectIsLoading = false;
+    const params = this.createBom(setInputChanged, {
+      warnings: isOwner,
+      afterParts: ({ title, madeBy }) => {
+        if (files[title]) return files[title];
+        if (!isOwner || madeBy === "Buy" || !this.fabrication) return {};
+        return {
+          [`${title} no file`]: {
+            type: "note",
+            inSection: true,
+            value: "Visitors get no file for these. Add one in Fabrication.",
+          },
+        };
+      },
+      afterSections: Object.keys(otherFiles).length
+        ? {
+            "Other files": {
+              type: "heading",
+              label: listed.size ? "Other files" : "Files",
+            },
+            ...otherFiles,
+          }
+        : {},
+    });
+    if (!Object.keys(params).length) {
+      params["Nothing to make"] = {
+        type: "note",
+        value: "This project has no parts list or files yet.",
+      };
     }
+    if (readme) {
+      params["Put it together"] = { type: "heading", label: "Put it together" };
+      params["Readme"] = {
+        type: "markdown",
+        value: readme,
+        inSection: true,
+        maxHeight: "none", // the panel scrolls instead
+      };
+    }
+    return params;
   }
 
   asyncJsonParse(str) {
@@ -877,40 +837,65 @@ export default class Molecule extends Atom {
     this.selected = false;
   }
 
-  compileBom() {
-    const result = extractBomList(this.value);
-    let bomList = [];
-    let compileBomItems = [];
-    if (result) {
-      result.forEach(function (bomElement) {
-        if (bomElement?.BOMitemName) {
-          if (!bomList[bomElement.BOMitemName]) {
-            //If the list of items doesn't already have one of these
-            bomList[bomElement.BOMitemName] = new BOMEntry(); //Create one
-            bomList[bomElement.BOMitemName].numberNeeded = 0; //Set the number needed to zerio initially
-            bomList[bomElement.BOMitemName].BOMitemName =
-              bomElement.BOMitemName; //With the information from the item
-            bomList[bomElement.BOMitemName].source = bomElement.source;
-            compileBomItems.push(bomList[bomElement.BOMitemName]);
-          }
-          bomList[bomElement.BOMitemName].numberNeeded +=
-            bomElement.numberNeeded;
-          // Round to nearest penny to avoid floating-point precision errors
-          bomList[bomElement.BOMitemName].costUSD =
-            Math.round(
-              (bomList[bomElement.BOMitemName].costUSD + bomElement.costUSD) *
-                100,
-            ) / 100;
-        }
-      });
+  /** The project's Fabrication canvas, once it has been opened. */
+  get fabrication() {
+    return this.nodesOnTheScreen?.find((atom) => atom.isFabrication);
+  }
 
-      // Alphabetize by source
-      compileBomItems = compileBomItems.sort((a, b) =>
-        a.source > b.source ? 1 : b.source > a.source ? -1 : 0,
-      );
-      return compileBomItems;
+  compileBom() {
+    return compileParts(extractBomList(this.value));
+  }
+
+  /**
+   * The parts list, with the sizes of the parts to make once measured. Empty
+   * until the design is computed.
+   */
+  partsList() {
+    if (!Array.isArray(this.compiledBom)) return [];
+    const design =
+      this.measuredParts && this.measuredParts.value === this.value
+        ? this.measuredParts.items
+        : this.compiledBom;
+    return withExtras(design, unusedParts(this).extras);
+  }
+
+  /**
+   * Measure the parts to cut or print: those in the finished design as they
+   * came out there, and extras as they are at their tag. This loads each of
+   * them, so it runs when the list is shown or downloaded rather than on every
+   * recompute.
+   * @returns {Promise<import("../js/BOM").BOMEntry[]>} The parts list, with sizes
+   */
+  async measureParts() {
+    const { value } = this;
+    const entries = value ? extractBomList(value) : [];
+    const measure = (shape) =>
+      GlobalVariables.cad.measureParts(shape, this.getContext());
+    if (
+      entries.some((entry) => entry?.madeBy) &&
+      this.measuredParts?.value !== value
+    ) {
+      const measures = await measure(value);
+      // The design may have changed in the meantime
+      if (this.value === value) {
+        this.measuredParts = { value, items: compileParts(entries, measures) };
+      }
     }
-    return [];
+    for (const part of unusedParts(this).extras) {
+      await part.untilComputed();
+      const { value: shape } = part;
+      if (
+        part.status !== Status.READY ||
+        !part.BOMitem.madeBy ||
+        part.measured?.value === shape
+      ) {
+        continue;
+      }
+      // Its own entry is the last of those on the shape it tagged
+      const measures = await measure(shape);
+      part.measured = { value: shape, measure: measures[shape.bom.length - 1] };
+    }
+    return this.partsList();
   }
 
   formatBom() {
@@ -918,7 +903,22 @@ export default class Molecule extends Atom {
     var bomHeader =
       "###### Note: Do not edit this file directly, it is automatically generated from the CAD model \n# Bill Of Materials \n |Part|Number Needed|Price|Source| \n |----|----------|-----|-----|";
 
-    var bomItems = GlobalVariables.topLevelMolecule.compiledBom;
+    // Made parts are listed without sizes, which are only measured when asked
+    // for, so that saving the same design always writes the same file.
+    const top = GlobalVariables.topLevelMolecule;
+    const items = withExtras(top.compiledBom, unusedParts(top).extras, {
+      sizes: false,
+    }).map((item) =>
+      item.extra
+        ? {
+            ...item,
+            BOMitemName: `${item.BOMitemName} (not shown in the model)`,
+          }
+        : item,
+    );
+    const [bomItems, madeItems] = [true, false].map((bought) =>
+      items.filter((item) => (madeByOf(item) === "Buy") === bought),
+    );
     var bomContent = bomHeader;
     var totalParts = 0;
     var totalCost = 0;
@@ -955,45 +955,114 @@ export default class Molecule extends Atom {
     if (bomItems.some((item) => affiliateUrl(item.source))) {
       bomContent = bomContent + "\n\n_" + AFFILIATE_DISCLOSURE + "_";
     }
+    partSections(madeItems).forEach(({ title, items }) => {
+      bomContent += `\n\n## ${title}\n|Part|Number Needed|\n|----|----------|`;
+      items.forEach((item) => {
+        bomContent += `\n|${item.BOMitemName}|${item.numberNeeded}|`;
+      });
+    });
     return bomContent;
   }
 
-  createBom(setInputChanged) {
+  /** What may be wrong with a parts list, to show above it. */
+  partsListWarnings(items) {
+    const unpicked = (this.fabrication?.missingMaterials() ?? []).map(
+      ({ madeBy, material }) =>
+        material || `parts to ${madeBy.toLowerCase()} with no material`,
+    );
+    return [
+      // Until the design is computed, nothing is known to be missing from it
+      this.value ? missingNote(unusedParts(this).missing) : null,
+      noMaterialNote(items),
+      unpicked.length ? `Not in Fabrication: ${unpicked.join(", ")}` : null,
+    ].filter(Boolean);
+  }
+
+  /**
+   * The rows of the parts list panel.
+   * @param {function} setInputChanged - Rebuilds the panel
+   * @param {object} [options]
+   * @param {boolean} [options.warnings] - Whether to say what may be wrong
+   * @param {function} [options.afterParts] - The rows to end a section with
+   * @param {object} [options.afterSections] - The rows to put under the list
+   */
+  createBom(
+    setInputChanged,
+    { warnings = true, afterParts = () => ({}), afterSections = {} } = {},
+  ) {
     this.setInputChanged = setInputChanged;
     let bomParams = {};
-    // Show this molecule’s compiled BOM (top-level = full project; nested = local)
-    const bomToShow = this.compiledBom;
-    if (bomToShow) {
-      if (bomToShow.length > 0) {
-        bomToShow.map((item) => {
-          bomParams[item.BOMitemName] = {
-            type: "label",
-            value: item.numberNeeded,
+    // Show this molecule’s parts list (top-level = full project; nested = local)
+    const items = this.partsList();
+    if (warnings) {
+      this.partsListWarnings(items).forEach((value, i) => {
+        bomParams[`Warning ${i}`] = { type: "note", value, warning: true };
+      });
+    }
+    if (items.length > 0) {
+      const units = GlobalVariables.topLevelMolecule?.unitsKey;
+      partSections(items).forEach((section) => {
+        bomParams[section.title] = { type: "heading", label: section.title };
+        section.items.forEach((item, i) => {
+          const bought = section.madeBy === "Buy";
+          bomParams[`${section.title} ${i}`] = {
+            type: "part",
             label: item.BOMitemName,
-            sourceLink: sourceUrl(item.source) || undefined,
-            bomItem: true,
+            quantity: item.numberNeeded,
+            extra: item.extra,
+            value: bought
+              ? item.costUSD
+                ? formatCost(item.costUSD)
+                : ""
+              : formatSize(item.size, units),
+            sourceLink: (bought && sourceUrl(item.source)) || undefined,
+            onHighlight: (on) =>
+              on
+                ? highlightPart(this, (entry) => isSamePart(entry, item), {
+                    extra: item.extra,
+                  })
+                : clearHighlight(),
           };
         });
-
-        if (bomToShow.some((item) => affiliateUrl(item.source))) {
-          bomParams["Affiliate Disclosure"] = {
-            type: "note",
-            value: AFFILIATE_DISCLOSURE,
+        const total = section.items.reduce((sum, i) => sum + i.costUSD, 0);
+        if (total) {
+          const unpriced = section.items.filter((i) => !i.costUSD).length;
+          bomParams["Total"] = {
+            type: "part",
+            label: "Total",
+            value: formatCost(total),
+            total: true,
           };
+          if (unpriced) {
+            bomParams["Unpriced"] = {
+              type: "note",
+              inSection: true,
+              value: `Without ${unpriced} ${unpriced === 1 ? "item that has" : "items that have"} no price yet`,
+            };
+          }
         }
-
-        bomParams["Download as PDF"] = {
-          type: "button",
-          label: "Download as PDF",
-          onClick: () => this.downloadBom(),
+        Object.assign(bomParams, afterParts(section));
+      });
+    }
+    Object.assign(bomParams, afterSections);
+    if (items.length > 0) {
+      if (items.some((item) => affiliateUrl(item.source))) {
+        bomParams["Affiliate Disclosure"] = {
+          type: "note",
+          value: AFFILIATE_DISCLOSURE,
         };
       }
+      bomParams["Download as PDF"] = {
+        type: "button",
+        label: "Download as PDF",
+        onClick: () => this.downloadBom(),
+      };
     }
     return bomParams;
   }
 
   /**
-   * Save the bill of materials in the side panel as a PDF, with the model as
+   * Save the parts list in the side panel as a PDF, with the model as
    * it looks on screen and the input values the list was made with.
    */
   async downloadBom() {
@@ -1008,32 +1077,35 @@ export default class Molecule extends Atom {
             ["number", "string", "boolean"].includes(typeof value) &&
             value !== "",
         );
+      const items = await this.measureParts().catch((err) => {
+        console.warn("Making the parts list without sizes:", err);
+        return this.partsList();
+      });
       const pdf = await makeBomPdf({
         name: part ?? project,
         partOf: part && project,
         owner,
         url: `${window.location.origin}/run/${owner}/${repoName}`,
-        items: this.compiledBom,
+        items,
         settings,
-        units: { MM: "mm", Inches: "inches" }[
-          GlobalVariables.topLevelMolecule.unitsKey
-        ],
+        unitsKey: GlobalVariables.topLevelMolecule.unitsKey,
         picture: GlobalVariables.takeScreenshot?.(920, 690),
       });
-      const name = [project, part, "Bill of Materials"].filter(Boolean);
+      const name = [project, part, "Parts List"].filter(Boolean);
       saveAs(pdf, `${name.join(" - ")}.pdf`);
     } catch (err) {
-      console.error("Error making the bill of materials PDF:", err);
+      console.error("Error making the parts list PDF:", err);
       window.dispatchEvent(
         new CustomEvent("user-notification", {
-          detail: { message: "The bill of materials PDF could not be made." },
+          detail: { message: "The parts list PDF could not be made." },
         }),
       );
     }
   }
 
   /**
-   * Extract all tags from the molecule's current geometry and cache them in projectAvailableTags.
+   * Extract all tags, and the names of the tagged parts, from the molecule's
+   * current geometry and cache them in projectAvailableTags.
    * This is called once when the molecule becomes ready to avoid repeated worker calls.
    * @returns {Promise<void>}
    */
@@ -1042,7 +1114,7 @@ export default class Molecule extends Atom {
       if (this.value) {
         const tags = [];
         walkAssembly(this.value, (leaf) => {
-          tags.push(...(leaf.tags || []));
+          tags.push(...viewTagsOf(leaf));
         });
         this.projectAvailableTags = [...new Set(tags)];
       }
@@ -1154,6 +1226,7 @@ export default class Molecule extends Atom {
   setOutputValue(value) {
     this.setReady(value);
     this.compiledBom = this.compileBom();
+    this.fabrication?.partsChanged();
     if (this.setInputChanged) {
       this.setInputChanged(this.compiledBom);
     }
@@ -2232,10 +2305,11 @@ export default class Molecule extends Atom {
         }
       }
 
+      const creatorType = newAtomObj.isFabrication
+        ? "Fabrication"
+        : newAtomObj.atomType;
       for (var key in GlobalVariables.availableTypes) {
-        if (
-          GlobalVariables.availableTypes[key].atomType == newAtomObj.atomType
-        ) {
+        if (GlobalVariables.availableTypes[key].atomType == creatorType) {
           newAtomObj.parent = this;
           var atom = new GlobalVariables.availableTypes[key].creator(
             newAtomObj,

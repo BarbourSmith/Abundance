@@ -1,0 +1,411 @@
+/* The Collaborate tab (CollaborateMode.jsx) and its panel
+   (CollaboratePanel.jsx). */
+
+.collab-canvas {
+  position: relative;
+}
+/* Between two versions there are no atoms to click */
+.collab-canvas.is-loading canvas {
+  pointer-events: none;
+}
+.collab-view-only {
+  position: absolute;
+  bottom: 14px;
+  left: 12px;
+  padding: 2px 10px;
+  border-radius: 12px;
+  background: var(--abundance-color-surfaceRaised);
+  color: var(--abundance-color-mutedOnDark);
+  font: 400 var(--abundance-text-xs) / 1.6 var(--abundance-font-ui);
+  pointer-events: none;
+}
+.collaborate-mode .code-window-div {
+  top: 0;
+}
+
+/* Looks like the control panels (SimpleControlPanel.css) and shares their
+   values, which are only set inside those. */
+.collab-panel,
+.collab-key {
+  --collab-line: #333741;
+  --collab-raised: #242834;
+  --collab-text: #e0e5ef;
+  --collab-muted: var(--abundance-color-lightPurple);
+  --collab-action: #3e7aff;
+  --control-accent: var(--abundance-color-lightPurple);
+
+  border: 1px solid #272a31;
+  border-radius: var(--abundance-radius-md);
+  background: var(--abundance-color-background);
+  box-shadow: 0 4px 16px rgba(20, 24, 31, 0.16);
+  color: var(--collab-text);
+  font-family: var(--abundance-font-mono);
+}
+.collab-panel {
+  position: fixed;
+  /* Over the 3D view, level with the editor's panels */
+  top: calc(45% + 33px);
+  left: 12px;
+  z-index: var(--abundance-z-panel);
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: 340px;
+  max-height: calc(55% - 45px);
+  padding: 0 var(--abundance-space-3) var(--abundance-space-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: var(--abundance-text-sm);
+  font-weight: 500;
+  line-height: 1.45;
+  text-align: left;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+
+.collab-panel > * {
+  flex: none;
+}
+.collab-panel h2 {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 calc(-1 * var(--abundance-space-3)) var(--abundance-space-2);
+  padding: 9px var(--abundance-space-3);
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid #31343b;
+  background: var(--abundance-color-background);
+  color: var(--abundance-color-mainPurple);
+  font: 700 var(--abundance-text-md) / 20px var(--abundance-font-mono);
+  letter-spacing: 0.5px;
+}
+.collab-panel p {
+  margin: 4px 0 0;
+  overflow-wrap: anywhere;
+}
+.collab-quiet {
+  color: var(--collab-muted);
+  font-size: var(--abundance-text-xs);
+  font-weight: 400;
+}
+.collab-text {
+  font-weight: 400;
+  white-space: pre-line;
+}
+
+/* A card with a heading, as in the parts list */
+.collab-section {
+  margin-top: var(--abundance-space-3);
+  padding: 0 var(--abundance-space-3) var(--abundance-space-3);
+  border: 1px solid var(--collab-line);
+  border-radius: var(--abundance-radius-md);
+  background: var(--collab-raised);
+}
+.collab-section > h3,
+.collab-section > label {
+  display: block;
+  margin: 0 calc(-1 * var(--abundance-space-3)) var(--abundance-space-2);
+  padding: 8px var(--abundance-space-3);
+  overflow-wrap: anywhere;
+  border-radius: 7px 7px 0 0;
+  background: var(--collab-line);
+  color: var(--collab-muted);
+  font: 700 var(--abundance-text-sm) / 1.4 var(--abundance-font-mono);
+}
+.collab-section > h3:only-child {
+  margin-bottom: calc(-1 * var(--abundance-space-3));
+  border-radius: 7px;
+}
+.collab-panel .collab-section > p:first-child {
+  margin-top: 10px;
+}
+.collab-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.collab-changes {
+  margin: -6px 0;
+  padding: 0;
+  list-style: none;
+}
+.collab-change {
+  display: flex;
+  gap: 9px;
+  align-items: baseline;
+  padding: 7px 0;
+  overflow-wrap: anywhere;
+}
+li + li > .collab-change {
+  border-top: 1px solid var(--collab-line);
+}
+.collab-change:focus-visible {
+  outline: 2px solid var(--abundance-color-lightPurple);
+  outline-offset: 2px;
+}
+.collab-change-name {
+  display: block;
+  font-size: var(--abundance-text-md);
+}
+.collab-symbol {
+  flex: none;
+  width: 12px;
+  color: #a1f908;
+  font-weight: 700;
+  text-align: center;
+}
+.collab-symbol.is-removed {
+  color: #ff8a80;
+}
+
+.collab-panel button,
+.collab-buttons a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-height: 32px;
+  margin: 0;
+  padding: 6px var(--abundance-space-3);
+  overflow-wrap: anywhere;
+  border: 1px solid #454a57;
+  border-radius: var(--abundance-radius-sm);
+  background: none;
+  color: var(--collab-text);
+  font: 600 var(--abundance-text-sm) / 1.3 var(--abundance-font-mono);
+  text-decoration: none;
+  cursor: pointer;
+}
+.collab-panel button:hover:not(:disabled),
+.collab-buttons a:hover {
+  border-color: var(--abundance-color-lightPurple);
+}
+.collab-panel button:focus-visible,
+.collab-panel a:focus-visible,
+.collab-field:focus-visible {
+  outline: 2px solid var(--abundance-color-lightPurple);
+  outline-offset: 2px;
+}
+.collab-panel button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.collab-panel button.is-main {
+  border-color: transparent;
+  background: var(--collab-action);
+  color: #ffffff;
+}
+.collab-panel button.is-main:hover:not(:disabled) {
+  background: #5a8dff;
+}
+.collab-panel button.is-wide {
+  width: 100%;
+  margin-top: 10px;
+}
+.collab-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+.collab-panel button.collab-link-button {
+  min-height: 0;
+  margin-top: 8px;
+  padding: 4px 6px;
+  border: none;
+  color: var(--collab-muted);
+  font-size: var(--abundance-text-xs);
+  font-weight: 400;
+}
+.collab-panel button.collab-link-button.is-back {
+  align-self: flex-start;
+  margin: 0 0 4px -6px;
+}
+.collab-link-button:hover {
+  text-decoration: underline;
+}
+
+/* What to do next stays in view as the list scrolls */
+.collab-foot {
+  position: sticky;
+  bottom: calc(-1 * var(--abundance-space-3));
+  margin: var(--abundance-space-3) calc(-1 * var(--abundance-space-3))
+    calc(-1 * var(--abundance-space-3));
+  padding: 0 var(--abundance-space-3) var(--abundance-space-3);
+  border-top: 1px solid #31343b;
+  background: var(--abundance-color-background);
+  box-shadow: 0 var(--abundance-space-3) 0 var(--abundance-color-background);
+}
+
+.collab-field {
+  box-sizing: border-box;
+  width: 100%;
+  margin: 6px 0 0;
+  padding: 6px var(--abundance-space-2);
+  border: 1px solid #454a57;
+  border-radius: var(--abundance-radius-sm);
+  background: var(--abundance-color-background);
+  color: inherit;
+  font: 400 var(--abundance-text-sm) / 1.4 var(--abundance-font-mono);
+}
+textarea.collab-field {
+  min-height: 72px;
+  resize: vertical;
+}
+
+.collab-question {
+  margin-top: 12px;
+  padding: 11px 12px;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--abundance-color-lightPurple);
+  border-radius: var(--abundance-radius-md);
+}
+.collab-panel p.collab-note {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--abundance-radius-md);
+  background: rgba(161, 249, 8, 0.09);
+}
+.collab-panel button.collab-request {
+  flex-direction: column;
+  align-items: flex-start;
+  width: 100%;
+  margin-top: 8px;
+  padding: 8px var(--abundance-space-3);
+  border-color: var(--collab-line);
+  border-radius: var(--abundance-radius-md);
+  background: var(--collab-raised);
+  color: inherit;
+  text-align: left;
+}
+
+.collab-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin: 12px 0 0;
+  padding: 0;
+  color: var(--collab-muted);
+  font-size: var(--abundance-text-xs);
+  font-weight: 400;
+  line-height: 1.35;
+  list-style: none;
+}
+.collab-steps li {
+  padding-top: 7px;
+  border-top: 3px solid var(--collab-line);
+}
+.collab-steps .is-done {
+  border-color: #a1f908;
+  color: var(--collab-text);
+}
+.collab-steps .is-now {
+  border-color: var(--abundance-color-lightPurple);
+  color: var(--abundance-color-fontWhite);
+}
+
+.collab-panel p.collab-status {
+  margin-top: 10px;
+  color: var(--collab-muted);
+  font-size: var(--abundance-text-xs);
+  font-weight: 400;
+}
+.collab-panel p.collab-status:empty {
+  display: none;
+}
+.collab-panel p.collab-status.is-error {
+  color: #ff9d9d;
+}
+
+.collab-key {
+  position: fixed;
+  right: 130px; /* beside the axes */
+  bottom: 12px;
+  z-index: var(--abundance-z-panel);
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  font-size: var(--abundance-text-xs);
+  font-weight: 500;
+}
+/* No room between the panel and the axes: over them */
+@media (max-width: 900px) {
+  .collab-key {
+    right: 12px;
+    bottom: 124px;
+  }
+}
+.collab-key label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 32px;
+  padding: 0 9px;
+  cursor: pointer;
+}
+.collab-key button {
+  min-height: 32px;
+  padding: 0 12px;
+  border: none;
+  border-radius: var(--abundance-radius-sm);
+  background: none;
+  color: var(--collab-muted);
+  font: 600 var(--abundance-text-xs) var(--abundance-font-mono);
+  cursor: pointer;
+}
+.collab-key button:hover {
+  text-decoration: underline;
+}
+.collab-key button:focus-visible {
+  outline: 2px solid var(--abundance-color-lightPurple);
+}
+.collab-key input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--abundance-color-lightPurple);
+}
+.collab-key span {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+/* An upright phone: the model on top and the panel under it, without atoms */
+.is-phone .collab-panel {
+  top: calc(44px + var(--collab-model-height));
+  right: 8px;
+  left: 8px;
+  width: auto;
+  max-height: calc(100% - 44px - var(--collab-model-height) - 60px);
+}
+/* Easier to tap */
+.is-phone .collab-panel button:not(.collab-link-button),
+.is-phone .collab-buttons a {
+  min-height: 42px;
+}
+.is-phone .collab-key {
+  right: auto;
+  bottom: 8px;
+  left: 8px;
+  font-size: var(--abundance-text-xs);
+}
+.is-phone .collab-key label {
+  padding: 0 7px;
+}
+
+/* A phone on its side: over the atoms, beside the 3D view */
+.is-side-by-side .collab-panel {
+  top: 52px;
+  right: 8px;
+  left: auto;
+  width: calc(50% - 16px);
+  max-height: calc(100% - 60px);
+}
+.is-side-by-side .collab-key {
+  right: auto;
+  bottom: 12px;
+  left: 12px;
+}

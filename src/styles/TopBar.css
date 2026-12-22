@@ -114,6 +114,8 @@ button.top-bar-crumb:focus-visible {
   color: var(--abundance-color-mutedOnDark);
   font: 500 var(--abundance-text-sm) var(--abundance-font-ui);
   text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
 }
 
 .top-bar-back:hover {
