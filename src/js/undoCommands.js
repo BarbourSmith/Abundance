@@ -1,4 +1,28 @@
 import GlobalVariables from "./globalvariables.js";
+import { addOrDeletePorts, restoreFreeInput } from "./alwaysOneFreeInput.js";
+
+/**
+ * Put saved connections back. An atom that keeps one free input (Assembly,
+ * Fusion, Loft, Shrink Wrap) drops free inputs as others empty out, so an
+ * input a connection used may be gone: it comes back in its place first, and
+ * the atom keeps one free input afterwards.
+ * @param {object} parentMolecule - The molecule the connections are in
+ * @param {{ap1ID: string, ap2ID: string, ap2Name: string}[]} connections
+ */
+function restoreConnectors(parentMolecule, connections) {
+  const targets = new Set();
+  for (const connData of connections) {
+    const target = parentMolecule.nodesOnTheScreen.find(
+      (atom) => String(atom.uniqueID) === String(connData.ap2ID),
+    );
+    const input = restoreFreeInput(target, connData.ap2Name);
+    if (input) targets.add(target);
+    parentMolecule.placeConnector(
+      input ? { ...connData, ap2Name: input.name } : connData,
+    );
+  }
+  targets.forEach((target) => addOrDeletePorts(target, target.freeInputPrefix));
+}
 
 /**
  * Command that reverses deletion of one or more atoms.
@@ -21,9 +45,7 @@ export class DeleteAtomsCommand {
         await this.parentMolecule.placeAtom(snapshot, false);
       }
       // Restore connectors between re-placed atoms and the rest of the graph
-      for (const connData of this.connectorSnapshots) {
-        this.parentMolecule.placeConnector(connData);
-      }
+      restoreConnectors(this.parentMolecule, this.connectorSnapshots);
       // Enable only the re-placed atoms; their downstream chain recomputes naturally
       for (const snapshot of this.atomSnapshots) {
         const atom = this.parentMolecule.nodesOnTheScreen.find(
@@ -93,9 +115,7 @@ export class ReplaceConnectionCommand {
         }
       });
       // Restore the old connector(s)
-      for (const connData of this.oldConnectors) {
-        this.parentMolecule.placeConnector(connData);
-      }
+      restoreConnectors(this.parentMolecule, this.oldConnectors);
     } finally {
       GlobalVariables.isUndoing = false;
     }
@@ -116,7 +136,7 @@ export class DeleteConnectorCommand {
   async undo() {
     GlobalVariables.isUndoing = true;
     try {
-      this.parentMolecule.placeConnector(this.connectorData);
+      restoreConnectors(this.parentMolecule, [this.connectorData]);
     } finally {
       GlobalVariables.isUndoing = false;
     }

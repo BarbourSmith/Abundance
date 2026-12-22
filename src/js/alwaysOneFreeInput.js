@@ -95,11 +95,60 @@ export const inputsReadyIgnoringFreeAP = (target, prefix = undefined) => {
   );
 };
 
+/** The number in a free input's name ("Shape 1", "Shape2"), or null. */
+const inputNumber = (name, prefix) => {
+  const match = String(name).match(new RegExp(`^${prefix} ?(\\d+)$`));
+  return match ? Number(match[1]) : null;
+};
+
+/** Whether `target` keeps one free input, adding the next as each fills. */
+export const keepsOneFreeInput = (target) =>
+  typeof target?.freeInputPrefix === "string";
+
+/**
+ * The input named `name` on an atom that keeps one free input, put back if it
+ * isn't there. Such an atom drops free inputs as others empty out, so one a
+ * connection used can be gone by the time undo restores that connection, or
+ * a later edit names it. Inputs stay in number order, which is the order an
+ * Assembly cuts its shapes in. Returns undefined for other atoms, and for
+ * names that aren't numbered inputs.
+ */
+export const restoreFreeInput = (target, name) => {
+  if (!keepsOneFreeInput(target)) return undefined;
+  const prefix = target.freeInputPrefix;
+  const number = inputNumber(name, prefix);
+  // "Shape 1" and "Shape1" are the same input
+  const existing = target.inputs.find(
+    (i) =>
+      i.name === name ||
+      i.oldNames?.includes(name) ||
+      (number !== null && inputNumber(i.name, prefix) === number),
+  );
+  if (existing) return existing;
+  if (number === null) return undefined;
+  const ap = target._addIOWithoutSubscribing(name, "geometry");
+  ap.subscribe(
+    () => {
+      target.onUpstreamChange();
+    },
+    target.uniqueID,
+    false,
+  );
+  target.inputs.splice(target.inputs.indexOf(ap), 1);
+  const next = target.inputs.findIndex(
+    (i) => (inputNumber(i.name, prefix) ?? -Infinity) > number,
+  );
+  target.inputs.splice(next === -1 ? target.inputs.length : next, 0, ap);
+  return ap;
+};
+
+/** Called by each atom that keeps one free input, which marks it as one. */
 export const initializeInputsFromSaved = (
   target,
   ioValues,
   prefix = "Shape",
 ) => {
+  target.freeInputPrefix = prefix;
   const ioList = [{ name: "geometry", valueType: "geometry", type: "output" }];
   if (typeof ioValues !== "undefined") {
     ioValues.forEach((ioValue) => {

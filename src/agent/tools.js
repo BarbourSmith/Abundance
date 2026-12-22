@@ -961,7 +961,7 @@ export const TOOLS = [
     name: "connect",
     permission: "edit",
     description:
-      "Wire the output of one atom into a named input of another atom in the same molecule. Replaces any existing connection to that input. Assembly, Fusion, ShrinkWrap, and Loft always keep one free ShapeN input: the result's next_free_input names it, so a batch can wire the next shape right away.",
+      "Wire the output of one atom into a named input of another atom in the same molecule. Replaces any existing connection to that input. Assembly, Fusion, ShrinkWrap, and Loft always keep one free ShapeN input: the result's next_free_input names it, so a batch can wire the next shape right away. They drop any other empty input, so deleting the part that fed one removes it; naming it still works and puts it back in number order (an Assembly's cut order), so a new part can take a deleted part's place in the same batch.",
     inputSchema: {
       type: "object",
       properties: {

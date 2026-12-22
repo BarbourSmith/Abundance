@@ -69,7 +69,11 @@ import {
   segmentsBounds,
 } from "./scanMeasure.js";
 import { millimetersPerUnit, unitAbbreviation } from "../js/units.js";
-import { addOrDeletePorts } from "../js/alwaysOneFreeInput.js";
+import {
+  addOrDeletePorts,
+  keepsOneFreeInput,
+  restoreFreeInput,
+} from "../js/alwaysOneFreeInput.js";
 import { arrangeAtoms, layoutView, moleculeGraph } from "../js/arrangeAtoms.js";
 import { layoutQuality } from "../js/atomLayout.js";
 import { MAX_SAVED_VALUE_LENGTH } from "../js/savedValueLimit.js";
@@ -658,16 +662,6 @@ function assertEditableContainer(molecule) {
   }
 }
 
-/** Atoms that keep one free "ShapeN" input, adding the next as each fills. */
-const FREE_INPUT_TYPES = new Set([
-  "Assembly",
-  "Fusion",
-  "Shrink Wrap",
-  "ShrinkWrap",
-  "Loft",
-  "Group",
-]);
-
 function findInput(atom, name) {
   // Free inputs are named inconsistently ("Shape 1", "Shape2"), so match
   // them with or without the space.
@@ -914,6 +908,15 @@ function collectParams(atom) {
   };
   visit(Object.entries(config));
   return out;
+}
+
+/**
+ * Why a parameter may not be listed yet, for set_param's error: some come
+ * from an atom's inputs, and this atom's inputs have no result to read.
+ */
+function inputsPendingNote(atom) {
+  if (atom.inputsAreReady?.() !== false) return "";
+  return " Some parameters come from an atom's inputs, like the tags an Extract Tag lists, and this one's inputs have no result yet. Connect them and call wait_for_settle, then get_atom to see its parameters.";
 }
 
 /** An array param's value: the whole list when it's a short list of values. */
@@ -2675,16 +2678,22 @@ const handlers = {
 
   // ------------------------------------------------------------- edits
 
-  async set_param({ atom: ref, param, value }) {
+  async set_param({ atom: ref, param, value }, ctx) {
     const atom = resolveAtom(ref, { allowEmpty: false });
     assertEditable(atom);
+    // A deferred atom's fields are as it was last computed: an Extract Tag
+    // lists the tags its input had then. Compute it first if what it uses has
+    // changed since, or it never computed, as get_atom does.
+    if (isDeferred(atom) && (atom.readyEpoch === undefined || isStale(atom))) {
+      await computeIfDeferred(atom, ctx, 30000);
+    }
     const params = collectParams(atom);
     const matches = params.filter((p) => p.label === param);
     const target = matches[0] || params.find((p) => p.key === param);
     if (!target) {
       throw new ToolError(
         ERROR_CODES.NOT_FOUND,
-        `${atomPath(atom)} has no editable parameter "${param}". Parameters: ${params.map((p) => p.label).join(", ") || "none"}.`,
+        `${atomPath(atom)} has no editable parameter "${param}". Parameters: ${params.map((p) => p.label).join(", ") || "none"}.${inputsPendingNote(atom)}`,
       );
     }
     if (target.config.disabled) {
@@ -3315,7 +3324,29 @@ const handlers = {
         `${atomPath(source)} has no output.`,
       );
     }
-    const ap = findInput(target, input);
+    let ap;
+    try {
+      ap = findInput(target, input);
+    } catch (err) {
+      // An Assembly drops free inputs as others empty out, so a ShapeN input
+      // emptied earlier in a batch may be gone: it comes back in its place
+      const had = new Set(target.inputs);
+      const restored = restoreFreeInput(target, input);
+      if (!restored) throw err;
+      try {
+        return await handlers.connect({
+          from,
+          to,
+          input: restored.name,
+          isRestored,
+        });
+      } catch (connectErr) {
+        if (!had.has(restored) && !restored.connectors.length) {
+          target.removeIO("input", restored.name, target, true);
+        }
+        throw connectErr;
+      }
+    }
     if (!AttachmentPoint.areTypesCompatible(source.output, ap)) {
       throw new ToolError(
         ERROR_CODES.INVALID_PARAMS,
@@ -3351,7 +3382,7 @@ const handlers = {
       to: atomRef(target),
       input: ap.name,
     };
-    if (FREE_INPUT_TYPES.has(target.atomType)) {
+    if (keepsOneFreeInput(target)) {
       // These atoms only add their next free input when they recompute, so a
       // batch couldn't wire a second shape. Add it now, as compute would.
       addOrDeletePorts(target);

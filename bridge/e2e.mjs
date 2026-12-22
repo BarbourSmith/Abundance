@@ -373,6 +373,228 @@ try {
   });
 
   await check(
+    "re-points a deferred Extract Tag, and a failed batch leaves it as it was",
+    async () => {
+      const before = (await call("list_atoms")).data.atoms.length;
+      // A part tagged "e2e wood", picked out by an Extract Tag in a molecule
+      // whose output nothing uses
+      const { data: setup } = await call("apply_edits", {
+        description: "e2e Extract Tag setup",
+        edits: [
+          { tool: "add_atom", arguments: { type: "Rectangle", ref: "E2E_R" } },
+          {
+            tool: "add_atom",
+            arguments: {
+              type: "Extrude",
+              ref: "E2E_Board",
+              inputs: { geometry: "E2E_R" },
+            },
+          },
+          {
+            tool: "add_atom",
+            arguments: {
+              type: "Tag",
+              ref: "E2E_Tag",
+              params: { "Add Tag": "e2e wood" },
+              inputs: { geometry: "E2E_Board" },
+            },
+          },
+          {
+            tool: "add_atom",
+            arguments: { type: "Molecule", name: "E2E_Sheets" },
+          },
+          {
+            tool: "add_atom",
+            arguments: {
+              type: "Input",
+              molecule: "E2E_Sheets",
+              name: "Shapes",
+              ref: "E2E_Shapes",
+              params: { "Input Type": "geometry" },
+            },
+          },
+          {
+            tool: "connect",
+            arguments: { from: "E2E_Tag", to: "E2E_Sheets", input: "Shapes" },
+          },
+          {
+            tool: "add_atom",
+            arguments: {
+              type: "ExtractTag",
+              molecule: "E2E_Sheets",
+              inputs: { geometry: "E2E_Shapes" },
+            },
+          },
+        ],
+      });
+      try {
+        const id = (edit) => setup.results[edit].result.id;
+        const [tag, sheets, extract] = [id(2), id(3), id(6)];
+        await call("wait_for_settle", { timeout_ms: 120_000 });
+        await call("set_param", {
+          atom: extract,
+          param: "e2e wood",
+          value: true,
+        });
+        // Leaving the molecule defers the Extract Tag; then the tag is renamed
+        await call("open_molecule", { molecule: sheets });
+        await call("open_molecule", { molecule: "" });
+        const { data: inside } = await call("list_atoms", { molecule: sheets });
+        assert.equal(
+          inside.atoms.find((a) => a.id === extract)?.status,
+          "deferred",
+          JSON.stringify(inside.atoms),
+        );
+        await call("set_param", {
+          atom: tag,
+          param: "Add Tag",
+          value: "e2e cnc",
+        });
+        await call("wait_for_settle", { timeout_ms: 120_000 });
+        const steps = (await call("get_undo_history")).data.steps;
+
+        // Edits 1 to 3 re-point it, which needs its tags as they are now. Edit
+        // 4 fails, so none of them stay.
+        const failed = await expectError(
+          "apply_edits",
+          {
+            description: "should roll back",
+            edits: [
+              {
+                tool: "set_param",
+                arguments: {
+                  atom: extract,
+                  param: "e2e wood (missing)",
+                  value: false,
+                },
+              },
+              {
+                tool: "set_param",
+                arguments: { atom: extract, param: "e2e cnc", value: true },
+              },
+              {
+                tool: "set_param",
+                arguments: { atom: extract, param: "Untagged", value: true },
+              },
+              {
+                tool: "set_param",
+                arguments: { atom: tag, param: "No such param", value: 1 },
+              },
+            ],
+          },
+          "NOT_FOUND",
+        );
+        assert.match(failed.message, /^Edit 4 \(set_param\) failed/);
+        const { data: after } = await call("get_atom", { atom: extract });
+        assert.equal(after.name, "Extract e2e wood");
+        assert.deepEqual(
+          after.params.map((p) => [p.label, p.value]),
+          [
+            ["e2e cnc", false],
+            ["e2e wood (missing)", true],
+            ["Untagged", false],
+            ["Not Keep Out", false],
+          ],
+        );
+        assert.deepEqual((await call("get_undo_history")).data.steps, steps);
+      } finally {
+        // Undo the setup and each later edit that recorded an undo step
+        for (let i = 0; i < 5; i++) {
+          if ((await call("list_atoms")).data.atoms.length === before) break;
+          await call("undo");
+        }
+        await call("wait_for_settle", { timeout_ms: 120_000 });
+      }
+      assert.equal((await call("list_atoms")).data.atoms.length, before);
+    },
+  );
+
+  await check(
+    "rewires an Assembly's parts when a batch that deleted them fails",
+    async () => {
+      const before = (await call("list_atoms")).data.atoms.length;
+      const parts = ["E2E_A", "E2E_B", "E2E_C"];
+      const { data: setup } = await call("apply_edits", {
+        description: "e2e Assembly setup",
+        edits: [
+          {
+            tool: "add_atom",
+            arguments: { type: "Rectangle", ref: "E2E_Base" },
+          },
+          ...parts.map((ref) => ({
+            tool: "add_atom",
+            arguments: {
+              type: "Extrude",
+              ref,
+              inputs: { geometry: "E2E_Base" },
+            },
+          })),
+          {
+            tool: "add_atom",
+            arguments: {
+              type: "Assembly",
+              ref: "E2E_Asm",
+              params: { makeDisjoint: false },
+            },
+          },
+          ...parts.map((from, i) => ({
+            tool: "connect",
+            arguments: { from, to: "E2E_Asm", input: `Shape${i + 1}` },
+          })),
+        ],
+      });
+      const id = (edit) => setup.results[edit].result.id;
+      const [a, b, c, assembly] = [id(1), id(2), id(3), id(4)];
+      const wiring = async () =>
+        (await call("get_atom", { atom: assembly })).data.inputs
+          .filter((input) => input.name.startsWith("Shape"))
+          .map((input) => [input.name, input.from?.id ?? null]);
+      try {
+        await call("wait_for_settle", { timeout_ms: 120_000 });
+        const wired = await wiring();
+        assert.deepEqual(wired, [
+          ["Shape 1", a],
+          ["Shape2", b],
+          ["Shape3", c],
+          ["Shape4", null],
+        ]);
+        // Deleting A and B leaves the Assembly one free input, so undoing the
+        // delete has to put Shape2 back to wire B into it
+        await expectError(
+          "apply_edits",
+          {
+            description: "should roll back",
+            edits: [
+              { tool: "delete_atoms", arguments: { atoms: [a, b] } },
+              {
+                tool: "set_param",
+                arguments: { atom: assembly, param: "No such param", value: 1 },
+              },
+            ],
+          },
+          "NOT_FOUND",
+        );
+        await call("wait_for_settle", { timeout_ms: 120_000 });
+        assert.deepEqual(await wiring(), wired);
+        const { data: assembled } = await call("get_atom", { atom: assembly });
+        assert.equal(
+          assembled.status,
+          "ready",
+          JSON.stringify(assembled.error),
+        );
+        assert.equal(assembled.output?.part_count, 3);
+      } finally {
+        for (let i = 0; i < 5; i++) {
+          if ((await call("list_atoms")).data.atoms.length === before) break;
+          await call("undo");
+        }
+        await call("wait_for_settle", { timeout_ms: 120_000 });
+      }
+      assert.equal((await call("list_atoms")).data.atoms.length, before);
+    },
+  );
+
+  await check(
     "imports RotatePattern from the library and patterns a part",
     async () => {
       const { data: lib } = await call("list_library_molecules", {
