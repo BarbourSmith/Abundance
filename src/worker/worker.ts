@@ -22,7 +22,6 @@ import {
 import { compareShapes, stopComparing } from "./compare";
 import { RequestContext } from "./geometryProvider";
 import { reportCadProgress, reportCadWorkerLoaded } from "./progress";
-import { outlineProjection } from "./projectionOutline";
 import {
   assembly,
   difference,
@@ -218,41 +217,44 @@ function visExport(
     }
     // GLB keeps each part separate with its color, so show it that way.
     if (fileType == "GLB") return geometryToExport;
-    const fusedGeometry = await fuseAssembly(geometryToExport, context);
-    let finalGeometry = fusedGeometry;
     if (fileType == "SVG") {
-      /** Fuses input geometry, draws a top view projection*/
-      if (util.is3D(input)) {
-        const shape3d = (await util.geometryProvider!.get(
-          fusedGeometry.geometry,
-          context,
-        )) as AnyShape;
-
-        const drawing = outlineProjection(
-          util.replicad.drawProjection(shape3d, "bottom").visible,
-          shape3d,
-        );
-
-        const cachedGeom = await util.geometryProvider!.addSingularToCache(
-          drawing,
-          context,
-          // Named apart from the fragmented projections stored before
-          "exportOutline",
-          [fileType, input],
-        );
-        finalGeometry = {
-          ...fusedGeometry,
-          geometry: cachedGeom,
-          color: "#fefffa",
-          geometryType: "replicad.Drawing",
-        };
-      }
+      return {
+        ...geometryToExport,
+        geometry: await svgOutline(geometryToExport, context),
+        geometryType: "replicad.Drawing",
+        color: "#fefffa",
+      };
     }
+    const fusedGeometry = await fuseAssembly(geometryToExport, context);
     return {
-      ...finalGeometry,
+      ...fusedGeometry,
       color: "#fefffa",
     };
   });
+}
+
+/**
+ * The id of the drawing an SVG Export makes of `geometry`: its drawings as
+ * they are and its 3D parts as seen from below, as closed outlines. Parts
+ * that overlap are fused into one outline; parts that don't are left apart
+ * rather than fused, so a plan with hundreds of letters exports in seconds
+ * (see exportOutline.ts). Wires and points have no outline and are left out.
+ */
+function svgOutline(
+  geometry: AbundanceObject,
+  context: RequestContext,
+): Promise<string> {
+  const parts = util
+    .flattenAssembly(geometry)
+    .filter(
+      (leaf) =>
+        leaf.geometryType === "replicad.Drawing" ||
+        leaf.geometryType === "replicad.Shape3D",
+    );
+  return util.geometryProvider!.svgOutline(
+    parts.map((leaf) => leaf.geometry),
+    context,
+  );
 }
 
 /**
@@ -303,39 +305,31 @@ async function downExport(
     );
   }
 
+  if (fileType == "SVG") {
+    // The same drawing the Export atom shows, from the cache if it has run
+    const drawing = await util.geometryProvider!.get(
+      await svgOutline(geometryToExport, context),
+      context,
+    );
+    if (!(drawing instanceof replicad.Drawing)) {
+      throw new Error("SVG export requires 2D geometry");
+    }
+    const scaleUnit = units == "Inches" ? 1 : units == "MM" ? 25.4 : 1;
+    const scaling = svgResolution / scaleUnit;
+    const svg = drawing.scale(scaling).toSVG(scaling);
+    return new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
+  }
+
   // As with visexport, fuse the result before exporting.
   const fusedGeometry = await fuseAssembly(geometryToExport, context);
   const geom = await util.geometryProvider!.get(
     fusedGeometry.geometry,
     context,
   );
-  const scaleUnit = units == "Inches" ? 1 : units == "MM" ? 25.4 : 1;
-  const scaling = svgResolution / scaleUnit;
   // STL carries no units and replicad writes STEP as millimeters, so inch
   // projects have to be converted or downstream tools shrink them by 25.4x.
   const mmScale = units == "Inches" ? 25.4 : 1;
-  if (fileType == "SVG") {
-    /** Fuses input geometry, draws a top view projection*/
-    if (util.is3D(input)) {
-      const shape3d = (await util.geometryProvider!.get(
-        fusedGeometry.geometry,
-        context,
-      )) as AnyShape;
-      const drawingResult = outlineProjection(
-        util.replicad.drawProjection(shape3d, "bottom").visible,
-        shape3d,
-      );
-
-      if ("toSVG" in drawingResult == false) {
-        throw new Error("SVG export requires 2D geometry");
-      }
-      // Flip the drawing to correct SVG orientation
-      const svg = drawingResult.scale(scaling).toSVG(scaling);
-      const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
-
-      return blob;
-    }
-  } else if (fileType == "STL") {
+  if (fileType == "STL") {
     if ("blobSTL" in geom == false) {
       throw new Error("STL export requires 3D geometry");
     }

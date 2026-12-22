@@ -25,7 +25,17 @@ import {
   missingKeys,
 } from "./indexeddbUtils";
 import { isReferenceId, scaleReferenceId, storedKey } from "./references";
-import { reportBooleanInflight, reportCadProgress } from "./progress";
+import {
+  combineDrawings,
+  overlappingGroups,
+  shapesOf,
+} from "./exportOutline";
+import { footprint, outlineProjection } from "./projectionOutline";
+import {
+  heartbeat,
+  reportBooleanInflight,
+  reportCadProgress,
+} from "./progress";
 import { BooleanOpCache } from "./booleanOpCache";
 import { releaseHandle, releaseShape, runBooleanMany } from "./occtWorkarounds";
 import {
@@ -1571,6 +1581,113 @@ class GeometryProvider {
       }
     }
     return boolResult.resultId;
+  }
+
+  /**
+   * The drawing an SVG Export makes of these parts: each drawing as it is and
+   * each 3D part as seen from below, as closed outlines, with the parts that
+   * overlap fused into one outline and the rest left as they are (see
+   * exportOutline.ts). The parts are drawings and 3D parts, not wires or
+   * points.
+   */
+  async svgOutline(
+    partIds: string[],
+    context: RequestContext,
+  ): Promise<string> {
+    const ids = [
+      ...new Set(partIds.filter((id) => id !== this.EMPTY_SHAPE_SENTINEL)),
+    ];
+    if (ids.length === 0) {
+      throw new Error("There is nothing to draw: SVG export needs a shape");
+    }
+    const id = this._makeId("svgOutline", ...ids);
+    await this.createIfAbsent(id, context, async () => {
+      // Each part's outline. The parts are loaded and outlined one at a time,
+      // so that only one is in memory at once.
+      const outlines = new Map<string, replicad.Drawing>();
+      const solids = new Set<string>();
+      for await (const loaded of this.loadEach(ids, context)) {
+        for (const [partId, entry] of loaded) {
+          // One the batch made is only in the batch's cache, which get reads
+          const shape = entry ? entry.shape : await this.get(partId, context);
+          try {
+            if (shape instanceof replicad.Drawing) {
+              outlines.set(partId, shape);
+            } else if (replicad.isShape3D(shape)) {
+              outlines.set(partId, footprint(shape));
+              solids.add(partId);
+            } else {
+              throw new Error("SVG export can only draw sketches and solids");
+            }
+          } finally {
+            if (!(shape instanceof replicad.Drawing)) releaseShape(shape);
+          }
+          heartbeat(`outlining part ${outlines.size} of ${ids.length}`);
+        }
+      }
+      // References are files, not shapes, and have no outline
+      const drawn = ids.filter((partId) => outlines.has(partId));
+      const drawings = drawn.map((partId) => outlines.get(partId)!);
+      const pieces: replicad.Drawing[] = [];
+      for (const group of overlappingGroups(drawings)) {
+        pieces.push(
+          group.length === 1
+            ? drawings[group[0]]
+            : await this.fusedOutline(
+                group.map((i) => drawn[i]),
+                solids,
+                outlines,
+                context,
+              ),
+        );
+      }
+      const drawing = combineDrawings(pieces);
+      if (shapesOf(drawing).length === 0) {
+        throw new Error("There is nothing to draw: the shapes have no outline");
+      }
+      return drawing;
+    });
+    return id;
+  }
+
+  /**
+   * One outline of parts that overlap, as an SVG Export draws them all fused
+   * together: the 3D parts fused and seen from below, and the drawings
+   * fused, then the two fused together.
+   */
+  private async fusedOutline(
+    partIds: string[],
+    solids: Set<string>,
+    outlines: Map<string, replicad.Drawing>,
+    context: RequestContext,
+  ): Promise<replicad.Drawing> {
+    const fusedOf = async (ids: string[]): Promise<ReplicadObject> => {
+      return this.get(await this.fuseMany(ids, context), context);
+    };
+    const solidIds = partIds.filter((id) => solids.has(id));
+    const sketchIds = partIds.filter((id) => !solids.has(id));
+    let outline: replicad.Drawing | undefined;
+    if (solidIds.length === 1) {
+      outline = outlines.get(solidIds[0]);
+    } else if (solidIds.length > 1) {
+      const fused = (await fusedOf(solidIds)) as replicad.Shape3D;
+      try {
+        outline = outlineProjection(
+          replicad.drawProjection(fused, "bottom").visible,
+          fused,
+        );
+      } finally {
+        releaseShape(fused);
+      }
+    }
+    if (sketchIds.length > 0) {
+      const sketch =
+        sketchIds.length === 1
+          ? outlines.get(sketchIds[0])!
+          : ((await fusedOf(sketchIds)) as replicad.Drawing);
+      outline = outline ? outline.fuse(sketch) : sketch;
+    }
+    return outline!;
   }
 
   /**
