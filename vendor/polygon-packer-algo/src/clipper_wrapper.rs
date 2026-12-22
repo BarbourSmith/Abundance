@@ -1,6 +1,6 @@
 use crate::clipper::clipper::Clipper;
 use crate::clipper::clipper_offset::ClipperOffset;
-use crate::clipper::constants::CLIPPER_SCALE;
+use crate::clipper::constants::{CLEAN_TRASHOLD, CLIPPER_SCALE};
 use crate::clipper::enums::{ClipType, PolyFillType, PolyType};
 use crate::clipper::utils as clipper_utils;
 use crate::geometry::bound_rect::BoundRect;
@@ -59,9 +59,17 @@ pub fn clean_node_inner(mem_seg: &[f32], curve_tolerance: f64) -> Vec<f32> {
 
     let biggest = &simple[biggest_index];
 
-    // Clean up singularities, coincident points and edges
-    let cleaned_polygon =
-        clipper_utils::clean_polygon(biggest, curve_tolerance * (CLIPPER_SCALE as f64));
+    // Clean up singularities, coincident points and edges.
+    // Points closer together than the curve tolerance are merged. Only points
+    // that are collinear to within the clipper's own tolerance are dropped:
+    // dropping every point within the curve tolerance of the line through its
+    // neighbours wears curves down by up to twice that, and the tolerance is in
+    // the project's units (0.1 inch turns a 1.5 inch disc into a triangle).
+    let cleaned_polygon = clipper_utils::clean_polygon_within(
+        biggest,
+        curve_tolerance * (CLIPPER_SCALE as f64),
+        CLEAN_TRASHOLD as f64,
+    );
 
     // Return empty if cleaning removed all points
     if cleaned_polygon.is_empty() {

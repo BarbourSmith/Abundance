@@ -11,6 +11,16 @@ use crate::utils::number::Number;
 
 const NFP_INFO_START_INDEX: usize = 2;
 
+/// How far inside a no-fit polygon, or outside the sheet's inner-fit polygon,
+/// a position may lie and still be taken, in clipper units. Positions come off
+/// an integer grid, so one that only touches a boundary can read as a unit or
+/// two across it.
+const POSITION_SLACK: f64 = 4.0;
+
+/// The no-fit polygons of one placed part against the part being placed, moved
+/// to where the placed part is. More than one loop when the polygon has holes.
+pub type PlacedNfp = Vec<Vec<Point<i32>>>;
+
 #[wasm_bindgen::prelude::wasm_bindgen]
 extern "C" {
     #[wasm_bindgen(js_namespace = console, js_name = log)]
@@ -99,6 +109,8 @@ pub fn get_first_placement(nfp_buffer: &[f32], first_point: &Point<f32>) -> Vec<
 ///
 /// # Arguments
 /// * `final_nfp` - The combined NFP defining valid placement regions
+/// * `placed_nfps` - No-fit polygons of the placed parts, to check each position against
+/// * `bin_nfp` - The sheet's inner-fit polygon, to check each position against
 /// * `placed` - Already placed polygons to avoid collision
 /// * `node` - The polygon node being placed
 /// * `placement` - Current placement attempt data
@@ -109,6 +121,8 @@ pub fn get_first_placement(nfp_buffer: &[f32], first_point: &Point<f32>) -> Vec<
 /// * `Vec<f32>` - Placement data [x, y, width, area, min_x] for the optimal position
 pub fn get_placement_data(
     final_nfp: &Vec<Vec<Point<i32>>>,
+    placed_nfps: &[PlacedNfp],
+    bin_nfp: &[Vec<Point<i32>>],
     placed: &[PolygonNode],
     node: &PolygonNode,
     placement: &[f32],
@@ -165,10 +179,11 @@ pub fn get_placement_data(
             // weigh width more, to help compress in direction of gravity
             cur_area = width * 2.0 + height;
 
-            if min_area.is_nan()
+            if (min_area.is_nan()
                 || cur_area < min_area
                 || (min_area.almost_equal(cur_area, Some(f32::tol()))
-                    && (min_x.is_nan() || tmp_point.x < min_x))
+                    && (min_x.is_nan() || tmp_point.x < min_x)))
+                && is_free_position(&final_nfp[j][k], placed_nfps, bin_nfp)
             {
                 min_area = cur_area;
                 min_width = width;
@@ -208,15 +223,15 @@ fn nfp_to_clipper(nfp_wrapper: &NFPWrapper) -> Vec<Vec<Point<i32>>> {
     result
 }
 
-/// Calculate combined NFPs from placed nodes
-/// Rust port of calculateCombinedNfps from TypeScript
-pub fn calculate_combined_nfps(
+/// The no-fit polygons of every placed part against `path`, each moved to
+/// where its part was placed, in clipper units.
+pub fn get_placed_nfps(
     place_content: &PlaceContent,
     placed: &[PolygonNode],
     path: &PolygonNode,
     placement: &[f32],
-) -> Vec<Vec<Point<i32>>> {
-    let mut total_nfps: Vec<Vec<Point<i32>>> = Vec::new();
+) -> Vec<PlacedNfp> {
+    let mut result: Vec<PlacedNfp> = Vec::with_capacity(placed.len());
 
     // Collect and apply all NFPs from placed nodes
     for (i, placed_node) in placed.iter().enumerate() {
@@ -236,11 +251,18 @@ pub fn calculate_combined_nfps(
                 y: offset_y,
             };
 
-            // Apply NFPs with offset and add to total
-            let applied = apply_nfps(nfp_cache_value.clone(), &offset);
-            total_nfps.extend(applied);
+            // Apply NFPs with offset
+            result.push(apply_nfps(nfp_cache_value.clone(), &offset));
         }
     }
+
+    result
+}
+
+/// Calculate combined NFPs from placed nodes
+/// Rust port of calculateCombinedNfps from TypeScript
+pub fn calculate_combined_nfps(placed_nfps: &[PlacedNfp]) -> Vec<Vec<Point<i32>>> {
+    let total_nfps: Vec<Vec<Point<i32>>> = placed_nfps.iter().flatten().cloned().collect();
 
     // Combine all NFPs using union
     get_combined_nfps(&total_nfps)
@@ -254,33 +276,94 @@ pub fn calculate_combined_nfps(
 /// operation with the bin NFP to determine the valid placement region.
 ///
 /// # Arguments
-/// * `place_content` - Contains NFP cache and polygon data
-/// * `placed` - Already placed polygons
-/// * `path` - The polygon being placed
-/// * `bin_nfp` - The bin's NFP wrapper
-/// * `placement` - Current placement positions
+/// * `placed_nfps` - No-fit polygons of the placed parts, from `get_placed_nfps`
+/// * `clipper_bin_nfp` - The bin's NFP in clipper format
 ///
 /// # Returns
 /// * `Vec<Vec<Point<i32>>>` - The final valid placement regions
 pub fn get_final_nfps(
-    place_content: &PlaceContent,
-    placed: &[PolygonNode],
-    path: &PolygonNode,
-    bin_nfp: &NFPWrapper,
-    placement: &[f32],
+    placed_nfps: &[PlacedNfp],
+    clipper_bin_nfp: &Vec<Vec<Point<i32>>>,
 ) -> Vec<Vec<Point<i32>>> {
     // Calculate combined NFP
-    let combined_nfp = calculate_combined_nfps(place_content, placed, path, placement);
+    let combined_nfp = calculate_combined_nfps(placed_nfps);
 
     if combined_nfp.is_empty() {
         return Vec::new();
     }
 
-    // Convert bin NFP to clipper format
-    let clipper_bin_nfp = nfp_to_clipper(bin_nfp);
-
     // Get final NFP by subtracting combined NFP from bin NFP
-    get_final_nfp(&combined_nfp, &clipper_bin_nfp)
+    get_final_nfp(&combined_nfp, clipper_bin_nfp)
+}
+
+/// Winding number of the loops around the point, and whether the point is
+/// within the slack of one of their edges.
+fn locate(loops: &[Vec<Point<i32>>], point: &Point<i32>) -> (i32, bool) {
+    let (px, py) = (point.x as i64, point.y as i64);
+    let slack_squared = POSITION_SLACK * POSITION_SLACK;
+    let mut winding = 0;
+    let mut is_near = false;
+
+    for polygon in loops {
+        let count = polygon.len();
+
+        for i in 0..count {
+            let (a, b) = (&polygon[i], &polygon[(i + 1) % count]);
+            let (ax, ay, bx, by) = (a.x as i64, a.y as i64, b.x as i64, b.y as i64);
+            let cross = (bx - ax) * (py - ay) - (px - ax) * (by - ay);
+
+            if ay <= py {
+                if by > py && cross > 0 {
+                    winding += 1;
+                }
+            } else if by <= py && cross < 0 {
+                winding -= 1;
+            }
+
+            if !is_near {
+                let (dx, dy) = ((bx - ax) as f64, (by - ay) as f64);
+                let length_squared = dx * dx + dy * dy;
+                let t = if length_squared == 0.0 {
+                    0.0
+                } else {
+                    ((((px - ax) as f64) * dx + ((py - ay) as f64) * dy) / length_squared)
+                        .clamp(0.0, 1.0)
+                };
+                let (ox, oy) = ((px - ax) as f64 - t * dx, (py - ay) as f64 - t * dy);
+
+                is_near = ox * ox + oy * oy <= slack_squared;
+            }
+        }
+    }
+
+    (winding, is_near)
+}
+
+/// Whether the part may be placed with its reference point at `point`: on the
+/// sheet (inside its inner-fit polygon) and inside no placed part's no-fit
+/// polygon, each to within the slack.
+///
+/// The free region that candidate positions are taken from is that same set,
+/// worked out by the clipper. This asks the question of each polygon directly,
+/// so a vertex the clipper should not have produced (a stray crossing, or the
+/// tip of a zero-width spike left along two nearly parallel edges) is not
+/// taken as a place for the part.
+pub fn is_free_position(
+    point: &Point<i32>,
+    placed_nfps: &[PlacedNfp],
+    bin_nfp: &[Vec<Point<i32>>],
+) -> bool {
+    let (winding, is_near) = locate(bin_nfp, point);
+
+    if winding == 0 && !is_near {
+        return false;
+    }
+
+    placed_nfps.iter().all(|loops| {
+        let (winding, is_near) = locate(loops, point);
+
+        winding == 0 || is_near
+    })
 }
 
 /// Creates the final result buffer containing placement data and fitness score
@@ -431,7 +514,10 @@ pub fn place_paths(buffer: &[f32]) -> Vec<f32> {
             }
 
             // Get final NFP
-            let final_nfp = get_final_nfps(&place_content, &placed, &node, &bin_nfp, &placement);
+            let placed_nfps = get_placed_nfps(&place_content, &placed, &node, &placement);
+            // Convert bin NFP to clipper format
+            let clipper_bin_nfp = nfp_to_clipper(&bin_nfp);
+            let final_nfp = get_final_nfps(&placed_nfps, &clipper_bin_nfp);
 
             if final_nfp.is_empty() {
                 empty_final_nfp += 1;
@@ -441,6 +527,8 @@ pub fn place_paths(buffer: &[f32]) -> Vec<f32> {
             // Get placement data
             let placement_data = get_placement_data(
                 &final_nfp,
+                &placed_nfps,
+                &clipper_bin_nfp,
                 &placed,
                 &node,
                 &placement,

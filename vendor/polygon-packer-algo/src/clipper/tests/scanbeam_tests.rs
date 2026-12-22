@@ -261,7 +261,7 @@ fn parse_test_data(json_content: &str) -> Vec<TestSuite> {
 mod tests {
     use super::*;
 
-    const TEST_DATA: &str = include_str!("../.././__data__/scanbeam.json");
+    const TEST_DATA: &str = include_str!("__data__/scanbeam.json");
 
     #[test]
     fn test_scanbeam_from_json_data() {

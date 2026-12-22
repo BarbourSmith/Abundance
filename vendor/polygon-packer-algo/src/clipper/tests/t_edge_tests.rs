@@ -106,7 +106,7 @@ struct TestDataStructure {
 fn load_test_data() -> TestDataStructure {
     let json_path = concat!(
         env!("CARGO_MANIFEST_DIR"),
-        "/../geometry-utils/src/clipper/__data__/t-edge.json"
+        "/src/clipper/tests/__data__/t-edge.json"
     );
     let json_content = fs::read_to_string(json_path).expect("Failed to read test data file");
     serde_json::from_str(&json_content).expect("Failed to parse test data")
