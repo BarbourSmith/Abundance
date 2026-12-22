@@ -131,16 +131,42 @@
   font-size: var(--abundance-text-sm);
 }
 
+/* Narrower on a small phone, rather than running past the panel's side */
+.editor-panel .scp-field,
+.editor-panel .scp-input--number {
+  min-width: 0;
+}
+
 /* Over the 3D view, beside the panel */
 .editor-view-options {
   position: absolute;
+  container-type: inline-size;
   left: var(--view-left, 0px);
   width: calc(100% - var(--view-left, 0px) - var(--view-right, 0px));
 }
 
+/* They wrap beside the X, Y, Z control, which is smaller in a small view (see
+   axisControlSize) */
 .editor-view-options .run-view-options {
   flex-wrap: wrap;
-  right: 80px;
+  right: min(116px, max(80px, 33%));
+}
+
+.editor-view-options.is-docked .run-view-options {
+  right: 90px;
+}
+
+/* The smallest phones on their side */
+@container (max-width: 190px) {
+  .editor-view-options .run-view-options {
+    gap: 4px;
+    right: 74px;
+  }
+
+  .editor-view-options .run-view-button {
+    width: 32px;
+    height: 32px;
+  }
 }
 
 /* As faint as the expand button, across the view from it */

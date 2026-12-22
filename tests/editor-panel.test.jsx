@@ -19,12 +19,7 @@ import TagSwitches from "../src/components/secondary/TagSwitches.jsx";
 import { RenderingProvider } from "../src/contexts/index.js";
 import { useEditorPanel } from "../src/hooks/useEditorPanel.js";
 import { setViewExpanded } from "../src/hooks/useViewExpanded.js";
-import {
-  editorPanelPane,
-  panelDockHeight,
-  threeDViewPane,
-  TOP_BAR_HEIGHT,
-} from "../src/js/editorLayout.js";
+import { panelDockHeight, TOP_BAR_HEIGHT } from "../src/js/editorLayout.js";
 
 afterEach(() => {
   cleanup();
@@ -52,6 +47,7 @@ function Editor({ windowSize, menu = "params" }) {
       <EditorViewButtons {...{ panel, dockHeight }} canSetThumbnail />
       <FlowCanvas
         {...{ windowSize, dockHeight, topInset: TOP_BAR_HEIGHT }}
+        panelWidth={panel.pane.taken}
         setActiveAtom={() => {}}
       />
       <LowerHalf
@@ -121,13 +117,30 @@ it("is under the 3D view on an upright phone, and always there", () => {
   expect(view().bottom).toBeCloseTo(PHONE.height - dockHeight, 0);
 });
 
-it("leaves some of the 3D view on a phone on its side", () => {
-  const sideways = { width: 667, height: 375 };
-  const pane = editorPanelPane(sideways, false, 0, true);
-  expect(threeDViewPane(sideways).width - pane.width).toBeGreaterThanOrEqual(
-    100,
-  );
-});
+it.each([
+  [568, 320],
+  [667, 375],
+  [844, 390],
+  [932, 430],
+])(
+  "gives panel, 3D view and canvas a column each, %i x %i",
+  (width, height) => {
+    show({ windowSize: { width, height } });
+    const canvas = () => box(document.querySelector(".flow-canvas-scroller"));
+    expect(panelBox().left).toBe(0);
+    expect(view().left).toBeCloseTo(panelBox().right, 0);
+    expect(canvas().left).toBeCloseTo(view().right, 0);
+    expect(canvas().right).toBeCloseTo(width, 0);
+    expect(Math.abs(view().width - canvas().width)).toBeLessThanOrEqual(1);
+    // The two buttons at its corners don't meet
+    expect(view().width).toBeGreaterThan(140);
+
+    press("Hide panel");
+    expect(view().left).toBe(0);
+    expect(view().width).toBe(Math.ceil(width / 2));
+    expect(canvas().left).toBe(Math.ceil(width / 2));
+  },
+);
 
 it("has the molecule search in place of the tabs", () => {
   show({ windowSize: DESKTOP, menu: "git-search" });

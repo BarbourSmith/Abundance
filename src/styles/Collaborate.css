@@ -330,10 +330,11 @@ textarea.collab-field {
   font-size: var(--abundance-text-xs);
   font-weight: 500;
 }
-/* No room between the panel and the axes: under them */
+/* No room between the panel and the axes: over them */
 @media (max-width: 900px) {
   .collab-key {
     right: 12px;
+    bottom: 124px;
   }
 }
 .collab-key label {
@@ -386,9 +387,9 @@ textarea.collab-field {
   min-height: 42px;
 }
 .is-phone .collab-key {
-  right: 50%;
+  right: auto;
   bottom: 8px;
-  transform: translateX(50%);
+  left: 8px;
   font-size: var(--abundance-text-xs);
 }
 .is-phone .collab-key label {
@@ -405,5 +406,6 @@ textarea.collab-field {
 }
 .is-side-by-side .collab-key {
   right: auto;
+  bottom: 12px;
   left: 12px;
 }

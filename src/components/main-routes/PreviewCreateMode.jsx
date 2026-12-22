@@ -275,6 +275,7 @@ function PreviewCreateMode() {
           windowSize,
           topInset: TOP_BAR_HEIGHT,
           dockHeight,
+          panelWidth: panel.pane.taken,
           redirectType,
           saveProject: null,
           isPreview: true,

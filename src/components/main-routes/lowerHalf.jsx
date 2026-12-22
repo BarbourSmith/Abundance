@@ -26,7 +26,7 @@ const LowerHalf = forwardRef(function LowerHalf(
   const viewExpanded = useViewExpanded();
   const whole = fullHeight
     ? windowSize
-    : threeDViewPane(windowSize, viewExpanded, dockHeight);
+    : threeDViewPane(windowSize, viewExpanded, dockHeight, panelWidth);
   const pane = { ...whole, width: whole.width - panelWidth };
   const { mesh, wireMesh, wireParam, solidParam, isViewingOutputMesh, selectionModeAtom } =
     useRendering();

@@ -27,7 +27,10 @@ export default function EditorViewButtons({
 
   return (
     <>
-      <div className="editor-view-options" style={{ bottom: dockHeight }}>
+      <div
+        className={`editor-view-options${dockHeight ? " is-docked" : ""}`}
+        style={{ bottom: dockHeight }}
+      >
         <ViewOptions>
           <ViewButton
             icon="outputContext"

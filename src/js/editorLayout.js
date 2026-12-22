@@ -51,6 +51,11 @@ export function isSideBySide({ width, height }) {
   return height <= SHORT_WINDOW && width > height * WIDE_WINDOW_RATIO;
 }
 
+// Side by side, where the flow canvas starts. An open panel is a column of its
+// own, and the 3D view and the canvas share what it leaves.
+const sideBySideSplit = (width, panelWidth) =>
+  panelWidth + Math.ceil((width - panelWidth) / 2);
+
 // The shares of an upright phone's window, under the top bar, that the 3D view
 // and the panel under it take. The flow canvas gets the rest.
 const DOCKED_VIEW_SHARE = 0.35;
@@ -65,14 +70,16 @@ export function panelDockHeight({ width, height }) {
 }
 
 // The room the flow canvas shows in, which it can be wider than. dockHeight is
-// panelDockHeight's, where the panel is under the 3D view.
+// panelDockHeight's, where the panel is under the 3D view, and panelWidth what
+// editorPanelPane takes, where it's beside it.
 export function flowCanvasPane(
   { width, height },
   topInset = 0,
   dockHeight = 0,
+  panelWidth = 0,
 ) {
   if (isSideBySide({ width, height })) {
-    const left = Math.ceil(width / 2);
+    const left = sideBySideSplit(width, panelWidth);
     return {
       left,
       width: width - left,
@@ -94,19 +101,20 @@ function dockedViewHeight(windowHeight) {
   return Math.round((windowHeight - TOP_BAR_HEIGHT) * DOCKED_VIEW_SHARE);
 }
 
-// Where the 3D view goes. Stacked, it follows the flow canvas down the page.
+// Where the 3D view goes, with the panel at its left. Stacked, it follows the flow canvas down the page.
 // buttonsTop is where the buttons over its right side start, if not at their
 // usual place in the middle of the window.
 export function threeDViewPane(
   { width, height },
   expanded = false,
   dockHeight = 0,
+  panelWidth = 0,
 ) {
   const under = Math.max(0, height - TOP_BAR_HEIGHT - dockHeight);
   if (isSideBySide({ width, height })) {
     return {
       beside: true,
-      width: expanded ? width : Math.ceil(width / 2),
+      width: expanded ? width : sideBySideSplit(width, panelWidth),
       height: under,
       buttonsTop: TOP_BAR_HEIGHT + 8,
     };
@@ -138,6 +146,9 @@ export function sideMenuSpot(windowSize, row) {
 const EDITOR_PANEL_MIN_WIDTH = 300;
 const EDITOR_PANEL_MAX_WIDTH = 440;
 const EDITOR_VIEW_MIN_WIDTH = 100;
+// On a phone on its side, this share of the window, and at least so much
+const SIDE_BY_SIDE_PANEL_SHARE = 0.3;
+const SIDE_BY_SIDE_PANEL_MIN_WIDTH = 240;
 
 /**
  * Where the editor's panel goes: at the left of the 3D view, which makes room
@@ -155,12 +166,18 @@ export function editorPanelPane(windowSize, expanded, dockHeight, shown) {
     return { docked: true, width, height: dockHeight, taken: 0 };
   }
   const view = threeDViewPane(windowSize, expanded);
-  const wanted = Math.min(
-    EDITOR_PANEL_MAX_WIDTH,
-    Math.max(EDITOR_PANEL_MIN_WIDTH, Math.round(view.width / 3)),
-  );
+  const wanted = view.beside
+    ? Math.max(
+        SIDE_BY_SIDE_PANEL_MIN_WIDTH,
+        Math.round(windowSize.width * SIDE_BY_SIDE_PANEL_SHARE),
+      )
+    : Math.min(
+        EDITOR_PANEL_MAX_WIDTH,
+        Math.max(EDITOR_PANEL_MIN_WIDTH, Math.round(view.width / 3)),
+      );
+  const room = view.beside ? windowSize.width : view.width;
   const width = shown
-    ? Math.max(0, Math.min(wanted, view.width - EDITOR_VIEW_MIN_WIDTH))
+    ? Math.max(0, Math.min(wanted, room - EDITOR_VIEW_MIN_WIDTH))
     : 0;
   return {
     docked: false,
@@ -214,6 +231,9 @@ export function runModePanes({ width, height }, panelShown = true) {
 // its middle is from the right and the bottom. It's smaller in a small view,
 // with bigger ends to read and tap.
 const AXIS_LENGTH = { min: 24, max: 40, share: 1 / 9 };
+// How far an end reaches past its axis, as a share of its size, when pointed at
+const HEAD_REACH = 0.3;
+const AXIS_EDGE_GAP = 8;
 
 export function axisControlSize({ width, height }) {
   const { min, max, share } = AXIS_LENGTH;
@@ -222,9 +242,9 @@ export function axisControlSize({ width, height }) {
     Math.max(min, Math.round(Math.min(width, height) * share)),
   );
   const shrunk = (max - scale) / (max - min); // 0 at full size, 1 at smallest
-  return {
-    scale,
-    headScale: 1 + 0.25 * shrunk,
-    margin: [70 - 28 * shrunk, 100 - 58 * shrunk],
-  };
+  const headScale = 1 + 0.25 * shrunk;
+  // As close to the corner as it can turn without being cut off
+  const margin =
+    Math.ceil(scale * (1 + HEAD_REACH * headScale)) + AXIS_EDGE_GAP;
+  return { scale, headScale, margin: [margin, margin] };
 }
