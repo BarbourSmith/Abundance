@@ -6,6 +6,8 @@
  * atom on the canvas isn't a change, and neither is a value that only follows
  * the wire connected to it.
  */
+import { ITEM_FIELDS } from "./BOM.js";
+import GlobalVariables from "./globalvariables.js";
 import { normalizeProject } from "./projectMerge.js";
 
 /** Stands for the project itself, whose own ID can differ between versions. */
@@ -119,6 +121,86 @@ function ownInputs(atom, wiredNames) {
   );
 }
 
+const defaults = new Map(); // atom type -> Map of input name -> value
+
+/** What a type of atom has in its inputs until something is set. */
+function defaultsOf(atomType) {
+  if (!defaults.has(atomType)) {
+    let inputs = [];
+    try {
+      const { creator } = Object.values(GlobalVariables.availableTypes).find(
+        (type) => type.atomType === atomType,
+      );
+      // Its ID is given, so none is taken from the project's
+      ({ inputs } = new creator({ uniqueID: `defaults-${atomType}` }));
+    } catch {
+      // A type that is gone, or that needs a project: its values are listed
+    }
+    defaults.set(
+      atomType,
+      new Map(inputs.map(({ name, defaultValue }) => [name, defaultValue])),
+    );
+  }
+  return defaults.get(atomType);
+}
+
+/**
+ * Whether an input that an atom was saved without only has what it had all
+ * along. Loading a project from before the input existed adds it.
+ */
+function wasAlready(name, value, before) {
+  const { atomType, BOMitem } = before;
+  // These have no inputs until the ones inside them are placed
+  if (["Molecule", "GitHubMolecule", "Input"].includes(atomType)) return false;
+  return (
+    same(value, defaultsOf(atomType).get(name)) ||
+    // Older parts only had it there
+    (ITEM_FIELDS[name] !== undefined &&
+      same(value, BOMitem?.[ITEM_FIELDS[name]]))
+  );
+}
+
+/** Whether loading dropped a layout that an older version of the app saved. */
+const lostOldLayout = (before, after) =>
+  after.atomType === "CutLayout" &&
+  before.placementsVersion !== after.placementsVersion &&
+  after.placements?.length === 0;
+
+/**
+ * Whether a Fabrication canvas only has what the app put on it when it was
+ * opened: a row for each material, as it was made.
+ */
+function isUntouched(fabrication) {
+  const atoms = byId(fabrication);
+  const made = new Set();
+  const setOn = (atom) => {
+    const copy = normalizeProject(atom);
+    // As in Fabrication.signature()
+    ["x", "y", "orientations", "orientationsForHashed"].forEach(
+      (field) => delete copy[field],
+    );
+    return copy;
+  };
+  for (const chain of fabrication.chains ?? []) {
+    let asMade;
+    try {
+      asMade = JSON.parse(chain.made);
+    } catch {
+      return false;
+    }
+    const isSame = chain.atoms.every((id, i) => {
+      made.add(id);
+      const atom = atoms.get(id);
+      return atom && asMade[i] && same(setOn(asMade[i][0]), setOn(atom));
+    });
+    if (!isSame) return false;
+  }
+  return [...atoms.values()].every(
+    ({ uniqueID, atomType }) =>
+      made.has(uniqueID) || atomType === "FinishedDesign",
+  );
+}
+
 /** What was set differently on an atom itself, not on what's inside it. */
 function ownChanges(before, after, wiredNames) {
   const details = [];
@@ -129,6 +211,7 @@ function ownChanges(before, after, wiredNames) {
   const from = ownInputs(before, wiredNames);
   const to = ownInputs(after, wiredNames);
   for (const name of new Set([...from.keys(), ...to.keys()])) {
+    if (!from.has(name) && wasAlready(name, to.get(name), before)) continue;
     if (!same(from.get(name) ?? "", to.get(name) ?? "")) {
       details.push(describeValue(name, from.get(name), to.get(name)));
     }
@@ -138,6 +221,7 @@ function ownChanges(before, after, wiredNames) {
     if (NOT_A_CHANGE.has(field) || same(before[field], after[field])) continue;
     // Newer versions of the app save fields that older ones didn't have
     if (before[field] === undefined) continue;
+    if (field === "placements" && lostOldLayout(before, after)) continue;
     if (field === "description" && !HAS_DESCRIPTION.includes(after.atomType)) {
       continue;
     }
@@ -209,6 +293,8 @@ function compareMolecules(before, after, id, molecules) {
     const old = oldAtoms.get(atomId);
     const change = { id: atomId, name: labelOf(atom), kind: atom.atomType };
     if (!old) {
+      // Made by opening it, which isn't something the user changed
+      if (atom.isFabrication && isUntouched(atom)) continue;
       changes.push({
         ...change,
         state: "added",

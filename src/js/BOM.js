@@ -32,6 +32,16 @@ export class BOMEntry {
   }
 }
 
+/** The field of a Part atom's entry that each of its inputs fills in. */
+export const ITEM_FIELDS = {
+  "Made By": "madeBy",
+  "Item Name": "BOMitemName",
+  Material: "material",
+  "Number Needed": "numberNeeded",
+  "Cost (USD)": "costUSD",
+  "Source Link": "source",
+};
+
 /** The ways to get a part, in the order the parts list shows them. */
 export const MADE_BY = ["Buy", "Cut", "Print"];
 

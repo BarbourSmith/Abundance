@@ -212,6 +212,82 @@ it("lists what people sent to a project that isn't a copy", async () => {
   expect(waitingIn({ requests: [], fork: { isBehind: true } })).toBe(1);
 });
 
+describe("a copy whose original", () => {
+  const saved = {
+    atomType: "Molecule",
+    topLevel: true,
+    allAtoms: [],
+    allConnectors: [],
+  };
+  const github = ({ canRead = true } = {}) => ({
+    request: async (route, params) => {
+      const isOriginal = params.owner === "maker";
+      if (route.endsWith("/pulls")) {
+        const sent = {
+          number: 7,
+          title: "Wider",
+          user: { login: "sam" },
+          head: { repo: null, ref: "main", sha: "a" },
+        };
+        return { data: isOriginal ? [] : [sent] };
+      }
+      if (route.includes("/git/ref/")) {
+        const branch = isOriginal ? "master" : "main";
+        if (params.ref !== `heads/${branch}`) throw new Error("Not Found");
+        return { data: { object: { sha: `${params.owner}-sha` } } };
+      }
+      if (route.includes("/compare/")) {
+        return {
+          data: {
+            ahead_by: 1,
+            behind_by: 1,
+            merge_base_commit: { sha: "start" },
+          },
+        };
+      }
+      if (route.includes("/contents/")) {
+        if (isOriginal && !canRead) throw new Error("Not Found");
+        return { data: JSON.stringify(saved) };
+      }
+      return {
+        data: {
+          owner: { login: "me" },
+          name: "lamp",
+          default_branch: "main",
+          parent: {
+            owner: { login: "maker" },
+            name: "lamp",
+            default_branch: "master",
+          },
+        },
+      };
+    },
+  });
+  const mine = { owner: "me", repo: "lamp" };
+
+  it("calls its branch something else is compared with that", async () => {
+    const { fork: copy } = await loadCollaboration(github(), mine);
+    expect(copy).toMatchObject({ parentBranch: "master", isBehind: true });
+    expect(copy.error).toBeUndefined();
+    sync.syncHeadWithBase.mockResolvedValue({
+      status: "synced",
+      headSha: "merged",
+    });
+    await sendChanges({}, copy, "Wider");
+    const branches = { branch: "main", baseBranch: "master" };
+    expect(sync.syncHeadWithBase.mock.calls[0][1]).toMatchObject(branches);
+    expect(sync.openPullRequest.mock.calls[0][1]).toMatchObject(branches);
+  });
+
+  it("can't be read still shows what people sent", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const project = await loadCollaboration(github({ canRead: false }), mine);
+    expect(project.requests).toHaveLength(1);
+    expect(project.fork.error).toBeTruthy();
+    expect(waitingIn(project)).toBe(1);
+  });
+});
+
 it("makes a title from what the user wrote", () => {
   expect(titleOf("Wider top. It fits my patio.")).toBe("Wider top");
   expect(titleOf("  Two\nlines")).toBe("Two");

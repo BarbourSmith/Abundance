@@ -213,6 +213,20 @@ function CopyView({
 }) {
   const [writing, setWriting] = useState(false);
   const owner = fork.parentOwner;
+  if (fork.error) {
+    return (
+      <>
+        <h2>Compared with the original</h2>
+        <p className="collab-quiet">
+          Copied from {fork.parentRepo} by {owner}
+        </p>
+        {note}
+        <p className="collab-status is-error">
+          Couldn't compare it with the original: {fork.error}
+        </p>
+      </>
+    );
+  }
   const { changes } = fork.mine;
   const { sent } = fork;
   const theirs = fork.theirs?.changes ?? [];
@@ -264,9 +278,11 @@ function CopyView({
       {question}
       <section className="collab-section">
         <h3>
-          {fork.isAhead
-            ? `You changed ${things(changes.length)}`
-            : "You haven't changed anything yet"}
+          {!fork.isAhead
+            ? "You haven't changed anything yet"
+            : changes.length > 0
+              ? `You changed ${things(changes.length)}`
+              : "You saved a newer version"}
         </h3>
         {fork.isAhead && <ChangeList changes={changes} onPoint={onPoint} />}
       </section>

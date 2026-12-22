@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import GlobalVariables from "../js/globalvariables.js";
 import { useRendering } from "../contexts/index.js";
+import { hideTag, shownTagsOf } from "../js/hiddenTags.js";
 
 /**
  * The tags the project's parts have, and which are shown. Also shows every
@@ -19,28 +20,14 @@ export function useProjectTags() {
       GlobalVariables.topLevelMolecule?.projectAvailableTags || [];
     setTags(currentAvailableTags);
 
-    // Sync activeTags to match available tags (add new ones, remove old ones)
+    // Show all of them, apart from the ones the user hid
     if (currentAvailableTags.length > 0) {
-      const availableTagsSet = new Set(currentAvailableTags);
-      const updatedActiveTags = new Set(availableTagsSet);
-
-      const tagsToAdd = currentAvailableTags.filter(
-        (tag) => !activeTags.has(tag),
-      );
-      const tagsToRemove = Array.from(activeTags).filter(
-        (tag) => !availableTagsSet.has(tag),
-      );
-
-      if (tagsToAdd.length > 0 || tagsToRemove.length > 0) {
-        setActiveTags(updatedActiveTags);
-      } else if (activeTags.size === 0) {
-        // First load: initialize with all available tags
-        setActiveTags(availableTagsSet);
-      }
+      setActiveTags(shownTagsOf(GlobalVariables.topLevelMolecule));
     }
   }, [GlobalVariables.topLevelMolecule?.projectAvailableTags]);
 
-  const showTag = (tag, isActive) =>
+  const showTag = (tag, isActive) => {
+    hideTag(GlobalVariables.topLevelMolecule, tag, !isActive);
     setActiveTags((prevActiveTags) => {
       const newActiveTags = new Set(prevActiveTags);
       if (isActive) {
@@ -50,6 +37,7 @@ export function useProjectTags() {
       }
       return newActiveTags;
     });
+  };
 
   return { tags, activeTags, showTag };
 }

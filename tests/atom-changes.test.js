@@ -138,3 +138,67 @@ it("names changes in a sentence", () => {
   expect(named("Base", "Lid", "Screws")).toBe("Base, Lid and Screws");
   expect(named("A", "B", "C", "D")).toBe("A, B and 2 more");
 });
+
+describe("what loading an older project adds", () => {
+  const list = (before, after) => summary(molecule(before), molecule(after));
+
+  it("isn't listed, unless it was set to something else", () => {
+    const old = [atom(2, "Add-BOM-Tag", "Add BOM Tag", { "Item Name": "Leg" })];
+    const saved = (madeBy) => [
+      atom(2, "Add-BOM-Tag", "Add BOM Tag", {
+        "Item Name": "Leg",
+        "Made By": madeBy,
+        "List Even If Unused": false,
+      }),
+    ];
+    expect(list(old, saved("Buy"))).toEqual([]);
+    expect(list(old, saved("Cut"))).toEqual([
+      "changed Add BOM Tag: Made By now Cut",
+    ]);
+  });
+
+  it("isn't listed when it was only on the parts list entry", () => {
+    const BOMitem = { BOMitemName: "Leg", costUSD: 3 };
+    expect(
+      list(
+        [atom(2, "Add-BOM-Tag", "Tag", {}, { BOMitem })],
+        [
+          atom(2, "Add-BOM-Tag", "Tag", {
+            "Item Name": "Leg",
+            "Cost (USD)": 3,
+          }),
+        ],
+      ),
+    ).toEqual([]);
+  });
+
+  it("leaves out a cut layout in the old format, which loading drops", () => {
+    const layout = (extra) => [atom(2, "CutLayout", "Cut Layout", {}, extra)];
+    const now = (placements) => layout({ placements, placementsVersion: 2 });
+    expect(list(layout({ placements: [[1]] }), now([]))).toEqual([]);
+    expect(list(now([[1]]), now([[2]]))).toHaveLength(1);
+  });
+
+  it("leaves out Fabricate until something is changed there", () => {
+    const pick = atom(8, "PickParts", "Pick Parts", {}, { material: "PLA" });
+    const { x: _x, y: _y, ...asMade } = pick;
+    const canvas = (atoms) => [
+      {
+        ...molecule([atom(7, "FinishedDesign", "Finished Design"), ...atoms]),
+        uniqueID: 6,
+        name: "Fabrication",
+        isFabrication: true,
+        topLevel: false,
+        chains: [{ atoms: [8], made: JSON.stringify([[asMade, [], [7]]]) }],
+      },
+    ];
+    expect(list([], canvas([{ ...pick, y: 0.9 }]))).toEqual([]);
+    for (const atoms of [
+      [],
+      [{ ...pick, material: "TPU" }],
+      [pick, atom(9, "Export", "Export")],
+    ]) {
+      expect(list([], canvas(atoms))).toEqual(["added Fabricate: New part"]);
+    }
+  });
+});

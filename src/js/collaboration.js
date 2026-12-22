@@ -91,7 +91,7 @@ async function lastSent(octo, fork) {
     repo: fork.parentRepo,
     state: "all",
     head: `${fork.owner}:${fork.branch}`,
-    base: fork.branch,
+    base: fork.parentBranch,
     sort: "created",
     direction: "desc",
     per_page: 1,
@@ -151,6 +151,7 @@ async function compareWithOriginal(octo, fork) {
       headOwner: fork.owner,
       headRepo: fork.repo,
       branch: fork.branch,
+      baseBranch: fork.parentBranch,
     }),
     lastSent(octo, fork),
   ]);
@@ -180,9 +181,28 @@ async function compareWithOriginal(octo, fork) {
   };
 }
 
+/** A copy compared with its original, or with the error that prevented it. */
+async function loadFork(octo, project, parent) {
+  const fork = {
+    ...project,
+    parentOwner: parent.owner.login,
+    parentRepo: parent.name,
+    parentBranch: parent.default_branch || project.branch,
+  };
+  try {
+    return await compareWithOriginal(octo, fork);
+  } catch (error) {
+    // What people sent can still be looked at
+    console.error("Couldn't compare the copy with its original:", error);
+    return { ...fork, error: error.message, isAhead: false, isBehind: false };
+  }
+}
+
 /**
  * @param {object} octo - Authorized Octokit instance
  * @param {{owner: string, repo: string}} project - One of the user's own
+ * @returns {Promise<object>} With `fork.error` instead of a comparison if the
+ *   original couldn't be read
  */
 export async function loadCollaboration(octo, { owner, repo }) {
   const { data } = await octo.request("GET /repos/{owner}/{repo}", {
@@ -194,13 +214,7 @@ export async function loadCollaboration(octo, { owner, repo }) {
   const project = { owner: data.owner.login, repo: data.name, branch };
   const [requests, fork] = await Promise.all([
     listRequests(octo, project),
-    data.parent
-      ? compareWithOriginal(octo, {
-          ...project,
-          parentOwner: data.parent.owner.login,
-          parentRepo: data.parent.name,
-        })
-      : null,
+    data.parent ? loadFork(octo, project, data.parent) : null,
   ]);
   return {
     ...project,
@@ -229,12 +243,14 @@ export async function countWaiting(octo, { owner, repo }) {
       headOwner: owner,
       headRepo: repo,
       branch,
+      baseBranch: data.parent.default_branch || branch,
     });
     return compare.behind_by > 0 ? 1 : 0;
   };
   const [requests, behind] = await Promise.all([
     listRequests(octo, { owner, repo, branch }),
-    data.parent ? countBehind() : 0,
+    // An original that can't be read has nothing to get
+    data.parent ? countBehind().catch(() => 0) : 0,
   ]);
   return requests.length + behind;
 }
@@ -312,6 +328,7 @@ const ownSync = (fork) => ({
   headOwner: fork.owner,
   headRepo: fork.repo,
   branch: fork.branch,
+  baseBranch: fork.parentBranch,
   // Nothing saved elsewhere since the tab opened gets merged unseen
   expectedHeadSha: fork.headSha,
 });
@@ -336,6 +353,7 @@ async function openPullRequestFor(octo, fork, text) {
     headOwner: fork.owner,
     headRepo: fork.repo,
     branch: fork.branch,
+    baseBranch: fork.parentBranch,
     title: titleOf(text),
     description: text.trim(),
   });
@@ -389,12 +407,14 @@ export async function acceptRequest(octo, project, request, askWhichToKeep) {
 
   let { headSha } = request;
   if (hasConflicts) {
-    if (request.headBranch !== project.branch) {
-      throw new Error("These changes have to be accepted on GitHub.");
-    }
     headSha = await syncAsking(
       octo,
-      { ...ref, branch: project.branch, expectedHeadSha: request.headSha },
+      {
+        ...ref,
+        branch: request.headBranch,
+        baseBranch: project.branch,
+        expectedHeadSha: request.headSha,
+      },
       askWhichToKeep,
     );
     if (!headSha) return null;

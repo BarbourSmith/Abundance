@@ -63,11 +63,19 @@ const sameEntry = (a, b) => a?.sha === b?.sha && a?.mode === b?.mode;
  * Compares the head branch against the base branch, by their current commits.
  * @param {object} octo - Authorized Octokit instance
  * @param {object} options - baseOwner, baseRepo, headOwner, headRepo, branch,
- *   and headBranch if it isn't called the same
+ *   and baseBranch or headBranch if one isn't called the same
  */
 export async function compareBranches(
   octo,
-  { baseOwner, baseRepo, headOwner, headRepo, branch, headBranch = branch },
+  {
+    baseOwner,
+    baseRepo,
+    headOwner,
+    headRepo,
+    branch,
+    baseBranch = branch,
+    headBranch = branch,
+  },
 ) {
   // Compare exact commits: comparing branch names can return stale results
   // for a few seconds after a push
@@ -81,7 +89,7 @@ export async function compareBranches(
       })
     ).data.object.sha;
   const [baseSha, headSha] = await Promise.all([
-    getBranchSha(baseOwner, baseRepo, branch),
+    getBranchSha(baseOwner, baseRepo, baseBranch),
     getBranchSha(headOwner, headRepo, headBranch),
   ]);
 
@@ -137,7 +145,8 @@ export function pullRequestHeadMismatch(
  * @param {string} options.baseRepo
  * @param {string} options.headOwner
  * @param {string} options.headRepo
- * @param {string} [options.branch] - Branch name on both sides
+ * @param {string} [options.branch] - The head's branch, and the base's
+ * @param {string} [options.baseBranch] - The base's, if it isn't the same
  * @param {object} [options.resolutions] - Conflict id -> "main" | "head", from a previous "conflicts" result
  * @param {string} [options.expectedHeadSha] - Refuse (throw) unless the head
  *   branch is still at this commit, so nothing newer is merged unseen
@@ -154,6 +163,7 @@ export async function syncHeadWithBase(
     headOwner,
     headRepo,
     branch = "main",
+    baseBranch = branch,
     resolutions,
     expectedHeadSha,
   },
@@ -164,6 +174,7 @@ export async function syncHeadWithBase(
     headOwner,
     headRepo,
     branch,
+    baseBranch,
   });
   if (expectedHeadSha && headSha !== expectedHeadSha) {
     throw new Error(
@@ -330,7 +341,7 @@ ${COMPARISON_HEADING}
  * editor's back, and its next save would undo them.
  *
  * @param {object} octo - Authorized Octokit instance
- * @param {object} options - baseOwner, baseRepo, headOwner, headRepo, and optionally title, description, branch
+ * @param {object} options - baseOwner, baseRepo, headOwner, headRepo, and optionally title, description, branch, baseBranch
  * @returns {Promise<{status: "created" | "existing" | "behind" | "no-changes", pr?: object, behindBy?: number}>}
  *   "behind" means the base has changes the head doesn't; nothing was opened.
  */
@@ -344,6 +355,7 @@ export async function openPullRequest(
     title,
     description,
     branch = "main",
+    baseBranch = branch,
   },
 ) {
   const { data: open } = await octo.request("GET /repos/{owner}/{repo}/pulls", {
@@ -351,7 +363,7 @@ export async function openPullRequest(
     repo: baseRepo,
     state: "open",
     head: `${headOwner}:${branch}`,
-    base: branch,
+    base: baseBranch,
     headers: NO_CACHE,
   });
   if (open.length > 0) return { status: "existing", pr: open[0] };
@@ -362,6 +374,7 @@ export async function openPullRequest(
     headOwner,
     headRepo,
     branch,
+    baseBranch,
   });
   if (compare.behind_by > 0) {
     return { status: "behind", behindBy: compare.behind_by };
@@ -380,7 +393,7 @@ export async function openPullRequest(
       description,
     }),
     head: `${headOwner}:${branch}`,
-    base: branch,
+    base: baseBranch,
   });
   return { status: "created", pr };
 }

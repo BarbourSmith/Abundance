@@ -1,17 +1,7 @@
 import Atom from "../prototypes/atom.js";
 import GlobalVariables from "../js/globalvariables.js";
 import { Status } from "../prototypes/observableEntity.js";
-import { BOMEntry, MADE_BY, madeByOf } from "../js/BOM.js";
-
-/** The field of the parts list entry that each input fills in. */
-const ITEM_FIELDS = {
-  "Made By": "madeBy",
-  "Item Name": "BOMitemName",
-  Material: "material",
-  "Number Needed": "numberNeeded",
-  "Cost (USD)": "costUSD",
-  "Source Link": "source",
-};
+import { BOMEntry, ITEM_FIELDS, MADE_BY, madeByOf } from "../js/BOM.js";
 
 /** The inputs that only matter to a part that is bought, or only to one made. */
 const BUY_INPUTS = ["Number Needed", "Cost (USD)", "Source Link"];

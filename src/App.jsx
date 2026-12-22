@@ -16,6 +16,7 @@ import {
   loadSavedBom,
   serializeProjectForChangeDetection,
 } from "./js/projectSaveBaseline.js";
+import { hiddenTagsOf, shownTagsOf } from "./js/hiddenTags.js";
 import { takeNextLoad } from "./js/projectVersions.js";
 import { unknownAtomsMessage } from "./js/unknownAtoms.js";
 import { fetchUnlessStalled, isWorthRetrying } from "./js/patientFetch.js";
@@ -712,9 +713,9 @@ function AppContent() {
         return;
       }
 
-      setActiveTags(
-        new Set(GlobalVariables.topLevelMolecule?.projectAvailableTags || []),
-      ); // Trigger re-application of tag filtering to ensure correct tags are applied for new geometry
+      // Trigger re-application of tag filtering to ensure correct tags are applied for new geometry
+      const top = GlobalVariables.topLevelMolecule;
+      setActiveTags(shownTagsOf(top));
 
       if (nonReplicadGeometryFromAtom?.hideMainMesh) {
         // Drop any pending mesh render so it doesn't override the
@@ -731,11 +732,21 @@ function AppContent() {
       targetKeyRef.current = key;
       setIsViewingOutputMesh(backgroundKeyRef.current === key);
       setOutdatedMesh(true);
-      const displayedValue = moleculeValue;
-      // Display geometry unfiltered - tag filtering only applies to top-level background view
+      // Only the project as a whole has parts hidden. It's done here too, as
+      // the tags that are shown can be the same as for the last result.
+      const hiddenTags = hiddenTagsOf(top);
+      const hidesParts =
+        hiddenTags.size > 0 &&
+        moleculeValue === top.value &&
+        !GlobalVariables.readOnlyReason;
+      const displayedValue = hidesParts
+        ? (filterGeometryByTags(moleculeValue, {
+            has: (tag) => !hiddenTags.has(tag),
+          }) ?? EMPTY_DISPLAY_VALUE)
+        : moleculeValue;
       displayScheduler.request("foreground", {
         args: [displayedValue, context],
-        key,
+        key: hidesParts ? meshKey(displayedValue, context) : key,
         onResult: (m) => {
           // Superseded by a newer foreground request (or a reset).
           if (targetKeyRef.current !== key) return;
@@ -745,7 +756,7 @@ function AppContent() {
           setOutdatedMesh(false);
           setProcessing(false);
           // Also update top-level wireframe if this is the top-level molecule's mesh
-          if (key === currentTopLevelKey()) {
+          if (!hidesParts && key === currentTopLevelKey()) {
             setTopLevelWireMesh(meshes);
             topLevelKeyRef.current = key;
           }
