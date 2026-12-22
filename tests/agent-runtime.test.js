@@ -779,6 +779,77 @@ describe("cut layout", () => {
       parts_placed: 3,
     });
   });
+
+  it("returns what is wrong with the layout it computed", async () => {
+    // Becoming ready clears an atom's alert, which used to take the nesting
+    // warning with it before anyone could read it.
+    const { id } = await runTool("add_atom", { type: "CutLayout" }, EDIT);
+    const layout = resolveAtom(id);
+    const parts = { geometry: [] };
+    layout.inputsAreReady = () => true;
+    layout.findIOValue = (name) => (name === "geometry" ? parts : 100);
+    const placements = [
+      [
+        { id: 0, rotate: 0, translate: { x: 50, y: 50 } },
+        { id: 1, rotate: 0, translate: { x: 50, y: 50 } },
+      ],
+      [{ id: 2, rotate: 0, translate: { x: 50, y: 50 } }],
+    ];
+    const shown = [];
+    const cad = GlobalVariables.cad;
+    GlobalVariables.cad = {
+      layout: async (geometry, onProgress, onWarning) => {
+        onWarning("1 part could not be placed on a sheet this size.");
+        return [{ geometry: [] }, placements];
+      },
+      displayLayout: async (geometry, positions, onWarning) => {
+        shown.push(positions);
+        onWarning?.("2 parts overlap on sheet 1.");
+        return { geometry: [] };
+      },
+    };
+    try {
+      const result = await runTool("compute_cut_layout", { atom: id }, EDIT);
+      expect(shown).toEqual([placements]);
+      expect(result).toMatchObject({
+        status: "ready",
+        sheets: 2,
+        parts_placed: 3,
+        warning:
+          "1 part could not be placed on a sheet this size. 2 parts overlap on sheet 1.",
+      });
+      // The warning stays on the atom for the user too.
+      expect(layout.alert).toMatchObject({
+        type: "warning",
+        message: result.warning,
+      });
+    } finally {
+      GlobalVariables.cad = cad;
+    }
+  });
+
+  it("returns no warning for a layout with nothing wrong", async () => {
+    const { id } = await runTool("add_atom", { type: "CutLayout" }, EDIT);
+    const layout = resolveAtom(id);
+    const parts = { geometry: [] };
+    layout.inputsAreReady = () => true;
+    layout.findIOValue = (name) => (name === "geometry" ? parts : 100);
+    const cad = GlobalVariables.cad;
+    GlobalVariables.cad = {
+      layout: async () => [
+        { geometry: [] },
+        [[{ id: 0, rotate: 0, translate: { x: 50, y: 50 } }]],
+      ],
+      displayLayout: async () => ({ geometry: [] }),
+    };
+    try {
+      const result = await runTool("compute_cut_layout", { atom: id }, EDIT);
+      expect(result).toMatchObject({ status: "ready", sheets: 1 });
+      expect(result.warning).toBeUndefined();
+    } finally {
+      GlobalVariables.cad = cad;
+    }
+  });
 });
 
 describe("G-code", () => {

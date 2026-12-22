@@ -229,13 +229,24 @@ export default class CutLayout extends Atom {
     return super.deleteNode(backgroundClickAfter, deletePath, silent);
   }
 
-  handleNewPlacements(placements, forGeom, isFinalPlacement = false) {
+  /**
+   * Take new placements and show them. `layoutWarning` is what nesting had to
+   * say about them, such as a part it could not place.
+   * @returns {Promise} Resolves once the layout is displayed.
+   */
+  handleNewPlacements(
+    placements,
+    forGeom,
+    isFinalPlacement = false,
+    layoutWarning = "",
+  ) {
     this.placements = placements;
     this.placementsFor = forGeom;
-    this.displayLayout(isFinalPlacement);
+    const displayed = this.displayLayout(isFinalPlacement, layoutWarning);
     if (this.setInputChanged) {
       this.setInputChanged(this.placements);
     }
+    return displayed;
   }
 
   /**
@@ -385,7 +396,12 @@ export default class CutLayout extends Atom {
     });
   }
 
-  displayLayout(isFinalPlacement = false) {
+  /**
+   * Show the parts where the placements put them. A final layout that has
+   * parts overlapping, off their sheet or without a place carries a warning
+   * saying so, after any `layoutWarning` from nesting.
+   */
+  displayLayout(isFinalPlacement = false, layoutWarning = "") {
     const placements = this.getPlacements();
 
     if (this.inputsAreReady()) {
@@ -396,14 +412,18 @@ export default class CutLayout extends Atom {
       // Displays can finish out of order, so only the latest request may
       // update the value; an older layout must not replace a newer one.
       const request = ++this.displayRequest;
+      let problems = "";
       return GlobalVariables.cad
         .displayLayout(
           inputGeom,
           placements,
-          proxy((message) => {
-            // TODO(tristan): warnings get cleared whenever we setReady.
-            this.setWarning(message);
-          }),
+          // Layouts shown while nesting is still running are not checked:
+          // each is replaced by the next one.
+          isFinalPlacement
+            ? proxy((message) => {
+                problems = message;
+              })
+            : null,
           this.getLayoutConfig(),
           this.getContext(),
         )
@@ -416,6 +436,12 @@ export default class CutLayout extends Atom {
           if (isFinalPlacement) {
             // setReady stores the value and re-renders a selected atom.
             this.setReady(result);
+            // Becoming ready clears the atom's alert, so the warning goes on
+            // afterwards and stays until the layout changes.
+            const warning = [layoutWarning, problems].filter(Boolean).join(" ");
+            if (warning) {
+              this.setWarning(warning);
+            }
             if (this.setInputChanged) {
               this.setInputChanged(this.status);
             }
@@ -527,10 +553,10 @@ export default class CutLayout extends Atom {
         this.getLayoutConfig(),
         this.getContext(),
       )
-      .then(([result, placements]) => {
-        this.handleNewPlacements(placements, inputGeom, true);
-        this.setReady(result);
-      })
+      .then(([, placements]) =>
+        // Displays the placements and becomes ready with them.
+        this.handleNewPlacements(placements, inputGeom, true),
+      )
       .catch((err) => {
         this.alertingErrorHandler()(err);
         this.selected = false; // Deselect self so that the atom renders in red with the warning attached.
@@ -592,6 +618,9 @@ export default class CutLayout extends Atom {
       return;
     }
 
+    // What nesting has to say about its result, such as a part it could not
+    // place. Kept to go back on the atom once the layout is displayed.
+    let layoutWarning = "";
     GlobalVariables.cad
       .layout(
         inputGeom,
@@ -602,6 +631,7 @@ export default class CutLayout extends Atom {
           }
         }),
         proxy((message) => {
+          layoutWarning = message;
           this.setWarning(message);
         }),
         proxy((placements) => {
@@ -613,7 +643,12 @@ export default class CutLayout extends Atom {
       )
       .then((layoutAndPositions) => {
         const [layout, positions] = layoutAndPositions;
-        this.handleNewPlacements(positions, inputGeom, true);
+        return this.handleNewPlacements(
+          positions,
+          inputGeom,
+          true,
+          layoutWarning,
+        );
       })
       .catch((err) => {
         this.alertingErrorHandler()(err);

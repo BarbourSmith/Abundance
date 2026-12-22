@@ -9,3 +9,8 @@ export { default as SingleThreadPacker } from './single-thread-packer';
  * This is the recommended packer for production use with large polygon sets.
  */
 export { default as PolygonPacker } from './polygon-packer';
+
+/**
+ * A check of every layout the engine tries, given to `PolygonPacker.start()`.
+ */
+export type { JudgedPart, PlacementJudge } from './placement-judge';

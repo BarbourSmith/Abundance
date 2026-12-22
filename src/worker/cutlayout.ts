@@ -1,9 +1,15 @@
 import { proxy } from "comlink";
-import { PolygonPacker } from "polygon-packer";
+import { PolygonPacker, type PlacementJudge } from "polygon-packer";
 import type PlacementWrapper from "polygon-packer/src/placement-wrapper";
 import type { DisplayCallback } from "polygon-packer/src/types";
 import { Drawing, Face, Shape3D } from "replicad";
 import { RequestContext } from "./geometryProvider";
+import {
+  checkLayout,
+  describeProblems,
+  placedOutline,
+  separateConflicts,
+} from "./cutLayoutCheck";
 import { sheetCenter, type CutLayoutSheetInfo } from "./cutLayoutSheets";
 import { reportCadProgress } from "./progress";
 import type { AbundanceLeaf, AbundanceObject } from "./util";
@@ -380,66 +386,155 @@ async function layout(
     context,
   );
 
-  const positionsPromise = computePositions(
+  const nested = await nestShapes(
     shapesForLayout,
     progressCallback,
     placementsCallback,
     layoutConfig,
-    previousPlacements,
   );
-  return positionsPromise.then(async (positions) => {
-    if (positions == undefined) {
-      // The nesting engine never placed a single part. Fail loudly instead of
-      // returning a layout that stacks every part in the middle of the sheet:
-      // that looks like a successful layout, silently replaces whatever
-      // placements the user already had, and gives them nothing to go on.
-      throw new Error(
-        "The nesting engine could not place any parts within " +
-          (layoutConfig.searchMinutes ?? 2) +
-          " minutes. Your current placements have been left alone. Try " +
-          "raising Search Time (minutes). Parts must also " +
-          "lie flat on the XY plane to be nested - try feeding this atom " +
-          "through an Orient atom first, or check that the sheet is big enough " +
-          "for the largest part.",
-      );
-    }
-    //This does the actual layout of the parts.
-    const layedOutAssembly = await applyLayout(
-      assemblyWithMetadata,
-      positions,
-      layoutConfig,
-      context,
+  if (nested == undefined) {
+    // The nesting engine never placed a single part. Fail loudly instead of
+    // returning a layout that stacks every part in the middle of the sheet:
+    // that looks like a successful layout, silently replaces whatever
+    // placements the user already had, and gives them nothing to go on.
+    throw new Error(
+      "The nesting engine could not place any parts within " +
+        (layoutConfig.searchMinutes ?? 2) +
+        " minutes. Your current placements have been left alone. Try " +
+        "raising Search Time (minutes). Parts must also " +
+        "lie flat on the XY plane to be nested - try feeding this atom " +
+        "through an Orient atom first, or check that the sheet is big enough " +
+        "for the largest part.",
     );
+  }
+  const positions = [...nested.placements];
+  if (positions.length == 0) {
+    // This should not happen anymore since we provide default placements,
+    // but keep this as a safety check
+    console.warn("Unexpected: received empty positions array");
+    return [assembly, []];
+  }
 
-    if (positions.length == 0) {
-      // This should not happen anymore since we provide default placements,
-      // but keep this as a safety check
-      console.warn("Unexpected: received empty positions array");
-      return [assembly, []];
-    } else {
-      const unplacedParts = shapesForLayout.length - positions.flat().length;
-      if (unplacedParts > 0) {
-        const warning =
-          unplacedParts +
-          " parts are too big to fit on this sheet size. Failed layout for " +
-          unplacedParts +
-          " part(s)";
-        warningCallback(warning);
-      }
-    }
+  const warnings: string[] = [];
+  if (nested.separated > 0) {
+    warnings.push(
+      "Nesting left " +
+        partCount(nested.separated) +
+        " on top of or too close to other parts, so " +
+        (nested.separated === 1 ? "it was" : "they were") +
+        " moved to another sheet. A longer Search Time may fit " +
+        (nested.separated === 1 ? "it" : "them") +
+        " in.",
+    );
+  }
+  // A part the engine could not place gets a sheet to itself, where it is in
+  // nobody's way. Left without a placement it would stay where it came in,
+  // across the parts of the first sheet.
+  const placed = new Set(positions.flat().map((placement) => placement.id));
+  const unplaced = shapesForLayout.filter((shape) => !placed.has(shape.id));
+  for (const shape of unplaced) {
+    positions.push([placementAlone(shape, layoutConfig)]);
+  }
+  if (unplaced.length > 0) {
+    warnings.push(
+      partCount(unplaced.length) +
+        " could not be placed on a sheet this size at any of the " +
+        layoutConfig.rotations +
+        " orientations, and " +
+        (unplaced.length === 1 ? "is" : "are each") +
+        " shown alone on a sheet of " +
+        (unplaced.length === 1 ? "its" : "their") +
+        " own. Try a bigger sheet or more Orientations.",
+    );
+  }
 
-    return [layedOutAssembly, positions];
-  });
+  //This does the actual layout of the parts.
+  const layedOutAssembly = await applyLayout(
+    assemblyWithMetadata,
+    positions,
+    layoutConfig,
+    context,
+  );
+  if (warnings.length > 0) {
+    await warningCallback(warnings.join(" "));
+  }
+  return [layedOutAssembly, positions];
+}
+
+function partCount(count: number): string {
+  return count + (count === 1 ? " part" : " parts");
 }
 
 /**
- * Lay the input geometry flat and apply the transformations to display it
- * Returns both the result and the rotatedAssembly for caching purposes
+ * The gap the nesting engine is asked to keep between parts. It keeps half
+ * of it between a part and the sheet's edge.
+ */
+function engineSpacing(layoutConfig: LayoutConfig): number {
+  // Outlines are meshed to within this, on each of two parts.
+  const tolerance = 0.2;
+  // The engine packs spacing into 5 bits, so it must be a whole number from 0 to 31.
+  return Math.min(31, Math.ceil(layoutConfig.partPadding + tolerance * 2));
+}
+
+/**
+ * Where to put a part alone on a sheet when the engine could not place it,
+ * most often because it is bigger than the sheet: in the sheet's corner,
+ * turned whichever allowed way leaves the least of it past the sheet's top
+ * edge, and then the least past its side. Sheets are shown one above the
+ * other, so a part that sticks out sideways stays clear of the next sheet.
+ */
+function placementAlone(
+  shape: ShapeForLayout,
+  layoutConfig: LayoutConfig,
+): Placement {
+  const margin = Math.max(0, engineSpacing(layoutConfig)) / 2;
+  let best:
+    | { rotate: number; x: number; y: number; over: [number, number] }
+    | undefined;
+  for (let i = 0; i < layoutConfig.rotations; i++) {
+    // Whole degrees, as the engine turns parts.
+    const rotate = Math.round((i * 360) / layoutConfig.rotations);
+    const turned = placedOutline(shape.shape, {
+      id: shape.id,
+      rotate,
+      translate: { x: 0, y: 0 },
+    });
+    const xs = turned.map((point) => point.x);
+    const ys = turned.map((point) => point.y);
+    const minX = Math.min(...xs);
+    const minY = Math.min(...ys);
+    const over: [number, number] = [
+      Math.max(0, Math.max(...ys) - minY + 2 * margin - layoutConfig.height),
+      Math.max(0, Math.max(...xs) - minX + 2 * margin - layoutConfig.width),
+    ];
+    if (
+      best === undefined ||
+      over[0] < best.over[0] - 1e-9 ||
+      (over[0] <= best.over[0] + 1e-9 && over[1] < best.over[1] - 1e-9)
+    ) {
+      best = { rotate, x: margin - minX, y: margin - minY, over };
+    }
+  }
+  return {
+    id: shape.id,
+    rotate: best?.rotate ?? 0,
+    translate: {
+      x: best?.x ?? layoutConfig.width / 2,
+      y: best?.y ?? layoutConfig.height / 2,
+    },
+  };
+}
+
+/**
+ * Lay the input geometry flat and apply the transformations to display it.
+ *
+ * With a `warningCallback` the layout is checked as well, and the callback is
+ * told if parts overlap, reach off their sheet or have no placement.
  */
 async function displayLayout(
   assembly: AbundanceObject,
   positions: Placement[][],
-  warningCallback: (msg: string) => void,
+  warningCallback: ((msg: string) => void) | null | undefined,
   layoutConfig: LayoutConfig,
   context: RequestContext,
 ): Promise<AbundanceObject> {
@@ -447,8 +542,32 @@ async function displayLayout(
   if (isEmptyAssembly(assembly)) {
     return assembly;
   }
-  const result = await applyLayout(assembly, positions, layoutConfig, context);
-  console.log(result);
+  if (!warningCallback) {
+    // A layout shown while nesting is still running: the next one replaces it.
+    return applyLayout(
+      await onlyPlaceable(assembly),
+      positions,
+      layoutConfig,
+      context,
+    );
+  }
+  const [placeable, shapesForLayout] = await prepShapesForLayout(
+    assembly,
+    context,
+  );
+  const result = await applyLayout(placeable, positions, layoutConfig, context);
+  // Whatever made these placements (nesting, the user's own numbers, an
+  // older save), say so if parts overlap or miss their sheet.
+  const warning = describeProblems(
+    checkLayout(
+      shapesForLayout.map((shape) => shape.shape),
+      positions,
+      layoutConfig,
+    ),
+  );
+  if (warning) {
+    await warningCallback(warning);
+  }
   return result;
 }
 
@@ -524,7 +643,7 @@ function projectAndWrapBoundary(shape: Shape3D): SimpleXY[] | undefined {
   }
 }
 
-function boundingBoxAsBoundary(shape: Shape3D): SimpleXY[] {
+function boundingBoxAsBoundary(shape: Shape3D | Drawing): SimpleXY[] {
   const bounds = shape.boundingBox.bounds;
   return [
     { x: bounds[0][0], y: bounds[0][1] },
@@ -550,19 +669,61 @@ function centerOnOrigin(boundary: SimpleXY[], bounds: number[][]) {
 }
 
 /**
+ * The faces of a part that lie on the XY plane: for a part Cut Orient has laid
+ * flat, the face it was laid on.
+ *
+ * replicad's FaceFinder.inPlane("XY") is not used for this. It takes the
+ * arccosine of the face normal's Z, and after Cut Orient's rotations that Z is
+ * often a rounding error past 1 (-1.0000000000000009), which makes the angle
+ * NaN and the finder reject the very face the part lies on. Every part then
+ * fell back to a shrink-wrapped projection, an approximate outline that also
+ * differs between identical parts.
+ */
+function facesOnXYPlane(shape: Shape3D): Face[] {
+  return shape.faces.filter((face) => {
+    if (face.geomType !== "PLANE") {
+      return false;
+    }
+    // A level plane is at one height, so any point of it tells whether it is
+    // the XY plane. (The face's centre would too, but working that out takes
+    // tens of milliseconds for a face with many holes.)
+    if (!(Math.abs(face.pointOnSurface(0.5, 0.5).z) <= 1e-4)) {
+      return false;
+    }
+    // Level to within a millionth of a radian, as FaceFinder asks, measured
+    // in a way that rounding can't turn into NaN.
+    const normal = face.normalAt();
+    return (
+      Math.hypot(normal.x, normal.y) <=
+      1e-6 * Math.hypot(normal.x, normal.y, normal.z)
+    );
+  });
+}
+
+/**
+ * The assembly without the leafs that can't be laid out: anything that is
+ * neither 2D nor 3D, such as a point or a wire. Placements number the parts
+ * that are left, in order, so every function that makes or applies placements
+ * has to drop the same leafs.
+ */
+function onlyPlaceable(assembly: AbundanceObject): Promise<AbundanceObject> {
+  return util.actOnLeafs(assembly, async (leaf: AbundanceLeaf) =>
+    util.is2D(leaf) || util.is3D(leaf) ? leaf : undefined,
+  );
+}
+
+/**
  * Collect the flat boundary of every placeable leaf in the assembly.
  *
- * Leafs which are neither 2D nor 3D are dropped from the returned assembly, so
- * the nth entry of the returned shape list always corresponds to the nth leaf of
- * the returned assembly. applyLayout relies on that correspondence to match
- * placements back to leafs.
+ * Leafs which are neither 2D nor 3D are dropped from the returned assembly
+ * (see onlyPlaceable), so the nth entry of the returned shape list always
+ * corresponds to the nth leaf of the returned assembly. applyLayout relies on
+ * that correspondence to match placements back to leafs.
  */
 async function prepShapesForLayout(
   assembly: AbundanceObject,
   context: RequestContext,
 ): Promise<[AbundanceObject, ShapeForLayout[]]> {
-  const facefinder = new replicad.FaceFinder().inPlane("XY");
-
   const result = [] as ShapeForLayout[];
   assembly = await util.actOnLeafs(assembly, async (leaf: AbundanceLeaf) => {
     if (util.is2D(leaf)) {
@@ -578,8 +739,12 @@ async function prepShapesForLayout(
             ? shrinkWrapForBoundary(geom) // if disjoint shapes, shrinkwrap them all
             : faceToPolygon(sketched.face());
       } catch (err) {
-        console.error("Failed to get boundary of 2D part, skipping it", err);
-        return undefined;
+        // The part keeps its number and its place in the layout either way.
+        console.error(
+          "Failed to get boundary of 2D part, using its bounding box",
+          err,
+        );
+        boundary = boundingBoxAsBoundary(geom);
       }
       result.push({
         id: result.length,
@@ -593,8 +758,7 @@ async function prepShapesForLayout(
       )) as Shape3D;
       let boundary;
       try {
-        // query for face in XY plane.
-        const faces = facefinder.find(geom);
+        const faces = facesOnXYPlane(geom);
         if (faces.length === 1) {
           // Happy case, a single face on the XY plane. Use it's boundary.
           boundary = faceToPolygon(faces[0]);
@@ -936,22 +1100,57 @@ function createDefaultPlacements(
   return [defaultSheet]; // Return as a single sheet
 }
 
+/** What nesting found: the placements, and how many parts had to be moved. */
+type NestResult = {
+  placements: Placement[][];
+  /** Parts the engine left on top of others, moved to further sheets. */
+  separated: number;
+};
+
 /**
  * Use the packing engine, this is potentially time consuming step.
+ *
+ * Resolves with the best layout found, or undefined when no part was placed.
+ * Parts the engine could not place at all are missing from it.
  */
 async function computePositions(
   shapesForLayout: ShapeForLayout[],
   progressCallback: (progress: number, cancel: () => void) => void,
   placementsCallback: (placements: Placement[][]) => void,
   layoutConfig: LayoutConfig,
-  previousPlacements: Placement[][] | undefined = undefined,
 ): Promise<Placement[][] | undefined> {
-  const tolerance = 0.2;
+  const nested = await nestShapes(
+    shapesForLayout,
+    progressCallback,
+    placementsCallback,
+    layoutConfig,
+  );
+  return nested?.placements;
+}
+
+/**
+ * Runs the packing engine and keeps the best layout it finds in which no two
+ * parts overlap.
+ *
+ * The engine itself can't be trusted on that. For some sets of outlines it
+ * puts a part straight on top of others, and because such a layout is the
+ * most compact one it scores best: the engine then reports it as its result
+ * and breeds its next attempts from it. So every layout it tries is checked
+ * here against the outlines it was given. One with overlaps is scored as if
+ * the offending parts had not been placed, which keeps the engine searching
+ * for layouts without any, and if it still comes out best its offending parts
+ * are moved to further sheets before anyone sees it.
+ */
+async function nestShapes(
+  shapesForLayout: ShapeForLayout[],
+  progressCallback: (progress: number, cancel: () => void) => void,
+  placementsCallback: (placements: Placement[][]) => void,
+  layoutConfig: LayoutConfig,
+): Promise<NestResult | undefined> {
   const runtimeMs = (layoutConfig.searchMinutes ?? 2) * 60000;
   const config = {
     curveTolerance: 0.1,
-    // The engine packs spacing into 5 bits, so it must be a whole number from 0 to 31.
-    spacing: Math.min(31, Math.ceil(layoutConfig.partPadding + tolerance * 2)),
+    spacing: engineSpacing(layoutConfig),
     rotations: layoutConfig.rotations,
     populationSize: 8,
     mutationRate: 50,
@@ -971,6 +1170,29 @@ async function computePositions(
     { x: layoutConfig.width, y: layoutConfig.height },
     { x: layoutConfig.width, y: 0 },
   ]);
+
+  const outlines = shapesForLayout.map((shape) => shape.shape as SimpleXY[]);
+  const sheet = { width: layoutConfig.width, height: layoutConfig.height };
+  // The engine keeps parts `spacing` apart. Parts closer than half of that
+  // are as wrong as parts that overlap: the cut between them would take a
+  // bite out of both.
+  const minGap = Math.max(0, config.spacing) / 2;
+  const withoutConflicts = (placements: Placement[][]) =>
+    separateConflicts(outlines, placements, sheet, minGap);
+
+  // Each part the engine fails to place costs it 2, so a layout costs the
+  // same for a part placed on top of others as for one left out.
+  const judge: PlacementJudge = (sheets) =>
+    2 *
+    withoutConflicts(
+      sheets.map((parts) =>
+        parts.map((part) => ({
+          id: part.id,
+          rotate: part.rotation,
+          translate: { x: part.x, y: part.y },
+        })),
+      ),
+    ).moved.length;
 
   const packer = new PolygonPacker();
   await packer.ready;
@@ -1010,26 +1232,47 @@ async function computePositions(
 
   const result = new Promise((resolve, reject) => {
     // See https://github.com/yuriilychak/SVGnest/blob/6ed19cf44cb458b11d7ae4abf1868a513c53420a/packages/polygon-packer/src/types.ts#L31
-    let bestPlacement: Placement[][] | undefined = undefined;
+    let best: (NestResult & { cost: number }) | undefined = undefined;
     const displayCallback: DisplayCallback = (placementWrapper) => {
       if (placementWrapper.numPlacedParts > 0) {
-        const placements = translatePlacements(
+        const reported = translatePlacements(
           placementWrapper as unknown as PlacementWrapper,
         );
-
-        placementsCallback(placements);
-        bestPlacement = placements;
+        const { placements, moved } = withoutConflicts(reported);
+        // The engine's own measure, sheets plus 2 for each part not placed,
+        // taken after any parts were moved: moving them can add sheets, and
+        // a layout that then needs more than an earlier one is no gain.
+        const cost =
+          placements.length +
+          2 * (shapesForLayout.length - placements.flat().length);
+        if (
+          best === undefined ||
+          cost < best.cost ||
+          (cost === best.cost && moved.length <= best.separated)
+        ) {
+          best = { placements, separated: moved.length, cost };
+          placementsCallback(placements);
+        }
       }
     };
 
     // When the search time is up, take the best layout found so far, if any.
     const finishWhenReady = () => {
       packer.stop(true);
-      resolve(bestPlacement);
+      resolve(
+        best && { placements: best.placements, separated: best.separated },
+      );
     };
 
     try {
-      packer.start(config, polygons, bin, callbackFunction, displayCallback);
+      packer.start(
+        config,
+        polygons,
+        bin,
+        callbackFunction,
+        displayCallback,
+        judge,
+      );
 
       setTimeout(finishWhenReady, runtimeMs);
     } catch (err) {
@@ -1039,7 +1282,7 @@ async function computePositions(
     }
   });
   // TODO: I'm not sure why this cast is required.
-  return result as Promise<Placement[][] | undefined>;
+  return result as Promise<NestResult | undefined>;
 }
 
 /**
