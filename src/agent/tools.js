@@ -636,7 +636,7 @@ export const TOOLS = [
     name: "export_geometry",
     permission: "read",
     description:
-      "Export an atom's output to STL, STEP, GLB, or SVG. GLB keeps each part as its own colored mesh, with metal and glass materials, in meters. A deferred atom is computed first. The bridge writes the file to disk and returns its path.",
+      "Export an atom's output to STL, STEP, GLB, or SVG. GLB keeps each part as its own colored mesh, with metal and glass materials, in meters. SVG draws each part as closed outlines, a drawing as it is and a 3D part as seen from below; parts that overlap become one outline, and the rest stay apart, so a plan's text labels stay separate from the outlines around them. A deferred atom is computed first. The bridge writes the file to disk and returns its path.",
     output: "file",
     inputSchema: {
       type: "object",
