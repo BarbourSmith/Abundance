@@ -159,19 +159,26 @@ export function drawMarkedAtoms(molecule, { molecules, pointedAt }) {
   const fades = !!pointedAt && !!changes?.states.has(pointedAt);
   const alphaOf = (id) => (fades && id !== pointedAt ? FADED : 1);
 
+  // Both ends draw a wire, so it's green until all is drawn. Then it gets its
+  // color back, as the editor may show it next.
+  const wires = molecule.nodesOnTheScreen
+    .filter((atom) => changes?.states.has(atom.uniqueID))
+    .flatMap((atom) => atom.output?.connectors ?? []);
+  const colors = wires.map((wire) => wire.color);
+  wires.forEach((wire) => {
+    wire.color = GREEN;
+  });
   for (const atom of molecule.nodesOnTheScreen) {
     const marked = changes?.states.has(atom.uniqueID);
-    if (marked) {
-      atom.output?.connectors.forEach((connector) => {
-        connector.color = GREEN;
-      });
-    }
     c.globalAlpha = alphaOf(atom.uniqueID);
     atom.update();
     if (marked && !atom.isFabrication) {
       markAtom(atom, changes.states.get(atom.uniqueID));
     }
   }
+  wires.forEach((wire, n) => {
+    wire.color = colors[n];
+  });
   if (changes) drawRemoved(molecule, changes, alphaOf);
   c.globalAlpha = 1;
 }
