@@ -33,7 +33,7 @@ const fork = {
   isAhead: true,
   isBehind: true,
   mine: { changes: [change] },
-  theirs: [{ ...change, name: "Sides" }],
+  theirs: { changes: [{ ...change, name: "Sides" }], both: ["Height"] },
   sent: null,
   headSha: "a",
 };
@@ -75,7 +75,7 @@ it("compares a copy with its original, and sends the changes", () => {
   show({ project: project({ fork }) });
   expect(screen.getByText("maker changed 1 thing since")).toBeTruthy();
   expect(screen.getByText("You changed 1 thing")).toBeTruthy();
-  fireEvent.click(button("Get their changes"));
+  fireEvent.click(button("Get them"));
   expect(actions.getTheirs).toHaveBeenCalled();
 
   fireEvent.click(button("Send my changes"));
@@ -88,6 +88,22 @@ it("compares a copy with its original, and sends the changes", () => {
   // Closing the form again must not break the page
   fireEvent.click(button("Cancel"));
   expect(button("Send my changes")).toBeTruthy();
+});
+
+it("shows the original's changes before they are taken", () => {
+  const onOpen = vi.fn();
+  show({ project: project({ fork }), onOpen });
+  fireEvent.click(button("See them"));
+  expect(onOpen).toHaveBeenCalledWith("theirs");
+  cleanup();
+  show({ project: project({ fork }), onOpen, seesTheirs: true });
+  expect(screen.getByText("What maker changed")).toBeTruthy();
+  expect(screen.getByText("Sides")).toBeTruthy();
+  expect(screen.getByText(/You also changed Height/)).toBeTruthy();
+  fireEvent.click(button("Get their changes"));
+  expect(actions.getTheirs).toHaveBeenCalled();
+  fireEvent.click(button("‹ Your changes"));
+  expect(onOpen).toHaveBeenLastCalledWith(null);
 });
 
 it("shows what became of changes that were sent", () => {

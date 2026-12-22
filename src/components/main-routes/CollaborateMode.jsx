@@ -110,11 +110,12 @@ function Collaboration({ owner, repoName, firstNote, onProjectChanged }) {
   const [project, setProject] = useState(null);
   const [loads, setLoads] = useState(0);
   const [note, setNote] = useState(firstNote);
+  // A request's number, or "theirs" for what changed in the original
   const [openNumber, setOpenNumber] = useState(null);
   const [requestComparison, setRequestComparison] = useState(null);
   const [status, setStatus] = useState(null);
   // What the 3D view compares: { result, before, after }, the last two with
-  // their output and, for the one on the canvas, its top-level molecule
+  // their output and the top-level molecule it came from
   const [comparison, setComparison] = useState(null);
   const [shown, setShown] = useState({
     added: true,
@@ -128,7 +129,7 @@ function Collaboration({ owner, repoName, firstNote, onProjectChanged }) {
 
   const meshRef = useRef();
   const display = useRef({ project: null }); // the comparison's context
-  const tops = useRef(new Map()); // the top-level molecule of older sides, by id
+  const tops = useRef(new Map()); // what each side's output came from, by id
   const key = `${owner}/${repoName}`;
   const isOwner =
     authorizedUserOcto != null &&
@@ -226,14 +227,18 @@ function Collaboration({ owner, repoName, firstNote, onProjectChanged }) {
     };
   }, [request]);
 
+  const seesTheirs = openNumber === "theirs" && project?.fork?.theirs != null;
+
   // Null for the project as it is, undefined while that isn't known
   const compared = request
     ? (requestComparison ?? undefined)
-    : project
-      ? project.fork?.isAhead
-        ? project.fork.mine
-        : null
-      : undefined;
+    : seesTheirs
+      ? project.fork.theirs
+      : project
+        ? project.fork?.isAhead
+          ? project.fork.mine
+          : null
+        : undefined;
 
   useEffect(() => {
     if (compared === undefined) return undefined;
@@ -305,7 +310,8 @@ function Collaboration({ owner, repoName, firstNote, onProjectChanged }) {
       setComparison({
         result,
         before: { output: old, top: tops.current.get(before.id) },
-        after: { output: now, top },
+        // Shown before, its output is from the molecule that was open then
+        after: { output: now, top: tops.current.get(after.id) },
       });
       setStatus(describeComparison(result));
     };
@@ -584,7 +590,16 @@ function Collaboration({ owner, repoName, firstNote, onProjectChanged }) {
         />
       </div>
       <CollaboratePanel
-        {...{ project, request, busy, question, note, status, actions }}
+        {...{
+          project,
+          request,
+          seesTheirs,
+          busy,
+          question,
+          note,
+          status,
+          actions,
+        }}
         comparison={requestComparison}
         shareUrl={`${window.location.origin}/run/${key}`}
         onPoint={setPointedAt}

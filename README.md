@@ -404,7 +404,8 @@ The **Collaborate** tab beside Design and Fabricate is for working on a project 
 
 **If your project is a copy of someone else's**, it compares the two. Your changes are listed, colored on the atoms, and shown in the model: green for what you added, red for what is gone. Point at a change to see where it is.
 
-- **Get their changes** brings what the owner changed since into your copy. If you both changed the same thing, you choose which to keep.
+- **See them** shows what the owner changed since, and your copy as it would be with it, before you take anything.
+- **Get them** brings those changes into your copy. If you both changed the same thing, you choose which to keep.
 - **Send my changes** offers your changes to the owner, with a note from you. On GitHub this is a pull request. Anything you save until they answer is added to it.
 
 **If it is your own project**, it lists the changes people sent you. Open one to see what it would change, then **Accept** or **Decline** it. Accepted changes become a new version of your project, and you can go back in Version history. If nobody has sent any, you get a link to share.

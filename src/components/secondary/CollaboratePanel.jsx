@@ -202,11 +202,20 @@ function Sent({ sent, owner, busy, onTakeBack }) {
 }
 
 /** How a copy differs from its original, both ways. */
-function CopyView({ fork, busy, question, note, onPoint, actions }) {
+function CopyView({
+  fork,
+  busy,
+  question,
+  note,
+  onPoint,
+  onSeeTheirs,
+  actions,
+}) {
   const [writing, setWriting] = useState(false);
   const owner = fork.parentOwner;
   const { changes } = fork.mine;
   const { sent } = fork;
+  const theirs = fork.theirs?.changes ?? [];
   const waiting = sent?.state === "waiting";
   // Said until there's something new to send
   const outcome =
@@ -226,22 +235,29 @@ function CopyView({ fork, busy, question, note, onPoint, actions }) {
       {fork.isBehind && (
         <section className="collab-section">
           <h3>
-            {fork.theirs.length > 0
-              ? `${owner} changed ${things(fork.theirs.length)} since`
+            {theirs.length > 0
+              ? `${owner} changed ${things(theirs.length)} since`
               : `${owner} saved a newer version`}
           </h3>
-          {fork.theirs.length > 0 && (
-            <p className="collab-quiet">{nameChanges(fork.theirs)}</p>
+          {theirs.length > 0 && (
+            <p className="collab-quiet">{nameChanges(theirs)}</p>
           )}
           {!question && (
-            <button
-              type="button"
-              className="is-wide"
-              disabled={!!busy}
-              onClick={actions.getTheirs}
-            >
-              {busy === "get" ? "Getting them…" : "Get their changes"}
-            </button>
+            <div className={theirs.length > 0 ? "collab-buttons" : undefined}>
+              {theirs.length > 0 && (
+                <button type="button" disabled={!!busy} onClick={onSeeTheirs}>
+                  See them
+                </button>
+              )}
+              <button
+                type="button"
+                className={theirs.length > 0 ? undefined : "is-wide"}
+                disabled={!!busy}
+                onClick={actions.getTheirs}
+              >
+                {busy === "get" ? "Getting them…" : "Get them"}
+              </button>
+            </div>
           )}
         </section>
       )}
@@ -287,6 +303,56 @@ function CopyView({ fork, busy, question, note, onPoint, actions }) {
             </button>
           </div>
         )
+      )}
+    </>
+  );
+}
+
+/** What the owner of the original changed since, before taking it. */
+function TheirsView({ fork, busy, question, onPoint, onBack, actions }) {
+  const { changes, both } = fork.theirs;
+  return (
+    <>
+      <button
+        type="button"
+        className="collab-link-button is-back"
+        disabled={!!busy}
+        onClick={onBack}
+      >
+        ‹ Your changes
+      </button>
+      <h2>What {fork.parentOwner} changed</h2>
+      <p className="collab-quiet">
+        The model shows your copy as it would be with these.
+      </p>
+      <section className="collab-section">
+        <h3>
+          {`${things(changes.length)} ${
+            changes.length === 1 ? "changes" : "change"
+          }`}
+        </h3>
+        <ChangeList changes={changes} onPoint={onPoint} />
+        {both.length > 0 && !question && (
+          <p className="collab-quiet">
+            You also changed {both.join(", ")}. You choose which to keep when
+            you get them.
+          </p>
+        )}
+      </section>
+      {question ?? (
+        <div className="collab-foot">
+          <button
+            type="button"
+            className="is-main is-wide"
+            disabled={!!busy}
+            onClick={actions.getTheirs}
+          >
+            {busy === "get" ? "Getting them…" : "Get their changes"}
+          </button>
+          <p className="collab-quiet">
+            This adds them to your copy. You can go back in Version history.
+          </p>
+        </div>
       )}
     </>
   );
@@ -463,6 +529,7 @@ export function ComparisonKey({ shown, onShownChange, onBack }) {
  *
  * @prop {object|null} project - From loadCollaboration, once loaded
  * @prop {object|null} request - The set of changes that is open
+ * @prop {boolean} seesTheirs - Whether the original's changes are open
  * @prop {object|null} comparison - What that would change, once known
  * @prop {string|null} busy - What is being done: "get", "send", "take-back",
  *   "accept" or "decline"
@@ -474,6 +541,7 @@ export function ComparisonKey({ shown, onShownChange, onBack }) {
 export default function CollaboratePanel({
   project,
   request,
+  seesTheirs,
   comparison,
   busy,
   question,
@@ -510,11 +578,19 @@ export default function CollaboratePanel({
           question={conflicts}
           onBack={() => onOpen(null)}
         />
+      ) : seesTheirs ? (
+        <TheirsView
+          fork={project.fork}
+          {...{ busy, onPoint, actions }}
+          question={conflicts}
+          onBack={() => onOpen(null)}
+        />
       ) : project?.fork ? (
         <>
           <CopyView
             fork={project.fork}
             {...{ busy, onPoint, actions }}
+            onSeeTheirs={() => onOpen("theirs")}
             question={conflicts}
             note={noteLine}
           />

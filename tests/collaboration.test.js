@@ -21,6 +21,7 @@ vi.mock("../src/js/pullRequests.js", () => requests);
 
 import {
   acceptRequest,
+  compareIncoming,
   getOriginalChanges,
   loadCollaboration,
   sendChanges,
@@ -63,6 +64,35 @@ describe("getting the original's changes", () => {
     expect(await getOriginalChanges({}, fork, async () => null)).toBeNull();
     expect(sync.syncHeadWithBase).toHaveBeenCalledTimes(1);
   });
+});
+
+it("shows the original's side of what both changed, and keeps the rest", async () => {
+  const saved = (wide, tall) => ({
+    atomType: "Molecule",
+    uniqueID: 1,
+    topLevel: true,
+    allConnectors: [],
+    allAtoms: [
+      ["Wide", 2, wide],
+      ["Tall", 3, tall],
+    ].map(([name, uniqueID, value]) => ({
+      atomType: "Circle",
+      name,
+      uniqueID,
+      ioValues: [{ name: "diameter", ioValue: value }],
+      x: 0.5,
+      y: 0.5,
+    })),
+  });
+  const { after, both, changes } = compareIncoming(
+    { start: saved(1, 1), own: saved(2, 5), latest: saved(3, 1) },
+    { owner: "me", repo: "lamp", id: "own" },
+    { owner: "maker", repo: "lamp", id: "latest" },
+  );
+  expect(changes.map(({ name }) => name)).toEqual(["Wide"]);
+  expect(both).toEqual(["Wide (Circle) › diameter"]);
+  const { allAtoms } = await after.getProject();
+  expect(allAtoms.map(({ ioValues }) => ioValues[0].ioValue)).toEqual([3, 5]);
 });
 
 describe("sending changes", () => {

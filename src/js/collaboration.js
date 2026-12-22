@@ -107,6 +107,40 @@ async function lastSent(octo, fork) {
   return { ...asRequest(data[0]), state };
 }
 
+/**
+ * What the user's copy would become with what changed in the original since,
+ * compared with what it is now. Of what both changed, it has the original's,
+ * so that it can be seen; the user chooses when getting the changes.
+ * @returns {Comparison & {both: string[]}} `both` names what both changed
+ */
+export function compareIncoming(
+  { start, own, latest },
+  ownVersion,
+  latestVersion,
+) {
+  let { merged, conflicts } = mergeProjects(start, latest, own);
+  if (conflicts.length > 0) {
+    const resolutions = Object.fromEntries(
+      conflicts.map(({ id }) => [id, "main"]),
+    );
+    ({ merged } = mergeProjects(start, latest, own, resolutions));
+  }
+  return {
+    before: savedSide("Your copy", own, ownVersion),
+    after: {
+      id: `incoming@${latestVersion.id}+${ownVersion.id}`,
+      name: "Your copy with their changes",
+      getProject: async () =>
+        [ownVersion, latestVersion].reduce(
+          pinImportedFiles,
+          structuredClone(merged),
+        ),
+    },
+    both: [...new Set(conflicts.map(({ label }) => label || "the project"))],
+    ...compareProjects(own, merged),
+  };
+}
+
 /** How a copy and its original differ from where the copy was made. */
 async function compareWithOriginal(octo, fork) {
   const original = { owner: fork.parentOwner, repo: fork.parentRepo };
@@ -122,11 +156,12 @@ async function compareWithOriginal(octo, fork) {
   ]);
   const startVersion = { ...original, id: compare.merge_base_commit.sha };
   const ownVersion = { owner: fork.owner, repo: fork.repo, id: headSha };
+  const latestVersion = { ...original, id: baseSha };
   const isBehind = compare.behind_by > 0;
   const [start, own, latest] = await Promise.all([
     readProject(octo, startVersion),
     readProject(octo, ownVersion),
-    isBehind ? readProject(octo, { ...original, id: baseSha }) : null,
+    isBehind ? readProject(octo, latestVersion) : null,
   ]);
   return {
     ...fork,
@@ -138,7 +173,9 @@ async function compareWithOriginal(octo, fork) {
       after: savedSide("Your copy", own, ownVersion),
       ...compareProjects(start, own),
     },
-    theirs: isBehind ? compareProjects(start, latest).changes : [],
+    theirs: isBehind
+      ? compareIncoming({ start, own, latest }, ownVersion, latestVersion)
+      : null,
     sent,
   };
 }

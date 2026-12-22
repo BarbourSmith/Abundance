@@ -293,6 +293,12 @@ textarea.collab-field {
   color: var(--abundance-color-fontWhite);
   font: 400 var(--abundance-text-sm) var(--abundance-font-ui);
 }
+/* No room between the panel and the axes: under them */
+@media (max-width: 900px) {
+  .collab-key {
+    right: 12px;
+  }
+}
 .collab-key label {
   display: flex;
   align-items: center;
