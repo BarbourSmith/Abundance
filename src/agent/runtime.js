@@ -69,7 +69,11 @@ import {
   segmentsBounds,
 } from "./scanMeasure.js";
 import { millimetersPerUnit, unitAbbreviation } from "../js/units.js";
-import { addOrDeletePorts } from "../js/alwaysOneFreeInput.js";
+import {
+  addOrDeletePorts,
+  keepsOneFreeInput,
+  restoreFreeInput,
+} from "../js/alwaysOneFreeInput.js";
 import { arrangeAtoms, layoutView, moleculeGraph } from "../js/arrangeAtoms.js";
 import { layoutQuality } from "../js/atomLayout.js";
 import { MAX_SAVED_VALUE_LENGTH } from "../js/savedValueLimit.js";
@@ -657,16 +661,6 @@ function assertEditableContainer(molecule) {
     }
   }
 }
-
-/** Atoms that keep one free "ShapeN" input, adding the next as each fills. */
-const FREE_INPUT_TYPES = new Set([
-  "Assembly",
-  "Fusion",
-  "Shrink Wrap",
-  "ShrinkWrap",
-  "Loft",
-  "Group",
-]);
 
 function findInput(atom, name) {
   // Free inputs are named inconsistently ("Shape 1", "Shape2"), so match
@@ -3325,7 +3319,29 @@ const handlers = {
         `${atomPath(source)} has no output.`,
       );
     }
-    const ap = findInput(target, input);
+    let ap;
+    try {
+      ap = findInput(target, input);
+    } catch (err) {
+      // An Assembly drops free inputs as others empty out, so a ShapeN input
+      // emptied earlier in a batch may be gone: it comes back in its place
+      const had = new Set(target.inputs);
+      const restored = restoreFreeInput(target, input);
+      if (!restored) throw err;
+      try {
+        return await handlers.connect({
+          from,
+          to,
+          input: restored.name,
+          isRestored,
+        });
+      } catch (connectErr) {
+        if (!had.has(restored) && !restored.connectors.length) {
+          target.removeIO("input", restored.name, target, true);
+        }
+        throw connectErr;
+      }
+    }
     if (!AttachmentPoint.areTypesCompatible(source.output, ap)) {
       throw new ToolError(
         ERROR_CODES.INVALID_PARAMS,
@@ -3361,7 +3377,7 @@ const handlers = {
       to: atomRef(target),
       input: ap.name,
     };
-    if (FREE_INPUT_TYPES.has(target.atomType)) {
+    if (keepsOneFreeInput(target)) {
       // These atoms only add their next free input when they recompute, so a
       // batch couldn't wire a second shape. Add it now, as compute would.
       addOrDeletePorts(target);

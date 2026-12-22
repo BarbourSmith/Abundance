@@ -510,6 +510,91 @@ try {
   );
 
   await check(
+    "rewires an Assembly's parts when a batch that deleted them fails",
+    async () => {
+      const before = (await call("list_atoms")).data.atoms.length;
+      const parts = ["E2E_A", "E2E_B", "E2E_C"];
+      const { data: setup } = await call("apply_edits", {
+        description: "e2e Assembly setup",
+        edits: [
+          {
+            tool: "add_atom",
+            arguments: { type: "Rectangle", ref: "E2E_Base" },
+          },
+          ...parts.map((ref) => ({
+            tool: "add_atom",
+            arguments: {
+              type: "Extrude",
+              ref,
+              inputs: { geometry: "E2E_Base" },
+            },
+          })),
+          {
+            tool: "add_atom",
+            arguments: {
+              type: "Assembly",
+              ref: "E2E_Asm",
+              params: { makeDisjoint: false },
+            },
+          },
+          ...parts.map((from, i) => ({
+            tool: "connect",
+            arguments: { from, to: "E2E_Asm", input: `Shape${i + 1}` },
+          })),
+        ],
+      });
+      const id = (edit) => setup.results[edit].result.id;
+      const [a, b, c, assembly] = [id(1), id(2), id(3), id(4)];
+      const wiring = async () =>
+        (await call("get_atom", { atom: assembly })).data.inputs
+          .filter((input) => input.name.startsWith("Shape"))
+          .map((input) => [input.name, input.from?.id ?? null]);
+      try {
+        await call("wait_for_settle", { timeout_ms: 120_000 });
+        const wired = await wiring();
+        assert.deepEqual(wired, [
+          ["Shape 1", a],
+          ["Shape2", b],
+          ["Shape3", c],
+          ["Shape4", null],
+        ]);
+        // Deleting A and B leaves the Assembly one free input, so undoing the
+        // delete has to put Shape2 back to wire B into it
+        await expectError(
+          "apply_edits",
+          {
+            description: "should roll back",
+            edits: [
+              { tool: "delete_atoms", arguments: { atoms: [a, b] } },
+              {
+                tool: "set_param",
+                arguments: { atom: assembly, param: "No such param", value: 1 },
+              },
+            ],
+          },
+          "NOT_FOUND",
+        );
+        await call("wait_for_settle", { timeout_ms: 120_000 });
+        assert.deepEqual(await wiring(), wired);
+        const { data: assembled } = await call("get_atom", { atom: assembly });
+        assert.equal(
+          assembled.status,
+          "ready",
+          JSON.stringify(assembled.error),
+        );
+        assert.equal(assembled.output?.part_count, 3);
+      } finally {
+        for (let i = 0; i < 5; i++) {
+          if ((await call("list_atoms")).data.atoms.length === before) break;
+          await call("undo");
+        }
+        await call("wait_for_settle", { timeout_ms: 120_000 });
+      }
+      assert.equal((await call("list_atoms")).data.atoms.length, before);
+    },
+  );
+
+  await check(
     "imports RotatePattern from the library and patterns a part",
     async () => {
       const { data: lib } = await call("list_library_molecules", {

@@ -2287,3 +2287,182 @@ describe("Extract Tag", () => {
     );
   });
 });
+
+describe("Assembly inputs", () => {
+  /** Each ShapeN input of `atom`, in order, with the name of what feeds it. */
+  const shapeInputs = (atom) =>
+    atom.inputs
+      .filter((i) => i.name.startsWith("Shape"))
+      .map((i) => [
+        i.name,
+        i.connectors[0]?.attachmentPoint1.parentMolecule.name ?? null,
+      ]);
+
+  /**
+   * An Assembly whose first input is free and whose next three are fed by
+   * parts A, B and C: deleting A and B removes their inputs, as the Assembly
+   * keeps only one free input.
+   */
+  async function assemblyWithFreeFirstInput() {
+    const { results } = await runTool(
+      "apply_edits",
+      {
+        description: "parts",
+        edits: [
+          ...["X", "Y", "A", "B", "C"].map((name) => ({
+            tool: "add_atom",
+            arguments: { type: "Molecule", name },
+          })),
+          { tool: "add_atom", arguments: { type: "Assembly", ref: "asm" } },
+          ...["X", "Y", "A", "B", "C"].map((from, i) => ({
+            tool: "connect",
+            arguments: { from, to: "asm", input: `Shape${i + 1}` },
+          })),
+          { tool: "delete_atoms", arguments: { atoms: ["X", "Y"] } },
+        ],
+      },
+      EDIT,
+    );
+    const asm = resolveAtom(results[5].result.id);
+    await settle();
+    expect(shapeInputs(asm)).toEqual([
+      ["Shape 1", null],
+      ["Shape3", "A"],
+      ["Shape4", "B"],
+      ["Shape5", "C"],
+    ]);
+    GlobalVariables.undoCommandStack = [];
+    return asm;
+  }
+
+  it("rewires deleted parts when a batch that deleted them fails", async () => {
+    const asm = await assemblyWithFreeFirstInput();
+    const before = shapeInputs(asm);
+    await expectToolError(
+      runTool(
+        "apply_edits",
+        {
+          description: "swap parts",
+          edits: [
+            { tool: "delete_atoms", arguments: { atoms: ["A", "B"] } },
+            {
+              tool: "set_param",
+              arguments: { atom: asm.uniqueID, param: "nope", value: 1 },
+            },
+          ],
+        },
+        EDIT,
+      ),
+      ERROR_CODES.NOT_FOUND,
+      /Edit 2 \(set_param\) failed, so none of the 2 edits were applied/,
+    );
+    await settle();
+    expect(shapeInputs(asm)).toEqual(before);
+    expect(GlobalVariables.undoCommandStack).toHaveLength(0);
+  });
+
+  it("rewires deleted parts on undo", async () => {
+    const asm = await assemblyWithFreeFirstInput();
+    const before = shapeInputs(asm);
+    await runTool("delete_atoms", { atoms: ["A", "B"] }, EDIT);
+    expect(shapeInputs(asm)).toEqual([
+      ["Shape 1", null],
+      ["Shape5", "C"],
+    ]);
+    await runTool("undo", {}, EDIT);
+    await settle();
+    expect(shapeInputs(asm)).toEqual(before);
+  });
+
+  it("rewires inputs disconnected one after another when a batch fails", async () => {
+    const { results } = await runTool(
+      "apply_edits",
+      {
+        description: "parts",
+        edits: [
+          { tool: "add_atom", arguments: { type: "Molecule", name: "A" } },
+          { tool: "add_atom", arguments: { type: "Molecule", name: "B" } },
+          { tool: "add_atom", arguments: { type: "Assembly", ref: "asm" } },
+          {
+            tool: "connect",
+            arguments: { from: "A", to: "asm", input: "Shape 1" },
+          },
+          {
+            tool: "connect",
+            arguments: { from: "B", to: "asm", input: "Shape2" },
+          },
+        ],
+      },
+      EDIT,
+    );
+    const asm = resolveAtom(results[2].result.id);
+    await settle();
+    const before = shapeInputs(asm);
+    expect(before).toEqual([
+      ["Shape 1", "A"],
+      ["Shape2", "B"],
+      ["Shape3", null],
+    ]);
+    await expectToolError(
+      runTool(
+        "apply_edits",
+        {
+          description: "unwire",
+          edits: [
+            {
+              tool: "disconnect",
+              arguments: { atom: asm.uniqueID, input: "Shape 1" },
+            },
+            {
+              tool: "disconnect",
+              arguments: { atom: asm.uniqueID, input: "Shape2" },
+            },
+            { tool: "delete_atoms", arguments: { atoms: ["Nothing"] } },
+          ],
+        },
+        EDIT,
+      ),
+      ERROR_CODES.NOT_FOUND,
+    );
+    await settle();
+    expect(shapeInputs(asm)).toEqual(before);
+  });
+
+  it("wires a new part into the place of a deleted one in the same batch", async () => {
+    const asm = await assemblyWithFreeFirstInput();
+    const { results } = await runTool(
+      "apply_edits",
+      {
+        description: "swap parts",
+        edits: [
+          { tool: "delete_atoms", arguments: { atoms: ["A", "B"] } },
+          { tool: "add_atom", arguments: { type: "Molecule", name: "D" } },
+          {
+            tool: "connect",
+            arguments: { from: "D", to: asm.uniqueID, input: "Shape3" },
+          },
+        ],
+      },
+      EDIT,
+    );
+    expect(results[2].result).toMatchObject({
+      input: "Shape3",
+      next_free_input: "Shape 1",
+    });
+    await settle();
+    // Cut in the order the inputs are numbered, as A was
+    expect(shapeInputs(asm)).toEqual([
+      ["Shape 1", null],
+      ["Shape3", "D"],
+      ["Shape5", "C"],
+    ]);
+    await runTool("undo", {}, EDIT);
+    await settle();
+    expect(shapeInputs(asm)).toEqual([
+      ["Shape 1", null],
+      ["Shape3", "A"],
+      ["Shape4", "B"],
+      ["Shape5", "C"],
+    ]);
+  });
+});
