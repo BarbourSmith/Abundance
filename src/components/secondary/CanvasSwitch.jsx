@@ -1,11 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import GlobalVariables from "../../js/globalvariables.js";
-import { openDesign, openFabrication } from "../../molecules/fabrication.js";
+import {
+  openDesign,
+  openFabrication,
+  projectHasLoaded,
+} from "../../molecules/fabrication.js";
 import { useAppState } from "../../contexts/index.js";
 import MenuIcon from "../icons/MenuIcons.jsx";
 
 import "../../styles/CanvasSwitch.css";
+
+const POLL_MS = 100;
 
 /** Whether the canvas on screen is in the project's Fabrication part. */
 function inFabrication() {
@@ -81,9 +87,21 @@ export default function CanvasSwitch({
   const location = useLocation();
   const navigate = useNavigate();
 
+  const hasLeft = useRef(false);
+  useEffect(() => {
+    hasLeft.current = false;
+    return () => {
+      hasLeft.current = true;
+    };
+  }, []);
+
   const show = async (open, menu) => {
     setOpening(true);
     try {
+      while (!projectHasLoaded()) {
+        await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+        if (hasLeft.current) return;
+      }
       const molecule = await open();
       if (molecule) {
         setActiveAtom(molecule);
