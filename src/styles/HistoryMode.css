@@ -83,11 +83,17 @@
   background: var(--abundance-color-primaryWashStrong);
 }
 
-/* View | Compare */
+/* View | Compare, and the branch beside it */
+.version-controls {
+  display: flex;
+  align-items: stretch;
+  gap: var(--abundance-space-2);
+  margin: var(--abundance-space-3) var(--abundance-space-4);
+}
 .version-modes {
+  flex: 1;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  margin: var(--abundance-space-3) var(--abundance-space-4);
   border: 1px solid var(--panel-separator);
   border-radius: var(--abundance-radius-sm);
   overflow: hidden;
@@ -107,6 +113,87 @@
 .version-modes button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
+}
+
+/* The branch shown, which opens a menu of the project's branches */
+.version-controls .bar-menu {
+  display: flex;
+}
+.version-branch-button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 124px;
+  padding: 0 9px;
+  border: 1px solid var(--panel-separator);
+  border-radius: var(--abundance-radius-sm);
+  background: transparent;
+  color: var(--control-text-muted);
+  font-size: var(--abundance-text-xs);
+  font-weight: 600;
+}
+.version-branch-button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.version-branch-button > svg {
+  flex: none;
+}
+.version-branch-button:hover,
+.version-branch-button[aria-expanded="true"] {
+  border-color: var(--abundance-color-lightPurple);
+  color: var(--abundance-color-lightPurple);
+}
+.version-controls .bar-menu-list {
+  max-width: calc(var(--version-panel-width) - 2 * var(--abundance-space-4));
+  max-height: 60vh;
+}
+.version-controls .bar-menu-list button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Compare: two versions of this branch, or this branch with another */
+.version-compare-with {
+  display: flex;
+  align-items: center;
+  gap: var(--abundance-space-2);
+  margin: 0 var(--abundance-space-4) var(--abundance-space-2);
+  color: var(--control-text-muted);
+  font-size: var(--abundance-text-xs);
+  font-weight: 600;
+}
+.version-compare-with select {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 6px;
+  border: 1px solid var(--panel-separator);
+  border-radius: var(--abundance-radius-sm);
+  background: var(--panel-background);
+  color: var(--panel-foreground);
+  font: inherit;
+  font-weight: 400;
+}
+.version-pull-request {
+  margin-top: var(--abundance-space-3);
+}
+
+/* Naming a new branch */
+.version-branch-name {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--panel-separator);
+  border-radius: var(--abundance-radius-sm);
+  background: var(--abundance-color-surfaceWell);
+  color: inherit;
+  font: inherit;
+}
+.version-branch-hint {
+  margin: 6px 0 0;
+  color: var(--control-text-muted);
+  font-size: var(--abundance-text-xs);
 }
 
 .version-list {
@@ -319,7 +406,7 @@
   .version-panel-header {
     padding-block: var(--abundance-space-2);
   }
-  .version-modes {
+  .version-controls {
     margin-block: var(--abundance-space-2);
   }
   /* Leave the room there is to the list */

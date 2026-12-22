@@ -202,6 +202,12 @@ class GlobalVariables {
      */
     this.currentRepo;
     /**
+     * The branch the open project was read from and is saved to, or null for
+     * its repository's default branch (see projectBranches.js).
+     * @type {string|null}
+     */
+    this.currentBranch = null;
+    /**
      * A reference to the repo that goes through loaded project().
      * @type {string}
      */

@@ -11,14 +11,18 @@ import {
 } from "react-router-dom";
 
 import GlobalVariables from "./js/globalvariables.js";
-import { fetchGitHubFileContent } from "./js/githubFileUtils.js";
+import {
+  fetchGitHubFileContent,
+  uncachedFetch,
+} from "./js/githubFileUtils.js";
 import {
   loadSavedBom,
   serializeProjectForChangeDetection,
 } from "./js/projectSaveBaseline.js";
 import { takeNextLoad } from "./js/projectVersions.js";
+import { rememberBranch, setOpenBranch } from "./js/projectBranches.js";
 import { unknownAtomsMessage } from "./js/unknownAtoms.js";
-import { fetchUnlessStalled, isWorthRetrying } from "./js/patientFetch.js";
+import { isWorthRetrying } from "./js/patientFetch.js";
 import { filterGeometryByTags } from "./utils/geometryFilterByTags.js";
 import {
   CadWorkerManager,
@@ -871,7 +875,37 @@ function AppContent() {
         headers: { "X-GitHub-Api-Version": "2022-11-28" },
       });
     }
-    const ref = takeNextLoad(projectKey); // set right after a revert
+    // A commit, set right after a revert, or else the branch the project is
+    // opened on, or nothing for its default branch
+    let ref = takeNextLoad(projectKey) ?? GlobalVariables.currentBranch;
+
+    // Always asked of GitHub: the browser would answer from its cache for a
+    // minute, with the project as it was before a save made since. Coming
+    // back to a branch just saved to and left would open it without the save.
+    const getProjectFile = () =>
+      octokit.rest.repos.getContent({
+        owner: project.owner,
+        repo: project.repoName,
+        path: "project.abundance",
+        ...(ref ? { ref } : {}),
+        request: { fetch: uncachedFetch },
+      });
+    // A branch remembered from an earlier visit may have been deleted since,
+    // as GitHub offers to once its pull request is merged
+    const onMissingBranch = (error) => {
+      const branch = GlobalVariables.currentBranch;
+      if (error?.status !== 404 || !branch || ref !== branch) throw error;
+      if (isSuperseded()) throw error;
+      rememberBranch(project.owner, project.repoName, null);
+      setOpenBranch(null);
+      ref = undefined;
+      setErrorNotification(
+        `This project no longer has a branch called "${branch}", so its main version was opened.`,
+        "warning",
+        10000,
+      );
+      return getProjectFile();
+    };
 
     // Sets the current repo information from node data
     octokit.rest.repos
@@ -886,14 +920,8 @@ function AppContent() {
         GlobalVariables.currentRepoName = project.repoName;
       });
 
-    return octokit.rest.repos
-      .getContent({
-        owner: project.owner,
-        repo: project.repoName,
-        path: "project.abundance",
-        ...(ref ? { ref } : {}),
-        request: { fetch: fetchUnlessStalled },
-      })
+    return getProjectFile()
+      .catch(onMissingBranch)
       .then(async (response) => {
         let rawFileContent = await fetchGitHubFileContent(response.data, {
           octokit,

@@ -28,6 +28,7 @@ import {
   syncHeadWithBase,
   pullRequestBody,
   pullRequestHeadMismatch,
+  pullRequestTitle,
   NO_CACHE,
 } from "../../js/pullRequestSync.js";
 import { describeConflictValue, mergeProjects } from "../../js/projectMerge.js";
@@ -71,8 +72,13 @@ function fetchGithubProjectSerialzed(owner, repo) {
  * a save or update. Falls back to both branch tips if the GitHub API fails,
  * returning the error as fallbackError. conflicts lists values changed on both
  * sides; the preview shows the head's value for those. headSha and headBranch
- * say which commit the head preview shows; the fallback has neither, since it
- * loads branch names that may be cached.
+ * say which commit the head preview shows, and baseBranch which branch it
+ * would merge into; the fallback has none of them, since it loads branch
+ * names that may be cached.
+ *
+ * `branches` names the branch on each side ({ base, head }), as for a pull
+ * request between two branches of one project. Without it, both sides are
+ * read at "main", or failing that "master".
  */
 async function fetchComparisonProjects(
   baseOwner,
@@ -80,6 +86,7 @@ async function fetchComparisonProjects(
   headOwner,
   headRepo,
   octo,
+  branches = null,
 ) {
   // Pass values as params, not in the route: Octokit treats ":name" in a route
   // as a placeholder, which breaks "owner:sha" in compare URLs. The browser
@@ -116,11 +123,14 @@ async function fetchComparisonProjects(
   };
 
   let firstError;
-  for (const branch of ["main", "master"]) {
+  const branchesToTry = branches
+    ? [branches]
+    : ["main", "master"].map((branch) => ({ base: branch, head: branch }));
+  for (const { base: baseBranch, head: headBranch } of branchesToTry) {
     try {
       const [baseSha, headSha] = await Promise.all([
-        getBranchSha(baseOwner, baseRepo, branch),
-        getBranchSha(headOwner, headRepo, branch),
+        getBranchSha(baseOwner, baseRepo, baseBranch),
+        getBranchSha(headOwner, headRepo, headBranch),
       ]);
       const compare = await githubGet(
         "/repos/{owner}/{repo}/compare/{basehead}",
@@ -138,7 +148,7 @@ async function fetchComparisonProjects(
           ? null
           : fetchProjectAt(baseOwner, baseRepo, mergeBaseSha),
       ]);
-      const previewed = { headSha, headBranch: branch };
+      const previewed = { headSha, headBranch, baseBranch };
       if (!mergeBaseProject)
         return { baseProject, headProject, conflicts: [], ...previewed };
       const { merged, conflicts } = mergeProjects(
@@ -153,12 +163,49 @@ async function fetchComparisonProjects(
       firstError = firstError ?? err;
     }
   }
+  // Two named branches have no other names to fall back on
+  if (branches) throw firstError;
   console.warn("Could not compare against the merge base:", firstError);
   const [baseProject, headProject] = await Promise.all([
     fetchGithubProjectSerialzed(baseOwner, baseRepo),
     fetchGithubProjectSerialzed(headOwner, headRepo),
   ]);
   return { baseProject, headProject, fallbackError: firstError };
+}
+
+/**
+ * What to call the two sides of a pull request. Two branches of one project
+ * go by their own names; anything else by its project's.
+ * @param {object} sides - baseOwner, baseRepo, headOwner, headRepo
+ * @param {{base: string, head: string}|null} branches - The branch on each
+ *   side, if known
+ * @returns {{byBranch: boolean, baseName: string, headName: string,
+ *   baseStart: string, headStart: string}} The names, and the same at the
+ *   start of a sentence, where a project's name stays as it is
+ */
+function namesOfSides({ baseOwner, baseRepo, headOwner, headRepo }, branches) {
+  const base = `${baseOwner}/${baseRepo}`;
+  const head = `${headOwner}/${headRepo}`;
+  const byBranch =
+    base.toLowerCase() === head.toLowerCase() &&
+    Boolean(branches) &&
+    branches.base !== branches.head;
+  if (!byBranch) {
+    return {
+      byBranch,
+      baseName: base,
+      headName: head,
+      baseStart: base,
+      headStart: head,
+    };
+  }
+  return {
+    byBranch,
+    baseName: `the ${branches.base} branch`,
+    headName: `the ${branches.head} branch`,
+    baseStart: `The ${branches.base} branch`,
+    headStart: `The ${branches.head} branch`,
+  };
 }
 
 /**
@@ -212,6 +259,15 @@ function PullMode({ setProcessing }) {
   const queryParams = new URLSearchParams(location.search);
   const prOwner = queryParams.get("owner"); // Optional owner parameter for merge permissions
   const pullNumber = queryParams.get("pull_number"); // Optional pull request number for merging
+  // The branch on each side, for a pull request between two branches of one
+  // project. A fork is compared with its parent on the branch they share.
+  const askedBase = queryParams.get("base");
+  const askedHead = queryParams.get("head");
+  const hasBranches = Boolean(askedBase && askedHead);
+  const isOneProject =
+    `${baseOwner}/${baseRepo}`.toLowerCase() ===
+    `${headOwner}/${headRepo}`.toLowerCase();
+  const repos = { baseOwner, baseRepo, headOwner, headRepo };
 
   // Get context values
   const { authorizedUserOcto, userScopes } = useAuth();
@@ -266,9 +322,10 @@ function PullMode({ setProcessing }) {
   const [isCheckingPR, setIsCheckingPR] = useState(false);
   const [mergeHasConflicts, setMergeHasConflicts] = useState(false);
   const [isSyncingPR, setIsSyncingPR] = useState(false);
-  // The head commit and branch the preview shows: { sha, branch }, or null
-  // while loading or when the preview couldn't be tied to a commit. Merging
-  // is only allowed when the pull request's head is exactly this commit.
+  // The head commit and branch the preview shows, and the branch it would
+  // merge into: { sha, branch, baseBranch }, or null while loading or when
+  // the preview couldn't be tied to a commit. Merging is only allowed when
+  // the pull request's head is exactly this commit.
   const [previewedHead, setPreviewedHead] = useState(null);
   // Values changed on both sides: { conflicts, choices, resolve }
   const [conflictPrompt, setConflictPrompt] = useState(null);
@@ -284,6 +341,8 @@ function PullMode({ setProcessing }) {
   });
   // What's going on, for the menu: { text, isError?, isBusy? } or null
   const [status, setStatus] = useState(null);
+  // Counts up to compare the two sides again, after the head has changed
+  const [comparisonRound, setComparisonRound] = useState(0);
 
   // Handle keyboard events for merge confirmation dialog
   useEffect(() => {
@@ -390,6 +449,28 @@ function PullMode({ setProcessing }) {
     setStatus({ text: "Loading both projects…", isBusy: true });
 
     const compare = async () => {
+      // The branches the address names, or else those of the pull request it
+      // names, which needn't be between two default branches
+      let branches = hasBranches ? { base: askedBase, head: askedHead } : null;
+      if (!branches && pullNumber && authorizedUserOcto) {
+        try {
+          const { data: pr } = await authorizedUserOcto.request(
+            "GET /repos/{owner}/{repo}/pulls/{pull_number}",
+            { owner: baseOwner, repo: baseRepo, pull_number: pullNumber },
+          );
+          if (pr?.base?.ref && pr?.head?.ref) {
+            branches = { base: pr.base.ref, head: pr.head.ref };
+          }
+        } catch (error) {
+          // Compared as two default branches, and checked again before merging
+          console.warn("Couldn't read the pull request's branches:", error);
+        }
+        signal.throwIfAborted();
+      }
+      const { baseName, headName, baseStart, headStart } = namesOfSides(
+        repos,
+        branches,
+      );
       const {
         baseProject,
         headProject,
@@ -397,27 +478,31 @@ function PullMode({ setProcessing }) {
         conflicts,
         headSha,
         headBranch,
+        baseBranch,
       } = await fetchComparisonProjects(
         baseOwner,
         baseRepo,
         headOwner,
         headRepo,
         authorizedUserOcto,
+        branches,
       );
       // A newer run of this effect (e.g. after login finished) replaced this one
       signal.throwIfAborted();
       setPreviewedHead(
-        headSha && headBranch ? { sha: headSha, branch: headBranch } : null,
+        headSha && headBranch
+          ? { sha: headSha, branch: headBranch, baseBranch }
+          : null,
       );
       if (fallbackError) {
         setNotification(
-          `Couldn't find where ${headOwner}/${headRepo} branched from ${baseOwner}/${baseRepo} (${fallbackError.message}), so this preview compares their latest versions and may include changes made in ${baseOwner}/${baseRepo}.`,
+          `Couldn't find where ${headName} branched from ${baseName} (${fallbackError.message}), so this preview compares their latest versions and may include changes made in ${baseName}.`,
           "error",
           10000,
         );
       } else if (conflicts?.length > 0) {
         setNotification(
-          `${conflicts.length} value(s) were changed in both ${baseOwner}/${baseRepo} and ${headOwner}/${headRepo}; this preview shows ${headOwner}'s version. You'll be asked which to keep when the pull request is updated.`,
+          `${conflicts.length} value(s) were changed in both ${baseName} and ${headName}; this preview shows the version from ${headName}. You'll be asked which to keep when the pull request is updated.`,
           "notice",
           10000,
         );
@@ -432,8 +517,8 @@ function PullMode({ setProcessing }) {
         openProject: false,
       });
       const sides = [
-        { id: "base", name: `${baseOwner}/${baseRepo}`, project: baseProject },
-        { id: "head", name: `${headOwner}/${headRepo}`, project: headProject },
+        { id: "base", name: baseStart, project: baseProject },
+        { id: "head", name: headStart, project: headProject },
       ];
       for (const side of sides) {
         setStatus({ text: `Computing ${side.name}…`, isBusy: true });
@@ -482,9 +567,30 @@ function PullMode({ setProcessing }) {
     baseRepo,
     headOwner,
     headRepo,
+    askedBase,
+    askedHead,
+    // Not the pull request's number: it joins the address when its owner goes
+    // on to merge what's already compared here
+    comparisonRound,
     authorizedUserOcto,
     userScopes,
   ]);
+
+  // Whoever owns the base project can merge into it
+  const ownsBase =
+    Boolean(authorizedUserOcto) &&
+    GlobalVariables.currentUser?.toLowerCase() === baseOwner.toLowerCase();
+
+  // The branch on each side, as far as it's known. Before these pages took
+  // branches, every pull request was between two "main" branches.
+  const baseBranch = previewedHead?.baseBranch ?? askedBase ?? "main";
+  const headBranch = previewedHead?.branch ?? askedHead ?? "main";
+  const { byBranch, baseName, headName, baseStart, headStart } = namesOfSides(
+    repos,
+    previewedHead || hasBranches
+      ? { base: baseBranch, head: headBranch }
+      : null,
+  );
 
   /**
    * Fetches a pull request, waiting while GitHub computes whether it can merge.
@@ -534,10 +640,9 @@ function PullMode({ setProcessing }) {
       baseRepo,
       headOwner,
       headRepo,
-      ...(expectedHeadSha && {
-        branch: previewedHead?.branch,
-        expectedHeadSha,
-      }),
+      baseBranch,
+      headBranch,
+      ...(expectedHeadSha && { expectedHeadSha }),
     };
     let result = await syncHeadWithBase(authorizedUserOcto, options);
     if (result.status === "conflicts") {
@@ -549,11 +654,20 @@ function PullMode({ setProcessing }) {
       });
       if (result.status === "conflicts") {
         throw new Error(
-          `${baseOwner}/${baseRepo} changed while resolving conflicts. Please try again.`,
+          `${baseStart} changed while resolving conflicts. Please try again.`,
         );
       }
     }
     return result.headSha;
+  };
+
+  const pullSides = {
+    baseOwner,
+    baseRepo,
+    headOwner,
+    headRepo,
+    baseBranch,
+    headBranch,
   };
 
   const handleConfirmPullRequest = async (description) => {
@@ -577,16 +691,10 @@ function PullMode({ setProcessing }) {
         {
           owner: baseOwner,
           repo: baseRepo,
-          title: `Compare ${headRepo} changes`,
-          body: pullRequestBody({
-            baseOwner,
-            baseRepo,
-            headOwner,
-            headRepo,
-            description,
-          }),
-          head: `${headOwner}:main`,
-          base: "main",
+          title: pullRequestTitle(pullSides),
+          body: pullRequestBody({ ...pullSides, description }),
+          head: `${headOwner}:${headBranch}`,
+          base: baseBranch,
         },
       );
 
@@ -627,8 +735,9 @@ function PullMode({ setProcessing }) {
           owner: baseOwner,
           repo: baseRepo,
           state: "open",
-          head: `${headOwner}:main`,
-          base: "main",
+          head: `${headOwner}:${headBranch}`,
+          base: baseBranch,
+          headers: NO_CACHE,
         },
       );
 
@@ -822,7 +931,9 @@ function PullMode({ setProcessing }) {
           repo: baseRepo,
           pull_number: pullNumber,
           sha: mergeSha,
-          commit_title: "Merge pull request from " + headOwner + "/" + headRepo,
+          commit_title: isOneProject
+            ? `Merge ${headBranch} into ${baseBranch}`
+            : "Merge pull request from " + headOwner + "/" + headRepo,
           commit_message: "Add a new value to the merge_method enum",
           headers: {
             "X-GitHub-Api-Version": "2026-03-10",
@@ -874,7 +985,12 @@ function PullMode({ setProcessing }) {
         // Don't fail the entire operation if updating fails
       }
 
-      setNotification(`Pull request merged: ${response.data.sha}`, "notice");
+      setNotification(
+        isOneProject
+          ? `The ${headBranch} branch was merged into ${baseBranch}.`
+          : `Pull request merged: ${response.data.sha}`,
+        "notice",
+      );
       setShowMergeConfirm(false);
       setMergeHasConflicts(false);
       setIsMergeSuccessful(true);
@@ -903,6 +1019,9 @@ function PullMode({ setProcessing }) {
         collapsedOffset={[-280, 0]}
         baseRepo={`${baseOwner}/${baseRepo}`}
         headRepo={`${headOwner}/${headRepo}`}
+        baseBranch={baseBranch}
+        headBranch={headBranch}
+        {...(byBranch ? { baseLabel: baseBranch, headLabel: headBranch } : {})}
         prOwner={prOwner}
         createPullRequest={createPullRequest}
         mergePullRequest={mergePullRequest}
@@ -925,28 +1044,15 @@ function PullMode({ setProcessing }) {
 
           {mergeHasConflicts ? (
             <p>
-              <strong>
-                {headOwner}/{headRepo}
-              </strong>{" "}
-              is out of date with{" "}
-              <strong>
-                {baseOwner}/{baseRepo}
-              </strong>
-              . Merging will first bring in the latest changes from {baseOwner}/
-              {baseRepo}. If the same value was changed on both sides, you'll be
-              asked which one to keep.
+              <strong>{headName}</strong> is out of date with{" "}
+              <strong>{baseName}</strong>. Merging will first bring in the
+              latest changes from {baseName}. If the same value was changed on
+              both sides, you'll be asked which one to keep.
             </p>
           ) : (
             <p>
               Are you sure you want to merge the changes from{" "}
-              <strong>
-                {headOwner}/{headRepo}
-              </strong>{" "}
-              into{" "}
-              <strong>
-                {baseOwner}/{baseRepo}
-              </strong>
-              ?
+              <strong>{headName}</strong> into <strong>{baseName}</strong>?
             </p>
           )}
 
@@ -1092,26 +1198,19 @@ function PullMode({ setProcessing }) {
           </h3>
 
           <p>
-            A pull request from{" "}
-            <strong>
-              {headOwner}/{headRepo}
-            </strong>{" "}
-            to{" "}
-            <strong>
-              {baseOwner}/{baseRepo}
-            </strong>{" "}
+            A pull request from <strong>{headName}</strong> to{" "}
+            <strong>{baseName}</strong>{" "}
             {prJustCreated ? "was created." : "already exists."}
           </p>
 
           {existingPRHasConflicts ? (
             <div className="dialog-callout dialog-callout-warning">
               <p className="dialog-callout-title">
-                ⚠️ Out of date with {baseOwner}/{baseRepo}
+                ⚠️ Out of date with {baseName}
               </p>
               <p>
-                {baseOwner}/{baseRepo} has changed since this pull request was
-                made. Update it to bring in those changes and clear the
-                conflicts.
+                {baseStart} has changed since this pull request was made. Update
+                it to bring in those changes and clear the conflicts.
               </p>
             </div>
           ) : (
@@ -1142,6 +1241,28 @@ function PullMode({ setProcessing }) {
             >
               View on GitHub
             </button>
+            {ownsBase && !prOwner && !existingPRHasConflicts && (
+              <button
+                onClick={() => {
+                  // The page turns to merging this pull request. Opening or
+                  // updating it may have brought the base's changes into the
+                  // head, which is then compared again: only what was shown
+                  // can be merged.
+                  if (existingPRData.head?.sha !== previewedHead?.sha) {
+                    setComparisonRound((round) => round + 1);
+                  }
+                  const params = new URLSearchParams(location.search);
+                  params.set("owner", baseOwner);
+                  params.set("pull_number", existingPRData.number);
+                  navigate(`${location.pathname}?${params}`, { replace: true });
+                  setShowExistingPRDialog(false);
+                  setExistingPRData(null);
+                }}
+                className="abundance-button abundance-button-primary"
+              >
+                Review and Merge
+              </button>
+            )}
             {existingPRHasConflicts && (
               <button
                 onClick={handleUpdatePullRequest}
@@ -1206,14 +1327,7 @@ function PullMode({ setProcessing }) {
 
           <p>
             Create a new pull request to merge changes from{" "}
-            <strong>
-              {headOwner}/{headRepo}
-            </strong>{" "}
-            into{" "}
-            <strong>
-              {baseOwner}/{baseRepo}
-            </strong>
-            ?
+            <strong>{headName}</strong> into <strong>{baseName}</strong>?
           </p>
 
           <label className="dialog-note">Description (optional):</label>
@@ -1265,24 +1379,17 @@ function PullMode({ setProcessing }) {
           <h3>Conflicting Changes</h3>
 
           <p>
-            These values were changed in both{" "}
-            <strong>
-              {baseOwner}/{baseRepo}
-            </strong>{" "}
-            and{" "}
-            <strong>
-              {headOwner}/{headRepo}
-            </strong>
-            . Choose which version to keep. Everything else is merged
-            automatically.
+            These values were changed in both <strong>{baseName}</strong> and{" "}
+            <strong>{headName}</strong>. Choose which version to keep.
+            Everything else is merged automatically.
           </p>
 
           {conflictPrompt.conflicts.map((conflict) => (
             <fieldset key={conflict.id} className="dialog-choices">
               <legend>{conflict.label}</legend>
               {[
-                ["main", `${baseOwner}/${baseRepo}`],
-                ["head", `${headOwner}/${headRepo}`],
+                ["main", baseStart],
+                ["head", headStart],
               ].map(([side, repoName]) => (
                 <label key={side} className="dialog-choice">
                   <input
@@ -1358,7 +1465,7 @@ function PullMode({ setProcessing }) {
         className="flow-canvas"
         tabIndex={0}
       ></canvas>
-      {prOwner ? (
+      {prOwner && !isOneProject ? (
         <ChangeMode
           setActiveAtom={setActiveAtom}
           buttons={[

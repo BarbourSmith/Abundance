@@ -22,6 +22,7 @@ import Molecule from "../src/molecules/molecule.js";
 import GlobalVariables from "../src/js/globalvariables.js";
 import { serializeProjectForChangeDetection } from "../src/js/projectSaveBaseline.js";
 import { VERSIONS_PER_PAGE, takeNextLoad } from "../src/js/projectVersions.js";
+import { rememberBranch, rememberedBranch } from "../src/js/projectBranches.js";
 import { whenComputed } from "../src/js/versionSession.js";
 import HistoryMode from "../src/components/main-routes/HistoryMode.jsx";
 
@@ -33,6 +34,7 @@ const mocks = vi.hoisted(() => ({
   setReturning: vi.fn(),
   revert: vi.fn(),
   updateIndex: vi.fn(),
+  saveFile: vi.fn(),
 }));
 
 vi.mock("../src/contexts/index.js", () => ({
@@ -68,6 +70,7 @@ vi.mock("../src/js/projectVersions.js", async (importOriginal) => ({
   ...(await importOriginal()),
   revertToVersion: mocks.revert,
   updateIndexAfterRevert: mocks.updateIndex,
+  saveProjectFile: mocks.saveFile,
 }));
 
 /**
@@ -102,6 +105,13 @@ const project = (diameter) => ({
 });
 // Newest first, as GitHub lists them
 const saved = { v4: 40, v3: 30, v2: 20, v1: null };
+// A branch made from v4, with a version of its own since
+const savedOnIdea = { i1: 55, ...saved };
+const diameterAt = { ...savedOnIdea };
+/** The project's branches on GitHub: the default one only, unless a test adds one. */
+let branchesOnGitHub;
+const addIdeaBranch = () =>
+  branchesOnGitHub.push({ name: "idea", commit: { sha: "i1" } });
 /** What GitHub answers when asked for a version's project file. */
 let fileOf;
 
@@ -144,20 +154,37 @@ beforeEach(() => {
       if (route.endsWith("/commits")) {
         const day = (n) =>
           new Date(Date.UTC(2026, 0, 20 - n, 12)).toISOString();
+        const onBranch = params.sha === "idea" ? savedOnIdea : saved;
         return {
-          data: Object.keys(saved).map((sha, n) => ({
+          data: Object.keys(onBranch).map((sha, n) => ({
             sha,
             commit: { message: "User Save", committer: { date: day(n) } },
             author: { login: "tester" },
           })),
         };
       }
+      if (route.endsWith("/branches")) return { data: branchesOnGitHub };
+      if (route.endsWith("{repo}")) return { data: { default_branch: "main" } };
+      if (route.endsWith("/git/ref/{ref}")) {
+        const name = params.ref.replace("heads/", "");
+        const found = branchesOnGitHub.find((branch) => branch.name === name);
+        return { data: { object: { sha: found.commit.sha } } };
+      }
+      if (route.endsWith("/git/refs")) {
+        branchesOnGitHub.push({
+          name: params.ref.replace("refs/heads/", ""),
+          commit: { sha: params.sha },
+        });
+        return { data: {} };
+      }
       return { data: fileOf(params.ref) };
     }),
   };
-  fileOf = (id) => JSON.stringify(project(saved[id]));
+  branchesOnGitHub = [{ name: "main", commit: { sha: "v4" } }];
+  fileOf = (id) => JSON.stringify(project(diameterAt[id]));
   mocks.revert.mockResolvedValue({ committed: true, id: "v5" });
   mocks.updateIndex.mockResolvedValue();
+  mocks.saveFile.mockResolvedValue({ committed: true, id: "v5" });
 });
 
 afterEach(() => {
@@ -166,8 +193,17 @@ afterEach(() => {
   GlobalVariables.cad = realCad;
   GlobalVariables.topLevelMolecule = null;
   GlobalVariables.currentMolecule = null;
+  GlobalVariables.currentBranch = null;
+  GlobalVariables.currentRepo = null;
+  rememberBranch("tester", "Box", null);
   vi.clearAllMocks();
 });
+
+/** Requests for versions and their files, leaving out those about branches. */
+const versionRequests = () =>
+  mocks.octokit.request.mock.calls.filter(
+    ([route]) => !/\/branches$|\{repo\}$/.test(route),
+  );
 
 /** The project as it's open in the editor: v4, or with an unsaved change. */
 async function openInEditor({ unsaved = false } = {}) {
@@ -231,7 +267,7 @@ describe("from the editor", () => {
     await openHistory();
     expect(selected()).toEqual([0]);
     expect(shown).toBe(live.value);
-    expect(mocks.octokit.request).toHaveBeenCalledTimes(1); // just the list
+    expect(versionRequests()).toHaveLength(1); // just the list
     expect(where.search).toBe("");
 
     await press(rows()[2]);
@@ -243,7 +279,7 @@ describe("from the editor", () => {
     // The current version needs no loading: it's the project in the editor
     await press(rows()[0]);
     expect(shown).toBe(live.value);
-    expect(mocks.octokit.request).toHaveBeenCalledTimes(2);
+    expect(versionRequests()).toHaveLength(2);
 
     await act(async () => fireEvent.click(button("Back to Editor")));
     expect(where.pathname).toBe("/tester/Box");
@@ -318,7 +354,7 @@ describe("from the editor", () => {
     expect(GlobalVariables.topLevelMolecule).toBe(live);
 
     // It isn't kept: once GitHub answers properly, the version loads
-    fileOf = (id) => JSON.stringify(project(saved[id]));
+    fileOf = (id) => JSON.stringify(project(diameterAt[id]));
     await press(rows()[1]);
     await press(rows()[2]);
     expect(status()).toBe("");
@@ -555,5 +591,285 @@ describe("from a link", () => {
     expect(screen.queryByRole("button", { name: /Revert/ })).toBeNull();
     await act(async () => fireEvent.click(button("Back to Project")));
     expect(where.pathname).toBe("/run/tester/Box");
+  });
+});
+
+describe("branches", () => {
+  const branchButton = () => screen.queryByRole("button", { name: /^Branch:/ });
+  /** Choose an entry of the branch menu. */
+  async function choose(name) {
+    await act(async () => fireEvent.click(branchButton()));
+    const item = within(screen.getByRole("menu")).getByRole("menuitem", {
+      name,
+    });
+    await act(async () => fireEvent.click(item));
+  }
+  const listedBranch = () =>
+    mocks.octokit.request.mock.calls
+      .filter(([route]) => route.endsWith("/commits"))
+      .at(-1)[1].sha;
+
+  it("stay out of the way of a project that has only one", async () => {
+    await openInEditor();
+    await openHistory();
+    // Its owner can make another; nothing else mentions branches
+    expect(branchButton().textContent).toBe("main");
+    await act(async () => fireEvent.click(branchButton()));
+    expect(
+      within(screen.getByRole("menu"))
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent),
+    ).toEqual(["main", "New branch\u2026"]);
+    await press(button("Compare"));
+    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(listedBranch()).toBeUndefined();
+    cleanup();
+
+    GlobalVariables.currentUser = "visitor";
+    await openHistory();
+    expect(branchButton()).toBeNull();
+  });
+
+  it("switches to another branch, where the editor then opens the project", async () => {
+    addIdeaBranch();
+    const live = await openInEditor();
+    await openHistory();
+    expect(rows()).toHaveLength(4);
+
+    await choose("idea");
+    await waitFor(() => expect(rows()).toHaveLength(5));
+    await idle();
+    expect(listedBranch()).toBe("idea");
+    expect(branchButton().textContent).toBe("idea");
+    expect(where.search).toBe("?branch=idea");
+    expect(rememberedBranch("tester", "Box")).toBe("idea");
+    // Its newest version comes from GitHub: the editor has main open
+    expect(selected()).toEqual([0]);
+    expect(shown.geometry).toBe("circle-55");
+    expect(mocks.saveFile).not.toHaveBeenCalled();
+
+    await act(async () => fireEvent.click(button("Back to Editor")));
+    expect(where.pathname).toBe("/tester/Box");
+    expect(mocks.setReturning).toHaveBeenLastCalledWith(false);
+    expect(live.status).toBe("disabled");
+    expect(GlobalVariables.topLevelMolecule).toBeNull();
+  });
+
+  it("keeps the editor's project when its own branch is switched back to", async () => {
+    addIdeaBranch();
+    const live = await openInEditor();
+    await openHistory();
+    await choose("idea");
+    await waitFor(() => expect(rows()).toHaveLength(5));
+    await idle();
+    await choose("main");
+    await waitFor(() => expect(rows()).toHaveLength(4));
+    await idle();
+    expect(rememberedBranch("tester", "Box")).toBeNull();
+    expect(where.search).toBe("");
+    expect(shown).toBe(live.value);
+
+    await act(async () => fireEvent.click(button("Back to Editor")));
+    expect(mocks.setReturning).toHaveBeenLastCalledWith(true);
+    expect(GlobalVariables.topLevelMolecule).toBe(live);
+  });
+
+  it("saves unsaved changes on their own branch before leaving it", async () => {
+    addIdeaBranch();
+    await openInEditor({ unsaved: true });
+    await openHistory();
+    await choose("idea");
+    await waitFor(() => expect(rows()).toHaveLength(5));
+    const [, saving] = mocks.saveFile.mock.lastCall;
+    expect(saving).toMatchObject({
+      owner: "tester",
+      repo: "Box",
+      branch: undefined, // the default branch, which the editor has open
+      message: "Save before switching branches",
+    });
+    const circle = JSON.parse(saving.content).allAtoms.find(
+      (atom) => atom.atomType === "Circle",
+    );
+    expect(circle.ioValues[0].ioValue).toBe(44);
+  });
+
+  it("stays put when those changes can't be saved", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    addIdeaBranch();
+    await openInEditor({ unsaved: true });
+    await openHistory();
+    mocks.saveFile.mockRejectedValue(new Error("offline"));
+    await choose("idea");
+    await waitFor(() =>
+      expect(mocks.notify).toHaveBeenLastCalledWith(
+        expect.stringMatching(/couldn't be saved.*offline/),
+        "error",
+      ),
+    );
+    expect(branchButton().textContent).toBe("main");
+    expect(rememberedBranch("tester", "Box")).toBeNull();
+    expect(rows()).toHaveLength(5); // with the unsaved changes
+  });
+
+  it("starts a new branch from the newest version and goes to it", async () => {
+    await openInEditor();
+    await openHistory();
+    await choose("New branch\u2026");
+    const dialog = within(screen.getByRole("dialog"));
+    const create = dialog.getByRole("button", { name: "Create Branch" });
+    expect(create.disabled).toBe(true);
+    const name = dialog.getByRole("textbox", { name: "Branch name" });
+    fireEvent.change(name, { target: { value: "main" } });
+    expect(dialog.getByText(/already has a branch/)).toBeTruthy();
+    expect(create.disabled).toBe(true);
+    fireEvent.change(name, { target: { value: "taller legs" } });
+    expect(dialog.getByText('It will be called "taller-legs".')).toBeTruthy();
+
+    await act(async () => fireEvent.click(create));
+    await waitFor(() => expect(branchButton().textContent).toBe("taller-legs"));
+    expect(mocks.octokit.request).toHaveBeenCalledWith(
+      "POST /repos/{owner}/{repo}/git/refs",
+      {
+        owner: "tester",
+        repo: "Box",
+        ref: "refs/heads/taller-legs",
+        sha: "v4",
+      },
+    );
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(rememberedBranch("tester", "Box")).toBe("taller-legs");
+    expect(where.search).toBe("?branch=taller-legs");
+    expect(listedBranch()).toBe("taller-legs");
+  });
+
+  it("starts one from an earlier version when that's what is shown", async () => {
+    await openInEditor();
+    await openHistory();
+    await press(rows()[2]);
+    await choose("New branch\u2026");
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByText(/It starts as\s+the version from/)).toBeTruthy();
+    fireEvent.change(dialog.getByRole("textbox"), {
+      target: { value: "from-v2" },
+    });
+    await act(async () =>
+      fireEvent.click(dialog.getByRole("button", { name: "Create Branch" })),
+    );
+    await waitFor(() => expect(branchButton().textContent).toBe("from-v2"));
+    expect(branchesOnGitHub.at(-1)).toEqual({
+      name: "from-v2",
+      commit: { sha: "v2" },
+    });
+  });
+
+  it("compares a branch with the default one, which is what it changed from", async () => {
+    addIdeaBranch();
+    const live = await openInEditor();
+    await openHistory();
+    await press(button("Compare"));
+    const choice = screen.getByRole("combobox");
+    await act(async () =>
+      fireEvent.change(choice, { target: { value: "idea" } }),
+    );
+    await waitFor(() =>
+      expect(GlobalVariables.cad.compareShapes).toHaveBeenCalledTimes(2),
+    );
+    await idle();
+    // From main, which the editor has open, to idea
+    const [older, newer] = GlobalVariables.cad.compareShapes.mock.lastCall;
+    expect(older).toBe(live.value);
+    expect(newer.geometry).toBe("circle-55");
+    expect(where.search).toBe("?with=idea");
+    const footer = within(screen.getByRole("contentinfo"));
+    expect(footer.getByText(/^From/).textContent).toBe("From main to idea");
+
+    // The same two, the same way round, seen from the other branch
+    await choose("idea");
+    await waitFor(() => expect(rows()).toHaveLength(5));
+    await idle();
+    await press(button("Compare"));
+    await act(async () =>
+      fireEvent.change(screen.getByRole("combobox"), {
+        target: { value: "main" },
+      }),
+    );
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole("contentinfo")).getByText(/^From/).textContent,
+      ).toBe("From main to idea"),
+    );
+    await idle();
+    const [base, head] = GlobalVariables.cad.compareShapes.mock.lastCall;
+    expect(base.geometry).toBe("circle-40");
+    expect(head.geometry).toBe("circle-55");
+  });
+
+  it("opens a pull request from a branch into the default one", async () => {
+    addIdeaBranch();
+    rememberBranch("tester", "Box", "idea");
+    await openHistory();
+    expect(branchButton().textContent).toBe("idea");
+    await choose("Pull request into main\u2026");
+    await waitFor(() =>
+      expect(where.pathname).toBe("/pull/tester/Box/tester/Box"),
+    );
+    expect(where.search).toBe("?base=main&head=idea");
+    expect(mocks.setReturning).toHaveBeenLastCalledWith(false);
+  });
+
+  it("shows a link's branch to anyone, who can look but not change it", async () => {
+    addIdeaBranch();
+    GlobalVariables.currentUser = "visitor";
+    await openHistory("/history/tester/Box?branch=idea&version=v3");
+    expect(listedBranch()).toBe("idea");
+    expect(selected()).toEqual([2]);
+    expect(shown.geometry).toBe("circle-30");
+    await act(async () => fireEvent.click(branchButton()));
+    expect(
+      within(screen.getByRole("menu"))
+        .getAllByRole("menuitem")
+        .map((item) => item.textContent),
+    ).toEqual(["main", "idea"]);
+    expect(rememberedBranch("tester", "Box")).toBeNull();
+  });
+
+  it("goes back to the default branch when the one asked for is gone", async () => {
+    rememberBranch("tester", "Box", "merged-long-ago");
+    await openHistory();
+    await waitFor(() =>
+      expect(mocks.notify).toHaveBeenCalledWith(
+        expect.stringMatching(
+          /no longer has a branch called "merged-long-ago"/,
+        ),
+        "warning",
+        10000,
+      ),
+    );
+    await waitFor(() => expect(branchButton()?.textContent).toBe("main"));
+    expect(rememberedBranch("tester", "Box")).toBeNull();
+    expect(listedBranch()).toBeUndefined();
+  });
+
+  it("reverts the branch that's shown", async () => {
+    addIdeaBranch();
+    rememberBranch("tester", "Box", "idea");
+    await openHistory();
+    await press(rows()[2]);
+    await press(button("Revert to This Version"));
+    await act(async () =>
+      fireEvent.click(
+        within(screen.getByRole("dialog")).getByRole("button", {
+          name: "Revert",
+        }),
+      ),
+    );
+    await waitFor(() => expect(where.pathname).toBe("/tester/Box"));
+    expect(mocks.revert.mock.lastCall[1]).toMatchObject({
+      branch: "idea",
+      version: expect.objectContaining({ id: "v3" }),
+    });
+    // The index lists the project as it is on its default branch
+    expect(mocks.updateIndex).not.toHaveBeenCalled();
+    expect(rememberedBranch("tester", "Box")).toBe("idea");
   });
 });
