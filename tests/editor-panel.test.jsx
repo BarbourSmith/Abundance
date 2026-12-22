@@ -91,6 +91,21 @@ it("gives the 3D view its room when hidden, and comes back as it was", () => {
   expect(screen.getByText("Showing bom")).toBeTruthy();
 });
 
+it("has its button level with the expand button, either way", () => {
+  show({ windowSize: DESKTOP });
+  for (const name of ["Hide panel", "Show panel"]) {
+    const toggle = screen.getByRole("button", { name });
+    const expand = screen.getByRole("button", { name: "Expand 3D view" });
+    expect(box(toggle).top).toBe(box(expand).top);
+    expect(box(toggle).height).toBe(box(expand).height);
+    expect(getComputedStyle(toggle).opacity).toBe(
+      getComputedStyle(expand).opacity,
+    );
+    expect(box(toggle).left).toBeGreaterThanOrEqual(view().left);
+    fireEvent.click(toggle);
+  }
+});
+
 it("is under the 3D view on an upright phone, and always there", () => {
   show({ windowSize: PHONE, menu: "none" });
   expect(screen.getByText("Showing params")).toBeTruthy();

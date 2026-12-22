@@ -1,4 +1,5 @@
-/* The faint button at the right of the 3D view (ExpandViewButton.jsx).
+/* The faint button at the right of the 3D view (ExpandViewButton.jsx), and the
+   look of the one at its left that hides the panel (EditorViewButtons.jsx).
    lowerHalf.jsx sets where the view is. */
 .expand-view-button {
   position: fixed;

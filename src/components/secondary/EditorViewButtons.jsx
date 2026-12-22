@@ -1,7 +1,9 @@
 import React from "react";
 import { useRendering } from "../../contexts/index.js";
 import GlobalVariables from "../../js/globalvariables.js";
+import MenuIcon from "../icons/MenuIcons.jsx";
 import { ViewButton, ViewOptions } from "./RunViewButtons.jsx";
+import "../../styles/ExpandViewButton.css";
 import "../../styles/EditorPanel.css";
 
 /**
@@ -21,6 +23,7 @@ export default function EditorViewButtons({
     showTopLevelWireframe,
     setShowTopLevelWireframe,
   } = useRendering();
+  const toggleLabel = panel.shown ? "Hide panel" : "Show panel";
 
   return (
     <>
@@ -50,13 +53,18 @@ export default function EditorViewButtons({
         </ViewOptions>
       </div>
       {!dockHeight && (
-        <ViewButton
-          className="run-panel-toggle editor-panel-toggle"
-          icon={panel.shown ? "panelClose" : "panelOpen"}
-          label={panel.shown ? "Hide panel" : "Show panel"}
+        <button
+          type="button"
+          className="expand-view-button editor-panel-toggle"
+          title={toggleLabel}
+          aria-label={toggleLabel}
           aria-expanded={panel.shown}
+          // Leave the focus on the canvas, where its keyboard shortcuts work
+          onMouseDown={(event) => event.preventDefault()}
           onClick={panel.toggle}
-        />
+        >
+          <MenuIcon name={panel.shown ? "panelClose" : "panelOpen"} size={16} />
+        </button>
       )}
     </>
   );

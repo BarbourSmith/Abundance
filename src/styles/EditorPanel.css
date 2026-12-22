@@ -143,19 +143,13 @@
   right: 80px;
 }
 
-.editor-panel-toggle {
-  position: fixed;
-  top: calc(var(--view-buttons-top, calc(45% + 18px)) + 4px);
+/* As faint as the expand button, across the view from it */
+.expand-view-button.editor-panel-toggle {
   right: auto;
-  left: calc(12px + var(--view-left, 0px));
+  left: calc(1vw + 7px + var(--view-left, 0px));
 }
 
 /* The icon shows the panel on the right, as in run mode */
 .editor-panel-toggle svg {
   transform: scaleX(-1);
-}
-
-.editor-panel-toggle[data-tip]::after {
-  right: auto;
-  left: 0;
 }
