@@ -112,7 +112,7 @@
 .run-details h2 {
   margin: 0 0 4px;
   overflow-wrap: anywhere;
-  font: 600 var(--abundance-text-2xl) / 1.15 var(--abundance-font-ui);
+  font: 700 var(--abundance-text-2xl) / 1.15 var(--abundance-font-mono);
 }
 
 .run-details-by {
