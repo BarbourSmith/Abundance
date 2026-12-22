@@ -313,6 +313,7 @@ function TheirsView({ fork, busy, question, onPoint, onBack, actions }) {
   const { changes, both } = fork.theirs;
   return (
     <>
+      <h2>What {fork.parentOwner} changed</h2>
       <button
         type="button"
         className="collab-link-button is-back"
@@ -321,7 +322,6 @@ function TheirsView({ fork, busy, question, onPoint, onBack, actions }) {
       >
         ‹ Your changes
       </button>
-      <h2>What {fork.parentOwner} changed</h2>
       <p className="collab-quiet">
         The model shows your copy as it would be with these.
       </p>
@@ -372,6 +372,7 @@ function RequestView({
   const count = comparison?.changes.length;
   return (
     <>
+      <h2>{request.title}</h2>
       <button
         type="button"
         className="collab-link-button is-back"
@@ -380,7 +381,6 @@ function RequestView({
       >
         ‹ All changes
       </button>
-      <h2>{request.title}</h2>
       <p className="collab-quiet">
         From {request.by}, {timeAgo(request.date)}
       </p>

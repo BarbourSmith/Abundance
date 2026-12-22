@@ -23,29 +23,41 @@
   top: 0;
 }
 
-.collab-panel {
-  --collab-line: #3a3f4b;
+/* Looks like the control panels (SimpleControlPanel.css) and shares their
+   values, which are only set inside those. */
+.collab-panel,
+.collab-key {
+  --collab-line: #333741;
+  --collab-raised: #242834;
+  --collab-text: #e0e5ef;
+  --collab-muted: var(--abundance-color-lightPurple);
+  --collab-action: #3e7aff;
   --control-accent: var(--abundance-color-lightPurple);
 
+  border: 1px solid #272a31;
+  border-radius: var(--abundance-radius-md);
+  background: var(--abundance-color-background);
+  box-shadow: 0 4px 16px rgba(20, 24, 31, 0.16);
+  color: var(--collab-text);
+  font-family: var(--abundance-font-mono);
+}
+.collab-panel {
   position: fixed;
-  /* Over the 3D view, which starts at 45% (FLOW_CANVAS_HEIGHT_SCALE) */
-  top: calc(45% + 12px);
+  /* Over the 3D view, level with the editor's panels */
+  top: calc(45% + 33px);
   left: 12px;
   z-index: var(--abundance-z-panel);
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
   width: 340px;
-  max-height: calc(55% - 24px);
-  padding: 16px;
+  max-height: calc(55% - 45px);
+  padding: 0 var(--abundance-space-3) var(--abundance-space-3);
   overflow-y: auto;
   overscroll-behavior: contain;
-  border: 1px solid var(--collab-line);
-  border-radius: 14px;
-  background: var(--abundance-color-background);
-  box-shadow: 0 4px 16px rgba(20, 24, 31, 0.16);
-  color: var(--abundance-color-fontWhite);
-  font: 400 var(--abundance-text-md) / 1.5 var(--abundance-font-ui);
+  font-size: var(--abundance-text-sm);
+  font-weight: 500;
+  line-height: 1.45;
   text-align: left;
   scrollbar-color: var(--scrollbar-thumb) transparent;
 }
@@ -54,36 +66,57 @@
   flex: none;
 }
 .collab-panel h2 {
-  margin: 0;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  margin: 0 calc(-1 * var(--abundance-space-3)) var(--abundance-space-2);
+  padding: 9px var(--abundance-space-3);
   overflow-wrap: anywhere;
-  color: inherit;
-  font: 600 var(--abundance-text-lg) / 1.25 var(--abundance-font-ui);
-}
-.collab-panel h3,
-.collab-panel label {
-  display: block;
-  margin: 0 0 4px;
-  color: inherit;
-  font: 600 var(--abundance-text-md) / 1.4 var(--abundance-font-ui);
+  border-bottom: 1px solid #31343b;
+  background: var(--abundance-color-background);
+  color: var(--abundance-color-mainPurple);
+  font: 700 var(--abundance-text-md) / 20px var(--abundance-font-mono);
+  letter-spacing: 0.5px;
 }
 .collab-panel p {
   margin: 4px 0 0;
   overflow-wrap: anywhere;
 }
 .collab-quiet {
-  color: var(--abundance-color-mutedOnDark);
-  font-size: var(--abundance-text-sm);
+  color: var(--collab-muted);
+  font-size: var(--abundance-text-xs);
+  font-weight: 400;
 }
 .collab-text {
+  font-weight: 400;
   white-space: pre-line;
 }
-.collab-panel p.collab-text {
-  margin-top: 10px;
-}
+
+/* A card with a heading, as in the parts list */
 .collab-section {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--collab-line);
+  margin-top: var(--abundance-space-3);
+  padding: 0 var(--abundance-space-3) var(--abundance-space-3);
+  border: 1px solid var(--collab-line);
+  border-radius: var(--abundance-radius-md);
+  background: var(--collab-raised);
+}
+.collab-section > h3,
+.collab-section > label {
+  display: block;
+  margin: 0 calc(-1 * var(--abundance-space-3)) var(--abundance-space-2);
+  padding: 8px var(--abundance-space-3);
+  overflow-wrap: anywhere;
+  border-radius: 7px 7px 0 0;
+  background: var(--collab-line);
+  color: var(--collab-muted);
+  font: 700 var(--abundance-text-sm) / 1.4 var(--abundance-font-mono);
+}
+.collab-section > h3:only-child {
+  margin-bottom: calc(-1 * var(--abundance-space-3));
+  border-radius: 7px;
+}
+.collab-panel .collab-section > p:first-child {
+  margin-top: 10px;
 }
 .collab-hidden {
   position: absolute;
@@ -94,7 +127,7 @@
 }
 
 .collab-changes {
-  margin: 0;
+  margin: -6px 0;
   padding: 0;
   list-style: none;
 }
@@ -102,8 +135,11 @@
   display: flex;
   gap: 9px;
   align-items: baseline;
-  padding: 6px 0;
+  padding: 7px 0;
   overflow-wrap: anywhere;
+}
+li + li > .collab-change {
+  border-top: 1px solid var(--collab-line);
 }
 .collab-change:focus-visible {
   outline: 2px solid var(--abundance-color-lightPurple);
@@ -111,7 +147,7 @@
 }
 .collab-change-name {
   display: block;
-  font-weight: 500;
+  font-size: var(--abundance-text-md);
 }
 .collab-symbol {
   flex: none;
@@ -130,15 +166,15 @@
   align-items: center;
   justify-content: center;
   box-sizing: border-box;
-  min-height: 42px;
+  min-height: 32px;
   margin: 0;
-  padding: 8px 14px;
+  padding: 6px var(--abundance-space-3);
   overflow-wrap: anywhere;
-  border: 1px solid var(--collab-line);
-  border-radius: 8px;
+  border: 1px solid #454a57;
+  border-radius: var(--abundance-radius-sm);
   background: none;
-  color: var(--abundance-color-lightPurple);
-  font: 600 var(--abundance-text-md) / 1.3 var(--abundance-font-ui);
+  color: var(--collab-text);
+  font: 600 var(--abundance-text-sm) / 1.3 var(--abundance-font-mono);
   text-decoration: none;
   cursor: pointer;
 }
@@ -158,11 +194,11 @@
 }
 .collab-panel button.is-main {
   border-color: transparent;
-  background: var(--abundance-color-primary);
+  background: var(--collab-action);
   color: #ffffff;
 }
 .collab-panel button.is-main:hover:not(:disabled) {
-  background: #9c58c0;
+  background: #5a8dff;
 }
 .collab-panel button.is-wide {
   width: 100%;
@@ -179,12 +215,13 @@
   margin-top: 8px;
   padding: 4px 6px;
   border: none;
-  font-size: var(--abundance-text-sm);
+  color: var(--collab-muted);
+  font-size: var(--abundance-text-xs);
   font-weight: 400;
 }
 .collab-panel button.collab-link-button.is-back {
   align-self: flex-start;
-  margin: -4px 0 8px -6px;
+  margin: 0 0 4px -6px;
 }
 .collab-link-button:hover {
   text-decoration: underline;
@@ -193,28 +230,29 @@
 /* What to do next stays in view as the list scrolls */
 .collab-foot {
   position: sticky;
-  bottom: -16px;
-  margin: 10px -16px -16px;
-  padding: 2px 16px 12px;
-  border-top: 1px solid var(--collab-line);
+  bottom: calc(-1 * var(--abundance-space-3));
+  margin: var(--abundance-space-3) calc(-1 * var(--abundance-space-3))
+    calc(-1 * var(--abundance-space-3));
+  padding: 0 var(--abundance-space-3) var(--abundance-space-3);
+  border-top: 1px solid #31343b;
   background: var(--abundance-color-background);
+  box-shadow: 0 var(--abundance-space-3) 0 var(--abundance-color-background);
 }
 
 .collab-field {
   box-sizing: border-box;
   width: 100%;
   margin: 6px 0 0;
-  padding: 9px 11px;
-  border: 1px solid var(--collab-line);
-  border-radius: 8px;
-  background: #1b1f27;
+  padding: 6px var(--abundance-space-2);
+  border: 1px solid #454a57;
+  border-radius: var(--abundance-radius-sm);
+  background: var(--abundance-color-background);
   color: inherit;
-  font: 400 var(--abundance-text-sm) / 1.4 var(--abundance-font-ui);
+  font: 400 var(--abundance-text-sm) / 1.4 var(--abundance-font-mono);
 }
 textarea.collab-field {
   min-height: 72px;
   resize: vertical;
-  font-size: var(--abundance-text-md);
 }
 
 .collab-question {
@@ -222,12 +260,12 @@ textarea.collab-field {
   padding: 11px 12px;
   overflow-wrap: anywhere;
   border: 1px solid var(--abundance-color-lightPurple);
-  border-radius: 10px;
+  border-radius: var(--abundance-radius-md);
 }
 .collab-panel p.collab-note {
   margin-top: 10px;
   padding: 10px 12px;
-  border-radius: 9px;
+  border-radius: var(--abundance-radius-md);
   background: rgba(161, 249, 8, 0.09);
 }
 .collab-panel button.collab-request {
@@ -235,11 +273,11 @@ textarea.collab-field {
   align-items: flex-start;
   width: 100%;
   margin-top: 8px;
-  padding: 11px 12px;
-  border-radius: 10px;
-  background: var(--abundance-color-surfaceWell);
+  padding: 8px var(--abundance-space-3);
+  border-color: var(--collab-line);
+  border-radius: var(--abundance-radius-md);
+  background: var(--collab-raised);
   color: inherit;
-  font-weight: 400;
   text-align: left;
 }
 
@@ -249,8 +287,9 @@ textarea.collab-field {
   gap: 4px;
   margin: 12px 0 0;
   padding: 0;
-  color: var(--abundance-color-mutedOnDark);
-  font-size: var(--abundance-text-sm);
+  color: var(--collab-muted);
+  font-size: var(--abundance-text-xs);
+  font-weight: 400;
   line-height: 1.35;
   list-style: none;
 }
@@ -260,7 +299,7 @@ textarea.collab-field {
 }
 .collab-steps .is-done {
   border-color: #a1f908;
-  color: var(--abundance-color-fontWhite);
+  color: var(--collab-text);
 }
 .collab-steps .is-now {
   border-color: var(--abundance-color-lightPurple);
@@ -269,8 +308,9 @@ textarea.collab-field {
 
 .collab-panel p.collab-status {
   margin-top: 10px;
-  color: var(--abundance-color-mutedOnDark);
-  font-size: var(--abundance-text-sm);
+  color: var(--collab-muted);
+  font-size: var(--abundance-text-xs);
+  font-weight: 400;
 }
 .collab-panel p.collab-status:empty {
   display: none;
@@ -286,12 +326,9 @@ textarea.collab-field {
   z-index: var(--abundance-z-panel);
   display: flex;
   gap: 4px;
-  padding: 4px;
-  border: 1px solid #3a3f4b;
-  border-radius: 10px;
-  background: var(--abundance-color-background);
-  color: var(--abundance-color-fontWhite);
-  font: 400 var(--abundance-text-sm) var(--abundance-font-ui);
+  padding: 3px;
+  font-size: var(--abundance-text-xs);
+  font-weight: 500;
 }
 /* No room between the panel and the axes: under them */
 @media (max-width: 900px) {
@@ -311,10 +348,10 @@ textarea.collab-field {
   min-height: 32px;
   padding: 0 12px;
   border: none;
-  border-radius: 7px;
+  border-radius: var(--abundance-radius-sm);
   background: none;
-  color: var(--abundance-color-lightPurple);
-  font: 600 var(--abundance-text-sm) var(--abundance-font-ui);
+  color: var(--collab-muted);
+  font: 600 var(--abundance-text-xs) var(--abundance-font-mono);
   cursor: pointer;
 }
 .collab-key button:hover {
@@ -342,6 +379,11 @@ textarea.collab-field {
   left: 8px;
   width: auto;
   max-height: calc(100% - 44px - var(--collab-model-height) - 60px);
+}
+/* Easier to tap */
+.is-phone .collab-panel button:not(.collab-link-button),
+.is-phone .collab-buttons a {
+  min-height: 42px;
 }
 .is-phone .collab-key {
   right: 50%;
