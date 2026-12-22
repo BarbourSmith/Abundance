@@ -1,4 +1,6 @@
+import * as replicad from "replicad";
 import { loadFont } from "./fonts";
+import { LayoutFont, letterOffsets } from "./textLayout";
 import * as util from "./util";
 import { AbundanceLeaf, AbundanceObject } from "./util";
 import { RequestContext } from "./geometryProvider";
@@ -148,65 +150,39 @@ async function textGeom(
     fontFamily: fontFamily,
   };
 
-  // Split text into individual characters (using Array.from for proper Unicode handling)
-  const characters = Array.from(text);
+  // Each letter is drawn on its own at the origin, then moved to its place
+  // in the line (see textLayout.ts). Array.from splits by code point, as
+  // letterOffsets counts letters.
+  const letters = Array.from(text);
+  // replicad's drawText uses its default font if this one isn't loaded, so
+  // the letters are laid out with whichever font draws them.
+  const font = (replicad.getFont(fontFamily) ??
+    replicad.getFont()) as unknown as LayoutFont;
+  const offsets = letterOffsets(font, text, fontSize);
+  const drawnLetters = new Map<string, string>();
   const letterGeometries: AbundanceLeaf[] = [];
 
-  // Process each character
-  // Note: This algorithm creates O(n²) geometry calls for n characters, but the
-  // GeometryProvider caches all geometries, so we only compute each unique substring once.
-  for (let i = 0; i < characters.length; i++) {
-    const char = characters[i];
-
-    // Skip spaces - they don't create geometry but affect positioning
-    // The space is still included in the substring calculation (line below) so that
-    // subsequent characters are positioned correctly with the space taken into account.
-    if (char === " ") {
+  for (let i = 0; i < letters.length; i++) {
+    const offset = offsets[i];
+    // Spaces aren't drawn, though they still move the letters after them.
+    if (offset === undefined) {
       continue;
     }
 
-    // Generate substring from start to current position to get accurate bounding box
-    const substring = text.substring(0, i + 1);
+    const letter = letters[i];
+    let letterGeomId = drawnLetters.get(letter);
+    if (letterGeomId === undefined) {
+      letterGeomId = await util.geometryProvider!.drawText(
+        letter,
+        textOptions,
+        context,
+      );
+      drawnLetters.set(letter, letterGeomId);
+    }
 
-    // Create geometry for the substring to get its bounding box
-    const substringGeomId = await util.geometryProvider!.drawText(
-      substring,
-      textOptions,
-      context,
-    );
-
-    // Create geometry for just this single character at origin
-    const singleCharGeomId = await util.geometryProvider!.drawText(
-      char,
-      textOptions,
-      context,
-    );
-
-    // Get bounding boxes
-    const substringGeom = await util.geometryProvider!.get(
-      substringGeomId,
-      context,
-    );
-    const singleCharGeom = await util.geometryProvider!.get(
-      singleCharGeomId,
-      context,
-    );
-
-    const substringBBox = substringGeom.boundingBox;
-    const singleCharBBox = singleCharGeom.boundingBox;
-
-    // Calculate the offset: move the character so its right edge aligns with the substring's right edge
-    // The substring right edge is at bbox max x
-    const substringRightEdge = substringBBox.bounds[1][0];
-    const charRightEdge = singleCharBBox.bounds[1][0];
-
-    // Calculate how much to move the character to the right
-    const xOffset = substringRightEdge - charRightEdge;
-
-    // Move the single character to its proper position
     const movedGeomId = await util.geometryProvider!.move(
-      singleCharGeomId,
-      xOffset,
+      letterGeomId,
+      offset,
       0,
       0,
       context,
