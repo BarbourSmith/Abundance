@@ -817,7 +817,10 @@ function AppContent() {
     if (
       activeAtom === GlobalVariables.topLevelMolecule &&
       activeAtom?.value &&
-      !GlobalVariables.heldDisplay // or it would draw over the comparison
+      // Collaborate and Version history have no switches for tags. Their tags
+      // are only known once the project has computed, and until then this
+      // would hide every tagged part.
+      !GlobalVariables.readOnlyReason
     ) {
       const context = activeAtom.getContext();
       const filteredGeometry = filterGeometryByTags(
