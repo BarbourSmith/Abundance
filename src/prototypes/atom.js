@@ -5,6 +5,10 @@ import AttachmentPoint from "./attachmentpoint";
 import { ObservableEntity, Status } from "./observableEntity.js";
 import { getPredictedAtoms } from "../js/atomPrediction.js";
 import { checkAtomGeometry } from "../js/geometryCheck.js";
+import {
+  computedWithoutMissingShapes,
+  rebuildMissingShape,
+} from "../js/missingShapes.js";
 import { rangeStep } from "../js/rangeSlider.js";
 import {
   MAX_SAVED_VALUE_LENGTH,
@@ -1563,6 +1567,7 @@ export default class Atom extends ObservableEntity {
       this.compute(argsDict)
         .then((value) => {
           if (!isCurrent()) return;
+          computedWithoutMissingShapes(this);
           this.buildNonReplicadGeom(value);
           this.setReady(value);
           checkAtomGeometry(this, value);
@@ -1578,6 +1583,9 @@ export default class Atom extends ObservableEntity {
           // A superseded CAD call was replaced by a newer compute of this
           // atom (see CadWorkerManager), whose result is still coming.
           if (!isCurrent() || err?.superseded) return;
+          // A shape this atom reads left the geometry cache: the atoms that
+          // made it compute again, which starts this one over after them
+          if (rebuildMissingShape(this, err) && !isCurrent()) return;
           handleError(err);
         });
     } else {
