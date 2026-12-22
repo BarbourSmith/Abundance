@@ -1,5 +1,10 @@
 import Atom from "../prototypes/atom.js";
 import GlobalVariables from "../js/globalvariables.js";
+import {
+  computedWithoutMissingShapes,
+  missingShapeId,
+  rebuildMissingShape,
+} from "../js/missingShapes.js";
 //import GlobalVariables from '../js/globalvariables.js'
 import { proxy } from "comlink";
 import { Status } from "../prototypes/observableEntity.js";
@@ -434,6 +439,7 @@ export default class CutLayout extends Atom {
           this.displaySheet(placements.length);
           // Only update our status if this is the final placement
           if (isFinalPlacement) {
+            computedWithoutMissingShapes(this);
             // setReady stores the value and re-renders a selected atom.
             this.setReady(result);
             // Becoming ready clears the atom's alert, so the warning goes on
@@ -487,7 +493,15 @@ export default class CutLayout extends Atom {
     // If we have saved placements, try to display them with the current geometry.
     // If the geometry structure has changed, displayLayout will fail and we'll warn the user and reset placements.
     if (this.getPlacements()?.length > 0) {
-      this.displayLayout(true).catch(() => {
+      this.displayLayout(true).catch((err) => {
+        if (missingShapeId(err)) {
+          // A part left the geometry cache: the geometry didn't change, so
+          // the placements stay. Out of PROCESSING first, or the news that
+          // the atoms making it again are done wouldn't reach this atom.
+          this.setError(err);
+          rebuildMissingShape(this, err);
+          return;
+        }
         console.warn(
           "Failed to display saved placements with new geometry. Clearing placements.",
         );

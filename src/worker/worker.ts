@@ -841,6 +841,19 @@ async function clearCache(context: RequestContext): Promise<boolean> {
   return util.geometryProvider!.clearCache(context);
 }
 
+/**
+ * Which of these shapes aren't in the cache, by the ids they are stored
+ * under (see GeometryProvider.missingShapes): js/missingShapes.js asks, to
+ * make all of them again at once.
+ */
+async function missingShapes(
+  ids: string[],
+  context: RequestContext,
+): Promise<string[]> {
+  await started;
+  return util.geometryProvider!.missingShapes(ids, context);
+}
+
 async function sweepCache(
   shapesToRetain: Set<AbundanceObject>,
   context: RequestContext,
@@ -1117,6 +1130,7 @@ if (
     getBoundingBox,
     isAssembly,
     extractParts,
+    missingShapes,
     sweepCache,
     getAsPoint3D,
     setBadCuts,
@@ -1211,6 +1225,7 @@ export {
   isAssembly,
   layout,
   loftShapes,
+  missingShapes,
   move,
   rectangle,
   regularPolygon,
