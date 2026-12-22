@@ -187,7 +187,7 @@ describe("booleans on a list of shapes", () => {
 
     const result = await fusion(boxes, false, context);
 
-    expect(result.geometry.startsWith("fuseMany-")).toBe(true);
+    expect(result.geometry.startsWith("fuseList-")).toBe(true);
     expect(await volumeOf(result)).toBeCloseTo(
       replicad.measureVolume(union),
       4,
