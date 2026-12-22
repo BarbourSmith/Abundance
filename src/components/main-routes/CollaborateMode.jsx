@@ -18,7 +18,7 @@ import {
   TOP_BAR_HEIGHT,
 } from "../../js/editorLayout.js";
 import { clearHighlight, highlightShape } from "../../js/partHighlight.js";
-import { loadNextAt } from "../../js/projectVersions.js";
+import { holdLoads, loadNextAt, loadsHeld } from "../../js/projectVersions.js";
 import { closePullRequest } from "../../js/pullRequests.js";
 import {
   COMPARISON_PARTS,
@@ -52,6 +52,9 @@ const PHONE_MODEL_SHARE = 0.4;
 
 const READ_ONLY_REASON =
   "Collaborate is open, so the project can't be changed. Go back to Design first.";
+
+// These leave the project as it is on GitHub
+const CHANGES_NOTHING = ["take-back", "decline"];
 
 const noop = () => {};
 const NO_SHORTCUTS = {};
@@ -130,6 +133,9 @@ function Collaboration({ owner, repoName, firstNote, onProjectChanged }) {
   const meshRef = useRef();
   const display = useRef({ project: null }); // the comparison's context
   const tops = useRef(new Map()); // what each side's output came from, by id
+  const hasLeft = useRef(false);
+  const isChanging = useRef(false); // the project, on GitHub
+  const stopAsking = useRef(null); // answers the open question with "stop"
   const key = `${owner}/${repoName}`;
   const isOwner =
     authorizedUserOcto != null &&
@@ -154,10 +160,16 @@ function Collaboration({ owner, repoName, firstNote, onProjectChanged }) {
   // -- Setting the editor's project aside -------------------------------------
 
   useEffect(() => {
+    hasLeft.current = false;
     session.begin();
     GlobalVariables.readOnlyReason = READ_ONLY_REASON;
     return () => {
+      hasLeft.current = true;
+      stopAsking.current?.();
       clearHighlight();
+      // The project set aside is about to be out of date. The editor loads it
+      // once the change is done (see holdLoads).
+      if (isChanging.current) session.discard();
       GlobalVariables.heldDisplay = null;
       setActiveAtom(session.end());
     };
@@ -188,7 +200,10 @@ function Collaboration({ owner, repoName, firstNote, onProjectChanged }) {
     if (!isOwner) return undefined;
     let left = false;
     setStatus({ text: "Checking GitHub…", isBusy: true });
-    loadCollaboration(authorizedUserOcto, { owner, repo: repoName })
+    Promise.resolve(loadsHeld(key)) // left and opened again during a change
+      .then(() =>
+        loadCollaboration(authorizedUserOcto, { owner, repo: repoName }),
+      )
       .then((loaded) => {
         if (left) return;
         noteWaitingCount(key, waitingIn(loaded));
@@ -399,21 +414,26 @@ function Collaboration({ owner, repoName, firstNote, onProjectChanged }) {
 
   const askWhichToKeep = (mine) => (conflicts) =>
     new Promise((resolve) => {
-      setQuestion({
-        conflicts,
-        mine, // which side of a conflict is the user's own
-        answer: (choices) => {
-          setQuestion(null);
-          resolve(choices);
-        },
-      });
+      const answer = (choices) => {
+        stopAsking.current = null;
+        setQuestion(null);
+        resolve(choices);
+      };
+      if (hasLeft.current) return resolve(null); // nobody to ask
+      stopAsking.current = () => answer(null);
+      // `mine` is which side of a conflict is the user's own
+      setQuestion({ conflicts, mine, answer });
     });
 
   /** The project is at another commit now, so the one set aside is outdated. */
   const startOver = ({ sha, note: said }) => {
-    session.discard();
     loadNextAt(key, sha);
     forgetForkStatus(key);
+    if (hasLeft.current) {
+      setNotification(said, "success");
+      return;
+    }
+    session.discard();
     onProjectChanged(said);
   };
 
@@ -421,19 +441,23 @@ function Collaboration({ owner, repoName, firstNote, onProjectChanged }) {
    * Do something on GitHub. `act` returns what to say about it and, if the
    * project changed, its commit now, or null if the user stopped it.
    */
-  const perform = async (name, act) => {
+  const perform = (name, act) => {
     if (busy) return;
     // The editor saves before opening this, but a link doesn't
-    if (
-      session.live?.hasUnsavedChanges &&
-      !["take-back", "decline"].includes(name)
-    ) {
+    if (session.live?.hasUnsavedChanges && !CHANGES_NOTHING.includes(name)) {
       setStatus({
         text: "This project has unsaved changes. Save it in Design first.",
         isError: true,
       });
       return;
     }
+    const work = carryOut(name, act);
+    if (CHANGES_NOTHING.includes(name)) return;
+    isChanging.current = true;
+    holdLoads(key, work);
+  };
+
+  const carryOut = async (name, act) => {
     setBusy(name);
     setStatus(null);
     try {
@@ -455,8 +479,10 @@ function Collaboration({ owner, repoName, firstNote, onProjectChanged }) {
         });
         return;
       }
-      setStatus({ text: error.message, isError: true });
+      if (hasLeft.current) setNotification(error.message);
+      else setStatus({ text: error.message, isError: true });
     } finally {
+      isChanging.current = false;
       setBusy(null);
     }
   };

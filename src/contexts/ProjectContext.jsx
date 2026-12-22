@@ -16,7 +16,7 @@ import {
 } from "../js/projectSaveBaseline.js";
 import Molecule from "../molecules/molecule.js";
 import { isModelComputing, sweepCacheWhenIdle } from "../js/modelActivity.js";
-import { isNamedVersion } from "../js/projectVersions.js";
+import { isNamedVersion, loadsHeld } from "../js/projectVersions.js";
 import { licenses } from "../js/licenseOptions.js";
 import { useAuth } from "./AuthContext.jsx";
 import { useAppState } from "./AppStateContext.jsx";
@@ -241,6 +241,15 @@ export function ProjectProvider({ children, cad, loadProject }) {
           // Project should already be loaded in memory from the previous edit/create mode
           loadSource = "return";
           setIsReturningFromMode(false); // Clear flag after using
+        }
+
+        // It's being changed on GitHub, which was started in Collaborate. Load
+        // it once that's done, so that the next save doesn't undo it.
+        const held = loadsHeld(projectKey);
+        if (held) {
+          if (loadSource === "return") loadSource = "fresh-url";
+          await held;
+          if (isSuperseded()) return;
         }
 
         // ===== STEP 1b: Handle project switching during return =====

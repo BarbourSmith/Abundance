@@ -595,4 +595,12 @@ describe("opening the project after a revert", () => {
     expect(takeNextLoad("me/Other")).toBeUndefined();
     expect(takeNextLoad("me/Box")).toBeUndefined();
   });
+
+  it("is forgotten after a while, when there may be newer saves", () => {
+    vi.useFakeTimers();
+    loadNextAt("me/Box", "abc");
+    vi.advanceTimersByTime(3 * 60 * 1000);
+    expect(takeNextLoad("me/Box")).toBeUndefined();
+    vi.useRealTimers();
+  });
 });
