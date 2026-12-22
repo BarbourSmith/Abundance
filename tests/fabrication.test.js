@@ -611,6 +611,82 @@ it("picks one part by name, as many copies as asked", async () => {
   expect(pick.serialize()).not.toHaveProperty("pickBy");
 });
 
+it("picks one of each identical part to print", async () => {
+  await project([part("button", "Print", "PETG")]);
+  const fabrication = await openFabrication();
+  const pick = find(fabrication, "PickParts");
+  const leaf = (name, id) => ({
+    geometry: id,
+    geometryType: "replicad.Shape3D",
+    tags: [],
+    bom: [
+      {
+        BOMitemName: name,
+        madeBy: "Print",
+        material: "PETG",
+        numberNeeded: 1,
+      },
+    ],
+  });
+  const shape = {
+    geometry: [
+      leaf("button", "a"),
+      leaf("button", "b"),
+      leaf("foot", "c"),
+      leaf("button", "other"),
+    ],
+    tags: [],
+    bom: [],
+  };
+  pick.findIOValue = () => shape;
+  const findCopies = vi.fn(async (parts) =>
+    parts.map(({ geometry }, i) => (geometry === "b" ? 0 : i)),
+  );
+  GlobalVariables.cad.findCopies = findCopies;
+  const param = (label) =>
+    Object.values(pick.createInputParams(() => {})).find(
+      (p) => p.label === label,
+    );
+  const picked = () => pick.value.geometry.map((node) => node.geometry);
+  const ready = () => vi.waitFor(() => expect(pick.status).toBe("ready"));
+
+  pick.onUpstreamChange();
+  expect(pick.status).toBe("processing");
+  await ready();
+  expect(findCopies.mock.calls[0][1]).toEqual([
+    "button",
+    "button",
+    "foot",
+    "button",
+  ]);
+  expect(picked()).toEqual(["a", "c", "other"]);
+  expect(param("button × 3").value).toBe(true); // still says how many to print
+
+  // By name too, unless more are asked for
+  param("Pick By").onChange("Name");
+  param("Part").onChange("button, PETG");
+  await ready();
+  expect(picked()).toEqual(["a", "other"]);
+  expect(param("How Many").value).toBe(2);
+  param("How Many").onChange(3);
+  expect(picked()).toEqual(["a", "b", "other"]);
+  param("How Many").onChange(1);
+  expect(picked()).toEqual(["a"]);
+  param("How Many").onChange(2);
+  await ready();
+  expect(pick.howMany).toBeNull();
+
+  // An answer that comes after the pick changed is dropped
+  let answer;
+  GlobalVariables.cad.findCopies = () => new Promise((r) => (answer = r));
+  pick.onUpstreamChange();
+  param("How Many").onChange(1);
+  answer([0, 0]);
+  await Promise.resolve();
+  expect(picked()).toEqual(["a"]);
+  expect(pick.howMany).toBe(1);
+});
+
 it("shows the part pointed at in Pick Parts and in the parts list", async () => {
   const { currentHighlight, clearHighlight } =
     await import("../src/js/partHighlight.js");
