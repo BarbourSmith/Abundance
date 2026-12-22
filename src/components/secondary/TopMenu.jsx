@@ -19,6 +19,7 @@ import useWaitingCount from "../../hooks/useWaitingCount.js";
 import { useProgressBar } from "./ProgressBarManager.jsx";
 import TopBar from "./TopBar.jsx";
 import CanvasSwitch from "./CanvasSwitch.jsx";
+import { AgentButton } from "./AgentBridge.jsx";
 import BarMenu from "./BarMenu.jsx";
 import MenuIcon from "../icons/MenuIcons.jsx";
 import BugReportDialog from "./BugReportDialog.jsx";
@@ -457,11 +458,14 @@ function TopMenu({
     <>
       <TopBar
         canvasSwitch={
-          <CanvasSwitch
-            setExpandedMenu={setExpandedMenu}
-            onCollaborate={openCollaborate}
-            waiting={waiting}
-          />
+          <>
+            <CanvasSwitch
+              setExpandedMenu={setExpandedMenu}
+              onCollaborate={openCollaborate}
+              waiting={waiting}
+            />
+            <AgentButton />
+          </>
         }
       >
         <BarMenu id="top-menu-button" label="Project" items={projectMenu}>

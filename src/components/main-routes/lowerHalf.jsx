@@ -13,30 +13,39 @@ import { useViewExpanded } from "../../hooks/useViewExpanded.js";
 import ExpandViewButton from "../secondary/ExpandViewButton.jsx";
 
 const LowerHalf = forwardRef(function LowerHalf(
-  { windowSize, fullHeight = false, dockHeight = 0, canExpand = true },
+  {
+    windowSize,
+    fullHeight = false,
+    dockHeight = 0,
+    panelWidth = 0, // what a panel at its left side takes
+    canExpand = true,
+  },
   ref,
 ) {
   // With the flow canvas hidden, the 3D view gets the whole window
   const viewExpanded = useViewExpanded();
-  const pane = fullHeight
+  const whole = fullHeight
     ? windowSize
     : threeDViewPane(windowSize, viewExpanded, dockHeight);
+  const pane = { ...whole, width: whole.width - panelWidth };
   const { mesh, wireMesh, wireParam, solidParam, isViewingOutputMesh, selectionModeAtom } =
     useRendering();
 
   // Where the buttons over the 3D view go (ExpandViewButton.css): from the
-  // window's right side, and from its top
+  // window's sides, and from its top
   const { buttonsTop } = pane;
-  const right = window.innerWidth - pane.width;
+  const right = window.innerWidth - whole.width;
   useEffect(() => {
     const { style } = document.documentElement;
     style.setProperty("--view-right", `${right}px`);
+    style.setProperty("--view-left", `${panelWidth}px`);
     if (buttonsTop) style.setProperty("--view-buttons-top", `${buttonsTop}px`);
     return () => {
       style.removeProperty("--view-right");
+      style.removeProperty("--view-left");
       style.removeProperty("--view-buttons-top");
     };
-  }, [right, buttonsTop]);
+  }, [right, panelWidth, buttonsTop]);
 
   const [cameraZoom, setCameraZoom] = useState(1);
 
@@ -59,6 +68,7 @@ const LowerHalf = forwardRef(function LowerHalf(
         style={{
           width: pane.width,
           height: pane.height,
+          marginLeft: panelWidth,
           ...(pane.beside && {
             position: "absolute",
             top: TOP_BAR_HEIGHT,

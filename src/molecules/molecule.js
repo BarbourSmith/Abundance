@@ -11,7 +11,7 @@ import {
   ReplaceConnectionCommand,
 } from "../js/undoCommands.js";
 
-import { Octokit, getSignedInOctokit } from "../js/githubClient.js";
+import { Octokit } from "../js/githubClient.js";
 import {
   AFFILIATE_DISCLOSURE,
   affiliateUrl,
@@ -267,15 +267,7 @@ export default class Molecule extends Atom {
       : null;
   }
 
-  /**
-   * @param {Function} setInputChanged - Rebuilds the panel
-   * @param {object} [_octokit] - Unused here; passed by the panel
-   * @param {Array} [_userScopes] - Unused here; passed by the panel
-   * @param {object} [forkPanel] - For a forked project's top molecule: how it
-   *   compares with its parent and what Sync and Open pull request do (see
-   *   useForkStatus). Left out where those rows shouldn't show.
-   */
-  createInputParams(setInputChanged, _octokit, _userScopes, forkPanel) {
+  createInputParams(setInputChanged) {
     let inputParams = { ...super.createInputParams(setInputChanged) };
 
     // The project's own name is the panel's title, and can't be changed here
@@ -290,52 +282,7 @@ export default class Molecule extends Atom {
         },
       };
     }
-    if (GlobalVariables.currentAWSnode.parentRepo != null && this.topLevel) {
-      // No "last reloaded" date here: the fork status (commits behind and
-      // ahead of the parent) says whether a reload or sync is needed
-      inputParams["Reload from Github"] = {
-        type: "button",
-        label: "Reload from Github",
-        disabled: Boolean(forkPanel?.busy),
-        onClick: () => {
-          // Where the user can push to the fork, reset it to its parent on
-          // GitHub (after asking), so the fork really matches it: copying the
-          // parent's project in and saving it left the fork's history behind.
-          if (forkPanel?.status?.canPush) {
-            forkPanel.onReset();
-            return;
-          }
-          // Rebuild the panel and recheck the status once reloaded
-          this.reloadFork().then(() => {
-            setInputChanged?.(Date.now());
-            forkPanel?.refresh();
-          });
-        },
-      };
-      if (forkPanel) {
-        Object.assign(inputParams, this.createForkStatusParams(forkPanel));
-      }
-    }
     return inputParams;
-  }
-
-  /**
-   * The row showing how a fork compares with its parent, with Sync and Open
-   * pull request buttons while they apply (see ForkStatusRow).
-   */
-  createForkStatusParams({ status, error, busy, onSync, onOpenPullRequest }) {
-    return {
-      "Fork Status": {
-        type: "forkStatus",
-        label: "Compared With Parent",
-        parentName: status ? `${status.parentOwner}/${status.parentRepo}` : "",
-        status,
-        error,
-        busy,
-        onSync,
-        onOpenPullRequest,
-      },
-    };
   }
 
   previewHandler(atom) {
@@ -526,77 +473,6 @@ export default class Molecule extends Atom {
       };
     }
     return params;
-  }
-
-  async reloadFork() {
-    const octokit =
-      getSignedInOctokit() ??
-      new Octokit({
-        headers: { "X-GitHub-Api-Version": "2022-11-28" },
-      });
-    // Ask GitHub which repository this project was forked from. The index's
-    // parentRepo field can be written by anyone, so it only decides whether
-    // the button is shown, never where the replacement project comes from.
-    const { owner, repoName } = GlobalVariables.currentAWSnode;
-    const { data: repoData } = await octokit.request(
-      "GET /repos/{owner}/{repo}",
-      { owner, repo: repoName },
-    );
-    const parent = repoData.parent;
-    if (!parent) {
-      console.warn(
-        `${owner}/${repoName} is not a fork on GitHub; nothing to reload.`,
-      );
-      return;
-    }
-    return this.replaceProjectFromGithub(octokit, {
-      owner: parent.owner.login,
-      repo: parent.name,
-    });
-  }
-
-  /**
-   * Replaces the open project with the project.abundance in a GitHub repo.
-   * @param {object} octokit - Octokit instance to read the repo with
-   * @param {object} source - owner, repo and optionally ref (a commit or branch)
-   */
-  async replaceProjectFromGithub(octokit, { owner, repo, ref }) {
-    // Download and parse the new project before touching the open one, so a
-    // failed download (large projects take a second request) leaves the
-    // current project on screen instead of an empty canvas.
-    const response = await octokit.rest.repos.getContent({
-      owner,
-      repo,
-      path: "project.abundance",
-      ...(ref ? { ref } : {}),
-    });
-    const rawFileContent = await fetchGitHubFileContent(response.data, {
-      octokit,
-    });
-    const rawFile = await this.asyncJsonParse(rawFileContent);
-
-    // Set loading flag before clearing atoms to prevent saves during the clear+reload window
-    GlobalVariables.projectIsLoading = true;
-    try {
-      // Clear the nodesOnTheScreen array before deserialization to avoid
-      // doubling. deleteNode removes the atom from this array, so loop over a
-      // copy, or every other atom would be skipped.
-      [...GlobalVariables.topLevelMolecule.nodesOnTheScreen].forEach((atom) => {
-        atom.deleteNode();
-      });
-      GlobalVariables.topLevelMolecule.nodesOnTheScreen = [];
-      // Reset ID counter to avoid collisions with existing IDs
-      GlobalVariables.resetIdCounter(rawFile);
-      // Older file versions are deserialized the same way, as on page load
-      await GlobalVariables.topLevelMolecule.deserialize(rawFile, {
-        lastReloadedFromGithubAt: Date.now(),
-      });
-      GlobalVariables.currentMolecule.selected = true;
-    } finally {
-      // Ensure flag is cleared even if deserialize fails
-      // (deserialize's own .finally() also clears the flag when it runs)
-      GlobalVariables.projectIsLoading = false;
-    }
   }
 
   asyncJsonParse(str) {

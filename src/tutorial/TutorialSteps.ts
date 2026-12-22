@@ -108,19 +108,18 @@ const canvasBasics: TutorialStep[] = [
     overlay: "highlight",
     action: "click",
     target: "#atom-create-params-panel",
-    messagePosition: { top: -220, left: 400 },
+    messagePosition: { top: -220, left: 440 },
     messageArrow: "left",
   },
   {
     id: " Other parameters menus",
     message:
-      "These buttons will open other menus where you can adjust additional settings like toggle the grid or your project context, search for github molecules, or read the README.",
+      "These buttons change what the 3D view shows, like the grid, the axes or your project around the selected atom. Point at one to see what it does.",
     overlay: "highlight",
     action: "click",
-    target: "other-params-panels",
-    messagePosition: { top: -200, left: 300 },
-
-    offset: { top: 300, left: 100, width: 50, height: 275 },
+    target: ".editor-view-options button",
+    messagePosition: { top: -220, left: 440 },
+    offset: { top: -6, left: -6, width: 242, height: 12 },
     messageArrow: "left",
   },
   {
@@ -167,7 +166,7 @@ const gettingStartedSteps: TutorialStep[] = [
     message:
       "When your atom is selected, you'll see info about it in the parameter panel. Try changing the value of your circle's diameter. Make sure to press Enter to confirm the change.",
 
-    messagePosition: { top: -220, left: 400 },
+    messagePosition: { top: -220, left: 440 },
     messageArrow: "left",
     target: "#atom-create-params-panel",
     overlay: "highlight",
@@ -364,7 +363,7 @@ const moleculesSteps: TutorialStep[] = [
       "You can rename the molecule whatever you like. Try renaming it now.",
     target: "#atom-create-params-panel",
     messageArrow: "left",
-    messagePosition: { top: -150, left: 400 },
+    messagePosition: { top: -150, left: 440 },
     overlay: "highlight",
     action: "valueChange",
   },
@@ -449,10 +448,9 @@ const githubMoleculesSteps: TutorialStep[] = [
       "In the text input field, try typing - sphere -. It might take a few seconds. Once items appear on the list, hover over them to see more information about each one and click on one. Click continue",
     overlay: "highlight",
     action: "click",
-    target: "gitpanel",
-    messagePosition: { top: -550, left: 50 },
-    offset: { top: 0, left: -50, width: 350, height: 300 },
-    messageArrow: "bottom",
+    target: "#atom-create-params-panel",
+    messagePosition: { top: -220, left: 440 },
+    messageArrow: "left",
   },
   {
     id: "gh-mol-select2",
@@ -479,7 +477,7 @@ const githubMoleculesSteps: TutorialStep[] = [
     overlay: "highlight",
     action: "click",
     target: "#atom-create-params-panel",
-    messagePosition: { top: -150, left: 400 },
+    messagePosition: { top: -150, left: 440 },
     messageArrow: "left",
   },
   {
@@ -540,7 +538,7 @@ const inputsEquationsValuesSteps: TutorialStep[] = [
     overlay: "highlight",
     action: "valueChange",
     target: "#atom-create-params-panel",
-    messagePosition: { top: -150, left: 400 },
+    messagePosition: { top: -150, left: 440 },
     messageArrow: "left",
   },
   {
@@ -550,13 +548,13 @@ const inputsEquationsValuesSteps: TutorialStep[] = [
     overlay: "highlight",
     action: "valueChange",
     target: "#atom-create-params-panel",
-    messagePosition: { top: -150, left: 400 },
+    messagePosition: { top: -150, left: 440 },
     messageArrow: "left",
   },
   {
     id: "active-molecule",
     message:
-      "Make the current molecule active by clicking on the background of the canvas while no atom is selected. This will allow you to see the inputs of the molecule on the left panel and interact with them.",
+      "Make the current molecule active by clicking on the background of the canvas while no atom is selected. This will allow you to see the inputs of the molecule in the panel and interact with them.",
     overlay: "highlight",
     action: "click",
     target: "#flow-canvas",
@@ -570,7 +568,7 @@ const inputsEquationsValuesSteps: TutorialStep[] = [
     overlay: "highlight",
     action: "valueChange",
     target: "#atom-create-params-panel",
-    messagePosition: { top: -150, left: 400 },
+    messagePosition: { top: -150, left: 440 },
     messageArrow: "left",
   },
   {

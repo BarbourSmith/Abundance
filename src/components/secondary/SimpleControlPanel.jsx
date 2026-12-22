@@ -25,8 +25,6 @@ import React, {
   useRef,
   forwardRef,
   useImperativeHandle,
-  createContext,
-  useContext,
   use,
 } from "react";
 import { useControls } from "../../hooks/useControls";
@@ -34,7 +32,6 @@ import ReactMarkdown from "react-markdown";
 import TrashCanIcon from "../icons/TrashCanIcon";
 import FileRow from "./FileRow.jsx";
 import HighlightRow from "./HighlightRow.jsx";
-import ForkStatusRow from "./ForkStatusRow.jsx";
 import { jogValue, restoreCaret } from "../../utils/caretJog";
 import {
   sliderPosition,
@@ -234,9 +231,6 @@ function inSections(keys, controls, draw) {
   );
 }
 
-/** Whether panels stack in a PanelDock instead of floating. */
-export const PanelDockContext = createContext(false);
-
 /**
  * @param {{
  *   controls: Record<string, any>,
@@ -266,7 +260,6 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
   },
   ref,
 ) {
-  const docked = useContext(PanelDockContext) || embedded;
   // Collapsed panel state
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   const [activeEye, setActiveEye] = useState({});
@@ -313,7 +306,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
     // Only run on first mount, when controls/content change, or when the window
     // (a phone being turned) leaves a different amount of room
     // eslint-disable-next-line
-  }, [controls, collapsed, contentCollapsed, maxHeight, docked]);
+  }, [controls, collapsed, contentCollapsed, maxHeight]);
   // Sync collapsed state with contentCollapsed if initialCollapsed is true
   // Also reset focus when the panel opens so stale focusedIndex doesn't carry over
   useEffect(() => {
@@ -324,19 +317,6 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
       }
     }
   }, [contentCollapsed, initialCollapsed]);
-
-  // Docked panels scroll together: bring the top of a newly opened one, or of
-  // the atom just selected, into view
-  useEffect(() => {
-    if (docked && !collapsed) {
-      const list = panelRef.current.closest(".panel-dock-list");
-      if (list) {
-        list.scrollTop +=
-          panelRef.current.getBoundingClientRect().top -
-          list.getBoundingClientRect().top;
-      }
-    }
-  }, [docked, collapsed, title]);
 
   useImperativeHandle(ref, () => ({
     triggerPanelKeyDown: (event) => {
@@ -622,14 +602,12 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
       className={
         embedded
           ? "scp scp--embedded"
-          : docked
-            ? "scp scp--docked"
-            : collapsed
-              ? "scp scp--collapsed"
-              : "scp"
+          : collapsed
+            ? "scp scp--collapsed"
+            : "scp"
       }
       style={{
-        ...(docked
+        ...(embedded
           ? {}
           : collapsed
             ? position
@@ -653,25 +631,8 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
       }}
       tabIndex={-1}
     >
-      {docked && !embedded && (
-        <button
-          type="button"
-          className="scp-docked-header"
-          aria-expanded={!collapsed}
-          onClick={() => (collapsed ? setContentCollapsed() : closeMenu())}
-        >
-          {React.createElement(collapsedIcon, { size: 18 })}
-          <span className="scp-title">{title}</span>
-          {badge && (
-            <span className="scp-badge" title={badge.title}>
-              {badge.label}
-            </span>
-          )}
-          <CaretDownIcon size={18} collapsed={collapsed} />
-        </button>
-      )}
       {/* Collapsed panel */}
-      {collapsed && !docked && (
+      {collapsed && !embedded && (
         <div
           className="scp-collapsed-target"
           onClick={() => (setCollapsed(false), setContentCollapsed())}
@@ -683,7 +644,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
       {/* Expanded panel */}
       {!collapsed && (
         <>
-          {!docked && (
+          {!embedded && (
             <>
               {/* Collapse/expand arrow */}
               <button
@@ -737,7 +698,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
               ref={contentRef}
               className="scp-list"
               style={{
-                maxHeight: docked
+                maxHeight: embedded
                   ? undefined
                   : getControlListMaxHeight(panelSize.height),
               }}
@@ -1661,12 +1622,6 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                         />
                       </div>
                     );
-                  case "forkStatus":
-                    return (
-                      <div key={key} className="scp-row">
-                        <ForkStatusRow {...config} />
-                      </div>
-                    );
                   case "buttongroup":
                     return (
                       <div
@@ -1901,7 +1856,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
         </>
       )}
       {/* In the same strip as the resize handle, so it covers no control */}
-      {!docked && !collapsed && !contentCollapsed && moreBelow && (
+      {!embedded && !collapsed && !contentCollapsed && moreBelow && (
         <button
           type="button"
           className="scp-more"
@@ -1914,7 +1869,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
         </button>
       )}
       {/* Resize handle: bottom-right corner, inside the strip below the list */}
-      {!docked && !collapsed && (
+      {!embedded && !collapsed && (
         <div
           className="scp-resize-handle"
           onMouseDown={handleResizeMouseDown}

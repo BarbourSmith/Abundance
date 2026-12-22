@@ -37,7 +37,7 @@
   display: none;
 }
 
-@media (max-width: 480px) {
+@media (max-width: 700px) {
   /* Room for it among the editor's buttons */
   .top-bar:has(.canvas-switch) .top-bar-button {
     width: 30px;
@@ -78,6 +78,13 @@
     margin: 0;
     padding: 0 3px;
     line-height: 14px;
+  }
+}
+
+/* It connects to an agent on the same computer, so a phone has no use for it */
+@media (max-width: 480px) {
+  .top-bar .agent-button-status {
+    display: none;
   }
 }
 

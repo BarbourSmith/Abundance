@@ -166,7 +166,7 @@ Additionally update the extrude heights and the z-move in your project to ensure
 
 In addition to the Atoms provided by Abundance, you can import other Users public projects as Molecules. Some of these projects are objects (like our box example) and some are tools.
 
-Add a Github Molecule atom from the top-right menu. This molecule searches all public projects by name and readme description. We're going to import a project called "Fillet_SidesOnly". Once imported you'll see this project appear as another molecule in your flow panel.
+Add a Github Molecule atom from the top-right menu, or press **Alt**. The panel beside the 3D view then searches all public projects by name and readme description. Press Enter to search. We're going to import a project called "Fillet_SidesOnly". Once imported you'll see this project appear as another molecule in your flow panel.
 
 <img width="477" alt="github search" src="https://github.com/user-attachments/assets/785f57a9-9fc5-45e2-8cdf-88cf3223fb1e" />
 
@@ -211,7 +211,7 @@ Changes you haven't saved yet are waiting in the editor when you go back to it. 
 An AI agent running on your computer, such as Claude Code, can look at and edit the project open in Abundance. It can list atoms, read errors, render images of parts, export files, change parameters, write code atoms, and wire atoms together.
 
 1. Start the agent bridge. Claude Code starts it automatically from this repository's `.mcp.json`. See [bridge/README.md](bridge/README.md) for other setups.
-2. Open your project in Abundance's editor (Create Mode) and open **Connect an AI agent**: the sparkle button at the end of the column of menus on the left. Adding `#agent` to the end of the page address opens it too.
+2. Open your project in Abundance's editor (Create Mode) and open **Connect an AI agent**: the sparkle button beside the Collaborate tab in the top bar. Adding `#agent` to the end of the page address opens it too.
 3. Paste the bridge's pairing token and turn on **Connect local AI agent**.
 
 Once connected, the agent can change the project. Each change the agent makes is one step you can undo, labeled "AI:", and saved versions stay in the project's GitHub history. Use Chrome or Firefox, since Safari blocks this connection.
@@ -341,7 +341,7 @@ return scaledShape;
 
 #### README
 
-The README atom provides notes to the next person reading the project. The text of the readme input is added to the readme page of the project (similar to this page you are reading now), and shows in the README menu beside the 3D view.
+The README atom provides notes to the next person reading the project. The text of the readme input is added to the readme page of the project (similar to this page you are reading now), and shows in Run Mode under **Make it**.
 
 <img width="588" alt="readme-example" src="https://github.com/user-attachments/assets/5ca90c52-4341-4b96-bb9f-36dcc70ea744" />
 

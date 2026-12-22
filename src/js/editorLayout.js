@@ -52,12 +52,12 @@ export function isSideBySide({ width, height }) {
 }
 
 // The shares of an upright phone's window, under the top bar, that the 3D view
-// and the side menus under it take. The flow canvas gets the rest.
+// and the panel under it take. The flow canvas gets the rest.
 const DOCKED_VIEW_SHARE = 0.35;
 const PANEL_DOCK_SHARE = 0.32;
 
-// How tall the place for the side menus under the 3D view is: 0 where they
-// float over the 3D view instead
+// How tall the place for the panel under the 3D view is: 0 where the panel is
+// beside the 3D view instead
 export function panelDockHeight({ width, height }) {
   return width <= NARROW_WINDOW && height > SHORT_WINDOW
     ? Math.round((height - TOP_BAR_HEIGHT) * PANEL_DOCK_SHARE)
@@ -65,7 +65,7 @@ export function panelDockHeight({ width, height }) {
 }
 
 // The room the flow canvas shows in, which it can be wider than. dockHeight is
-// panelDockHeight's, in a view that has a PanelDock.
+// panelDockHeight's, where the panel is under the 3D view.
 export function flowCanvasPane(
   { width, height },
   topInset = 0,
@@ -131,6 +131,43 @@ export function sideMenuSpot(windowSize, row) {
     ? TOP_BAR_HEIGHT + 8
     : windowSize.height / 2 - 10;
   return { top: top + row * 45, left: 10 };
+}
+
+// The editor's panel takes a third of the 3D view's width, within these, and
+// always leaves some of the view
+const EDITOR_PANEL_MIN_WIDTH = 300;
+const EDITOR_PANEL_MAX_WIDTH = 440;
+const EDITOR_VIEW_MIN_WIDTH = 100;
+
+/**
+ * Where the editor's panel goes: at the left of the 3D view, which makes room
+ * for it, or on an upright phone in the place under it.
+ * @param {{width: number, height: number}} windowSize
+ * @param {boolean} expanded - Whether the 3D view covers the flow canvas
+ * @param {number} dockHeight - From panelDockHeight
+ * @param {boolean} shown
+ * @returns {{docked: boolean, width: number, height: number, taken: number}}
+ *   taken is how much narrower the 3D view gets
+ */
+export function editorPanelPane(windowSize, expanded, dockHeight, shown) {
+  if (dockHeight) {
+    const { width } = windowSize;
+    return { docked: true, width, height: dockHeight, taken: 0 };
+  }
+  const view = threeDViewPane(windowSize, expanded);
+  const wanted = Math.min(
+    EDITOR_PANEL_MAX_WIDTH,
+    Math.max(EDITOR_PANEL_MIN_WIDTH, Math.round(view.width / 3)),
+  );
+  const width = shown
+    ? Math.max(0, Math.min(wanted, view.width - EDITOR_VIEW_MIN_WIDTH))
+    : 0;
+  return {
+    docked: false,
+    width,
+    height: view.height,
+    taken: width,
+  };
 }
 
 // Run mode's panel takes a third of the window, or on an upright phone, what

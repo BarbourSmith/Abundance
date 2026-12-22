@@ -1,12 +1,12 @@
 import React from "react";
 import ReactMarkdown from "react-markdown";
 import { useContributorCount } from "../../hooks/useContributorCount.js";
-import { partOfTag } from "../../utils/geometryFilterByTags.js";
 import {
   convertToDisplayName,
   parseIndexDate,
 } from "../../js/projectNameUtils.js";
 import MenuIcon from "../icons/MenuIcons.jsx";
+import TagSwitches from "./TagSwitches.jsx";
 
 // From here up, a project's rating says other projects use it. Most finished
 // projects are at 1, which would read as a bad review.
@@ -69,7 +69,7 @@ export default function ProjectDetails({
   repoName,
   node,
   likesSince = 0,
-  projectTags: { tags, activeTags, showTag },
+  projectTags,
 }) {
   const people = useContributorCount(node?.owner, node?.repoName);
   const rating = Number(node?.ranking) || 0;
@@ -84,11 +84,6 @@ export default function ProjectDetails({
     ],
   ].filter(([, , value]) => value);
   const dates = node && projectDates(node);
-  const isPart = (tag) => partOfTag(tag) !== null;
-  const groups = [
-    ["Materials and tags", tags.filter((tag) => !isPart(tag))],
-    ["Parts", tags.filter(isPart)],
-  ].filter(([, shown]) => shown.length > 0);
 
   return (
     <div className="run-details">
@@ -107,26 +102,7 @@ export default function ProjectDetails({
           ))}
         </div>
       )}
-      {tags.length > 0 && (
-        <section className="run-shown-tags">
-          <h3>Show in the model</h3>
-          {groups.map(([title, shown]) => (
-            <fieldset key={title}>
-              <legend>{title}</legend>
-              {shown.map((tag) => (
-                <label key={tag}>
-                  <input
-                    type="checkbox"
-                    checked={activeTags.has(tag)}
-                    onChange={(event) => showTag(tag, event.target.checked)}
-                  />
-                  {partOfTag(tag) ?? tag}
-                </label>
-              ))}
-            </fieldset>
-          ))}
-        </section>
-      )}
+      <TagSwitches projectTags={projectTags} />
     </div>
   );
 }

@@ -1,7 +1,6 @@
 /**
- * The AI agent button ends the editor's column of side menus: a row under the
- * 3D view on an upright phone, a button on the left elsewhere. The expand
- * button is at the right of the 3D view.
+ * The AI agent button is in the top bar and shows the connection's status. The
+ * expand button is at the right of the 3D view.
  *
  * Run: npx vitest run --config=vitest.headless.config.ts tests/agent-button-spot.test.jsx
  */
@@ -15,10 +14,9 @@ import "../src/styles/global.css";
 import { agentBridge } from "../src/agent/bridgeClient.js";
 import LowerHalf from "../src/components/main-routes/lowerHalf.jsx";
 import { AgentButton } from "../src/components/secondary/AgentBridge.jsx";
-import PanelDock from "../src/components/secondary/PanelDock.jsx";
 import { RenderingProvider } from "../src/contexts/index.js";
 import { setViewExpanded } from "../src/hooks/useViewExpanded.js";
-import { sideMenuSpot, TOP_BAR_HEIGHT } from "../src/js/editorLayout.js";
+import { TOP_BAR_HEIGHT } from "../src/js/editorLayout.js";
 
 afterEach(() => {
   cleanup();
@@ -26,15 +24,6 @@ afterEach(() => {
   setViewExpanded(false);
 });
 const box = (element) => element.getBoundingClientRect();
-const show = (height) =>
-  render(
-    <PanelDock height={height}>
-      <AgentButton
-        style={sideMenuSpot({ width: 844, height: 390 }, 5)}
-        detailsSide="right"
-      />
-    </PanelDock>,
-  );
 function connect() {
   const state = {
     ...agentBridge.getState(),
@@ -44,32 +33,28 @@ function connect() {
   vi.spyOn(agentBridge, "getState").mockReturnValue(state);
 }
 
-it.each([false, true])("is a row in the dock (connected: %s)", (connected) => {
+it.each([false, true])("opens the dialog (connected: %s)", (connected) => {
   if (connected) connect();
   const opened = vi.fn();
   window.addEventListener("abundance-open-agent-dialog", opened);
-  const { container } = show(200);
-  const row = screen.getByRole("button", {
+  render(<AgentButton />);
+  const button = screen.getByRole("button", {
     name: connected ? "AI agent connected" : "Connect an AI agent",
   });
-  expect(box(row).width).toBe(
-    container.querySelector(".panel-dock-list").clientWidth,
-  );
-  expect(!!row.querySelector("[data-status=connected]")).toBe(connected);
-  fireEvent.click(row);
+  expect(!!button.querySelector("[data-status=connected]")).toBe(connected);
+  fireEvent.click(button);
   expect(opened).toHaveBeenCalledOnce();
   window.removeEventListener("abundance-open-agent-dialog", opened);
 });
 
-it("shows its status to the right of the column", () => {
+it("shows its status under it", () => {
   connect();
-  const { container } = show(0);
+  const { container } = render(<AgentButton />);
   const button = screen.getByRole("button", { name: "AI agent connected" });
-  expect(box(button).left).toBe(10);
   button.focus();
   const details = container.querySelector(".agent-button-details");
   expect(getComputedStyle(details).display).toBe("flex");
-  expect(box(details).left).toBeGreaterThanOrEqual(box(button).right);
+  expect(box(details).top).toBeGreaterThanOrEqual(box(button).bottom);
 });
 
 it.each([

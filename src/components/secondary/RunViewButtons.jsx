@@ -3,7 +3,7 @@ import { useRendering } from "../../contexts/index.js";
 import MenuIcon from "../icons/MenuIcons.jsx";
 
 /** An icon button over the 3D view, with its name as a tooltip. */
-function ViewButton({ icon, label, className = "", ...props }) {
+export function ViewButton({ icon, label, className = "", ...props }) {
   return (
     <button
       type="button"
@@ -14,6 +14,36 @@ function ViewButton({ icon, label, className = "", ...props }) {
     >
       <MenuIcon name={icon} size={20} />
     </button>
+  );
+}
+
+/** What a 3D view shows, then any more buttons for it. */
+export function ViewOptions({ children }) {
+  const { gridParam, setGrid, axesParam, setAxes, solidParam, setSolid } =
+    useRendering();
+  return (
+    <div className="run-view-options">
+      <ViewButton
+        icon="gridLines"
+        label="Grid"
+        aria-pressed={gridParam}
+        onClick={() => setGrid(!gridParam)}
+      />
+      <ViewButton
+        icon="axes"
+        label="Axes"
+        aria-pressed={axesParam}
+        onClick={() => setAxes(!axesParam)}
+      />
+      {/* What the context calls solid is the wireframe */}
+      <ViewButton
+        icon="cube"
+        label="Solid"
+        aria-pressed={!solidParam}
+        onClick={() => setSolid(!solidParam)}
+      />
+      {children}
+    </div>
   );
 }
 
@@ -31,34 +61,11 @@ export default function RunViewButtons({
   onTogglePanel,
   onBackToModel,
 }) {
-  const { gridParam, setGrid, axesParam, setAxes, solidParam, setSolid } =
-    useRendering();
-
   return (
     <div
       className={stacked ? "run-view-buttons is-stacked" : "run-view-buttons"}
     >
-      <div className="run-view-options">
-        <ViewButton
-          icon="gridLines"
-          label="Grid"
-          aria-pressed={gridParam}
-          onClick={() => setGrid(!gridParam)}
-        />
-        <ViewButton
-          icon="axes"
-          label="Axes"
-          aria-pressed={axesParam}
-          onClick={() => setAxes(!axesParam)}
-        />
-        {/* What the context calls solid is the wireframe */}
-        <ViewButton
-          icon="cube"
-          label="Solid"
-          aria-pressed={!solidParam}
-          onClick={() => setSolid(!solidParam)}
-        />
-      </div>
+      <ViewOptions />
       <ViewButton
         className="run-panel-toggle"
         icon={panelShown ? "panelClose" : "panelOpen"}

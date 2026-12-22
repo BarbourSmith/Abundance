@@ -1,0 +1,161 @@
+/* The editor's panel (EditorPanel.jsx) and the buttons over its 3D view
+   (EditorViewButtons.jsx). What the panel shares with run mode's is in
+   RunPanel.css. */
+
+.editor-panel {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  z-index: 3;
+  box-sizing: border-box;
+  padding: 12px 0 12px 12px;
+  /* The 3D view's colours (ThreeContext.jsx), around the panel */
+  background: #f5f5f5;
+}
+
+.editor-panel.is-outdated {
+  background: #ababab;
+}
+
+.editor-panel.is-docked {
+  padding: 0 8px 8px;
+}
+
+.editor-panel-bubble {
+  --panel-foreground: #e0e5ef;
+  --run-line: #333741;
+
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid #272a31;
+  border-radius: 14px;
+  background: var(--abundance-color-background);
+  box-shadow: 0 4px 16px rgba(20, 24, 31, 0.16);
+  color: var(--panel-foreground);
+  font: 400 var(--abundance-text-md) / 1.5 var(--abundance-font-mono);
+}
+
+.editor-tabs,
+.editor-search-title {
+  flex: none;
+  display: flex;
+  height: 42px;
+  background: #1b1f27;
+}
+
+.editor-tabs button {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 0 10px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--abundance-color-mutedOnDark);
+  font: 500 var(--abundance-text-md) var(--abundance-font-mono);
+  cursor: pointer;
+}
+
+.editor-tabs button:hover {
+  color: var(--abundance-color-lightPurple);
+}
+
+.editor-tabs button[aria-selected="true"] {
+  border-bottom-color: var(--abundance-color-mainPurple);
+  background: var(--abundance-color-background);
+  color: var(--abundance-color-mainPurple);
+  font-weight: 700;
+}
+
+.editor-tabs button:focus-visible {
+  outline-offset: -3px;
+}
+
+.editor-tab-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.editor-search-title {
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px 0 var(--abundance-space-3);
+}
+
+.editor-search-title h2 {
+  margin: 0;
+  color: var(--abundance-color-mainPurple);
+  font: 700 var(--abundance-text-md) var(--abundance-font-mono);
+}
+
+.editor-search-title button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: none;
+  border-radius: var(--abundance-radius-sm);
+  background: none;
+  color: var(--abundance-color-mutedOnDark);
+  cursor: pointer;
+}
+
+.editor-search-title button:hover {
+  color: var(--abundance-color-lightPurple);
+}
+
+.editor-panel-body {
+  flex: 1;
+  min-height: 0;
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--abundance-space-3);
+}
+
+.editor-panel .scp--embedded,
+.editor-panel .run-shown-tags h3 {
+  font-family: var(--abundance-font-mono);
+}
+
+.editor-panel .run-shown-tags label {
+  font-size: var(--abundance-text-sm);
+}
+
+/* Over the 3D view, beside the panel */
+.editor-view-options {
+  position: absolute;
+  left: var(--view-left, 0px);
+  width: calc(100% - var(--view-left, 0px) - var(--view-right, 0px));
+}
+
+.editor-view-options .run-view-options {
+  flex-wrap: wrap;
+  right: 80px;
+}
+
+.editor-panel-toggle {
+  position: fixed;
+  top: calc(var(--view-buttons-top, calc(45% + 18px)) + 4px);
+  right: auto;
+  left: calc(12px + var(--view-left, 0px));
+}
+
+/* The icon shows the panel on the right, as in run mode */
+.editor-panel-toggle svg {
+  transform: scaleX(-1);
+}
+
+.editor-panel-toggle[data-tip]::after {
+  right: auto;
+  left: 0;
+}

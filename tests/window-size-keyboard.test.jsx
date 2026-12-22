@@ -9,7 +9,6 @@ import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import "../src/styles/global.css";
-import PanelDock from "../src/components/secondary/PanelDock.jsx";
 import useWindowSize, { withoutKeyboard } from "../src/hooks/useWindowSize.js";
 import { panelDockHeight } from "../src/js/editorLayout.js";
 
@@ -44,9 +43,8 @@ describe("the editor's layout", () => {
     const size = useWindowSize();
     return (
       <>
-        <PanelDock height={panelDockHeight(size)}>
-          <input aria-label="Diameter" />
-        </PanelDock>
+        <div data-testid="dock">{panelDockHeight(size)}</div>
+        <input aria-label="Diameter" />
         <p data-testid="size">{`${size.width}x${size.height}`}</p>
       </>
     );
@@ -68,11 +66,11 @@ describe("the editor's layout", () => {
 
   it("stays when the keyboard opens, and when the browser doesn't say it closed", () => {
     setWindow(393, 650);
-    const { container, getByLabelText, getByTestId } = render(<Editor />);
+    const { getByLabelText, getByTestId } = render(<Editor />);
     const field = getByLabelText("Diameter");
     act(() => field.focus());
     setWindow(393, 300); // wider than tall, like a phone on its side
-    expect(container.querySelector(".panel-dock")).toBeTruthy();
+    expect(Number(getByTestId("dock").textContent)).toBeGreaterThan(0);
     expect(getByTestId("size").textContent).toBe("393x650");
     expect(root.hasAttribute("data-side-by-side")).toBe(false);
     // The page ends above the keyboard, so the field isn't under it
@@ -81,7 +79,7 @@ describe("the editor's layout", () => {
     act(() => field.blur());
     act(() => vi.advanceTimersByTime(5000));
     setWindow(393, 300);
-    expect(container.querySelector(".panel-dock")).toBeTruthy();
+    expect(Number(getByTestId("dock").textContent)).toBeGreaterThan(0);
     expect(root.style.getPropertyValue("--page-height")).toBe("650px");
 
     setWindow(393, 650);
@@ -90,10 +88,10 @@ describe("the editor's layout", () => {
 
   it("changes when the phone is turned, also while typing", () => {
     setWindow(393, 650);
-    const { container, getByLabelText, unmount } = render(<Editor />);
+    const { getByLabelText, getByTestId, unmount } = render(<Editor />);
     act(() => getByLabelText("Diameter").focus());
     setWindow(750, 180);
-    expect(container.querySelector(".panel-dock")).toBeNull();
+    expect(getByTestId("dock").textContent).toBe("0");
     expect(root.hasAttribute("data-side-by-side")).toBe(true);
     unmount();
     expect(root.hasAttribute("data-side-by-side")).toBe(false);

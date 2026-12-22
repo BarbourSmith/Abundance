@@ -25,9 +25,7 @@ export default function RunParams({ id, saved }) {
     const inputParams = Object.fromEntries(
       Object.entries(activeAtom.createInputParams(setInputChanged)).filter(
         ([, param]) =>
-          param.label !== "Molecule Name" &&
-          param.label !== "Molecule BOM" &&
-          param.label !== "Reload from Github",
+          param.label !== "Molecule Name" && param.label !== "Molecule BOM",
       ),
     );
     hasInputs = Object.keys(inputParams).length > 0;

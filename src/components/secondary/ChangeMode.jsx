@@ -1,4 +1,4 @@
-import React, { useMemo } from "react";
+import React from "react";
 import GlobalVariables from "../../js/globalvariables.js";
 import { useNavigate } from "react-router-dom";
 
@@ -21,25 +21,8 @@ const normalizeRepo = (repo) => {
   return { owner, repoName };
 };
 
-function ChangeMode({
-  buttons = [],
-  setActiveAtom,
-  targetRepo,
-  setIsReturningFromMode,
-}) {
+function ChangeMode({ buttons = [], setActiveAtom, targetRepo }) {
   const navigate = useNavigate();
-
-  const previewOriginProject = useMemo(() => {
-    const originProject = sessionStorage.getItem("previewOriginProject");
-    if (!originProject) return null;
-
-    try {
-      return JSON.parse(originProject);
-    } catch (error) {
-      console.error("Error parsing origin project:", error);
-      return null;
-    }
-  }, []);
 
   const resetActiveAtom = () => {
     if (setActiveAtom && GlobalVariables.topLevelMolecule) {
@@ -77,26 +60,6 @@ function ChangeMode({
     }, 0);
   };
 
-  const restorePreviewOriginProject = () => {
-    if (!previewOriginProject?.owner || !previewOriginProject?.repoName) {
-      console.warn("Preview origin project missing required properties:", {
-        owner: previewOriginProject?.owner,
-        repoName: previewOriginProject?.repoName,
-      });
-      return false;
-    }
-
-    GlobalVariables.currentAWSnode = {
-      owner: previewOriginProject.owner,
-      repoName: previewOriginProject.repoName,
-    };
-    sessionStorage.removeItem("previewOriginProject");
-    navigateDeferred(
-      `/${previewOriginProject.owner}/${previewOriginProject.repoName}`,
-    );
-    return true;
-  };
-
   const handleButtonClick = (button) => (event) => {
     event.preventDefault();
 
@@ -116,15 +79,6 @@ function ChangeMode({
         resetActiveAtom();
         navigateDeferred("/", { state: { fromRunMode: true } });
         break;
-      case "preview-back":
-        setIsReturningFromMode(true);
-        resetActiveAtom();
-        if (restorePreviewOriginProject()) {
-          break;
-        }
-
-        if (repo) navigateDeferred(`/run/${repo.owner}/${repo.repoName}`);
-        break;
       default:
         break;
     }
@@ -132,20 +86,7 @@ function ChangeMode({
 
   const renderedButtons = buttons.map((button, index) => {
     const key = generateButtonKey(button, index);
-    const label =
-      button.label ??
-      (button.action === "preview-back"
-        ? previewOriginProject
-          ? "Back to Project"
-          : "Back to Run Mode"
-        : null);
-    const title =
-      button.title ??
-      (button.action === "preview-back"
-        ? previewOriginProject
-          ? "Back to Original Project"
-          : "Back to Run Mode"
-        : undefined);
+    const { label, title } = button;
     const iconRotation = button.iconRotation;
 
     return (
