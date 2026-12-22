@@ -1,6 +1,7 @@
 import Parallel from "./parallel";
-import { DisplayCallback, f32, NestConfig, u32, usize } from "./types";
+import { DisplayCallback, f32, NestConfig, u32, u8, usize } from "./types";
 import BasePacker from "./base-packer";
+import { judgePlacements, PlacementJudge } from "./placement-judge";
 
 /**
  * Multi-threaded polygon packer that uses Web Workers for parallel NFP calculation and placement.
@@ -35,6 +36,10 @@ export default class PolygonPacker extends BasePacker {
 
   #chunkSize: usize = 512;
 
+  #judge: PlacementJudge | undefined = undefined;
+
+  #angleSplit: u8 = 1;
+
   /**
    * Starts the multi-threaded nesting process.
    *
@@ -47,6 +52,7 @@ export default class PolygonPacker extends BasePacker {
    * @param binPolygon - The container polygon (bin) to nest shapes into
    * @param progressCallback - Optional callback invoked periodically with progress percentage (0-100)
    * @param displayCallback - Optional callback invoked when a new placement is found
+   * @param judge - Optional check of every layout the engine tries, which can make a layout score worse
    *
    * @example
    * ```typescript
@@ -65,10 +71,13 @@ export default class PolygonPacker extends BasePacker {
     binPolygon: Float32Array,
     progressCallback?: (progress: f32) => void,
     displayCallback?: DisplayCallback,
+    judge?: PlacementJudge,
   ): void {
     super.start(configuration, polygons, binPolygon);
 
     this.#isWorking = true;
+    this.#judge = judge;
+    this.#angleSplit = configuration.rotations;
 
     this.#launchWorkers(displayCallback);
 
@@ -166,6 +175,10 @@ export default class PolygonPacker extends BasePacker {
     }
 
     if (this.#isWorking) {
+      if (this.#judge) {
+        // Before the engine ranks the layout and breeds from it.
+        judgePlacements(placements, this.#angleSplit, this.#judge);
+      }
       const placementWrapper = this.wasmNesting.getPlacementResult(placements);
 
       displayCallback(placementWrapper);

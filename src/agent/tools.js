@@ -844,7 +844,7 @@ export const TOOLS = [
     name: "compute_cut_layout",
     permission: "edit",
     description:
-      'Run a Cut Layout atom\'s nesting, like pressing its Compute Layout button, and wait for it to finish (up to about 2 minutes). Returns the number of sheets and parts placed, plus any warning such as parts too big for the sheet. Use action "reset" to put every part back at the default position instead. Run it after the parts or the sheet settings change, once wait_for_settle reports the project settled.',
+      'Run a Cut Layout atom\'s nesting, like pressing its Compute Layout button, and wait for it to finish (up to about 2 minutes). Returns the number of sheets and parts placed, plus a warning when something is wrong with the layout: parts that overlap, parts that reach past the edge of their sheet, or parts that could not be placed (each of those is put alone on a sheet of its own). Use action "reset" to put every part back at the default position instead. Run it after the parts or the sheet settings change, once wait_for_settle reports the project settled.',
     inputSchema: {
       type: "object",
       properties: {
