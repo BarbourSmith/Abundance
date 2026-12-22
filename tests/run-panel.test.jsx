@@ -4,7 +4,14 @@
  * Run: npx vitest run --config=vitest.headless.config.ts tests/run-panel.test.jsx
  */
 import React, { useState } from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 const github = vi.hoisted(() => ({ request: vi.fn() }));
@@ -13,6 +20,9 @@ vi.mock("../src/js/githubClient.js", async (original) => ({
   getSignedInOctokit: () => github,
 }));
 
+import "../src/styles/global.css";
+import "../src/styles/RunPanel.css";
+import GlobalVariables from "../src/js/globalvariables.js";
 import { runModePanes, TOP_BAR_HEIGHT } from "../src/js/editorLayout.js";
 import ProjectDetails, {
   projectDates,
@@ -29,6 +39,7 @@ const details = (node, props) =>
       projectTags={NO_TAGS}
       {...props}
     />,
+    { wrapper: MemoryRouter },
   );
 const stats = () =>
   [...document.querySelectorAll(".run-stat")].map((stat) =>
@@ -40,7 +51,10 @@ beforeEach(() => {
     data: [{ type: "User" }, { type: "User" }, { type: "Bot" }],
   });
 });
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  GlobalVariables.currentRepo = undefined;
+});
 
 it("gives the panel a third, or the space under the view on a phone", () => {
   const wide = runModePanes({ width: 1500, height: 900 });
@@ -112,6 +126,49 @@ it("leaves out zeros, a rating of 1, and people GitHub won't count", async () =>
   cleanup();
   details(undefined);
   expect(document.body.textContent.trim()).toBe("Table Lampby maker");
+});
+
+it("links a copy to the project it was copied from", () => {
+  const load = (owner, parent) =>
+    act(() => {
+      GlobalVariables.currentRepo = {
+        name: "Table_Lamp",
+        owner: { login: owner },
+        parent,
+      };
+      window.dispatchEvent(new CustomEvent("project-repo-loaded"));
+    });
+  const parent = { name: "Desk_Lamp", owner: { login: "first" } };
+  details({});
+  const copied = () => screen.queryByText(/Copied from/);
+  expect(copied()).toBe(null);
+  // The answer about another project says nothing about this one
+  load("someone", parent);
+  expect(copied()).toBe(null);
+  load("Maker", parent);
+  expect(copied().textContent).toBe("Copied from Desk Lamp by first");
+  expect(screen.getByRole("link").getAttribute("href")).toBe(
+    "/run/first/Desk_Lamp",
+  );
+  load("Maker", undefined);
+  expect(copied()).toBe(null);
+});
+
+it("keeps what the last number says inside the panel", async () => {
+  render(
+    <div className="run-panel-body" style={{ width: 300, height: 400 }}>
+      <ProjectDetails
+        owner="maker"
+        repoName="Lamp"
+        node={{ owner: "maker", repoName: "Lamp", forks: 2 }}
+        projectTags={NO_TAGS}
+      />
+    </div>,
+    { wrapper: MemoryRouter },
+  );
+  await screen.findByRole("button", { name: "People who worked on it: 2" });
+  const body = document.querySelector(".run-panel-body");
+  expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth);
 });
 
 it("says when it was edited and created", () => {

@@ -1,6 +1,8 @@
 import React from "react";
 import ReactMarkdown from "react-markdown";
+import { Link } from "react-router-dom";
 import { useContributorCount } from "../../hooks/useContributorCount.js";
+import { useOriginalProject } from "../../hooks/useOriginalProject.js";
 import {
   convertToDisplayName,
   parseIndexDate,
@@ -56,8 +58,8 @@ function Stat({ icon, label, value }) {
 }
 
 /**
- * Run mode's "See it": what the project is, who made it and when, how it's
- * liked and used, and which of its parts to show.
+ * Run mode's "See it": what the project is, who made it and when, what it's a
+ * copy of, how it's liked and used, and which of its parts to show.
  * @prop {string} owner, repoName - The project in the page's address
  * @prop {object} [node] - Its record in the project index, once loaded
  * @prop {number} likesSince - Likes added or taken back on this page, which
@@ -72,6 +74,7 @@ export default function ProjectDetails({
   projectTags,
 }) {
   const people = useContributorCount(node?.owner, node?.repoName);
+  const original = useOriginalProject(node?.owner, node?.repoName);
   const rating = Number(node?.ranking) || 0;
   const stats = [
     ["heart", "Likes", Math.max(0, (Number(node?.likes) || 0) + likesSince)],
@@ -90,6 +93,18 @@ export default function ProjectDetails({
       <h2>{convertToDisplayName(node?.repoName || repoName)}</h2>
       <p className="run-details-by">by {node?.owner || owner}</p>
       {dates && <p className="run-details-by">{dates}</p>}
+      {original && (
+        <p className="run-details-by run-details-original">
+          <MenuIcon name="branch" size={14} />
+          <span>
+            Copied from{" "}
+            <Link to={`/run/${original.owner}/${original.repoName}`}>
+              {convertToDisplayName(original.repoName)}
+            </Link>{" "}
+            by {original.owner}
+          </span>
+        </p>
+      )}
       {node?.description && (
         <div className="run-details-text">
           <ReactMarkdown>{node.description}</ReactMarkdown>

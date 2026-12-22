@@ -900,6 +900,7 @@ function AppContent() {
         GlobalVariables.loadedRepo = response.data;
         GlobalVariables.currentRepo = response.data;
         GlobalVariables.currentRepoName = project.repoName;
+        window.dispatchEvent(new CustomEvent("project-repo-loaded"));
       });
 
     return octokit.rest.repos
