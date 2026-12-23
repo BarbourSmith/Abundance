@@ -4,6 +4,11 @@ import GlobalVariables from "./src/js/globalvariables.js";
 // Every Engine shares one Kiri worker, and creating an Engine restarts it, which
 // breaks any job already running. So we keep one Engine, load each new mesh into
 // it (Engine.clear() only works with the Kiri UI), and run jobs one at a time.
+//
+// public/worker.js is Kiri:Moto 4.7.3 with one function changed (search it for
+// "Abundance"), so that openings with curved sides that go all the way through
+// a part aren't cleared out like pockets. Carry that over to a newer Kiri:Moto;
+// tests/gcode-through-openings.test.js fails without it.
 let sharedEngine = null;
 let queue = Promise.resolve();
 
