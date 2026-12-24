@@ -135,7 +135,8 @@ const ListControls = ({
   projectsLoaded,
   refreshPullRequests,
 }) => {
-  const { updateBrowseType, orderType, updateOrderType } = useBrowseSettings();
+  const { updateBrowseType, orderTypeFor, updateOrderType } =
+    useBrowseSettings();
   return (
     <div className="sorting-button-div">
       <button
@@ -164,8 +165,8 @@ const ListControls = ({
         <select
           className="order-dropdown"
           id="order-by"
-          value={orderType}
-          onChange={(e) => updateOrderType(e.target.value)}
+          value={orderTypeFor(projectToShow)}
+          onChange={(e) => updateOrderType(projectToShow, e.target.value)}
         >
           <option key={"name_order"} value={"byName"}>
             Name
@@ -210,7 +211,7 @@ const AddProject = ({
 }) => {
   const [svgCacheBuster, setSvgCacheBuster] = useState(Date.now());
   const [failedImages, setFailedImages] = useState(new Set());
-  const { browseType, orderType, filters } = useBrowseSettings();
+  const { browseType, orderTypeFor, filters } = useBrowseSettings();
   const nodes = visibleProjects(projectsLoaded, filters);
 
   // Featured: a spotlight and themed shelves instead of the sortable list
@@ -233,7 +234,7 @@ const AddProject = ({
               {...{
                 nodes,
                 browseType,
-                orderType,
+                orderType: orderTypeFor(projectToShow),
                 authorizedUserOcto,
                 svgCacheBuster,
                 failedImages,
@@ -250,9 +251,9 @@ const AddProject = ({
               <div className="load-more-row">
                 <button
                   onClick={() => setAllReposVisibleCount((prev) => prev + 300)}
-                  className="load-more-button"
+                  className="login-button login-button-outline"
                 >
-                  Load More Projects
+                  Load more projects
                 </button>
               </div>
             )}
@@ -450,6 +451,7 @@ export const ProjectDiv = ({
   projectToShow,
 }) => {
   const { renameProject } = useProject();
+  const { setNotification } = useAppState();
   const navigate = useNavigate();
 
   const [contextMenu, setContextMenu] = useState({
@@ -509,7 +511,7 @@ export const ProjectDiv = ({
       }
     } catch (error) {
       console.error("Error clearing notFound flag:", error);
-      window.alert("Error retrying project load. Please try again.");
+      setNotification("Couldn't open the project. Please try again.");
     }
   };
 
@@ -556,9 +558,7 @@ export const ProjectDiv = ({
     setRenamingProject(false);
 
     if (updatedProject) {
-      window.alert(`Project successfully renamed to "${newName}"`);
-      // Reload the page to show updated projects
-      // window.location.reload();
+      setNotification(`Project renamed to "${newName}"`, "notice");
     }
   };
 
@@ -609,7 +609,9 @@ export const ProjectDiv = ({
           : 0;
     },
     byLikes: function (a, b) {
-      return b.userRanking - a.userRanking;
+      // Likes first. The score, which counts copies too, settles ties.
+      const likes = (Number(b.likes) || 0) - (Number(a.likes) || 0);
+      return likes || b.userRanking - a.userRanking;
     },
     // Newest first; projects with no readable date go last
     byDateModified: function (a, b) {
@@ -756,7 +758,6 @@ export const ShowProjects = ({
   user,
   authorizedUserOcto,
 }) => {
-  const { updateOrderType } = useBrowseSettings();
   const [search, setSearch] = useState("");
   const debouncedSearchTerm = useDebounce(search, 200);
   // Normalize search term to match backend storage (replace spaces with underscores)
@@ -877,24 +878,6 @@ export const ShowProjects = ({
     queryFn: fetchLikedRepos,
     enabled: Boolean(signedInAs),
   });
-
-  const requestedTab = useLocation().state?.projectTab;
-  useEffect(() => {
-    setProjectsToShow(requestedTab || (user ? "owned" : "featured"));
-  }, [GlobalVariables.currentUser]);
-
-  // Reset sort order to tab default when switching tabs
-  useEffect(() => {
-    const defaultSort = {
-      owned: "byDateModified",
-      featured: "byLikes",
-      all: "byStars",
-      liked: "byLikes",
-    };
-    if (defaultSort[projectToShow]) {
-      updateOrderType(defaultSort[projectToShow]);
-    }
-  }, [projectToShow]);
 
   const handleSearchChange = (e) => {
     setSearch(e.target.value.toLowerCase());
@@ -1190,24 +1173,40 @@ function LoginMode() {
     isRestoringSession,
   } = useAuth();
   const { exportPopUp, setExportPopUp } = useAppState();
-  const { projectTab, updateProjectTab, updateOrderType, resetSettings } =
-    useBrowseSettings();
+  const {
+    projectTab,
+    updateProjectTab: setProjectsToShow,
+    resetSettings,
+  } = useBrowseSettings();
   const navigate = useNavigate();
   const location = useLocation();
 
   // Check if we're coming from run mode (Browse Projects was clicked)
   const fromRunMode = location.state?.fromRunMode;
 
-  const [noUserBrowsing, setNoUserBrowsing] = useState(fromRunMode || false);
+  // Or back from a project opened in this page's list
+  const [noUserBrowsing, setNoUserBrowsing] = useState(
+    Boolean(fromRunMode || projectTab),
+  );
 
-  // Use persistent projectTab from context
-  const projectToShow = projectTab;
-  const setProjectsToShow = (tab) => {
-    if (tab === "all") {
-      updateOrderType("byStars");
-    }
-    updateProjectTab(tab);
-  };
+  // The tab picked before opening a project is kept for coming back to
+  const signedIn = Boolean(isAuthorized && authorizedUserOcto);
+  const ownTab = projectTab === "owned" || projectTab === "liked";
+  const projectToShow =
+    projectTab && (signedIn || !ownTab)
+      ? projectTab
+      : signedIn
+        ? "owned"
+        : "featured";
+
+  // A link can ask for a tab. It's forgotten once shown, or coming back to
+  // this page would show it again instead of the tab picked since.
+  const requestedTab = location.state?.projectTab;
+  useEffect(() => {
+    if (!requestedTab) return;
+    setProjectsToShow(requestedTab);
+    navigate("/", { replace: true, state: { fromRunMode } });
+  }, [requestedTab]);
 
   const logoutHandler = () => {
     clearPendingOAuth();

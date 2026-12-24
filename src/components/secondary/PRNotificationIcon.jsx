@@ -1,6 +1,8 @@
 import React, { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { safeGitHubUrl } from "../../js/safeUrl.js";
+import MenuIcon from "../icons/MenuIcons.jsx";
+import AppWindow from "./AppWindow.jsx";
 import "../../styles/PRNotificationIcon.css";
 
 /**
@@ -8,13 +10,15 @@ import "../../styles/PRNotificationIcon.css";
  * Always shows the bell and dropdown refresh, with a count badge for open PRs
  *
  * @param {Array} allProjects - All project nodes to scan for PRs
- * @param {function} onRefresh - Asks GitHub for them again
+ * @param {function} onRefresh - Asks GitHub for them again, and resolves to
+ *   { isError }
  */
 function PRNotificationIcon({ allProjects = [], onRefresh }) {
   const navigate = useNavigate();
   const [showDropdown, setShowDropdown] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
   const dropdownRef = useRef(null);
   const buttonRef = useRef(null);
 
@@ -66,7 +70,8 @@ function PRNotificationIcon({ allProjects = [], onRefresh }) {
   const handleRefresh = async () => {
     if (isRefreshing) return;
     setIsRefreshing(true);
-    await onRefresh?.();
+    const answer = await onRefresh?.();
+    setRefreshFailed(Boolean(answer?.isError));
     setIsRefreshing(false);
   };
 
@@ -109,20 +114,25 @@ function PRNotificationIcon({ allProjects = [], onRefresh }) {
           <div ref={dropdownRef} className="pr-menu">
             {/* Dropdown Header */}
             <div className="pr-menu-header">
-              <span>Recent Pull Requests ({totalCount} total)</span>
+              <span>Open pull requests ({totalCount})</span>
               <button
                 onClick={handleRefresh}
                 disabled={isRefreshing}
                 title="Refresh pull requests"
+                aria-label="Refresh pull requests"
                 className="pr-refresh"
               >
-                {isRefreshing ? (
-                  <span className="pr-refresh-spinner">↻</span>
-                ) : (
-                  "↻"
-                )}
+                <span className={isRefreshing ? "pr-refresh-spinner" : ""}>
+                  <MenuIcon name="refresh" size={14} />
+                </span>
               </button>
             </div>
+
+            {refreshFailed && (
+              <div className="pr-empty" role="alert">
+                Couldn't reach GitHub, so this list may be out of date.
+              </div>
+            )}
 
             {/* Recent PRs List */}
             <div className="pr-menu-list">
@@ -143,7 +153,7 @@ function PRNotificationIcon({ allProjects = [], onRefresh }) {
                   </div>
                 ))
               ) : (
-                <div className="pr-empty">No pull requests</div>
+                <div className="pr-empty">No open pull requests</div>
               )}
             </div>
 
@@ -157,7 +167,7 @@ function PRNotificationIcon({ allProjects = [], onRefresh }) {
                   }}
                   className="pr-link-button"
                 >
-                  View All ({totalCount})
+                  View all ({totalCount})
                 </button>
               </div>
             )}
@@ -167,21 +177,14 @@ function PRNotificationIcon({ allProjects = [], onRefresh }) {
 
       {/* Full List Modal */}
       {showModal && (
-        <div className="pr-modal-backdrop" onClick={() => setShowModal(false)}>
-          <div onClick={(e) => e.stopPropagation()} className="pr-modal">
-            {/* Modal Header */}
-            <div className="pr-modal-header">
-              <h3>All Pull Requests ({totalCount})</h3>
-              <button
-                onClick={() => setShowModal(false)}
-                className="pr-modal-close"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* Modal Content */}
-            <div className="pr-modal-body">
+        <AppWindow
+          id="all-pull-requests"
+          title={`Open pull requests (${totalCount})`}
+          onClose={() => setShowModal(false)}
+          single
+        >
+          <div className="app-window-main">
+            <div className="app-window-body pr-window">
               {allPRs.map((pr, idx) => (
                 <div
                   key={idx}
@@ -212,7 +215,7 @@ function PRNotificationIcon({ allProjects = [], onRefresh }) {
               ))}
             </div>
           </div>
-        </div>
+        </AppWindow>
       )}
     </>
   );

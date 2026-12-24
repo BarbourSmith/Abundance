@@ -1,6 +1,16 @@
 import { useEffect, useState } from "react";
 import { getSignedInOctokit, Octokit } from "../js/githubClient.js";
 
+/** @returns {Promise<number|null>} null if GitHub doesn't say */
+export async function countContributors(octokit, owner, repo) {
+  const { data } = await octokit.request(
+    "GET /repos/{owner}/{repo}/contributors",
+    { owner, repo, per_page: 100 },
+  );
+  if (!Array.isArray(data)) return null;
+  return data.filter(({ type }) => type !== "Bot").length;
+}
+
 /**
  * How many people have changed a project, from its history on GitHub.
  * @param {string} [owner]
@@ -15,15 +25,9 @@ export function useContributorCount(owner, repoName) {
     if (!owner || !repoName) return;
     let cancelled = false;
     const octokit = getSignedInOctokit() ?? new Octokit();
-    octokit
-      .request("GET /repos/{owner}/{repo}/contributors", {
-        owner,
-        repo: repoName,
-        per_page: 100,
-      })
-      .then(({ data }) => {
-        if (cancelled || !Array.isArray(data)) return;
-        setCount(data.filter(({ type }) => type !== "Bot").length);
+    countContributors(octokit, owner, repoName)
+      .then((people) => {
+        if (!cancelled) setCount(people);
       })
       .catch((err) => {
         console.warn("Couldn't count who worked on the project:", err);

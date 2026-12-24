@@ -18,12 +18,6 @@
 
 /* Over the model, so the list stays in view. In a narrow window it reaches
    the panel, and goes on top. */
-.share-dialog.version-confirm {
-  left: calc((100% - var(--version-panel-width)) / 2);
-  max-width: calc(100vw - var(--version-panel-width) - 40px);
-  z-index: var(--abundance-z-modal);
-}
-
 .version-panel {
   position: fixed;
   /* Under the top bar (TOP_BAR_HEIGHT in editorLayout.js) */
@@ -356,8 +350,4 @@
   height: auto;
   border-top: none;
   border-left: 1px solid var(--panel-separator);
-}
-[data-side-by-side] .share-dialog.version-confirm {
-  left: 50%;
-  max-width: calc(100vw - 40px);
 }

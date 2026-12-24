@@ -526,8 +526,10 @@ export function ProjectProvider({ children, cad, loadProject }) {
         },
       });
     } catch (err) {
-      window.alert(
-        "Error creating project. That name might be taken already. Please try again with a different name.",
+      setNotification(
+        "The project couldn't be created. The name may be taken, so try a different one.",
+        "error",
+        10000,
       );
       return null;
     }
@@ -750,8 +752,10 @@ export function ProjectProvider({ children, cad, loadProject }) {
 
     // Display any errors or warnings to the user
     if (errors.length > 0) {
-      window.alert(
-        "Project created successfully!\n\nNote:\n" + errors.join("\n"),
+      setNotification(
+        `The project was created, but: ${errors.join(" ")}`,
+        "warning",
+        15000,
       );
     }
 
@@ -1265,7 +1269,7 @@ export function ProjectProvider({ children, cad, loadProject }) {
       const oldOwner = currentAWSnode.owner;
 
       if (!authorizedUserOcto || !currentUser) {
-        window.alert("Missing required data for renaming project.");
+        setNotification("Log in to rename a project.");
         return null;
       }
 
@@ -1397,9 +1401,7 @@ export function ProjectProvider({ children, cad, loadProject }) {
       return updatedAWSnode;
     } catch (err) {
       console.error("Error renaming project:", err);
-      window.alert(
-        "An error occurred while renaming the project. Please try again.",
-      );
+      setNotification("The project couldn't be renamed. Please try again.");
       return null;
     }
   };

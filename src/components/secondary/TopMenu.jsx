@@ -134,14 +134,14 @@ function TopMenu({
    */
   const handleDuplicateProject = () => {
     if (!authorizedUserOcto) {
-      window.alert("You must be authenticated to duplicate a project.");
+      setNotification("Log in to duplicate a project.");
       return;
     }
 
     // Generate default name
     const currentRepo = GlobalVariables.currentRepo;
     if (!currentRepo) {
-      window.alert("No active project to duplicate.");
+      setNotification("No project is open to duplicate.");
       return;
     }
 
@@ -205,19 +205,19 @@ function TopMenu({
    */
   const handleRenameProject = () => {
     if (!authorizedUserOcto) {
-      window.alert("You must be authenticated to rename a project.");
+      setNotification("Log in to rename a project.");
       return;
     }
 
     const currentRepo = GlobalVariables.currentRepo;
     if (!currentRepo) {
-      window.alert("No active project to rename.");
+      setNotification("No project is open to rename.");
       return;
     }
 
     // Check if user owns the project
     if (currentRepo.owner.login !== GlobalVariables.currentUser) {
-      window.alert("You can only rename projects that you own.");
+      setNotification("You can only rename your own projects.");
       return;
     }
 
@@ -247,7 +247,6 @@ function TopMenu({
 
     if (updatedProject) {
       // Navigate to the new URL
-      window.alert(`Project successfully renamed to "${newName}"`);
       navigate(`/${updatedProject.owner}/${newName}`);
       // Reload the project with the new name
       setTimeout(() => {

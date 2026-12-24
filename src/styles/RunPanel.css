@@ -302,13 +302,19 @@
   cursor: pointer;
 }
 
-.run-view-button:hover,
-.run-view-button[aria-pressed="true"] {
+.run-view-button:hover {
   color: var(--abundance-color-lightPurple);
 }
 
+/* Filled when on */
 .run-view-button[aria-pressed="true"] {
   border-color: var(--abundance-color-lightPurple);
+  background: var(--abundance-color-lightPurple);
+  color: var(--abundance-color-background);
+}
+
+.run-view-button[aria-pressed="true"]:hover {
+  filter: brightness(1.08);
 }
 
 .run-panel-toggle {

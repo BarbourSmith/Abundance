@@ -225,34 +225,35 @@
 /* Context menu for project right-click */
 .context-menu {
   position: fixed;
-  background: var(--loginPopup-background);
-  border: 2px solid var(--loginPopup-border);
-  border-radius: var(--abundance-radius-sm);
+  background: #ffffff;
+  border: 1px solid var(--abundance-color-paperBorder);
+  border-radius: var(--abundance-radius-md);
   z-index: var(--abundance-z-overlay);
   box-shadow: 0 4px 16px rgba(62, 61, 61, 0.15);
   min-width: 150px;
   font-family: var(--abundance-font-ui);
   color: var(--loginPopup-text);
-  padding: 4px 0;
+  padding: 4px;
   user-select: none;
 }
 
 .context-menu-btn {
   color: var(--abundance-color-ink);
-  padding: 10px 18px;
+  padding: 8px 12px;
   border: none;
-  background: #fff;
+  border-radius: 6px;
+  background: none;
   text-align: left;
   cursor: pointer;
   width: 100%;
-  font-size: var(--abundance-text-md);
+  font: 500 var(--abundance-text-md) var(--abundance-font-ui);
   transition:
     background 0.2s,
     color 0.2s;
 }
 
 .context-menu-btn:hover {
-  background: #e9ddf2;
+  background: var(--abundance-color-primaryWash);
 }
 
 /* The list, and the project pointed at on its right (ProjectPreview.jsx) */
@@ -300,19 +301,31 @@
   -webkit-user-select: text;
 }
 
-.project-preview h2 {
-  margin: 16px 0 0;
-  font: 600 var(--abundance-text-xl) / 1.25 var(--abundance-font-ui);
+/* Run mode's project details (RunPanel.css), on a light panel */
+.project-preview .run-details {
+  --run-line: var(--abundance-color-paperBorder);
+  --panel-foreground: var(--abundance-color-ink);
 }
 
-.project-preview p {
-  margin: 8px 0;
+.project-preview .run-details h2 {
+  margin-top: 16px;
+  font-size: var(--abundance-text-xl);
 }
 
-.project-preview .project-preview-owner,
+.project-preview .run-details-by,
 .project-preview-empty {
-  color: var(--loginPopup-text);
+  color: var(--abundance-color-inkMuted);
   font-size: var(--abundance-text-sm);
+}
+
+.project-preview .run-stat,
+.project-preview .run-details-original a,
+.project-preview .run-details-text a {
+  color: var(--abundance-color-primary);
+}
+
+.project-preview .run-stats {
+  margin-bottom: 14px;
 }
 
 .project-preview-empty {
@@ -329,15 +342,6 @@
   width: 100%;
   height: 100%;
   object-fit: contain;
-}
-
-.project-preview-counts {
-  display: flex;
-  gap: 12px;
-}
-
-.project-preview-counts:empty {
-  display: none;
 }
 
 /* Nothing to point with, or no room beside the list */
@@ -427,21 +431,6 @@
   display: flex;
   justify-content: center;
   padding: var(--abundance-space-5);
-}
-
-.load-more-button {
-  padding: var(--abundance-space-6);
-  border: none;
-  background-color: transparent;
-  color: var(--loginPopup-text);
-  font-size: var(--abundance-text-base);
-  font-weight: 700;
-  cursor: pointer;
-  transition: opacity 0.2s;
-}
-
-.load-more-button:hover {
-  opacity: 0.8;
 }
 
 .list-stat-heart {

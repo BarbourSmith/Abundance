@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import useWindowSize from "../../hooks/useWindowSize.js";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
+import AppWindow from "../secondary/AppWindow.jsx";
 import GlobalVariables from "../../js/globalvariables.js";
 import { Octokit } from "../../js/githubClient.js";
 import {
@@ -523,43 +524,49 @@ function ProjectHistory({ owner, repoName }) {
       />
 
       {reverting && (
-        <dialog
-          open
-          className="share-dialog dialog-shell dialog-scroll version-confirm"
-          onKeyDown={(e) => {
-            if (e.key === "Escape" && !isReverting) setReverting(null);
+        <AppWindow
+          id="revert-project"
+          title="Revert this project?"
+          onClose={() => {
+            if (!isReverting) setReverting(null);
           }}
+          compact
         >
-          <h3>Revert This Project?</h3>
-          <p>
-            The project goes back to the version from{" "}
-            <strong>{versionName(reverting)}</strong>, as a new version.
-          </p>
-          <p>
-            Every version stays in the history
-            {unsavedChanges
-              ? ", and your unsaved changes are saved as one first"
-              : ""}
-            , so you can always go back.
-          </p>
-          <div className="dialog-actions">
-            <button
-              autoFocus
-              className="abundance-button abundance-button-secondary"
-              disabled={isReverting}
-              onClick={() => setReverting(null)}
-            >
-              Cancel
-            </button>
-            <button
-              className="abundance-button abundance-button-primary"
-              disabled={isReverting}
-              onClick={() => revert(reverting)}
-            >
-              {isReverting ? "Reverting..." : "Revert"}
-            </button>
+          <div className="app-window-main">
+            <div className="app-window-body">
+              <p>
+                The project goes back to the version from{" "}
+                <strong>{versionName(reverting)}</strong>, as a new version.
+              </p>
+              <p>
+                Every version stays in the history
+                {unsavedChanges
+                  ? ", and your unsaved changes are saved as one first"
+                  : ""}
+                , so you can always go back.
+              </p>
+            </div>
+            <div className="app-window-foot">
+              <button
+                type="button"
+                className="app-window-button"
+                data-autofocus
+                onClick={() => setReverting(null)}
+                disabled={isReverting}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="app-window-button app-window-button-primary"
+                onClick={() => revert(reverting)}
+                disabled={isReverting}
+              >
+                {isReverting ? "Reverting..." : "Revert"}
+              </button>
+            </div>
           </div>
-        </dialog>
+        </AppWindow>
       )}
     </div>
   );

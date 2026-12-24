@@ -136,9 +136,6 @@ describe("Project Not Found Feature", () => {
       "login.css": {
         classes: [
           "project-not-found",
-          "popup-overlay",
-          "popup-content",
-          "popup-button",
         ],
         styling: "Gray out effect and dialog styling",
       },

@@ -6,7 +6,7 @@ import "../../styles/ProjectCard.css";
 
 /** How many likes a project has, shown beside a heart. */
 export function LikeScore({ node }) {
-  const likes = Math.round(Number(node?.userRanking) || 0);
+  const likes = Number(node?.likes) || 0;
   if (likes < 1) return null;
   return (
     <span className="project-card-likes" title="Likes">

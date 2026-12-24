@@ -132,9 +132,7 @@
 }
 
 .tutorial-card .exit-tutorial-button {
-  border: 1px solid var(--abundance-color-lightPurple);
-  background: transparent;
-  color: inherit;
+  margin-top: 8px;
 }
 
 .tutorial-diagram {

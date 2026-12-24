@@ -58,23 +58,23 @@ function Stat({ icon, label, value }) {
 }
 
 /**
- * Run mode's "See it": what the project is, who made it and when, what it's a
- * copy of, how it's liked and used, and which of its parts to show.
- * @prop {string} owner, repoName - The project in the page's address
+ * What a project is: who made it and when, what it's a copy of, and how it's
+ * liked and used.
+ * @prop {string} owner, repoName
  * @prop {object} [node] - Its record in the project index, once loaded
  * @prop {number} likesSince - Likes added or taken back on this page, which
  *   the index doesn't count until later
- * @prop {object} projectTags - From useProjectTags
+ * @prop {number|null} people - How many have worked on it
+ * @prop {{owner: string, repoName: string}|null} original
  */
-export default function ProjectDetails({
+export function ProjectFacts({
   owner,
   repoName,
   node,
   likesSince = 0,
-  projectTags,
+  people,
+  original,
 }) {
-  const people = useContributorCount(node?.owner, node?.repoName);
-  const original = useOriginalProject(node?.owner, node?.repoName);
   const rating = Number(node?.ranking) || 0;
   const stats = [
     ["heart", "Likes", Math.max(0, (Number(node?.likes) || 0) + likesSince)],
@@ -89,7 +89,7 @@ export default function ProjectDetails({
   const dates = node && projectDates(node);
 
   return (
-    <div className="run-details">
+    <>
       <h2>{convertToDisplayName(node?.repoName || repoName)}</h2>
       <p className="run-details-by">by {node?.owner || owner}</p>
       {dates && <p className="run-details-by">{dates}</p>}
@@ -117,6 +117,22 @@ export default function ProjectDetails({
           ))}
         </div>
       )}
+    </>
+  );
+}
+
+/**
+ * Run mode's "See it": what the project is, and which of its parts to show.
+ * @prop {object} projectTags - From useProjectTags
+ * The others are ProjectFacts'.
+ */
+export default function ProjectDetails({ projectTags, ...project }) {
+  const { node } = project;
+  const people = useContributorCount(node?.owner, node?.repoName);
+  const original = useOriginalProject(node?.owner, node?.repoName);
+  return (
+    <div className="run-details">
+      <ProjectFacts {...project} {...{ people, original }} />
       <TagSwitches projectTags={projectTags} />
     </div>
   );

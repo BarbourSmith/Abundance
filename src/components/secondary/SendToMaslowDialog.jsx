@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import "../../styles/SendToMaslowDialog.css";
+import MenuIcon from "../icons/MenuIcons.jsx";
+import { Row } from "./AppWindow.jsx";
+
 /**
  * Asks the user to confirm the Maslow's address before sending a G-code file
  * to it. The address can be corrected here; it's saved for next time.
@@ -51,7 +53,7 @@ function SendToMaslowDialog({ fileName, count = 1, send, onClose }) {
 
   return createPortal(
     <div
-      className="gcode-high-edges-dialog"
+      className="app-window-overlay"
       onMouseDown={(e) => {
         // Clicking outside the box cancels
         if (e.target === e.currentTarget) onClose();
@@ -59,65 +61,78 @@ function SendToMaslowDialog({ fileName, count = 1, send, onClose }) {
     >
       <div
         ref={boxRef}
-        className="gcode-high-edges-dialog-box send-to-maslow-dialog"
+        className="app-window app-window-single app-window-compact"
         role="dialog"
         aria-modal="true"
         aria-labelledby="send-to-maslow-title"
       >
-        <h3 id="send-to-maslow-title" className="send-to-maslow-title">
-          Send to Maslow
-        </h3>
-        <p className="send-to-maslow-message">
-          Send <strong>{fileName}</strong> to the Maslow at this address? Its
-          page opens in a new tab, or the Maslow tab already open from here, and
-          puts {count > 1 ? "the files, one after another," : "the file"} on the
-          SD card. Nothing cuts until you press Play there.
-        </p>
-        <label
-          className="send-to-maslow-label"
-          htmlFor="send-to-maslow-address"
-        >
-          Maslow address
-        </label>
-        <input
-          id="send-to-maslow-address"
-          ref={inputRef}
-          className="send-to-maslow-input"
-          type="text"
-          value={address}
-          spellCheck={false}
-          autoComplete="off"
-          aria-invalid={error ? "true" : undefined}
-          aria-describedby={error ? "send-to-maslow-error" : undefined}
-          onChange={(e) => {
-            setAddress(e.target.value);
-            setError("");
-          }}
-        />
-        {error && (
-          <div
-            id="send-to-maslow-error"
-            className="send-to-maslow-error"
-            role="alert"
-          >
-            {error}
-          </div>
-        )}
-        <div className="send-to-maslow-buttons dialog-actions">
+        <div className="app-window-head">
+          <h2 id="send-to-maslow-title">Send to Maslow</h2>
           <button
             type="button"
-            className="abundance-button abundance-button-secondary"
+            className="top-bar-button"
+            aria-label="Close Send to Maslow"
+            title="Close"
             onClick={onClose}
           >
-            Cancel
+            <MenuIcon name="close" />
           </button>
-          <button
-            type="button"
-            className="abundance-button abundance-button-primary"
-            onClick={confirm}
-          >
-            Send
-          </button>
+        </div>
+        <div className="app-window-main">
+          <div className="app-window-body">
+            <p>
+              Send <strong>{fileName}</strong> to the Maslow at this address?
+              Its page opens in a new tab, or the Maslow tab already open from
+              here, and puts{" "}
+              {count > 1 ? "the files, one after another," : "the file"} on the
+              SD card. Nothing cuts until you press Play there.
+            </p>
+            <Row
+              label="Maslow address"
+              htmlFor="send-to-maslow-address"
+              stacked
+            >
+              <input
+                id="send-to-maslow-address"
+                ref={inputRef}
+                type="text"
+                value={address}
+                spellCheck={false}
+                autoComplete="off"
+                aria-invalid={error ? "true" : undefined}
+                aria-describedby={error ? "send-to-maslow-error" : undefined}
+                onChange={(e) => {
+                  setAddress(e.target.value);
+                  setError("");
+                }}
+              />
+            </Row>
+            {error && (
+              <div
+                id="send-to-maslow-error"
+                className="app-window-errors"
+                role="alert"
+              >
+                {error}
+              </div>
+            )}
+          </div>
+          <div className="app-window-foot">
+            <button
+              type="button"
+              className="app-window-button"
+              onClick={onClose}
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="app-window-button app-window-button-primary"
+              onClick={confirm}
+            >
+              Send
+            </button>
+          </div>
         </div>
       </div>
     </div>,

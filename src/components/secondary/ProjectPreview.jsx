@@ -6,11 +6,10 @@ import React, {
   useRef,
   useState,
 } from "react";
-import { LikeScore, ProjectThumbnail } from "./ProjectCard.jsx";
-import {
-  convertToDisplayName,
-  parseIndexDate,
-} from "../../js/projectNameUtils.js";
+import { useProjectOnGitHub } from "../../hooks/useProjectOnGitHub.js";
+import { ProjectThumbnail } from "./ProjectCard.jsx";
+import { ProjectFacts } from "./ProjectDetails.jsx";
+import "../../styles/RunPanel.css";
 
 // Long enough to cross other projects on the way to the panel
 const HOVER_DELAY = 150;
@@ -51,7 +50,7 @@ export function ListWithPreview({ children }) {
         <div className="list-column">{children}</div>
         <aside className="project-preview" aria-label="Project preview">
           {node ? (
-            <ProjectDetails
+            <PreviewedProject
               key={`${node.owner}/${node.repoName}`}
               node={node}
             />
@@ -66,32 +65,17 @@ export function ListWithPreview({ children }) {
   );
 }
 
-function ProjectDetails({ node }) {
-  const item = useMemo(
-    () => ({ owner: node.owner, repoName: node.repoName, node }),
-    [node],
-  );
-  const dates = [
-    ["Created", parseIndexDate(node.dateCreated)],
-    ["Edited", parseIndexDate(node.dateModified)],
-  ].filter(([, date]) => date);
+function PreviewedProject({ node }) {
+  const { owner, repoName } = node;
+  const item = useMemo(() => ({ owner, repoName, node }), [node]);
+  const { people, original } = useProjectOnGitHub(owner, repoName);
   const tags = node.topics ?? [];
   return (
-    <>
+    <div className="run-details">
       <div className="project-preview-image">
         <ProjectThumbnail item={item} />
       </div>
-      <h2>{convertToDisplayName(node.repoName)}</h2>
-      <p className="project-preview-owner">by {node.owner}</p>
-      <p className="project-preview-owner project-preview-counts">
-        <LikeScore node={node} />
-        {node.ranking > 0 && (
-          <span title="What sorting by Most Used goes by">
-            ★ {node.ranking}
-          </span>
-        )}
-      </p>
-      <p>{node.description || "No description"}</p>
+      <ProjectFacts {...{ owner, repoName, node, people, original }} />
       {tags.length > 0 && (
         <div>
           {tags.map((tag) => (
@@ -101,11 +85,6 @@ function ProjectDetails({ node }) {
           ))}
         </div>
       )}
-      {dates.map(([label, date]) => (
-        <p key={label} className="project-preview-owner">
-          {label} {date.toLocaleDateString()}
-        </p>
-      ))}
-    </>
+    </div>
   );
 }

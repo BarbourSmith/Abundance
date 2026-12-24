@@ -5,8 +5,10 @@
  */
 import React from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import ProjectCard from "../src/components/secondary/ProjectCard.jsx";
+import PRNotificationIcon from "../src/components/secondary/PRNotificationIcon.jsx";
 import PullRequestNotice from "../src/components/secondary/PullRequestNotice.jsx";
 import {
   listOpenPullRequests,
@@ -81,4 +83,25 @@ it("tells about a pull request until dismissed, and again about a new one", () =
   expect(screen.queryByRole("status")).toBeNull();
   again.rerender(show([request(3), request(5)]));
   expect(screen.getByRole("status")).toBeTruthy();
+});
+
+it("refreshes the bell's list, and says when it couldn't", async () => {
+  const onRefresh = vi
+    .fn()
+    .mockResolvedValueOnce({ isError: true })
+    .mockResolvedValue({ isError: false });
+  render(
+    <MemoryRouter>
+      <PRNotificationIcon onRefresh={onRefresh} />
+    </MemoryRouter>,
+  );
+  fireEvent.click(screen.getByTitle("0 pull requests"));
+  const refresh = screen.getByLabelText("Refresh pull requests");
+  fireEvent.click(refresh);
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "Couldn't reach GitHub",
+  );
+  await vi.waitFor(() => expect(refresh.disabled).toBe(false));
+  fireEvent.click(refresh);
+  await vi.waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
 });
