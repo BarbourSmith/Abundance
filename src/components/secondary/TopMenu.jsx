@@ -324,7 +324,9 @@ function TopMenu({
   };
 
   /** Compare with the original or the main branch, or see what others sent */
+  const [savingFirst, setSavingFirst] = useState(false); // for Collaborate
   const openCollaborate = async () => {
+    if (savingFirst) return;
     if (GlobalVariables.projectIsLoading) {
       setNotification(
         "Wait for the project to finish loading, then open Collaborate.",
@@ -334,7 +336,12 @@ function TopMenu({
     }
     const { pathname } = window.location;
     // Everything there works from what's on GitHub
-    if (!(await saveChangesFirst("Collaborate wasn't opened"))) return;
+    setSavingFirst(true);
+    try {
+      if (!(await saveChangesFirst("Collaborate wasn't opened"))) return;
+    } finally {
+      setSavingFirst(false);
+    }
     if (window.location.pathname !== pathname) return; // left in the meantime
     // The project stays open in the background, so coming back is instant
     setIsReturningFromMode(true);
@@ -479,6 +486,7 @@ function TopMenu({
               setExpandedMenu={setExpandedMenu}
               onCollaborate={openCollaborate}
               waiting={waiting.count}
+              isSaving={savingFirst}
             />
             <AgentButton />
           </>

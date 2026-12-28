@@ -27,6 +27,8 @@ function inFabrication() {
  * @prop {(tab: string) => void} onSelect
  * @prop {boolean} canCollaborate - Whether to have that tab
  * @prop {number} waiting - How many things wait in Collaborate
+ * @prop {boolean} isSaving - Whether the project is being saved to open
+ *   Collaborate
  * @prop {boolean} disabled
  */
 export function CanvasTabs({
@@ -34,6 +36,7 @@ export function CanvasTabs({
   onSelect,
   canCollaborate = true,
   waiting = 0,
+  isSaving = false,
   disabled,
 }) {
   const tab = (id, label) => (
@@ -54,9 +57,17 @@ export function CanvasTabs({
         tab(
           "collaborate",
           <>
-            <MenuIcon name="users" size={16} />
+            {!isSaving && <MenuIcon name="users" size={16} />}
             <span className="canvas-switch-label">Collaborate</span>
-            {waiting > 0 && (
+            {isSaving && (
+              <span
+                className="canvas-switch-spinner"
+                role="status"
+                aria-label="Saving first"
+                title="Saving your changes, then opening Collaborate"
+              />
+            )}
+            {!isSaving && waiting > 0 && (
               <span
                 className="canvas-switch-count"
                 aria-label={`${waiting} waiting`}
@@ -80,6 +91,7 @@ export default function CanvasSwitch({
   setExpandedMenu,
   onCollaborate,
   waiting,
+  isSaving,
 }) {
   // Opening a molecule sets the active atom, which renders this again
   const { setActiveAtom } = useAppState();
@@ -135,6 +147,7 @@ export default function CanvasSwitch({
       onSelect={select}
       canCollaborate={!!onCollaborate}
       waiting={waiting}
+      isSaving={isSaving}
       disabled={opening}
     />
   );

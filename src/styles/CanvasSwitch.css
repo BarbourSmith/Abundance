@@ -107,6 +107,45 @@
   text-align: center;
 }
 
+/* In place of the count while the project is saved to open Collaborate, or of
+   the icon in a narrow bar */
+.canvas-switch-spinner {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  margin-left: 6px;
+  box-sizing: border-box;
+  border: 2px solid var(--abundance-color-lightPurple);
+  border-top-color: transparent;
+  border-radius: 50%;
+  vertical-align: -1px;
+  animation: canvas-switch-spin 0.8s linear infinite;
+}
+@keyframes canvas-switch-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 700px) {
+  .canvas-switch-spinner {
+    width: 16px;
+    height: 16px;
+    margin: 0;
+    vertical-align: middle;
+  }
+}
+/* Still shows that something is going on */
+@media (prefers-reduced-motion: reduce) {
+  .canvas-switch-spinner {
+    animation: canvas-switch-fade 1.6s ease-in-out infinite alternate;
+  }
+  @keyframes canvas-switch-fade {
+    to {
+      opacity: 0.4;
+    }
+  }
+}
+
 /* Collaborate has no editor buttons, so there all of it fits */
 .collaborate-mode.is-phone .top-bar-path {
   display: none;
