@@ -1,4 +1,6 @@
 import { describe, it, expect } from "vitest";
+import menuCss from "../src/styles/menuIcons.css?raw";
+import searchMenuSource from "../src/components/secondary/GitSearchMenu.jsx?raw";
 
 /**
  * Test for local atom icon paths in GitSearchMenu
@@ -33,11 +35,11 @@ describe("Local Atom Icon Paths", () => {
         GitHubMolecule: "/imgs/githubmolecule.png",
         Import: "/imgs/Import_menu.svg",
         Export: "/imgs/Export_menu.svg",
-        Tag: "/imgs/tag.png",
-        Part: "/imgs/Bom.png",
-        Readme: "/imgs/readme.png",
+        Tag: "/imgs/tag.svg",
+        Part: "/imgs/part.svg",
+        Readme: "/imgs/readme.svg",
         Color: "/imgs/Color.png",
-        ExtractTag: "/imgs/extracttag.png",
+        ExtractTag: "/imgs/extracttag.svg",
         CutLayout: "/imgs/cutlayout.png",
         GeneticAlgorithm: "/imgs/genetic.svg",
       };
@@ -81,5 +83,32 @@ describe("Local Atom Icon Paths", () => {
     expect(mockAtom.iconPath).toBeDefined();
     expect(mockAtom.iconPath).toBe("/imgs/circle.png");
     expect(mockAtom.isLocal).toBe(true);
+  });
+
+  it("should give each Tags atom its own icon, the same in the menu and the search panel", () => {
+    const tagsAtoms = [
+      "Readme",
+      "Part",
+      "Color",
+      "KeepOut",
+      "Tag",
+      "ExtractTag",
+      "PickParts",
+      "Label",
+    ];
+    const menuIcons = tagsAtoms.map(
+      (type) =>
+        menuCss.match(
+          new RegExp(`\\.${type} \\{\\s*background: url\\("([^"]+)"\\)`),
+        )?.[1],
+    );
+    const searchIcons = tagsAtoms.map(
+      (type) =>
+        searchMenuSource.match(new RegExp(`\\b${type}: "(/imgs/[^"]+)"`))?.[1],
+    );
+
+    expect(menuIcons).not.toContain(undefined);
+    expect(searchIcons).toEqual(menuIcons);
+    expect(new Set(menuIcons).size).toBe(tagsAtoms.length);
   });
 });

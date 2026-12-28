@@ -44,7 +44,7 @@
   height: 150%;
 }
 .Tags {
-  background: url("/imgs/tag.png");
+  background: url("/imgs/tag.svg");
   width: 150%;
   height: 150%;
 }
@@ -194,7 +194,7 @@
 }
 
 .Label {
-  background: url("/imgs/label.png");
+  background: url("/imgs/label.svg");
   width: 160%;
   height: 160%;
 }
@@ -224,19 +224,19 @@
 }
 
 .Tag {
-  background: url("/imgs/tag.png");
+  background: url("/imgs/tag.svg");
   width: 150%;
   height: 150%;
 }
 
 .Part {
-  background: url("/imgs/Bom.png");
+  background: url("/imgs/part.svg");
   width: 150%;
   height: 150%;
 }
 
 .Readme {
-  background: url("/imgs/readme.png");
+  background: url("/imgs/readme.svg");
   width: 50%;
   height: 50%;
 }
@@ -253,9 +253,14 @@
   height: 150%;
 }
 
-.ExtractTag,
+.ExtractTag {
+  background: url("/imgs/extracttag.svg");
+  width: 150%;
+  height: 150%;
+}
+
 .PickParts {
-  background: url("/imgs/extracttag.png");
+  background: url("/imgs/pickparts.svg");
   width: 150%;
   height: 150%;
 }
