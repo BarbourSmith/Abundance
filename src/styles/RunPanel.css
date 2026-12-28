@@ -237,6 +237,8 @@
 .run-shown-row span {
   flex: 1;
   min-width: 0;
+  /* Keeps names that wrap apart */
+  padding: 5px 0;
   overflow-wrap: anywhere;
   font: 400 var(--abundance-text-sm) / 1.4 var(--abundance-font-ui);
 }
