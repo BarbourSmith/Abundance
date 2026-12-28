@@ -24,7 +24,7 @@
   height: 150%;
 }
 .Fusion {
-  background: url("/imgs/fusion.png");
+  background: url("/imgs/fusion.svg");
   width: 150%;
   height: 150%;
 }
@@ -34,7 +34,7 @@
   height: 150%;
 }
 .Intersection {
-  background: url("/imgs/intersection.png");
+  background: url("/imgs/intersection.svg");
   width: 150%;
   height: 150%;
 }
@@ -87,7 +87,7 @@
 }
 
 .Difference {
-  background: url("/imgs/difference.png");
+  background: url("/imgs/difference.svg");
   width: 150%;
   height: 150%;
 }
@@ -110,7 +110,7 @@
   height: 150%;
 }
 .Gcode {
-  background: url("/imgs/gcode.png");
+  background: url("/imgs/gcode.svg");
   width: 150%;
   height: 150%;
 }
@@ -128,12 +128,12 @@
 }
 
 .Extrude {
-  background: url("/imgs/extrude.png");
+  background: url("/imgs/extrude.svg");
   width: 150%;
   height: 150%;
 }
 .Move {
-  background: url("/imgs/move.png");
+  background: url("/imgs/move.svg");
   width: 150%;
   height: 150%;
 }
@@ -172,7 +172,7 @@
 }
 
 .Rotate {
-  background: url("/imgs/Rotate.png");
+  background: url("/imgs/rotate.svg");
   width: 150%;
   height: 150%;
 }
@@ -184,13 +184,13 @@
 }
 
 .Equation {
-  background: url("/imgs/Equation.png");
+  background: url("/imgs/equation.svg");
   width: 150%;
   height: 150%;
 }
 
 .Loft {
-  background: url("/imgs/loft.png");
+  background: url("/imgs/loft.svg");
   width: 150%;
   height: 150%;
 }
@@ -250,7 +250,7 @@
 }
 
 .CutOrient {
-  background: url("/imgs/cutorient.png");
+  background: url("/imgs/cutorient.svg");
   width: 150%;
   height: 150%;
 }
@@ -268,7 +268,7 @@
 }
 
 .Constant {
-  background: url("/imgs/Constant.png");
+  background: url("/imgs/constant.svg");
   width: 150%;
   height: 150%;
 }
