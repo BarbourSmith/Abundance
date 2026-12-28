@@ -36,7 +36,7 @@
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background-color: #ff4444;
+  background-color: var(--abundance-color-primary);
   color: white;
   font-size: var(--abundance-text-2xs);
   font-weight: 700;
