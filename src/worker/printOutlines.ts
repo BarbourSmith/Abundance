@@ -3,8 +3,8 @@
  * and labels drawn on it, as lines and Bézier curves that keep their exact
  * size. src/js/patternPdf.js lays them out on pages.
  *
- * Unlike an SVG Export, drawings that overlap are not fused: fusing a label
- * with the piece under it would leave only the piece's edge.
+ * Unlike an SVG Export, drawings that cross are not fused, and marks keep their
+ * colors.
  */
 import * as replicad from "replicad";
 // @ts-ignore: plain JS module shared with the main thread
@@ -307,8 +307,8 @@ export async function printPieces(
       .filter((leaf) => leaf.geometryType === "replicad.Shape3D")
       .map((leaf) => leaf.geometry);
     if (solids.length) {
-      const id = await provider.svgOutline(solids, context);
-      const outline = (await provider.get(id, context)) as replicad.Drawing;
+      const { cut } = await provider.svgOutline(solids, context);
+      const outline = (await provider.get(cut, context)) as replicad.Drawing;
       printShapes(outline).forEach((shape) =>
         add([{ color: null, shapes: [shape] }]),
       );

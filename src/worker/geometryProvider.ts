@@ -27,6 +27,7 @@ import {
 import { isReferenceId, scaleReferenceId, storedKey } from "./references";
 import {
   combineDrawings,
+  cutAndMarks,
   overlappingGroups,
   shapesOf,
 } from "./exportOutline";
@@ -708,7 +709,10 @@ class GeometryProvider {
     Map<string, { shape: ReplicadObject; bytes: number } | null>
   > {
     // Stored id -> the requested ids built from it
-    const uses = new Map<string, { id: string; transform?: RigidTransform }[]>();
+    const uses = new Map<
+      string,
+      { id: string; transform?: RigidTransform }[]
+    >();
     for (const id of new Set(ids)) {
       if (id === this.EMPTY_SHAPE_SENTINEL || isReferenceId(id)) continue;
       const transformed = parseTransformedId(id);
@@ -1584,110 +1588,106 @@ class GeometryProvider {
   }
 
   /**
-   * The drawing an SVG Export makes of these parts: each drawing as it is and
-   * each 3D part as seen from below, as closed outlines, with the parts that
-   * overlap fused into one outline and the rest left as they are (see
+   * The two drawings an SVG Export makes of these parts. `cut` has each drawing
+   * as it is and each 3D part as seen from below, as closed outlines, with the
+   * parts that overlap fused into one outline and the rest left as they are.
+   * `marks` has the flat shapes that lie on those, and may be empty (see
    * exportOutline.ts). The parts are drawings and 3D parts, not wires or
    * points.
    */
   async svgOutline(
     partIds: string[],
     context: RequestContext,
-  ): Promise<string> {
+  ): Promise<{ cut: string; marks: string }> {
     const ids = [
       ...new Set(partIds.filter((id) => id !== this.EMPTY_SHAPE_SENTINEL)),
     ];
     if (ids.length === 0) {
       throw new Error("There is nothing to draw: SVG export needs a shape");
     }
-    const id = this._makeId("svgOutline", ...ids);
-    await this.createIfAbsent(id, context, async () => {
-      // Each part's outline. The parts are loaded and outlined one at a time,
-      // so that only one is in memory at once.
-      const outlines = new Map<string, replicad.Drawing>();
-      const solids = new Set<string>();
-      for await (const loaded of this.loadEach(ids, context)) {
-        for (const [partId, entry] of loaded) {
-          // One the batch made is only in the batch's cache, which get reads
-          const shape = entry ? entry.shape : await this.get(partId, context);
-          try {
-            if (shape instanceof replicad.Drawing) {
-              outlines.set(partId, shape);
-            } else if (replicad.isShape3D(shape)) {
-              outlines.set(partId, footprint(shape));
-              solids.add(partId);
-            } else {
-              throw new Error("SVG export can only draw sketches and solids");
-            }
-          } finally {
-            if (!(shape instanceof replicad.Drawing)) releaseShape(shape);
-          }
-          heartbeat(`outlining part ${outlines.size} of ${ids.length}`);
-        }
-      }
-      // References are files, not shapes, and have no outline
-      const drawn = ids.filter((partId) => outlines.has(partId));
-      const drawings = drawn.map((partId) => outlines.get(partId)!);
-      const pieces: replicad.Drawing[] = [];
-      for (const group of overlappingGroups(drawings)) {
-        pieces.push(
-          group.length === 1
-            ? drawings[group[0]]
-            : await this.fusedOutline(
-                group.map((i) => drawn[i]),
-                solids,
-                outlines,
-                context,
-              ),
-        );
-      }
-      const drawing = combineDrawings(pieces);
-      if (shapesOf(drawing).length === 0) {
-        throw new Error("There is nothing to draw: the shapes have no outline");
-      }
-      return drawing;
-    });
-    return id;
+    // Both come from the same work, done once and only if one isn't cached
+    let sorted: ReturnType<GeometryProvider["sortOutlines"]> | undefined;
+    const sort = () => (sorted ??= this.sortOutlines(ids, context));
+    const cut = this._makeId("svgCut", ...ids);
+    await this.createIfAbsent(cut, context, async () => (await sort()).cut);
+    const marks = this._makeId("svgMarks", ...ids);
+    await this.createIfAbsent(marks, context, async () => (await sort()).marks);
+    return { cut, marks };
   }
 
-  /**
-   * One outline of parts that overlap, as an SVG Export draws them all fused
-   * together: the 3D parts fused and seen from below, and the drawings
-   * fused, then the two fused together.
-   */
-  private async fusedOutline(
-    partIds: string[],
-    solids: Set<string>,
-    outlines: Map<string, replicad.Drawing>,
+  private async sortOutlines(
+    ids: string[],
     context: RequestContext,
-  ): Promise<replicad.Drawing> {
-    const fusedOf = async (ids: string[]): Promise<ReplicadObject> => {
-      return this.get(await this.fuseMany(ids, context), context);
-    };
-    const solidIds = partIds.filter((id) => solids.has(id));
-    const sketchIds = partIds.filter((id) => !solids.has(id));
-    let outline: replicad.Drawing | undefined;
-    if (solidIds.length === 1) {
-      outline = outlines.get(solidIds[0]);
-    } else if (solidIds.length > 1) {
-      const fused = (await fusedOf(solidIds)) as replicad.Shape3D;
-      try {
-        outline = outlineProjection(
-          replicad.drawProjection(fused, "bottom").visible,
-          fused,
-        );
-      } finally {
-        releaseShape(fused);
+  ): Promise<{ cut: replicad.Drawing; marks: replicad.Drawing }> {
+    // Each part's outline. The parts are loaded and outlined one at a time,
+    // so that only one is in memory at once.
+    const outlines = new Map<string, replicad.Drawing>();
+    const solids = new Set<string>();
+    for await (const loaded of this.loadEach(ids, context)) {
+      for (const [partId, entry] of loaded) {
+        // One the batch made is only in the batch's cache, which get reads
+        const shape = entry ? entry.shape : await this.get(partId, context);
+        try {
+          if (shape instanceof replicad.Drawing) {
+            outlines.set(partId, shape);
+          } else if (replicad.isShape3D(shape)) {
+            outlines.set(partId, footprint(shape));
+            solids.add(partId);
+          } else {
+            throw new Error("SVG export can only draw sketches and solids");
+          }
+        } finally {
+          if (!(shape instanceof replicad.Drawing)) releaseShape(shape);
+        }
+        heartbeat(`outlining part ${outlines.size} of ${ids.length}`);
       }
     }
-    if (sketchIds.length > 0) {
-      const sketch =
-        sketchIds.length === 1
-          ? outlines.get(sketchIds[0])!
-          : ((await fusedOf(sketchIds)) as replicad.Drawing);
-      outline = outline ? outline.fuse(sketch) : sketch;
+    // References are files, not shapes, and have no outline
+    const drawn = ids.filter((partId) => outlines.has(partId));
+    const drawings = drawn.map((partId) => outlines.get(partId)!);
+    const pieces: replicad.Drawing[] = [];
+    const marks: ReturnType<typeof cutAndMarks>["marks"] = [];
+    for (const group of overlappingGroups(drawings)) {
+      if (group.length === 1) {
+        pieces.push(drawings[group[0]]);
+        continue;
+      }
+      const solidIds = group.map((i) => drawn[i]).filter((i) => solids.has(i));
+      const sketches = group.filter((i) => !solids.has(drawn[i]));
+      const sorted = cutAndMarks(
+        sketches.map((i) => drawings[i]),
+        solidIds.length > 1
+          ? await this.fusedSolidsOutline(solidIds, context)
+          : outlines.get(solidIds[0]),
+      );
+      pieces.push(sorted.cut);
+      marks.push(...sorted.marks);
     }
-    return outline!;
+    const cut = combineDrawings(pieces);
+    if (shapesOf(cut).length === 0) {
+      throw new Error("There is nothing to draw: the shapes have no outline");
+    }
+    // Not combineDrawings: a drawing of nothing at all can't be stored
+    return { cut, marks: new replicad.Drawing(new replicad.Blueprints(marks)) };
+  }
+
+  /** One outline of 3D parts that overlap: fused, then seen from below. */
+  private async fusedSolidsOutline(
+    ids: string[],
+    context: RequestContext,
+  ): Promise<replicad.Drawing> {
+    const fused = (await this.get(
+      await this.fuseMany(ids, context),
+      context,
+    )) as replicad.Shape3D;
+    try {
+      return outlineProjection(
+        replicad.drawProjection(fused, "bottom").visible,
+        fused,
+      );
+    } finally {
+      releaseShape(fused);
+    }
   }
 
   /**
