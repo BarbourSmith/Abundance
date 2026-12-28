@@ -15,7 +15,7 @@ import LowerHalf from "../src/components/main-routes/lowerHalf.jsx";
 import EditorPanel from "../src/components/secondary/EditorPanel.jsx";
 import EditorViewButtons from "../src/components/secondary/EditorViewButtons.jsx";
 import { forkStatusText } from "../src/components/secondary/ForkStatusLine.jsx";
-import TagSwitches from "../src/components/secondary/TagSwitches.jsx";
+import ShownParts from "../src/components/secondary/ShownParts.jsx";
 import { RenderingProvider } from "../src/contexts/index.js";
 import { useEditorPanel } from "../src/hooks/useEditorPanel.js";
 import { setViewExpanded } from "../src/hooks/useViewExpanded.js";
@@ -164,18 +164,23 @@ it("says how a copy compares with its original", () => {
   expect(forkStatusText({ error: new Error() })).toMatch(/Couldn't compare/);
 });
 
-it("switches tags, parts included", () => {
-  const showTag = vi.fn();
+it("greys out a part hidden by its tag, and folds a group", () => {
   render(
-    <TagSwitches
-      projectTags={{
-        tags: ["Oak", "Glued"],
-        activeTags: new Set(["Oak"]),
-        showTag,
+    <ShownParts
+      viewFilter={{
+        list: {
+          parts: ["part:Leg"],
+          tags: ["Glued"],
+          shapes: [["part:Leg", "Glued"]],
+        },
+        filter: { hidden: new Set(["Glued"]), only: null },
+        setFilter: () => {},
       }}
     />,
   );
-  expect(screen.getByLabelText("Oak").checked).toBe(true);
-  fireEvent.click(screen.getByLabelText("Glued"));
-  expect(showTag).toHaveBeenCalledWith("Glued", true);
+  const eye = (name) => screen.getByRole("button", { name: `Show ${name}` });
+  expect(eye("Leg").disabled).toBe(true);
+  expect(eye("Glued").disabled).toBe(false);
+  fireEvent.click(screen.getByRole("button", { name: "Parts" }));
+  expect(screen.queryByText("Leg")).toBe(null);
 });

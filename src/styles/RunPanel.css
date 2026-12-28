@@ -194,38 +194,89 @@
   border-top: none;
 }
 
+.run-shown-tags :is(header, .run-shown-row) {
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+}
+
 .run-shown-tags h3 {
+  flex: 1;
   margin: 0;
   font: 600 var(--abundance-text-md) / 1.5 var(--abundance-font-ui);
 }
 
-.run-shown-tags fieldset {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0 16px;
-  margin: 8px 0 0;
+.run-shown-tags button {
+  min-height: 32px;
   padding: 0;
   border: none;
-}
-
-.run-shown-tags legend {
-  float: left;
-  width: 100%;
-  padding: 0;
-  color: var(--abundance-color-mutedOnDark);
-  font-size: var(--abundance-text-sm);
-}
-
-.run-shown-tags label {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
+  background: none;
+  color: var(--abundance-color-lightPurple);
+  font: 400 var(--abundance-text-sm) var(--abundance-font-ui);
   cursor: pointer;
 }
 
-.run-shown-tags input {
-  accent-color: var(--abundance-color-lightPurple);
+.run-shown-tags button:disabled {
+  color: var(--abundance-color-mutedOnDark);
+  opacity: 0.6;
+  cursor: default;
+}
+
+.run-shown-tags [role="group"] {
+  margin-top: 4px;
+  padding-bottom: 4px;
+  border-top: 1px solid var(--run-line);
+}
+
+.run-shown-tags ul {
+  margin: 0;
+  padding: 0 0 0 20px;
+  list-style: none;
+}
+
+.run-shown-row span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 400 var(--abundance-text-sm) / 1.4 var(--abundance-font-ui);
+}
+
+.run-shown-tags .run-shown-fold {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  color: inherit;
+  font-weight: 600;
+}
+
+.run-shown-fold[aria-expanded="false"] svg {
+  transform: rotate(-90deg);
+}
+
+.run-shown-tags .run-shown-eye {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+}
+
+/* What is hidden: a grey eye and name */
+.run-shown-tags .run-shown-eye[aria-pressed="false"],
+.run-shown-row:has(> .run-shown-eye[aria-pressed="false"]) > span {
+  color: var(--abundance-color-mutedOnDark);
+  opacity: 0.75;
+}
+
+.run-shown-tags .run-shown-only {
+  padding: 0 6px;
+}
+
+@media (hover: hover) {
+  .run-shown-row:not(:hover, :focus-within) .run-shown-only {
+    opacity: 0;
+  }
 }
 
 /* Change it */

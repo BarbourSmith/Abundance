@@ -24,19 +24,24 @@ import "../src/styles/global.css";
 import "../src/styles/RunPanel.css";
 import GlobalVariables from "../src/js/globalvariables.js";
 import { runModePanes, TOP_BAR_HEIGHT } from "../src/js/editorLayout.js";
+import { SHOW_ALL } from "../src/js/viewFilter.js";
 import ProjectDetails, {
   projectDates,
 } from "../src/components/secondary/ProjectDetails.jsx";
 import RunPanel from "../src/components/secondary/RunPanel.jsx";
 
-const NO_TAGS = { tags: [], activeTags: new Set(), showTag: () => {} };
+const NO_TAGS = {
+  list: { parts: [], tags: [], shapes: [] },
+  filter: SHOW_ALL,
+  setFilter: () => {},
+};
 const details = (node, props) =>
   render(
     <ProjectDetails
       owner="maker"
       repoName="Table_Lamp"
       node={node && { owner: "maker", repoName: "Table_Lamp", ...node }}
-      projectTags={NO_TAGS}
+      viewFilter={NO_TAGS}
       {...props}
     />,
     { wrapper: MemoryRouter },
@@ -163,7 +168,7 @@ it("keeps what the last number says inside the panel", async () => {
         owner="maker"
         repoName="Lamp"
         node={{ owner: "maker", repoName: "Lamp", forks: 2 }}
-        projectTags={NO_TAGS}
+        viewFilter={NO_TAGS}
       />
     </div>,
     { wrapper: MemoryRouter },
@@ -186,23 +191,31 @@ it("says when it was edited and created", () => {
   expect(dates("")).toBe("");
 });
 
-it("lists every tag and tagged part, each of which can be hidden", () => {
-  const showTag = vi.fn();
-  const tags = ["Oak", "Jig", "part:Oak", "part:Bulb"];
-  details(
-    {},
-    { projectTags: { tags, activeTags: new Set(tags.slice(0, 3)), showTag } },
-  );
+it("lists parts and tags, each of which can be hidden", () => {
+  const setFilter = vi.fn();
+  const list = {
+    parts: ["part:Bulb", "part:Oak"],
+    tags: ["Jig"],
+    shapes: [["part:Bulb"], ["part:Oak", "Jig"]],
+  };
+  const filter = { hidden: new Set(["part:Bulb"]), only: null };
+  details({}, { viewFilter: { list, filter, setFilter } });
   const names = (group) =>
     [
-      ...screen.getByRole("group", { name: group }).querySelectorAll("label"),
-    ].map((label) => label.textContent);
-  expect(names("Materials and tags")).toEqual(["Oak", "Jig"]);
-  expect(names("Parts")).toEqual(["Oak", "Bulb"]);
-  const bulb = screen.getByRole("checkbox", { name: "Bulb" });
-  expect(bulb.checked).toBe(false);
-  fireEvent.click(bulb);
-  expect(showTag).toHaveBeenCalledWith("part:Bulb", true);
-  fireEvent.click(screen.getByRole("checkbox", { name: "Jig" }));
-  expect(showTag).toHaveBeenCalledWith("Jig", false);
+      ...screen.getByRole("group", { name: group }).querySelectorAll("li span"),
+    ].map((name) => name.textContent);
+  expect(names("Parts")).toEqual(["Bulb", "Oak"]);
+  expect(names("Tags")).toEqual(["Jig"]);
+
+  const eye = (name) => screen.getByRole("button", { name: `Show ${name}` });
+  expect(eye("Bulb").getAttribute("aria-pressed")).toBe("false");
+  expect(eye("Oak").getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(eye("Bulb"));
+  expect(setFilter.mock.lastCall[0].hidden.size).toBe(0);
+  fireEvent.click(eye("Jig"));
+  expect([...setFilter.mock.lastCall[0].hidden]).toEqual(["part:Bulb", "Jig"]);
+  fireEvent.click(screen.getByRole("button", { name: "Show only Oak" }));
+  expect([...setFilter.mock.lastCall[0].only]).toEqual(["part:Oak"]);
+  fireEvent.click(screen.getByRole("button", { name: "Show all" }));
+  expect(setFilter).toHaveBeenLastCalledWith(SHOW_ALL);
 });

@@ -30,7 +30,7 @@ import { TutorialOverlay } from "../../tutorial/TutorialOverlay";
 import { useProgressBar } from "../secondary/ProgressBarManager.jsx";
 import { runModePanes } from "../../js/editorLayout.js";
 import { saveInputs } from "../../js/savedInputs.js";
-import { useProjectTags } from "../../hooks/useProjectTags.js";
+import { useViewFilter } from "../../hooks/useViewFilter.js";
 
 /**
  * Update document meta tags for social media link previews.
@@ -217,7 +217,7 @@ function runMode({ processing, setProcessing }) {
   useEffect(() => setLikesSince(0), [owner, repoName]);
 
   // Here, so that a tag stays hidden when the tab with the tags closes
-  const projectTags = useProjectTags();
+  const viewFilter = useViewFilter();
 
   // What the parameters are when the project opens, for Reset
   const [savedInputs, setSavedInputs] = useState(null);
@@ -327,7 +327,7 @@ function runMode({ processing, setProcessing }) {
             repoName={repoName}
             node={isThisProject ? node : undefined}
             likesSince={likesSince}
-            projectTags={projectTags}
+            viewFilter={viewFilter}
           />
         )}
         {view === "change" && (

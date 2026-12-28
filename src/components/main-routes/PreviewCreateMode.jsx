@@ -8,7 +8,7 @@ import LowerHalf from "./lowerHalf.jsx";
 import EditorPanel from "../secondary/EditorPanel.jsx";
 import EditorViewButtons from "../secondary/EditorViewButtons.jsx";
 import { useEditorPanel } from "../../hooks/useEditorPanel.js";
-import { useProjectTags } from "../../hooks/useProjectTags.js";
+import { useViewFilter } from "../../hooks/useViewFilter.js";
 import CodeWindow from "../secondary/codeWindow.jsx";
 import { useParams, useNavigate } from "react-router-dom";
 import TopBar from "../secondary/TopBar.jsx";
@@ -231,7 +231,7 @@ function PreviewCreateMode() {
     setExpandedMenu,
   );
   // Here, so that tags are kept in step whatever the panel shows
-  const projectTags = useProjectTags();
+  const viewFilter = useViewFilter();
 
   return (
     <>
@@ -251,7 +251,7 @@ function PreviewCreateMode() {
       />
       <EditorPanel {...{ panel, setExpandedMenu, activeAtom }}>
         {panel.tab === "params" ? (
-          <ParamsMenu embedded panelRef={panelRef} projectTags={projectTags} />
+          <ParamsMenu embedded panelRef={panelRef} viewFilter={viewFilter} />
         ) : (
           <BomMenu />
         )}

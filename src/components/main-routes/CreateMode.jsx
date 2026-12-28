@@ -30,7 +30,7 @@ import {
 } from "../../contexts/index.js";
 import { panelDockHeight, TOP_BAR_HEIGHT } from "../../js/editorLayout.js";
 import { useEditorPanel } from "../../hooks/useEditorPanel.js";
-import { useProjectTags } from "../../hooks/useProjectTags.js";
+import { useViewFilter } from "../../hooks/useViewFilter.js";
 import { useDevSettings } from "../../contexts/DevSettingsContext.jsx";
 import { agentBridge } from "../../agent/bridgeClient.js";
 import { openPullRequest } from "../../js/pullRequestSync.js";
@@ -552,7 +552,7 @@ function CreateMode() {
     setExpandedMenu,
   );
   // Here, so that tags are kept in step whatever the panel shows
-  const projectTags = useProjectTags();
+  const viewFilter = useViewFilter();
 
   // Show loading screen while project is being fetched and loaded
   // ALSO check if currentAWSnode is populated - if not, keep loading
@@ -635,7 +635,7 @@ function CreateMode() {
               embedded
               comparesWithOriginal
               panelRef={panelRef}
-              projectTags={projectTags}
+              viewFilter={viewFilter}
             />
           )}
           {panel.tab === "bom" && <BomMenu />}

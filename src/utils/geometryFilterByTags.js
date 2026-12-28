@@ -20,21 +20,3 @@ export function viewTagsOf(node) {
       .map((item) => PART + item.BOMitemName),
   ].filter(Boolean);
 }
-
-/**
- * Leaves out the parts and assemblies with a tag that isn't active. The ones
- * without tags always stay.
- * @param {AbundanceLeaf|AbundanceBranch} geometry - The geometry tree to filter
- * @param {Set<string>} activeTags - The view tags (viewTagsOf) that are shown
- * @returns {AbundanceLeaf|AbundanceBranch|null} null if nothing is left
- */
-export function filterGeometryByTags(geometry, activeTags) {
-  if (!geometry) return null;
-  if (viewTagsOf(geometry).some((tag) => !activeTags.has(tag))) return null;
-  if (!Array.isArray(geometry.geometry)) return geometry;
-
-  const shown = geometry.geometry
-    .map((child) => filterGeometryByTags(child, activeTags))
-    .filter((child) => child !== null);
-  return shown.length > 0 ? { ...geometry, geometry: shown } : null;
-}
