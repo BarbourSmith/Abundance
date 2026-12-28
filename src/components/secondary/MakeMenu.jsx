@@ -1,6 +1,7 @@
-import React, { useEffect, useState } from "react";
+import React, { useState } from "react";
 import { SimpleControlPanel } from "./SimpleControlPanel.jsx";
 import { useControls } from "../../hooks/useControls";
+import { useFileChanges } from "../../hooks/useFileChanges.js";
 import { useMeasuredParts } from "../../hooks/useMeasuredParts.js";
 import { useAppState } from "../../contexts/index.js";
 
@@ -35,27 +36,8 @@ export default function MakeMenu({ id, isOwner, readme = "" }) {
   ]);
   useMeasuredParts(project, true, refresh);
 
-  // Files wait for other atoms, which don't tell this panel when they change
-  useEffect(() => {
-    if (!project) return;
-    let timer;
-    const onChange = ({ detail }) => {
-      const { exportList, gcodeList } = project.collectExportAndGcodeAtoms();
-      const isFile = [...exportList, ...gcodeList].some(
-        (atom) => atom.uniqueID === detail.uniqueID,
-      );
-      if (!isFile) return;
-      clearTimeout(timer);
-      timer = setTimeout(refresh, 50);
-    };
-    window.addEventListener("observable-entity-changed", onChange);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener("observable-entity-changed", onChange);
-      // The other tabs have no files, so they show the model
-      project.stopPreview();
-    };
-  }, [project]);
+  // The other tabs have no files, so they show the model
+  useFileChanges(project, refresh, () => project.stopPreview());
 
   return (
     <SimpleControlPanel

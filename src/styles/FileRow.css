@@ -113,8 +113,9 @@
   flex-wrap: wrap;
 }
 
+/* The buttons go under the name when the panel is narrow */
 .file-row-pictured .file-row-name {
-  flex-basis: 0;
+  flex-basis: 150px;
 }
 
 .file-row-picture {

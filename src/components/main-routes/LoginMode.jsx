@@ -46,10 +46,9 @@ import FAQDisplay from "./FAQDisplay.jsx";
 import PRNotificationIcon from "../secondary/PRNotificationIcon.jsx";
 import InitialLog from "./InitialLog.jsx";
 import FeaturedShowcase from "./FeaturedShowcase.jsx";
-import ProjectCard, {
-  ProjectThumbnail,
-  PullRequestBadge,
-} from "../secondary/ProjectCard.jsx";
+import ProjectCard, { ProjectThumbnail } from "../secondary/ProjectCard.jsx";
+import { ProjectList, ProjectRow } from "../secondary/ProjectList.jsx";
+import MenuIcon from "../icons/MenuIcons.jsx";
 import { displayName } from "../../js/featuredShelves.js";
 import {
   listOpenPullRequests,
@@ -65,22 +64,6 @@ import {
 } from "./thumbnailUrls.js";
 
 import "../../styles/LoginMode.css";
-/**
- * Get color for ranking star based on value
- * 0 = grey, 3 = yellow, 5 = green with gradient between
- */
-const getRankingColor = (ranking) => {
-  if (!ranking || ranking === 0) return "#999999"; // grey
-  if (ranking >= 5) return "#22c55e"; // green
-  if (ranking >= 4) return "#84cc16"; // lime
-  if (ranking >= 3) return "#eab308"; // yellow
-  if (ranking >= 2) return "#f97316"; // orange
-  return "#ef4444"; // red
-};
-
-/**
- * adds individual projects after API call
- */
 /** The loaded projects that the filters let through. */
 function visibleProjects(projectsLoaded, filters) {
   let nodes = projectsLoaded ? projectsLoaded["repos"] : [];
@@ -136,36 +119,32 @@ const ListControls = ({
   projectsLoaded,
   refreshPullRequests,
 }) => {
-  const { updateBrowseType, orderTypeFor, updateOrderType } =
+  const { browseType, updateBrowseType, orderTypeFor, updateOrderType } =
     useBrowseSettings();
   return (
     <div className="sorting-button-div">
-      <button
-        className="list-thumb-button"
-        key="list-filter-button"
-        onClick={() => updateBrowseType("list")}
-      >
-        <img
-          src={import.meta.env.VITE_APP_PATH_FOR_PICS + "/imgs/list.svg"}
-          alt="list_search"
-          className="browse-icon"
-        />
-      </button>
-      <button
-        className="list-thumb-button"
-        key="thumb-filter-button"
-        onClick={() => updateBrowseType("thumb")}
-      >
-        <img
-          src={import.meta.env.VITE_APP_PATH_FOR_PICS + "/imgs/thumbnail.svg"}
-          alt="thumb_search"
-          className="browse-icon"
-        />
-      </button>
+      <div className="browse-toggle" role="group" aria-label="Show as">
+        {[
+          ["list", "list", "List"],
+          ["thumb", "grid", "Cards"],
+        ].map(([type, icon, label]) => (
+          <button
+            key={type}
+            type="button"
+            aria-label={label}
+            title={label}
+            aria-pressed={browseType === type}
+            onClick={() => updateBrowseType(type)}
+          >
+            <MenuIcon name={icon} size={18} />
+          </button>
+        ))}
+      </div>
       <label htmlFor="order-by" className="order-label">
         <select
           className="order-dropdown"
           id="order-by"
+          aria-label="Sort by"
           value={orderTypeFor(projectToShow)}
           onChange={(e) => updateOrderType(projectToShow, e.target.value)}
         >
@@ -270,14 +249,27 @@ const openRequestsIn = (node) =>
     ? (node.pullRequests?.length ?? 0)
     : 0;
 
-const ThumbItem = ({
-  node,
-  src,
-  compact,
-  onNotFound,
-  onMenu,
-  onImageError,
-}) => {
+/** A project's picture, at the address that loaded or the next to try. */
+const ProjectPicture = ({ node, src, onImageError }) =>
+  src ? (
+    <img
+      src={src}
+      alt=""
+      loading="lazy"
+      onError={() => onImageError(getThumbnailUrl(node))}
+    />
+  ) : (
+    <ProjectThumbnail
+      item={{
+        owner: node.owner,
+        repoName: node.repoName,
+        // Its own address didn't load, so try the others
+        node: { ...node, pngURL: null },
+      }}
+    />
+  );
+
+const ThumbItem = ({ node, picture, compact, onNotFound, onMenu }) => {
   return (
     <div
       className={"project-card" + (node.notFound ? " project-not-found" : "")}
@@ -292,25 +284,7 @@ const ThumbItem = ({
       onContextMenu={(e) => onMenu(e, node)}
     >
       <ProjectCard
-        picture={
-          src ? (
-            <img
-              src={src}
-              alt=""
-              loading="lazy"
-              onError={() => onImageError(getThumbnailUrl(node))}
-            />
-          ) : (
-            <ProjectThumbnail
-              item={{
-                owner: node.owner,
-                repoName: node.repoName,
-                // Its own address didn't load, so try the others
-                node: { ...node, pngURL: null },
-              }}
-            />
-          )
-        }
+        picture={picture}
         name={displayName(node.repoName)}
         compact={compact}
         detail={node.owner}
@@ -322,88 +296,6 @@ const ThumbItem = ({
   );
 };
 
-const ListItem = ({ node, onNotFound, onMenu }) => {
-  let dateCreated = new Date(node.dateCreated).toDateString(); //converts date to string
-  if (dateCreated == "Invalid Date") {
-    dateCreated = "Date Created";
-  }
-
-  // Get first 3 tags, excluding 'abundance-tool' tag
-  const displayTagsArr = node.topics
-    ? node.topics.filter((tag) => tag !== "abundance-tool").slice(0, 3)
-    : [];
-
-  return (
-    <div
-      className={`project-list ${node.notFound ? "project-not-found" : ""}`}
-      key={node.id}
-      id={node.id}
-      onClick={(e) => {
-        if (node.notFound) {
-          onNotFound(e, node);
-        } else {
-          GlobalVariables.currentAWSnode = node;
-        }
-      }}
-      onContextMenu={(e) => onMenu?.(e, node)} // <-- add right-click handler for list mode
-    >
-      <p className="project-name-list project-name-marked">
-        <span>{convertToDisplayName(node.repoName)}</span>
-        <PullRequestBadge count={openRequestsIn(node)} />
-      </p>
-
-      <p className="project-name-list">{node.owner}</p>
-
-      <p className="project-name-list">{dateCreated}</p>
-      <div
-        className={`project-name-list project-tags${displayTagsArr.length ? "" : " project-tags--empty"}`}
-      >
-        {displayTagsArr.length > 0 ? (
-          displayTagsArr.map((tag, idx) => (
-            <span key={tag + idx} className="bubble-tag">
-              {tag}
-            </span>
-          ))
-        ) : (
-          <span>No tags</span>
-        )}
-      </div>
-
-      <div className="list-stat">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          className="list-stat-star"
-          fill={getRankingColor(node.ranking)}
-          width="16"
-          height="16"
-        >
-          <path d="M8 .2l4.9 15.2L0 6h16L3.1 15.4z" />
-        </svg>
-        <p className="list-stat-value">
-          {typeof node.ranking === "number"
-            ? node.ranking.toFixed(2)
-            : node.ranking}
-        </p>
-      </div>
-
-      <div className="list-stat list-stat--likes">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          className="list-stat-heart"
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-        >
-          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
-        </svg>
-        <p className="list-stat-value">
-          {node.likesHeading ?? likeScore(node)}
-        </p>
-      </div>
-    </div>
-  );
-};
-
 /**
  * One project in the list. Memoized, and defined outside ProjectDiv, so one
  * picture failing to load doesn't redraw every card.
@@ -411,6 +303,8 @@ const ListItem = ({ node, onNotFound, onMenu }) => {
 const ProjectLinkItem = React.memo(function ProjectLinkItem({
   node,
   browseType,
+  src,
+  onImageError,
   ...itemProps
 }) {
   const previewProps = useProjectPreview();
@@ -419,6 +313,8 @@ const ProjectLinkItem = React.memo(function ProjectLinkItem({
       e.preventDefault();
     }
   };
+
+  const picture = <ProjectPicture {...{ node, src, onImageError }} />;
 
   return (
     <Link
@@ -431,9 +327,13 @@ const ProjectLinkItem = React.memo(function ProjectLinkItem({
       {...previewProps(node)}
     >
       {browseType == "list" ? (
-        <ListItem node={node} {...itemProps} />
+        <ProjectRow
+          {...{ node, picture }}
+          openRequests={openRequestsIn(node)}
+          {...itemProps}
+        />
       ) : (
-        <ThumbItem node={node} {...itemProps} />
+        <ThumbItem {...{ node, picture }} {...itemProps} />
       )}
     </Link>
   );
@@ -451,6 +351,7 @@ export const ProjectDiv = ({
 }) => {
   const { renameProject } = useProject();
   const { setNotification } = useAppState();
+  const { updateOrderType } = useBrowseSettings();
   const navigate = useNavigate();
 
   const [contextMenu, setContextMenu] = useState({
@@ -617,16 +518,6 @@ export const ProjectDiv = ({
       return timeA === timeB ? 0 : timeA > timeB ? -1 : 1;
     },
   };
-  const dummyNode = {
-    forks: "Forks",
-    ranking: "",
-    likesHeading: "Likes",
-    dateCreated: "Date Created",
-    owner: "Creator",
-    repoName: "Project Name",
-    topics: ["Tags"],
-  };
-
   // Add effect to close context menu on outside click
   React.useEffect(() => {
     if (!contextMenu.visible) return;
@@ -649,29 +540,33 @@ export const ProjectDiv = ({
     [nodes, orderType, sorters],
   );
 
+  const showCreator = projectToShow !== "owned";
+  const items = sortedNodes.map((node) => (
+    <ProjectLinkItem
+      key={node.owner + node.repoName}
+      node={node}
+      src={getImageSrc(node)}
+      {...{ browseType, compact, orderType, showCreator }}
+      onNotFound={handleNotFoundProjectClick}
+      onMenu={handleProjectRightClick}
+      onImageError={handleImageError}
+    />
+  ));
+
   return (
     <>
-      <div
-        className={
-          browseType == "list"
-            ? "project-item-div"
-            : "project-card-grid" + (compact ? " is-compact" : "")
-        }
-      >
-        {browseType == "list" ? <ListItem node={dummyNode} /> : null}
-        {sortedNodes.map((node) => (
-          <ProjectLinkItem
-            key={node.owner + node.repoName}
-            node={node}
-            src={getImageSrc(node)}
-            browseType={browseType}
-            compact={compact}
-            onNotFound={handleNotFoundProjectClick}
-            onMenu={handleProjectRightClick}
-            onImageError={handleImageError}
-          />
-        ))}
-      </div>
+      {browseType == "list" ? (
+        <ProjectList
+          {...{ orderType, showCreator }}
+          onSort={(order) => updateOrderType(projectToShow, order)}
+        >
+          {items}
+        </ProjectList>
+      ) : (
+        <div className={"project-card-grid" + (compact ? " is-compact" : "")}>
+          {items}
+        </div>
+      )}
       {/* Context menu dropdown */}
       {contextMenu.visible && (
         <div

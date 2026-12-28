@@ -77,6 +77,26 @@ export function parseIndexDate(value) {
 }
 
 /**
+ * A date from the project index in a few letters: "Dec 9", or "Dec 9, 2025"
+ * for another year.
+ * @param {number|string} value - A dateModified or dateCreated value
+ * @returns {string} "" if there's no date
+ */
+export function shortIndexDate(value) {
+  const date = parseIndexDate(value);
+  if (!date) return "";
+  // A day with no time is midnight UTC, which is the day before in America
+  const dayOnly = date.getTime() % (24 * 60 * 60 * 1000) === 0;
+  return date.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+    year:
+      date.getFullYear() === new Date().getFullYear() ? undefined : "numeric",
+    timeZone: dayOnly ? "UTC" : undefined,
+  });
+}
+
+/**
  * Format a date from the project index for display.
  * @param {number|string} value - A dateModified or dateCreated value
  * @returns {string} Formatted date string, or "N/A"
