@@ -7,6 +7,7 @@ import {
   convertToDisplayName,
   parseIndexDate,
 } from "../../js/projectNameUtils.js";
+import { likeScore } from "../../js/likeScore.js";
 import MenuIcon from "../icons/MenuIcons.jsx";
 import TagSwitches from "./TagSwitches.jsx";
 
@@ -77,8 +78,7 @@ export function ProjectFacts({
 }) {
   const rating = Number(node?.ranking) || 0;
   const stats = [
-    ["heart", "Likes", Math.max(0, (Number(node?.likes) || 0) + likesSince)],
-    ["branch", "Copies made", Number(node?.forks) || 0],
+    ["heart", "Likes", Math.max(0, likeScore(node) + likesSince)],
     ["users", "People who worked on it", people],
     [
       "star",

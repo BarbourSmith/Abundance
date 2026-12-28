@@ -109,8 +109,7 @@ it("shows what is known about the project", async () => {
   expect(screen.getByText("A lamp.")).toBeTruthy();
   await screen.findByRole("button", { name: "People who worked on it: 2" });
   expect(stats()).toEqual([
-    "Likes: 13",
-    "Copies made: 3",
+    "Likes: 16",
     "People who worked on it: 2",
     "How much other projects use it, from 1 to 5: 4/5",
   ]);

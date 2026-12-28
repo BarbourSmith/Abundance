@@ -56,6 +56,7 @@ import {
   withOpenPullRequests,
 } from "../../js/openPullRequests.js";
 import { githubAuthHeaders } from "../../js/indexApi.js";
+import { likeScore } from "../../js/likeScore.js";
 import { clearPendingOAuth } from "../../js/oauthState.js";
 import {
   getThumbnailUrl,
@@ -396,9 +397,7 @@ const ListItem = ({ node, onNotFound, onMenu }) => {
           <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
         </svg>
         <p className="list-stat-value">
-          {typeof node.userRanking === "number"
-            ? node.userRanking.toFixed(0)
-            : node.userRanking || "0"}
+          {node.likesHeading ?? likeScore(node)}
         </p>
       </div>
     </div>
@@ -609,9 +608,7 @@ export const ProjectDiv = ({
           : 0;
     },
     byLikes: function (a, b) {
-      // Likes first. The score, which counts copies too, settles ties.
-      const likes = (Number(b.likes) || 0) - (Number(a.likes) || 0);
-      return likes || b.userRanking - a.userRanking;
+      return likeScore(b) - likeScore(a);
     },
     // Newest first; projects with no readable date go last
     byDateModified: function (a, b) {
@@ -623,7 +620,7 @@ export const ProjectDiv = ({
   const dummyNode = {
     forks: "Forks",
     ranking: "",
-    userRanking: "Likes",
+    likesHeading: "Likes",
     dateCreated: "Date Created",
     owner: "Creator",
     repoName: "Project Name",
