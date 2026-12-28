@@ -34,6 +34,7 @@ import {
   shrinkWrapSketches,
 } from "./interaction";
 import { circle, rectangle, regularPolygon, text, vertex } from "./shapes";
+import { PrintPiece, printPieces } from "./printOutlines";
 import { AbundanceObject, AbundanceLeaf } from "./util";
 import { findCopies } from "./samePart";
 import * as util from "./util";
@@ -188,9 +189,9 @@ function findFlatFaces(
   });
 }
 /**
- * Prepares geometry for visualization export in various file formats (STL, STEP, GLB, SVG, TXT).
+ * Prepares geometry for visualization export in various file formats (STL, STEP, GLB, SVG, PDF, TXT).
  * @param {AbundanceObject|string} input - The geometry to export (AbundanceObject for 3D formats, string for TXT)
- * @param {string} fileType - The file type for export ("STL", "STEP", "GLB", "SVG", or "TXT")
+ * @param {string} fileType - The file type for export ("STL", "STEP", "GLB", "SVG", "PDF", or "TXT")
  * @returns {Promise<targetID>} A promise that resolves to ID of the result when the export preparation is completed successfully
  */
 function visExport(
@@ -220,7 +221,12 @@ function visExport(
     }
     // GLB keeps each part separate with its color, so show it that way.
     if (fileType == "GLB") return geometryToExport;
-    if (fileType == "SVG") {
+    // A PDF prints drawings with what is drawn on them, and solids as outlines
+    const isFlat = util
+      .flattenAssembly(geometryToExport)
+      .every((leaf) => leaf.geometryType === "replicad.Drawing");
+    if (fileType == "PDF" && isFlat) return geometryToExport;
+    if (fileType == "SVG" || fileType == "PDF") {
       return {
         ...geometryToExport,
         geometry: await svgOutline(geometryToExport, context),
@@ -258,6 +264,24 @@ function svgOutline(
     parts.map((leaf) => leaf.geometry),
     context,
   );
+}
+
+/** What a PDF Export of `input` prints. See printOutlines.ts. */
+async function exportPieces(
+  input: AbundanceObject,
+  context: RequestContext,
+): Promise<PrintPiece[]> {
+  await started;
+  if (typeof input === "string") {
+    throw new Error("PDF export needs a shape. Use TXT export for text.");
+  }
+  const geometry = util.extractKeepOut(input);
+  if (!geometry) {
+    throw new Error(
+      "Geometry To Export has no geometry after keepout is applied",
+    );
+  }
+  return printPieces(geometry, context);
 }
 
 /**
@@ -984,6 +1008,7 @@ const REFERENCE_POLICY: Record<string, ["reject", string] | ["skip"]> = {
   displayOrientation: ["skip"],
   downExport: ["skip"],
   exportMeshes: ["skip"],
+  exportPieces: ["skip"],
   findFlatFaces: ["skip"],
   layout: ["skip"],
   orient: ["skip"],
@@ -1102,6 +1127,7 @@ if (
     visExport,
     downExport,
     exportMeshes,
+    exportPieces,
     shrinkWrapSketches,
     move,
     rotate,
@@ -1213,6 +1239,7 @@ export {
   partFootprints,
   downExport,
   exportMeshes,
+  exportPieces,
   extractParts,
   extrude,
   fillet,

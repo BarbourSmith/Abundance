@@ -636,13 +636,19 @@ export const TOOLS = [
     name: "export_geometry",
     permission: "read",
     description:
-      "Export an atom's output to STL, STEP, GLB, or SVG. GLB keeps each part as its own colored mesh, with metal and glass materials, in meters. SVG draws each part as closed outlines, a drawing as it is and a 3D part as seen from below; parts that overlap become one outline, and the rest stay apart, so a plan's text labels stay separate from the outlines around them. A deferred atom is computed first. The bridge writes the file to disk and returns its path.",
+      "Export an atom's output to STL, STEP, GLB, SVG, or PDF. GLB keeps each part as its own colored mesh, with metal and glass materials, in meters. SVG draws each part as closed outlines, a drawing as it is and a 3D part as seen from below; parts that overlap become one outline, and the rest stay apart, so a plan's text labels stay separate from the outlines around them. PDF is for printing flat pieces, such as sewing patterns, at their real size: each piece starts on a page of its own, with the drawings that lie on it, such as notches and labels, in their colors, and its name, material and Number Needed from its Part atom. A 3D part prints as its outline seen from below. A deferred atom is computed first. The bridge writes the file to disk and returns its path.",
     output: "file",
     inputSchema: {
       type: "object",
       properties: {
         atom: OPTIONAL_ATOM_REF,
-        format: { type: "string", enum: ["STL", "STEP", "GLB", "SVG"] },
+        format: { type: "string", enum: ["STL", "STEP", "GLB", "SVG", "PDF"] },
+        page_size: {
+          type: "string",
+          enum: ["One large page", "Letter", "A4"],
+          description:
+            "For PDF. One large page (the default) makes each page as big as its piece, for a copy shop or plotter; Letter and A4 split large pieces into pages to tape together. Small pieces fit one ordinary page either way.",
+        },
         output_path: {
           type: "string",
           description:

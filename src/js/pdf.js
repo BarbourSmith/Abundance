@@ -115,9 +115,10 @@ const browserFont = ({ size, bold }) =>
 let measuring = null;
 
 /**
- * Writes simple PDF files: text, lines, boxes, pictures and web links.
+ * Writes simple PDF files: text, lines, boxes, curves, pictures and web links.
  *
  * Positions and sizes are in points (1/72 inch) from the top left of the page.
+ * Pages are the size given for the file, unless addPage is given another.
  * A text style is { size, bold, color, leading, spacing }: leading is the
  * distance from one line to the next, spacing is extra room between letters.
  *
@@ -134,11 +135,54 @@ export class Pdf {
     this.pages = [];
     this.pictures = [];
     this.hiddenTexts = [];
+    this.drawings = [];
   }
 
-  addPage() {
-    this.page = { content: [], links: [] };
+  addPage({ width = this.width, height = this.height } = {}) {
+    this.page = { content: [], links: [], width, height };
     this.pages.push(this.page);
+  }
+
+  /**
+   * Keep a drawing made of lines and curves to place on any number of pages.
+   * Its positions are in points with y going up, unlike a page's.
+   * @param {number[]} box - What it covers: left, bottom, right, top
+   * @param {Array<{loops: object[], fill?: string, stroke?: string, lineWidth?: number}>} paths -
+   *   Each loop is { start, steps, closed }, where a step is [x, y] for a line
+   *   or [x1, y1, x2, y2, x, y] for a Bézier curve. A fill leaves the loops
+   *   inside another empty.
+   * @returns {string} The name to give placeDrawing
+   */
+  addDrawing(box, paths) {
+    const content = paths.map(({ loops, fill, stroke, lineWidth }) => {
+      const outline = loops.flatMap(({ start, steps, closed }) => [
+        `${start.map(number).join(" ")} m`,
+        ...steps.map(
+          (step) =>
+            `${step.map(number).join(" ")} ${step.length === 2 ? "l" : "c"}`,
+        ),
+        ...(closed ? ["h"] : []),
+      ]);
+      return [
+        fill ? `${rgb(fill)} rg` : `${rgb(stroke)} RG ${number(lineWidth)} w`,
+        ...outline,
+        fill ? "f*" : "S",
+      ].join("\n");
+    });
+    return `Drawing${this.drawings.push({ box, content: content.join("\n") })}`;
+  }
+
+  /**
+   * Place a drawing with its own 0,0 at x, y, showing only what is inside
+   * `clip`.
+   * @param {{x: number, y: number, width: number, height: number}} clip
+   */
+  placeDrawing(name, x, y, clip, scale = 1) {
+    const bottom = this.page.height - clip.y - clip.height;
+    this.page.content.push(
+      `q ${[clip.x, bottom, clip.width, clip.height].map(number).join(" ")} re W n`,
+      `${scale} 0 0 ${scale} ${number(x)} ${number(this.page.height - y)} cm /${name} Do Q`,
+    );
   }
 
   textWidth(text, style) {
@@ -202,7 +246,7 @@ export class Pdf {
         align === "right" ? x - this.textWidth(letters, style) : x;
       // Centers the height of a capital letter in the line
       const baseline =
-        this.height - (top + style.leading / 2 + style.size * 0.36);
+        this.page.height - (top + style.leading / 2 + style.size * 0.36);
       if (codes?.length) {
         this.page.content.push(
           `BT ${rgb(style.color)} rg /${style.bold ? "Bold" : "Regular"} ${style.size} Tf`,
@@ -261,9 +305,9 @@ export class Pdf {
     );
   }
 
-  line(x1, y1, x2, y2, color, width) {
+  line(x1, y1, x2, y2, color, width, dash = []) {
     this.page.content.push(
-      `${rgb(color)} RG ${width} w ${number(x1)} ${number(this.height - y1)} m ${number(x2)} ${number(this.height - y2)} l S`,
+      `${dash.length ? `[${dash.join(" ")}] 0 d ` : ""}${rgb(color)} RG ${width} w ${number(x1)} ${number(this.page.height - y1)} m ${number(x2)} ${number(this.page.height - y2)} l S${dash.length ? " [] 0 d" : ""}`,
     );
   }
 
@@ -277,7 +321,7 @@ export class Pdf {
   roundedPath(x, y, width, height, radius) {
     const left = x;
     const right = x + width;
-    const top = this.height - y;
+    const top = this.page.height - y;
     const bottom = top - height;
     const near = radius * 0.4477; // how far a round corner's handles stop short
     const path = [
@@ -310,14 +354,15 @@ export class Pdf {
     const name = this.addPicture({ ...jpeg, filter: "DCTDecode" });
     this.page.content.push(
       `q ${this.roundedPath(x, y, width, height, radius)} W n`,
-      `${number(width)} 0 0 ${number(height)} ${number(x)} ${number(this.height - y - height)} cm /${name} Do Q`,
+      `${number(width)} 0 0 ${number(height)} ${number(x)} ${number(this.page.height - y - height)} cm /${name} Do Q`,
     );
   }
 
   /** Make an area open a web address. */
   link(x, y, width, height, url) {
     const address = new URL(url).href.replace(/[\\()]/g, "\\$&");
-    const corners = [x, this.height - y - height, x + width, this.height - y];
+    const top = this.page.height - y;
+    const corners = [x, top - height, x + width, top];
     this.page.links.push(
       `<< /Type /Annot /Subtype /Link /Rect [${corners.map(number).join(" ")}] /Border [0 0 0] /A << /S /URI /URI (${address}) >> >>`,
     );
@@ -365,14 +410,25 @@ export class Pdf {
       );
       return `/Picture${i + 1} ${refs([object])}`;
     });
-    const pages = this.pages.map(({ content, links }) => {
+    const drawings = this.drawings.map(({ box, content }, i) => {
+      const object = addStream(
+        `/Type /XObject /Subtype /Form /BBox [${box.map(number).join(" ")}] /Filter /FlateDecode`,
+        pako.deflate(bytesOf(content)),
+      );
+      return `/Drawing${i + 1} ${refs([object])}`;
+    });
+    const pages = this.pages.map(({ content, links, width, height }) => {
       const drawing = addStream(
         "/Filter /FlateDecode",
         pako.deflate(bytesOf(content.join("\n"))),
       );
       const annotations = links.map((link) => add(link));
+      const size =
+        width === this.width && height === this.height
+          ? ""
+          : `/MediaBox [0 0 ${number(width)} ${number(height)}] `;
       return add(
-        `<< /Type /Page /Parent 2 0 R /Contents ${refs([drawing])} /Annots [${refs(annotations)}] >>`,
+        `<< /Type /Page /Parent 2 0 R ${size}/Contents ${refs([drawing])} /Annots [${refs(annotations)}] >>`,
       );
     });
     const created = new Date().toISOString().replace(/\D/g, "").slice(0, 14);
@@ -384,7 +440,7 @@ export class Pdf {
     ];
     objects[1] = [
       `<< /Type /Pages /Kids [${refs(pages)}] /Count ${pages.length} /MediaBox [0 0 ${this.width} ${this.height}]`,
-      ` /Resources << /Font << ${fonts.join(" ")} >> /XObject << ${pictures.join(" ")} >> >> >>`,
+      ` /Resources << /Font << ${fonts.join(" ")} >> /XObject << ${[...pictures, ...drawings].join(" ")} >> >> >>`,
     ];
 
     const chunks = [];

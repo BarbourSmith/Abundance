@@ -82,7 +82,7 @@ const FAQ_LIST = [
   {
     question: "Can I import files or export my designs?",
     answer:
-      "You can import or export designs using the 'Import' and 'Export' atoms. Import reads SVG, STL, and STEP files as shapes, and PNG, JPG, PDF, GLB, and glTF files as references to model against. Export writes STEP, STL, GLB, and SVG files, and TXT for text.",
+      "You can import or export designs using the 'Import' and 'Export' atoms. Import reads SVG, STL, and STEP files as shapes, and PNG, JPG, PDF, GLB, and glTF files as references to model against. Export writes STEP, STL, GLB, and SVG files, PDF for printing flat pieces such as sewing patterns at full size, and TXT for text.",
   },
   {
     question: "Are there templates or sample projects to learn from?",
