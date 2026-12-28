@@ -20,6 +20,8 @@ import {
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { AppStateProvider, useAppState } from "../src/contexts/index.js";
 // Load order matters: attachmentpoint first, or molecule.js hits a circular import.
+import "../src/styles/global.css";
+import "../src/styles/RunPanel.css";
 import "../src/prototypes/attachmentpoint.js";
 import Molecule from "../src/molecules/molecule.js";
 import Gcode from "../src/molecules/gcode.js";
@@ -214,6 +216,25 @@ it("shows the sheet whose picture is clicked, then the model again", () => {
   expect(top.sendToRender).toHaveBeenCalledTimes(1);
   expect(cut._isPreviewing).toBe(false);
   GlobalVariables.displayedAtom = null;
+});
+
+it("has an eye on each sheet that shows it, then the model again", () => {
+  const cut = cutFiles(pick("Cut", "plywood"));
+  const top = project({ parts: [PLYWOOD], files: [cut] });
+  show(top);
+  const eyes = () => screen.getAllByRole("button", { name: /^Preview / });
+  expect(eyes()).toHaveLength(2);
+  eyes().forEach((eye) =>
+    expect(getComputedStyle(eye).display).not.toBe("none"),
+  );
+
+  fireEvent.click(eyes()[1]);
+  expect(cut.previewSheet).toBe(2);
+  expect(cut._isPreviewing).toBe(true);
+  expect(eyes()[1].getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(eyes()[1]);
+  expect(top.sendToRender).toHaveBeenCalledTimes(1);
+  expect(cut._isPreviewing).toBe(false);
 });
 
 it("shows no sheet as open once the view is back on the model", () => {
