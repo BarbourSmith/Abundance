@@ -398,7 +398,7 @@ export default function GitSearchMenu({
       Tag: "/imgs/tag.svg",
       Part: "/imgs/part.svg",
       Readme: "/imgs/readme.svg",
-      Color: "/imgs/Color.png",
+      Color: "/imgs/color.svg",
       KeepOut: "/imgs/keepout.svg",
       Label: "/imgs/label.svg",
       ExtractTag: "/imgs/extracttag.svg",

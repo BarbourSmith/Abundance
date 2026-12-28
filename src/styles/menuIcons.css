@@ -47,6 +47,8 @@
   background: url("/imgs/tag.svg");
   width: 150%;
   height: 150%;
+  /* The tag fills more of its square than the other categories' icons */
+  transform: scale(0.88);
 }
 
 .OverCut-Corners {
@@ -152,7 +154,7 @@
 }
 
 .Color {
-  background: url("/imgs/Color.png");
+  background: url("/imgs/color.svg");
   width: 150%;
   height: 150%;
 }

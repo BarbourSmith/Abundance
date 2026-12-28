@@ -38,7 +38,7 @@ describe("Local Atom Icon Paths", () => {
         Tag: "/imgs/tag.svg",
         Part: "/imgs/part.svg",
         Readme: "/imgs/readme.svg",
-        Color: "/imgs/Color.png",
+        Color: "/imgs/color.svg",
         ExtractTag: "/imgs/extracttag.svg",
         CutLayout: "/imgs/cutlayout.png",
         GeneticAlgorithm: "/imgs/genetic.svg",
