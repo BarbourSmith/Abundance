@@ -701,7 +701,7 @@ export const TOOLS = [
     name: "open_molecule",
     permission: "view",
     description:
-      'Open a molecule in the editor, like double-clicking it. Use "" for the top level. It becomes this chat\'s open molecule, where tools put new atoms when no molecule is given; other chats keep their own.',
+      'Open a molecule in the editor, like double-clicking it. Use "" for the top level, and "Fabrication" for the Fabricate tab, where parts are prepared for cutting and printing (made the first time it\'s opened). It becomes this chat\'s open molecule, where tools put new atoms when no molecule is given; other chats keep their own.',
     inputSchema: {
       type: "object",
       properties: { molecule: ATOM_REF },
@@ -844,7 +844,7 @@ export const TOOLS = [
     name: "compute_cut_layout",
     permission: "edit",
     description:
-      'Run a Cut Layout atom\'s nesting, like pressing its Compute Layout button, and wait for it to finish (up to about 2 minutes). Returns the number of sheets and parts placed, plus a warning when something is wrong with the layout: parts that overlap, parts that reach past the edge of their sheet, or parts that could not be placed (each of those is put alone on a sheet of its own). Use action "reset" to put every part back at the default position instead. Run it after the parts or the sheet settings change, once wait_for_settle reports the project settled.',
+      'Run the nesting of a Cut Layout atom, such as one in the Fabrication molecule, like pressing its Compute Layout button, and wait for it to finish (up to about 2 minutes). Returns the number of sheets and parts placed, plus a warning when something is wrong with the layout: parts that overlap, parts that reach past the edge of their sheet, or parts that could not be placed (each of those is put alone on a sheet of its own). Use action "reset" to put every part back at the default position instead. Run it after the parts or the sheet settings change, once wait_for_settle reports the project settled.',
     inputSchema: {
       type: "object",
       properties: {

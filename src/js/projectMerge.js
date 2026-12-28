@@ -25,6 +25,9 @@ const FIELD_GROUPS = [
   ["orientations", "orientationsForHashed"],
 ];
 
+// The version of the file format each side was saved in. The newest wins.
+const VERSION_KEYS = ["filetypeVersion", "fileTypeVersion"];
+
 const isPlainObject = (value) =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
@@ -200,6 +203,10 @@ function merge3(base, main, head, path, labels, context) {
     if (main.isFabrication && head.isFabrication) separately.add("chains");
     for (const key of keys) {
       if (separately.has(key)) continue;
+      if (VERSION_KEYS.includes(key)) {
+        result[key] = Math.max(main[key] ?? 1, head[key] ?? 1);
+        continue;
+      }
       const value =
         isAtom && LAYOUT_KEYS.includes(key)
           ? deepEqual(baseObject[key], head[key])

@@ -926,6 +926,36 @@ describe("navigation", () => {
     expect(selected).toEqual(["Inner", "Proj"]);
     window.removeEventListener(AGENT_SELECT_EVENT, onSelect);
   });
+
+  it("makes the Fabrication canvas the first time it's opened", async () => {
+    const open = () =>
+      runTool("open_molecule", { molecule: "Fabrication" }, READ);
+    const { open_molecule: opened } = await open();
+    expect(opened.path).toBe("Proj/Fabrication");
+    expect(GlobalVariables.currentMolecule).toBe(top.fabrication);
+    const finished = top.fabrication.getOutputAtom();
+
+    // New atoms go there, and can be wired to what it starts with
+    const { id } = await runTool(
+      "add_atom",
+      { type: "PickParts", inputs: { geometry: finished.uniqueID } },
+      EDIT,
+    );
+    expect(resolveAtom(id).parent).toBe(top.fabrication);
+
+    await runTool("open_molecule", { molecule: "" }, READ);
+    expect((await open()).open_molecule.id).toBe(opened.id);
+    expect(top.nodesOnTheScreen.filter((a) => a.isFabrication)).toHaveLength(1);
+  });
+
+  it("opens the user's own molecule of that name instead", async () => {
+    const own = { type: "Molecule", name: "Fabrication" };
+    const { id } = await runTool("add_atom", own, EDIT);
+    const args = { molecule: "Fabrication" };
+    const { open_molecule } = await runTool("open_molecule", args, READ);
+    expect(open_molecule.id).toBe(id);
+    expect(top.fabrication).toBeUndefined();
+  });
 });
 
 describe("several chats in one tab", () => {

@@ -1,6 +1,7 @@
 import Atom from "../prototypes/atom.js";
 import Connector from "../prototypes/connector.js";
 import AttachmentPoint from "../prototypes/attachmentpoint.js";
+import { FILE_VERSION } from "../js/fileVersion.js";
 import { isFromNewerVersion } from "../js/unknownAtoms.js";
 import GlobalVariables from "../js/globalvariables.js";
 import { fetchGitHubFileContent } from "../js/githubFileUtils.js";
@@ -802,7 +803,7 @@ export default class Molecule extends Atom {
     const moleculeData = {
       allAtoms: GlobalVariables.atomsSelected,
       allConnectors: GlobalVariables.connectorsSelected || [],
-      fileTypeVersion: 1,
+      fileTypeVersion: FILE_VERSION,
       rightmostAtomID, // Pass the rightmost atom ID to connect after moving
     };
 
@@ -1600,7 +1601,7 @@ export default class Molecule extends Atom {
     if (this.unitsKey) {
       thisAsObject.unitsKey = this.unitsKey;
     }
-    thisAsObject.fileTypeVersion = 1;
+    thisAsObject.fileTypeVersion = FILE_VERSION;
     // Note: compiledBom is not saved - it can be regenerated from geometry tags on load
 
     return thisAsObject;

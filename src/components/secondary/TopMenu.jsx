@@ -28,6 +28,7 @@ import { openBugReport, OPEN_BUG_REPORT_EVENT } from "../../js/bugReport.js";
 import { namedVersionMessage } from "../../js/projectVersions.js";
 import { arrangeOpenMolecule } from "../../js/arrangeAtoms.js";
 import { OPEN_COLLABORATE_EVENT } from "../../js/collaboration.js";
+import { FILE_VERSION } from "../../js/fileVersion.js";
 import { branchQuery } from "../../js/projectBranches.js";
 import useOpenBranch from "../../hooks/useOpenBranch.js";
 
@@ -294,7 +295,7 @@ function TopMenu({
   /** Sign in to GitHub again, keeping the project's unsaved changes */
   const handleReauthenticate = () => {
     const projectState = GlobalVariables.topLevelMolecule.serialize();
-    projectState.filetypeVersion = 1;
+    projectState.filetypeVersion = FILE_VERSION;
 
     const currentProjectRep = JSON.stringify({
       atoms: projectState,

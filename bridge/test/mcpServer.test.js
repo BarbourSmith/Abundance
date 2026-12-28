@@ -532,6 +532,7 @@ describe("MCP server", () => {
     }
     expect(MODELING_GUIDE).toContain("Solid features from built-ins");
     expect(MODELING_GUIDE).toContain("Model against reference files");
+    expect(MODELING_GUIDE).toContain('open_molecule with "Fabrication"');
   });
 
   it("serves the modeling guide without a connected tab", async () => {

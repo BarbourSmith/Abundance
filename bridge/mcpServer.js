@@ -32,7 +32,7 @@ export const SERVER_INSTRUCTIONS = `Tools for the Abundance CAD project open in 
 Start here:
 - Call bridge_status. If no tab is connected, show the user its note or pairing_instructions and wait for them to pair. If several tabs are connected, list_sessions and use_session.
 - Other chats can work in the same tab at once. Re-read atoms before editing them; undo only takes back this chat's own steps.
-- Before adding atoms, call get_modeling_guide and follow it. It holds the full workflow: parts and molecules, the bill of materials, building parts from built-in atoms, modeling against reference files and scans, cut layout, fitting parts together with Assembly, Code atoms, and editing. add_atom is refused until it has been read in this chat.
+- Before adding atoms, call get_modeling_guide and follow it. It holds the full workflow: parts and molecules, the bill of materials, building parts from built-in atoms, modeling against reference files and scans, preparing parts for cutting and printing in the Fabricate tab, fitting parts together with Assembly, Code atoms, and editing. add_atom is refused until it has been read in this chat.
 
 The rules users most often see broken:
 1. Every physical part (anything made or bought as one piece) is its own molecule, named for the part. Groups of parts are molecules of part molecules, and a part used twice is one molecule placed twice.

@@ -37,6 +37,7 @@ import {
   isRestrictedNode,
   withGitHubToken,
 } from "../js/indexApi.js";
+import { FILE_VERSION } from "../js/fileVersion.js";
 import { unknownAtomsMessage } from "../js/unknownAtoms.js";
 import { isTimeout, isWorthRetrying } from "../js/patientFetch.js";
 import ProjectLoadError from "../components/secondary/ProjectLoadError.jsx";
@@ -572,7 +573,7 @@ export function ProjectProvider({ children, cad, loadProject }) {
     }
 
     var jsonRepOfProject = serializeProject();
-    jsonRepOfProject.filetypeVersion = 1;
+    jsonRepOfProject.filetypeVersion = FILE_VERSION;
     const projectContent = window.btoa(
       GlobalVariables.toBinaryStr(JSON.stringify(jsonRepOfProject, null, 4)),
     );
@@ -1931,7 +1932,7 @@ export function ProjectProvider({ children, cad, loadProject }) {
         var jsonRepOfProject = serializeProject();
 
         // Add filetypeVersion before change detection so it's consistent
-        jsonRepOfProject.filetypeVersion = 1;
+        jsonRepOfProject.filetypeVersion = FILE_VERSION;
 
         //Don't save again if nothing has changed since the project was
         //loaded or last committed (unless forceSave is true)
