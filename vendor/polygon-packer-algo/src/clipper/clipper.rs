@@ -257,6 +257,13 @@ impl Clipper {
                                 bot_y,
                             );
                         }
+                    } else if point.y < top_y {
+                        // Two edges that change places inside this scanbeam cross inside
+                        // it. A crossing computed above its top comes from nearly parallel
+                        // edges, so keep it at the top, where the edge's X is already known.
+                        unsafe {
+                            point.set(self.t_edge.get_x(curr_index, EdgeSide::Current), top_y);
+                        }
                     }
 
                     self.intersections
@@ -647,7 +654,7 @@ impl Clipper {
 
                 self.do_maxima(edge_index);
 
-                edge_index = self.t_edge.get_current_active(edge_index, prev_index);
+                edge_index = self.t_edge.get_current_active(prev_index);
                 continue;
             }
 
@@ -1046,18 +1053,26 @@ impl Clipper {
         let index2: usize = get_u16(out_hash2 as u32, 0) as usize;
         let out_pt1_index: usize = get_u16(out_hash1 as u32, 1) as usize;
         let out_pt2_index: usize = get_u16(out_hash2 as u32, 1) as usize;
+        // The records the two points belong to now. The numbers in the hashes
+        // are the records they were added to, which may since have been merged
+        // into another: comparing those took two points of one polygon for
+        // points of two, and "joining" the polygon to itself emptied it.
         let out_rec1: usize = self.out_rec.get_out_rec(index1);
+        let out_rec2: usize = self.out_rec.get_out_rec(index2);
 
-        if index1 == index2 {
-            let _out_rec2 = self
+        if out_rec1 == out_rec2 {
+            // Joining two points of one polygon splits it in two.
+            let new_rec = self
                 .out_rec
                 .split_polys(out_rec1, out_pt1_index, out_pt2_index);
+            // Later joins have to find the points that went to the new record.
+            let moved = self.out_rec.ring(out_pt2_index);
 
             self.join.update_hash(index, out_hash1, out_hash2);
+            self.join.move_points(&moved, new_rec);
             return;
         }
 
-        let out_rec2: usize = self.out_rec.get_out_rec(index2);
         self.out_rec.join_polys2(out_rec1, out_rec2);
 
         self.join.update_hash(index, out_hash1, out_hash2);

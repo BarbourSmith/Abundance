@@ -113,6 +113,8 @@ export default function ParamsMenu({
       <>
         {comparesWithOriginal &&
           activeAtom?.topLevel &&
+          // The comparison is of the copy's default branch
+          !GlobalVariables.currentBranch &&
           GlobalVariables.currentAWSnode?.parentRepo != null && (
             <ForkStatusLine />
           )}

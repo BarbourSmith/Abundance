@@ -28,6 +28,8 @@ import { openBugReport, OPEN_BUG_REPORT_EVENT } from "../../js/bugReport.js";
 import { namedVersionMessage } from "../../js/projectVersions.js";
 import { arrangeOpenMolecule } from "../../js/arrangeAtoms.js";
 import { OPEN_COLLABORATE_EVENT } from "../../js/collaboration.js";
+import { branchQuery } from "../../js/projectBranches.js";
+import useOpenBranch from "../../hooks/useOpenBranch.js";
 
 /** Changes color while the project has changes to save. */
 export function SaveButton({ onClick }) {
@@ -87,6 +89,9 @@ function TopMenu({
   } = useRendering();
   const { duplicateProject, renameProject, loadProject, waitForSave } =
     useProject();
+
+  // Shown in the bar only when the project is open on a branch of its own
+  const openBranch = useOpenBranch();
 
   let [shareDialog, setShareDialog] = useState(false);
   let [saveVersionDialog, setSaveVersionDialog] = useState(false);
@@ -270,7 +275,9 @@ function TopMenu({
     // The project stays open in the background, so coming back is instant
     setIsReturningFromMode(true);
     const { owner, repoName } = GlobalVariables.currentAWSnode;
-    navigate(`/history/${owner}/${repoName}`);
+    navigate(
+      `/history/${owner}/${repoName}${branchQuery(GlobalVariables.currentBranch)}`,
+    );
   };
 
   const save = () =>
@@ -334,6 +341,29 @@ function TopMenu({
     const { owner, repoName } = GlobalVariables.currentAWSnode;
     navigate(`/collaborate/${owner}/${repoName}`);
   };
+
+  /**
+   * Propose this project's changes to the one it's a copy of, in Collaborate,
+   * or those of a branch of its own to its default branch.
+   */
+  const openPullRequest = async () => {
+    const repo = GlobalVariables.currentRepo;
+    const branch = GlobalVariables.currentBranch;
+    if (!branch || branch === repo.default_branch) {
+      openCollaborate();
+      return;
+    }
+    const { pathname } = window.location;
+    // That page works from what's on GitHub
+    if (!(await saveChangesFirst("The pull request wasn't opened"))) return;
+    if (window.location.pathname !== pathname) return; // left in the meantime
+    const own = `${repo.owner.login}/${repo.name}`;
+    const branches = new URLSearchParams({
+      base: repo.default_branch,
+      head: branch,
+    });
+    navigate(`/pull/${own}/${own}?${branches}`);
+  };
   const openCollaborateRef = useRef();
   openCollaborateRef.current = openCollaborate;
   useEffect(() => {
@@ -346,7 +376,10 @@ function TopMenu({
     window.open(GlobalVariables.currentRepo.html_url + path);
 
   const openFileOnGitHub = (file) => {
-    const branch = GlobalVariables.currentRepo.default_branch || "master";
+    const branch =
+      GlobalVariables.currentBranch ||
+      GlobalVariables.currentRepo.default_branch ||
+      "master";
     openOnGitHub(`/blob/${branch}/${file}`);
   };
 
@@ -413,7 +446,7 @@ function TopMenu({
       {
         label: "Pull request",
         icon: "pullRequest",
-        onClick: openCollaborate,
+        onClick: openPullRequest,
         disabled,
       },
       {
@@ -458,6 +491,8 @@ function TopMenu({
   return (
     <>
       <TopBar
+        branch={openBranch}
+        onBranchClick={openVersionHistory}
         canvasSwitch={
           <>
             <CanvasSwitch

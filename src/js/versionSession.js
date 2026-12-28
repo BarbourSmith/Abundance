@@ -161,6 +161,10 @@ export class VersionSession {
     this.repoName = repoName;
     /** The project the user was editing, or null if none was open. */
     this.live = openProject ? findOpenProject(owner, repoName) : null;
+    /** The branch that project is open on: null for the default branch. */
+    this.liveBranch = this.live
+      ? (GlobalVariables.currentBranch ?? null)
+      : null;
     // Geometry is stored under the top-level molecule's ID. Loading every
     // version under the same one lets them share what they have in common.
     this.projectId = this.live?.top.uniqueID;
@@ -299,6 +303,19 @@ export class VersionSession {
     const project = this.live.top.serialize();
     project.filetypeVersion = 1;
     return JSON.stringify(project, null, 2);
+  }
+
+  /** Note that the open project's changes are saved, as unsavedProject(). */
+  markLiveSaved() {
+    const { top } = this.live;
+    this.live.hasUnsavedChanges = false;
+    GlobalVariables.lastSavedProject = {
+      projectKey: `${this.owner}/${this.repoName}`,
+      json: serializeProjectForChangeDetection(top),
+      // The bill of materials wasn't saved, so it's compared with the last
+      // one that was
+      bom: GlobalVariables.lastSavedProject?.bom,
+    };
   }
 
   /**

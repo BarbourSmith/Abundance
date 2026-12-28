@@ -398,6 +398,8 @@ export async function acceptRequest(octo, project, request, askWhichToKeep) {
     baseRepo: project.repo,
     headOwner: request.headOwner,
     headRepo: request.headRepo,
+    baseBranch: project.branch,
+    headBranch: request.headBranch,
     number: request.number,
   };
   const { pr, hasConflicts } = await fetchPullRequest(octo, ref);
@@ -414,8 +416,6 @@ export async function acceptRequest(octo, project, request, askWhichToKeep) {
       octo,
       {
         ...ref,
-        branch: request.headBranch,
-        baseBranch: project.branch,
         expectedHeadSha: request.headSha,
       },
       askWhichToKeep,

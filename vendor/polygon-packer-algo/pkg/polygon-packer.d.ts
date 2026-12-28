@@ -90,14 +90,14 @@ declare type InitInput = RequestInfo | URL | Response | BufferSource | WebAssemb
 
 declare interface InitOutput {
   readonly memory: WebAssembly.Memory;
-  readonly set_bits_u32: (a: number, b: number, c: number, d: number) => number;
   readonly calculate_chunk_wasm: (a: number, b: number) => number;
-  readonly wasm_packer_init: (a: number, b: number, c: number) => void;
+  readonly set_bits_u32: (a: number, b: number, c: number, d: number) => number;
+  readonly wasm_nest: () => number;
   readonly wasm_packer_get_pairs: (a: number) => number;
   readonly wasm_packer_get_placement_data: (a: number, b: number) => number;
   readonly wasm_packer_get_placement_result: (a: number, b: number) => number;
+  readonly wasm_packer_init: (a: number, b: number, c: number) => void;
   readonly wasm_packer_stop: () => void;
-  readonly wasm_nest: () => number;
   readonly __wbindgen_export_0: (a: number) => void;
   readonly __wbindgen_export_1: (a: number, b: number) => number;
 }

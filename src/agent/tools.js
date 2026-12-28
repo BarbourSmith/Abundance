@@ -636,7 +636,7 @@ export const TOOLS = [
     name: "export_geometry",
     permission: "read",
     description:
-      "Export an atom's output to STL, STEP, GLB, or SVG. GLB keeps each part as its own colored mesh, with metal and glass materials, in meters. A deferred atom is computed first. The bridge writes the file to disk and returns its path.",
+      "Export an atom's output to STL, STEP, GLB, or SVG. GLB keeps each part as its own colored mesh, with metal and glass materials, in meters. SVG draws each part as closed outlines, a drawing as it is and a 3D part as seen from below; parts that overlap become one outline, and the rest stay apart, so a plan's text labels stay separate from the outlines around them. A deferred atom is computed first. The bridge writes the file to disk and returns its path.",
     output: "file",
     inputSchema: {
       type: "object",
@@ -844,7 +844,7 @@ export const TOOLS = [
     name: "compute_cut_layout",
     permission: "edit",
     description:
-      'Run a Cut Layout atom\'s nesting, like pressing its Compute Layout button, and wait for it to finish (up to about 2 minutes). Returns the number of sheets and parts placed, plus any warning such as parts too big for the sheet. Use action "reset" to put every part back at the default position instead. Run it after the parts or the sheet settings change, once wait_for_settle reports the project settled.',
+      'Run a Cut Layout atom\'s nesting, like pressing its Compute Layout button, and wait for it to finish (up to about 2 minutes). Returns the number of sheets and parts placed, plus a warning when something is wrong with the layout: parts that overlap, parts that reach past the edge of their sheet, or parts that could not be placed (each of those is put alone on a sheet of its own). Use action "reset" to put every part back at the default position instead. Run it after the parts or the sheet settings change, once wait_for_settle reports the project settled.',
     inputSchema: {
       type: "object",
       properties: {
@@ -961,7 +961,7 @@ export const TOOLS = [
     name: "connect",
     permission: "edit",
     description:
-      "Wire the output of one atom into a named input of another atom in the same molecule. Replaces any existing connection to that input. Assembly, Fusion, ShrinkWrap, and Loft always keep one free ShapeN input: the result's next_free_input names it, so a batch can wire the next shape right away.",
+      "Wire the output of one atom into a named input of another atom in the same molecule. Replaces any existing connection to that input. Assembly, Fusion, ShrinkWrap, and Loft always keep one free ShapeN input: the result's next_free_input names it, so a batch can wire the next shape right away. They drop any other empty input, so deleting the part that fed one removes it; naming it still works and puts it back in number order (an Assembly's cut order), so a new part can take a deleted part's place in the same batch.",
     inputSchema: {
       type: "object",
       properties: {

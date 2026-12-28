@@ -27,12 +27,19 @@ export const VERSIONS_PER_PAGE = 100;
 
 /**
  * A page of a project's versions, newest first.
+ * @param {object} octokit
+ * @param {object} options
+ * @param {string} options.owner
+ * @param {string} options.repo
+ * @param {string} [options.branch] - Defaults to the project's default branch
+ * @param {number} [options.page]
  * @returns {Promise<{versions: Version[], hasMore: boolean}>}
  */
-export async function listVersions(octokit, { owner, repo, page = 1 }) {
+export async function listVersions(octokit, { owner, repo, branch, page = 1 }) {
   const { data } = await octokit.request("GET /repos/{owner}/{repo}/commits", {
     owner,
     repo,
+    ...(branch ? { sha: branch } : {}),
     path: PROJECT_FILE,
     per_page: VERSIONS_PER_PAGE,
     page,
@@ -71,6 +78,8 @@ const revertMessage = ({ id, date }) =>
   `Revert to version ${id.slice(0, 7)} from ${date}`;
 const REVERT_MESSAGE = /^Revert to version [0-9a-f]{7,40} from (\S+)$/;
 const SAVED_BEFORE_REVERT = "Save before reverting";
+/** The commit message of changes saved because their branch was being left. */
+export const SAVED_BEFORE_SWITCHING = "Save before switching branches";
 
 const NAMED_VERSION = /^Version: (.+)$/;
 /** The commit message of a version the user named. */
@@ -83,6 +92,10 @@ const PLAIN_TITLES = {
   "Settings Save": { kind: "save", title: "Saved from settings" },
   "Initialize repo": { kind: "created", title: "Project created" },
   [SAVED_BEFORE_REVERT]: { kind: "save", title: "Saved before reverting" },
+  [SAVED_BEFORE_SWITCHING]: {
+    kind: "save",
+    title: "Saved before switching branches",
+  },
 };
 
 /**
@@ -293,6 +306,120 @@ export function filesToRestore(files, project, keepThumbnail) {
     });
 }
 
+/** GitHub's Git Data API for one repository. */
+function gitData(octokit, owner, repo) {
+  const request = (method) => async (route, params) =>
+    (
+      await octokit.request(`${method} /repos/{owner}/{repo}${route}`, {
+        owner,
+        repo,
+        ...params,
+      })
+    ).data;
+  const get = request("GET");
+  const post = request("POST");
+  return {
+    get,
+    post,
+    treeOf: async (commit) =>
+      (await get("/git/commits/{commit_sha}", { commit_sha: commit })).tree.sha,
+    /** The ref of a branch, or of the default branch when none is named. */
+    refOf: async (branch) =>
+      `heads/${branch || (await get("", {})).default_branch}`,
+    blobOf: async (text) =>
+      (await post("/git/blobs", { content: text, encoding: "utf-8" })).sha,
+  };
+}
+
+/**
+ * Add commits to the top of a branch, one after the other. A commit that
+ * would change nothing is left out. If the branch moves in the meantime, they
+ * are built again on what's there.
+ * @param {object} octokit
+ * @param {object} options
+ * @param {string} options.owner
+ * @param {string} options.repo
+ * @param {string} options.ref - "heads/" and the branch's name
+ * @param {{message: string, entries: object[]}[]} options.commits - What to
+ *   commit: git tree entries that change the files before them
+ * @returns {Promise<{committed: boolean, id: string}>} Whether anything had
+ *   to change, and the branch's newest commit
+ */
+async function commitToBranch(octokit, { owner, repo, ref, commits }) {
+  const { get, post, treeOf } = gitData(octokit, owner, repo);
+  const maxAttempts = 3;
+  for (let attempt = 1; ; attempt++) {
+    const head = (await get("/git/ref/{ref}", { ref, headers: NO_CACHE }))
+      .object.sha;
+    let commit = head;
+    let tree = await treeOf(head);
+    for (const { message, entries } of commits) {
+      const changed = await post("/git/trees", {
+        base_tree: tree,
+        tree: entries,
+      });
+      if (changed.sha === tree) continue; // these files are already like that
+      commit = (
+        await post("/git/commits", {
+          message,
+          tree: changed.sha,
+          parents: [commit],
+        })
+      ).sha;
+      tree = changed.sha;
+    }
+    if (commit === head) return { committed: false, id: head };
+
+    try {
+      await octokit.request("PATCH /repos/{owner}/{repo}/git/refs/{ref}", {
+        owner,
+        repo,
+        ref,
+        sha: commit,
+        force: false,
+      });
+      return { committed: true, id: commit };
+    } catch (error) {
+      // Something else was committed since we looked: build on that instead
+      const branchMoved = error?.status === 409 || error?.status === 422;
+      if (!branchMoved || attempt === maxAttempts) throw error;
+    }
+  }
+}
+
+const projectFileEntry = (sha) => ({
+  path: PROJECT_FILE,
+  mode: "100644",
+  type: "blob",
+  sha,
+});
+
+/**
+ * Save a project file as a new version, from a page that has no editor to
+ * save with. The files Abundance makes from the model (its picture, read me
+ * and bill of materials) catch up at the editor's next save.
+ * @param {object} octokit - The owner's client
+ * @param {object} options
+ * @param {string} options.owner
+ * @param {string} options.repo
+ * @param {string} [options.branch] - Defaults to the project's default branch
+ * @param {string} options.content - The project file's text
+ * @param {string} options.message - The commit message
+ * @returns {Promise<{committed: boolean, id: string}>}
+ */
+export async function saveProjectFile(
+  octokit,
+  { owner, repo, branch, content, message },
+) {
+  const { refOf, blobOf } = gitData(octokit, owner, repo);
+  return commitToBranch(octokit, {
+    owner,
+    repo,
+    ref: await refOf(branch),
+    commits: [{ message, entries: [projectFileEntry(await blobOf(content))] }],
+  });
+}
+
 /**
  * Make an earlier version the current one, as a new commit on top of the
  * history. Nothing is deleted, so a revert can itself be reverted.
@@ -301,6 +428,8 @@ export function filesToRestore(files, project, keepThumbnail) {
  * @param {object} options
  * @param {string} options.owner
  * @param {string} options.repo
+ * @param {string} [options.branch] - The branch to revert; defaults to the
+ *   project's default branch
  * @param {Version} options.version - The version to go back to
  * @param {object} options.project - That version's parsed project file
  * @param {string} [options.unsavedProject] - Project file text with changes
@@ -310,28 +439,11 @@ export function filesToRestore(files, project, keepThumbnail) {
  */
 export async function revertToVersion(
   octokit,
-  { owner, repo, version, project, unsavedProject },
+  { owner, repo, branch, version, project, unsavedProject },
 ) {
-  const get = async (route, params) =>
-    (
-      await octokit.request(`GET /repos/{owner}/{repo}${route}`, {
-        owner,
-        repo,
-        ...params,
-      })
-    ).data;
-  const post = async (route, params) =>
-    (
-      await octokit.request(`POST /repos/{owner}/{repo}${route}`, {
-        owner,
-        repo,
-        ...params,
-      })
-    ).data;
-  const treeOf = async (commit) =>
-    (await get("/git/commits/{commit_sha}", { commit_sha: commit })).tree.sha;
+  const { get, treeOf, refOf, blobOf } = gitData(octokit, owner, repo);
 
-  const ref = `heads/${(await get("", {})).default_branch}`;
+  const ref = await refOf(branch);
   const oldTree = await get("/git/trees/{tree_sha}", {
     tree_sha: await treeOf(version.id),
     recursive: "true",
@@ -352,61 +464,14 @@ export async function revertToVersion(
     project,
     await hasUserSetThumbnail(octokit, owner, repo),
   );
-  const unsaved =
-    unsavedProject === undefined
-      ? null
-      : {
-          path: PROJECT_FILE,
-          mode: "100644",
-          type: "blob",
-          sha: (
-            await post("/git/blobs", {
-              content: unsavedProject,
-              encoding: "utf-8",
-            })
-          ).sha,
-        };
-
-  const maxAttempts = 3;
-  for (let attempt = 1; ; attempt++) {
-    const head = (await get("/git/ref/{ref}", { ref, headers: NO_CACHE }))
-      .object.sha;
-    let commit = head;
-    let tree = await treeOf(head);
-    const commitFiles = async (message, entries) => {
-      const changed = await post("/git/trees", {
-        base_tree: tree,
-        tree: entries,
-      });
-      if (changed.sha === tree) return; // these files are already like that
-      commit = (
-        await post("/git/commits", {
-          message,
-          tree: changed.sha,
-          parents: [commit],
-        })
-      ).sha;
-      tree = changed.sha;
-    };
-    if (unsaved) await commitFiles(SAVED_BEFORE_REVERT, [unsaved]);
-    await commitFiles(revertMessage(version), restored);
-    if (commit === head) return { committed: false, id: head };
-
-    try {
-      await octokit.request("PATCH /repos/{owner}/{repo}/git/refs/{ref}", {
-        owner,
-        repo,
-        ref,
-        sha: commit,
-        force: false,
-      });
-      return { committed: true, id: commit };
-    } catch (error) {
-      // Something else was committed since we looked: build on that instead
-      const branchMoved = error?.status === 409 || error?.status === 422;
-      if (!branchMoved || attempt === maxAttempts) throw error;
-    }
+  const commits = [{ message: revertMessage(version), entries: restored }];
+  if (unsavedProject !== undefined) {
+    commits.unshift({
+      message: SAVED_BEFORE_REVERT,
+      entries: [projectFileEntry(await blobOf(unsavedProject))],
+    });
   }
+  return commitToBranch(octokit, { owner, repo, ref, commits });
 }
 
 /** What Abundance's project index lists about a project's contents. */

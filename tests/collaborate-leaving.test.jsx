@@ -11,6 +11,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import "../src/prototypes/attachmentpoint.js";
 import Molecule from "../src/molecules/molecule.js";
 import GlobalVariables from "../src/js/globalvariables.js";
+import { rememberBranch } from "../src/js/projectBranches.js";
 import { loadsHeld, takeNextLoad } from "../src/js/projectVersions.js";
 import CollaborateMode from "../src/components/main-routes/CollaborateMode.jsx";
 
@@ -141,6 +142,18 @@ it("has the editor wait, then load the project as it became", async () => {
     "You have their latest changes.",
     "success",
   );
+});
+
+it("doesn't load the default branch's commit on another branch", async () => {
+  rememberBranch("tester", "Box", "taller");
+  try {
+    mocks.get.mockResolvedValue("merged-sha");
+    await act(async () => mocks.panel.actions.getTheirs());
+    await waitFor(() => expect(loadsHeld("tester/Box")).toBeUndefined());
+    expect(takeNextLoad("tester/Box")).toBeUndefined();
+  } finally {
+    rememberBranch("tester", "Box", null);
+  }
 });
 
 it("lets the project load, and says why, if the change failed", async () => {

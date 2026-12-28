@@ -115,6 +115,151 @@ function joinCurves(
   return { closed, open };
 }
 
+/** How a face of a part faces, for bottomOutline. */
+type Facing = "down" | "up" | "side";
+
+/**
+ * Whether a face is flat and level (facing down or up, at height `z`) or
+ * stands straight up (a flat, cylindrical or extruded wall along Z).
+ * Undefined for anything else: a slope, a curve, a face at an angle.
+ */
+function facingOf(
+  face: replicad.Face,
+): { facing: Facing; z?: number } | undefined {
+  const oc = replicad.getOC() as any;
+  const [r, gc] = replicad.localGC();
+  try {
+    const surface = r(new oc.BRepAdaptor_Surface(face.wrapped, false));
+    const type = surface.GetType();
+    const types = oc.GeomAbs_SurfaceType;
+    const upright = (direction: any) =>
+      Math.abs(Math.abs(direction.Z()) - 1) < 1e-9;
+    if (type === types.GeomAbs_Plane) {
+      // The normal out of the part, unlike the plane's own axis
+      const normal = r(face.normalAt());
+      const [nx, ny, nz] = [normal.x, normal.y, normal.z];
+      const length = Math.hypot(nx, ny, nz);
+      if (Math.abs(nz) < 1e-9 * length) return { facing: "side" };
+      if (Math.hypot(nx, ny) >= 1e-9 * length) return undefined;
+      const location = r(r(surface.Plane()).Location());
+      return { facing: nz < 0 ? "down" : "up", z: location.Z() };
+    }
+    if (type === types.GeomAbs_Cylinder) {
+      const axis = r(r(r(surface.Cylinder()).Axis()).Direction());
+      return upright(axis) ? { facing: "side" } : undefined;
+    }
+    if (type === types.GeomAbs_SurfaceOfExtrusion) {
+      return upright(r(surface.Direction())) ? { facing: "side" } : undefined;
+    }
+    return undefined;
+  } finally {
+    gc();
+  }
+}
+
+/**
+ * The outline of a part seen from below, read off its bottom faces, or
+ * undefined if that can't be done. It can for a part whose sides all stand
+ * straight up and whose faces looking down are all at its lowest height: the
+ * part covers what its bottom faces cover and no more. A drawing extruded
+ * straight up is one, and stays one after cuts made from above or straight
+ * through it.
+ *
+ * This is much quicker than projecting the part. A letter extruded 1 mm took
+ * about 33 ms to project and outline.
+ */
+export function bottomOutline(
+  shape: replicad.Shape3D,
+): replicad.Drawing | undefined {
+  const oc = replicad.getOC() as any;
+  const [min, max] = shape.boundingBox.bounds;
+  const size = Math.hypot(max[0] - min[0], max[1] - min[1], max[2] - min[2]);
+  const tolerance = Math.max(size * 1e-6, 1e-8);
+  const faces = shape.faces;
+  // Edges are put on it to read them as curves in x and y
+  xyPlane ??= (
+    replicad.drawRectangle(1, 1).sketchOnPlane("XY") as replicad.Sketch
+  ).face();
+  const plane: replicad.Face = xyPlane;
+  const edges: replicad.Edge[] = [];
+  try {
+    const bottoms: { face: replicad.Face; z: number }[] = [];
+    for (const face of faces) {
+      const facing = facingOf(face);
+      if (!facing) return undefined;
+      if (facing.facing === "down") bottoms.push({ face, z: facing.z! });
+    }
+    if (!bottoms.length) return undefined;
+    const lowest = Math.min(...bottoms.map(({ z }) => z));
+    if (bottoms.some(({ z }) => z - lowest > tolerance)) return undefined;
+
+    // An edge two bottom faces share is a seam inside the outline
+    const counts = new Map<number, replicad.Edge[]>();
+    for (const { face } of bottoms) {
+      for (const edge of face.edges) {
+        edges.push(edge);
+        const same = counts.get(edge.hashCode) ?? [];
+        same.push(edge);
+        counts.set(edge.hashCode, same);
+      }
+    }
+    const curves: replicad.Curve2D[] = [];
+    const [r, gc] = replicad.localGC();
+    try {
+      for (const edge of edges) {
+        const same = counts.get(edge.hashCode)!;
+        if (same.filter((other) => other.isSame(edge)).length > 1) continue;
+        if (oc.BRep_Tool.Degenerated(edge.wrapped)) continue;
+        // The edge as a curve on the XY plane: x and y, without z
+        const onPlane = r(
+          new oc.BRepAdaptor_Curve2d(edge.wrapped, plane.wrapped),
+        );
+        curves.push(
+          new replicad.Curve2D(
+            // The trimmed curve keeps a copy of the curve
+            new oc.Geom2d_TrimmedCurve(
+              r(onPlane.Curve()),
+              onPlane.FirstParameter(),
+              onPlane.LastParameter(),
+              true,
+              true,
+            ),
+          ),
+        );
+      }
+    } finally {
+      gc();
+    }
+    const { closed, open } = joinCurves(curves, tolerance);
+    if (open.length || !closed.length) return undefined;
+    return new replicad.Drawing(
+      replicad.organiseBlueprints(
+        closed.map((chain) => new replicad.Blueprint(chain)),
+      ),
+    );
+  } catch {
+    // Anything the faces can't answer is left to the projection
+    return undefined;
+  } finally {
+    for (const edge of edges) edge.delete();
+    for (const face of faces) face.delete();
+  }
+}
+
+let xyPlane: replicad.Face | undefined;
+
+/**
+ * The outline of a part seen from below, as closed outlines with holes: the
+ * part's bottom faces for one that stands straight up on a flat bottom (see
+ * bottomOutline), its bottom view (outlineProjection) for anything else.
+ */
+export function footprint(shape: replicad.Shape3D): replicad.Drawing {
+  return (
+    bottomOutline(shape) ??
+    outlineProjection(replicad.drawProjection(shape, "bottom").visible, shape)
+  );
+}
+
 /**
  * The bottom view of `shape` (its drawProjection from "bottom") as closed
  * outlines with holes, plus any boundary pieces that didn't close. A

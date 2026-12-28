@@ -66,7 +66,8 @@ describe("cut layout nesting quality", () => {
       })),
       () => {},
       () => {},
-      { ...sheet, partPadding: 6.35, rotations: 12 },
+      // The default search of 2 minutes would outlast this test's time limit.
+      { ...sheet, partPadding: 6.35, rotations: 12, searchMinutes: 1 },
     );
 
     expect(positions).toBeDefined();

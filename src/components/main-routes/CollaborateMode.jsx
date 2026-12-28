@@ -18,6 +18,7 @@ import {
   TOP_BAR_HEIGHT,
 } from "../../js/editorLayout.js";
 import { clearHighlight, highlightShape } from "../../js/partHighlight.js";
+import { rememberedBranch } from "../../js/projectBranches.js";
 import { holdLoads, loadNextAt, loadsHeld } from "../../js/projectVersions.js";
 import { closePullRequest } from "../../js/pullRequests.js";
 import {
@@ -430,7 +431,9 @@ function Collaboration({ owner, repoName, firstNote, onProjectChanged }) {
 
   /** The project is at another commit now, so the one set aside is outdated. */
   const startOver = ({ sha, note: said }) => {
-    loadNextAt(key, sha);
+    // That commit is on the default branch. A project switched to another one
+    // opens there, and saving this over it would undo what it has.
+    if (!rememberedBranch(owner, repoName)) loadNextAt(key, sha);
     forgetForkStatus(key);
     if (hasLeft.current) {
       setNotification(said, "success");

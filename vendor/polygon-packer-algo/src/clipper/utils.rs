@@ -117,6 +117,26 @@ pub fn to_mem_seg(polygon: &[Point<i32>]) -> Vec<f32> {
 /// # Returns
 /// * `Vec<Point<i32>>` - The cleaned polygon with close points removed
 pub fn clean_polygon(path: &Vec<Point<i32>>, distance: f64) -> Vec<Point<i32>> {
+    clean_polygon_within(path, distance, distance)
+}
+
+/// Cleans a polygon with separate limits for its two kinds of cleaning
+///
+/// # Arguments
+/// * `path` - The input polygon as a vector of points
+/// * `distance` - A vertex nearer than this to the one before it is merged into
+///   it, and a spike whose two sides end nearer than this to each other is cut
+///   off (in scaled coordinates)
+/// * `straighten` - A vertex nearer than this to the line through its two
+///   neighbours is dropped (in scaled coordinates)
+///
+/// # Returns
+/// * `Vec<Point<i32>>` - The cleaned polygon
+pub fn clean_polygon_within(
+    path: &Vec<Point<i32>>,
+    distance: f64,
+    straighten: f64,
+) -> Vec<Point<i32>> {
     let mut point_count = path.len();
     if point_count < 3 {
         return Vec::new();
@@ -130,6 +150,7 @@ pub fn clean_polygon(path: &Vec<Point<i32>>, distance: f64) -> Vec<Point<i32>> {
     }
 
     let dist_sqrd = distance * distance;
+    let straighten_sqrd = straighten * straighten;
     let mut curr_index = 0;
 
     unsafe {
@@ -141,54 +162,44 @@ pub fn clean_polygon(path: &Vec<Point<i32>>, distance: f64) -> Vec<Point<i32>> {
             let prev_point = &result[prev_index];
             let next_point = &result[next_index];
 
-            if curr_point.close_to(&*prev_point, dist_sqrd) {
-                marked[prev_index] = false;
-                result.remove(curr_index);
-                marked.remove(curr_index);
-                point_count -= 1;
-                if prev_index < curr_index {
-                    curr_index = prev_index;
-                } else {
-                    curr_index = prev_index - 1;
-                }
-                marked[curr_index] = false;
-            } else if prev_point.close_to(&*next_point, dist_sqrd) {
-                result.remove(next_index);
-                marked.remove(next_index);
-                if next_index < curr_index {
-                    result.remove(curr_index - 1);
-                    marked.remove(curr_index - 1);
-                } else {
-                    result.remove(curr_index);
-                    marked.remove(curr_index);
-                }
-                point_count -= 2;
+            // Which points go, the later one first so the earlier index still
+            // holds while they are taken out.
+            let mut removed: Vec<usize> = Vec::new();
 
-                if prev_index < curr_index {
-                    curr_index = prev_index;
-                } else {
-                    curr_index = prev_index - 2;
-                }
-                marked[curr_index] = false;
+            if curr_point.close_to(&*prev_point, dist_sqrd) {
+                removed.push(curr_index);
+            } else if prev_point.close_to(&*next_point, dist_sqrd) {
+                removed.push(curr_index.max(next_index));
+                removed.push(curr_index.min(next_index));
             } else if Point::slopes_near_collinear(
                 &*prev_point,
                 &*curr_point,
                 &*next_point,
-                dist_sqrd,
+                straighten_sqrd,
             ) {
-                result.remove(curr_index);
-                marked.remove(curr_index);
-                point_count -= 1;
-                if prev_index < curr_index {
-                    curr_index = prev_index;
-                } else {
-                    curr_index = prev_index - 1;
-                }
-                marked[curr_index] = false;
-            } else {
+                removed.push(curr_index);
+            }
+
+            if removed.is_empty() {
                 marked[curr_index] = true;
                 curr_index = cycle_index(curr_index, point_count, 1);
+                continue;
             }
+
+            for &index in removed.iter() {
+                result.remove(index);
+                marked.remove(index);
+            }
+
+            point_count -= removed.len();
+            // Go back to the previous point, which is looked at again. It moved
+            // down by one for every point taken out before it. (With the last
+            // point and the first both gone that is one, not none: the index
+            // used to run past the end.)
+            let removed_before = removed.iter().filter(|&&index| index < prev_index).count();
+
+            curr_index = prev_index - removed_before;
+            marked[curr_index] = false;
         }
     }
 
