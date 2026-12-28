@@ -53,6 +53,9 @@ describe("cutlayout integration", () => {
           height: 300,
           partPadding: 1,
           rotations: 4,
+          // The default search of 2 minutes would outlast this test's time
+          // limit.
+          searchMinutes: 0.1,
         },
         context,
       );

@@ -1,6 +1,6 @@
 /** Checking, accepting and closing pull requests between projects. */
 import { withGitHubToken } from "./indexApi.js";
-import { NO_CACHE } from "./pullRequestSync.js";
+import { NO_CACHE, sameRepo } from "./pullRequestSync.js";
 
 const UPDATE_ITEM_URL =
   "https://hg5gsgv9te.execute-api.us-east-2.amazonaws.com/abundance-stage/update-item";
@@ -85,7 +85,8 @@ async function updateListedPullRequests(octo, { baseOwner, baseRepo, number }) {
 /**
  * Merges a pull request.
  * @param {object} octo - Authorized Octokit instance
- * @param {PullRequestRef & {headOwner: string, headRepo: string}} ref
+ * @param {PullRequestRef & {headOwner: string, headRepo: string,
+ *   baseBranch: string, headBranch: string}} ref
  * @param {string} headSha - The commit to merge: GitHub refuses if the pull
  *   request has moved past it, so nothing is merged unseen
  * @returns {Promise<string>} The base's commit afterwards
@@ -98,7 +99,9 @@ export async function mergePullRequest(octo, ref, headSha) {
       repo: ref.baseRepo,
       pull_number: ref.number,
       sha: headSha,
-      commit_title: `Merge pull request from ${ref.headOwner}/${ref.headRepo}`,
+      commit_title: sameRepo(ref)
+        ? `Merge ${ref.headBranch} into ${ref.baseBranch}`
+        : `Merge pull request from ${ref.headOwner}/${ref.headRepo}`,
       headers: { "X-GitHub-Api-Version": "2026-03-10" },
     },
   );

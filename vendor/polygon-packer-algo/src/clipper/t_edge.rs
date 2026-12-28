@@ -1335,10 +1335,17 @@ impl TEdge {
                 }
                 return intersect_point.x < self.get_x(edge1_index, EdgeSide::Top);
             }
+            // The lines cross above the top of the second edge, so the crossing is
+            // moved down to that top, and X has to be read at the height it is
+            // moved to. Read at the height of the crossing it is far off for nearly
+            // parallel edges, whose lines meet a long way from the edges themselves:
+            // two edges one unit of rounding apart in slope put a vertex 37,000
+            // units inside the union of no-fit polygons that way, and a part was
+            // placed in the gap, on top of three others.
             let new_x = if self.dx(edge1_index).abs() < self.dx(edge2_index).abs() {
-                self.top_x(edge1_index, intersect_point.y)
+                self.top_x(edge1_index, top_y2)
             } else {
-                self.top_x(edge2_index, intersect_point.y)
+                self.top_x(edge2_index, top_y2)
             };
             unsafe {
                 intersect_point.set(new_x, top_y2);
@@ -1661,8 +1668,16 @@ impl TEdge {
         self.poly_type[index - 1]
     }
 
-    pub fn get_current_active(&self, edge_index: usize, prev_index: usize) -> usize {
-        if self.prev_active(edge_index) == UNASSIGNED {
+    /// The edge to go on with after a maximum has been taken out of the active
+    /// list: the one that now follows `prev_index`, the edge that stood before it.
+    ///
+    /// This used to ask the removed edge for its predecessor, which is always
+    /// unassigned by then, so the sweep started again from the first active edge.
+    /// A horizontal edge promoted earlier in the same pass was then met a second
+    /// time and handled as a maximum, and every edge it crosses got its crossing
+    /// at the horizontal's far end.
+    pub fn get_current_active(&self, prev_index: usize) -> usize {
+        if prev_index == UNASSIGNED {
             self.active
         } else {
             self.next_active(prev_index)

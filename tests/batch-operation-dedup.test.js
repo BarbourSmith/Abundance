@@ -25,6 +25,12 @@ const { store } = vi.hoisted(() => ({ store: new Map() }));
 vi.mock("../src/worker/indexeddbUtils", () => ({
   getShape: async (projectId, shapeKey) =>
     store.get(`${projectId}::${shapeKey}`),
+  getShapes: async (projectId, shapeKeys) =>
+    new Map(
+      shapeKeys
+        .filter((shapeKey) => store.has(`${projectId}::${shapeKey}`))
+        .map((shapeKey) => [shapeKey, store.get(`${projectId}::${shapeKey}`)]),
+    ),
   putShape: async (
     projectId,
     shapeKey,
@@ -40,6 +46,8 @@ vi.mock("../src/worker/indexeddbUtils", () => ({
   },
   shapeExists: async (projectId, shapeKey) =>
     store.has(`${projectId}::${shapeKey}`),
+  missingKeys: async (projectId, shapeKeys) =>
+    shapeKeys.filter((shapeKey) => !store.has(`${projectId}::${shapeKey}`)),
   getBinary: async () => undefined,
   putBinary: async () => {},
   getPairCache: async () => undefined,

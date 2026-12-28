@@ -337,6 +337,16 @@ return assembly;
   }
 
   /**
+   * A saved geometry input's placeholder loads back as its value: the input
+   * counts as ready (above), so an atom with an unwired input still runs, and
+   * code that checks for the placeholder by name gets it (worker/code.ts).
+   * @returns {boolean}
+   */
+  keepsGeometryPlaceholder() {
+    return true;
+  }
+
+  /**
    * Draw the code atom which has a code icon.
    */
   draw() {

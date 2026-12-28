@@ -5,6 +5,7 @@ import {
   AbundanceObject,
   asReplicadPlane,
   flattenAssembly,
+  generateUniqueID,
   hashStringWide,
   hashString,
   SimplePlane,
@@ -21,9 +22,20 @@ import {
   getBinary,
   putBinary,
   StoredBinaryRecord,
+  missingKeys,
 } from "./indexeddbUtils";
 import { isReferenceId, scaleReferenceId, storedKey } from "./references";
-import { reportBooleanInflight, reportCadProgress } from "./progress";
+import {
+  combineDrawings,
+  overlappingGroups,
+  shapesOf,
+} from "./exportOutline";
+import { footprint, outlineProjection } from "./projectionOutline";
+import {
+  heartbeat,
+  reportBooleanInflight,
+  reportCadProgress,
+} from "./progress";
 import { BooleanOpCache } from "./booleanOpCache";
 import { releaseHandle, releaseShape, runBooleanMany } from "./occtWorkarounds";
 import {
@@ -66,6 +78,15 @@ type BooleanResult = {
   inputIndexAsResult?: number; // if outcome is InputShape, which input shape is it.
   resultId: string; // id string of the result
 };
+
+// Names a Web Lock a GeometryProvider holds while it uses a project:
+// PROJECT_LOCK + holder + "|" + project. See GeometryProvider.holdProject.
+const PROJECT_LOCK = "abundance-geometry-cache|";
+
+/** The browser's Web Locks, if it has them. */
+function lockManager(): LockManager | undefined {
+  return typeof navigator !== "undefined" ? navigator.locks : undefined;
+}
 
 /**
  * Manages a cache of geometries. This class provides a list of basic operations
@@ -115,6 +136,17 @@ class GeometryProvider {
     { promise: Promise<void>; resolve: () => void }
   > = new Map();
   private batchMetrics: [number, number] = [0, 0];
+
+  // Every tab's worker shares the cache, and deletes from it: it evicts
+  // projects it no longer uses, and a save sweeps away the shapes its own
+  // atoms don't use. Shapes this tab's atoms still name must not go, so this
+  // holds a lock on each project in use here (see holdProject), and nothing
+  // is deleted from a project another provider holds.
+  private readonly lockHolder: string = generateUniqueID();
+  private projectLocks: Map<string, () => void> = new Map();
+
+  /** Settles once the evictions started so far are done. */
+  evictions: Promise<void> = Promise.resolve();
 
   constructor(logMetrics: boolean = true) {
     this.cacheHitMetrics = {};
@@ -174,14 +206,18 @@ class GeometryProvider {
     }
     this.projectLRU.push(projectId);
     if (newProject) {
+      this.holdProject(projectId);
       this.booleanOpCache.loadProject(projectId);
       if (this.projectLRU.length > this.MAX_PROJECTS) {
-        this.projectLRU.shift();
+        this.letGoOfProject(this.projectLRU.shift()!);
       }
       // We specifically don't await this async task since cleanup
       // of old projects can happen slowly in the back ground and
-      // doesn't need to block other cache operations.
-      void this.evictProjectsBesides(new Set(this.projectLRU));
+      // doesn't need to block other cache operations. One eviction at a
+      // time, so two never delete the same project.
+      this.evictions = this.evictions.then(() =>
+        this.evictProjectsBesides(new Set(this.projectLRU)),
+      );
     }
   }
 
@@ -193,6 +229,10 @@ class GeometryProvider {
         }
         const evictIds = Array.from(allIds).filter((id) => !projectIds.has(id));
         for (const evictId of evictIds) {
+          // Open in another tab, whose atoms still name its shapes
+          if ((await this.projectHolders(evictId)).size > 0) {
+            continue;
+          }
           await deleteProjectCache(evictId);
           this.booleanOpCache.forgetProject(evictId);
         }
@@ -201,6 +241,68 @@ class GeometryProvider {
         console.error("Evict projects failed.");
         console.error(error);
       });
+  }
+
+  /**
+   * Holds a lock on a project until letGoOfProject, so that no other tab's
+   * worker deletes its shapes: they evict only projects nobody holds, and
+   * sweep only projects no other provider holds (see projectHolders). The
+   * lock is a Web Lock, so the browser lets go of it when the worker ends.
+   * Each provider's locks are named for it, which tells them apart even
+   * within one page.
+   */
+  private holdProject(projectId: string): void {
+    const locks = lockManager();
+    if (!locks || this.projectLocks.has(projectId)) return;
+    let letGo!: () => void;
+    const held = new Promise<void>((resolve) => {
+      letGo = resolve;
+    });
+    this.projectLocks.set(projectId, letGo);
+    locks
+      .request(
+        PROJECT_LOCK + this.lockHolder + "|" + projectId,
+        { mode: "shared" },
+        () => held,
+      )
+      .catch((error) => {
+        console.warn(`Couldn't lock the cache of project ${projectId}`, error);
+      });
+  }
+
+  private letGoOfProject(projectId: string): void {
+    this.projectLocks.get(projectId)?.();
+    this.projectLocks.delete(projectId);
+  }
+
+  /**
+   * The providers, in any tab, holding a lock on the project (see
+   * holdProject): their ids, this one's included. Empty where the browser
+   * has no Web Locks.
+   */
+  private async projectHolders(projectId: string): Promise<Set<string>> {
+    const holders = new Set<string>();
+    const locks = lockManager();
+    if (!locks) return holders;
+    const { held = [], pending = [] } = await locks.query();
+    // A lock just asked for can still be waiting to be granted
+    for (const lock of [...held, ...pending]) {
+      const name = lock.name ?? "";
+      if (!name.startsWith(PROJECT_LOCK)) continue;
+      const rest = name.slice(PROJECT_LOCK.length);
+      const split = rest.indexOf("|");
+      if (split >= 0 && rest.slice(split + 1) === projectId) {
+        holders.add(rest.slice(0, split));
+      }
+    }
+    return holders;
+  }
+
+  /** Whether another provider, usually another tab's, uses the project. */
+  private async usedElsewhere(projectId: string): Promise<boolean> {
+    const holders = await this.projectHolders(projectId);
+    holders.delete(this.lockHolder);
+    return holders.size > 0;
   }
 
   /**
@@ -227,6 +329,7 @@ class GeometryProvider {
     ) => replicad.Shape3D | replicad.Drawing,
     resultCanBeArg: (index: number) => boolean = () => true,
   ): Promise<BooleanResult> {
+    this.updateLRU(context.project);
     // check shape cache
     if (
       this.keptInWarmCache(resultId, context) ||
@@ -781,6 +884,16 @@ class GeometryProvider {
     phase(
       `starting for project ${context.project}, retaining ${idsToRetain.size} ids`,
     );
+    // Another tab has this project open, or another project with the same id
+    // (they share a cache): its atoms use shapes these ids don't include.
+    const usedInAnotherTab = async (step: string) => {
+      if (!(await this.usedElsewhere(context.project))) return false;
+      phase(`skipping ${step}: project ${context.project} is open elsewhere`);
+      return true;
+    };
+    if (await usedInAnotherTab("the sweep")) {
+      return 0;
+    }
 
     // Step 1: filter geometries based on key since that's a much faster approach
     // and we don't need access to the geom values. A moved or rotated shape
@@ -836,15 +949,19 @@ class GeometryProvider {
     );
     phase(`AbundanceObject done: deleted ${deletedAssemblies}`);
 
-    // Step 3: files of references no longer used.
-    phase("scanning Binary keys");
-    const deletedFiles = await filter(
-      context.project,
-      "Binary",
-      (shapeKey: string) => storedIds.has(shapeKey),
-      false,
-    );
-    phase(`Binary done: deleted ${deletedFiles}`);
+    // Step 3: files of references no longer used. Checked again first, as
+    // the steps before can take a minute: a tab may have opened since.
+    let deletedFiles = 0;
+    if (!(await usedInAnotherTab("Binary"))) {
+      phase("scanning Binary keys");
+      deletedFiles = await filter(
+        context.project,
+        "Binary",
+        (shapeKey: string) => storedIds.has(shapeKey),
+        false,
+      );
+      phase(`Binary done: deleted ${deletedFiles}`);
+    }
 
     // Step 4: drop disjoint/occlusion pairs that reference swept geometry.
     const prunedPairs = await this.booleanOpCache.sweep(
@@ -1467,6 +1584,113 @@ class GeometryProvider {
   }
 
   /**
+   * The drawing an SVG Export makes of these parts: each drawing as it is and
+   * each 3D part as seen from below, as closed outlines, with the parts that
+   * overlap fused into one outline and the rest left as they are (see
+   * exportOutline.ts). The parts are drawings and 3D parts, not wires or
+   * points.
+   */
+  async svgOutline(
+    partIds: string[],
+    context: RequestContext,
+  ): Promise<string> {
+    const ids = [
+      ...new Set(partIds.filter((id) => id !== this.EMPTY_SHAPE_SENTINEL)),
+    ];
+    if (ids.length === 0) {
+      throw new Error("There is nothing to draw: SVG export needs a shape");
+    }
+    const id = this._makeId("svgOutline", ...ids);
+    await this.createIfAbsent(id, context, async () => {
+      // Each part's outline. The parts are loaded and outlined one at a time,
+      // so that only one is in memory at once.
+      const outlines = new Map<string, replicad.Drawing>();
+      const solids = new Set<string>();
+      for await (const loaded of this.loadEach(ids, context)) {
+        for (const [partId, entry] of loaded) {
+          // One the batch made is only in the batch's cache, which get reads
+          const shape = entry ? entry.shape : await this.get(partId, context);
+          try {
+            if (shape instanceof replicad.Drawing) {
+              outlines.set(partId, shape);
+            } else if (replicad.isShape3D(shape)) {
+              outlines.set(partId, footprint(shape));
+              solids.add(partId);
+            } else {
+              throw new Error("SVG export can only draw sketches and solids");
+            }
+          } finally {
+            if (!(shape instanceof replicad.Drawing)) releaseShape(shape);
+          }
+          heartbeat(`outlining part ${outlines.size} of ${ids.length}`);
+        }
+      }
+      // References are files, not shapes, and have no outline
+      const drawn = ids.filter((partId) => outlines.has(partId));
+      const drawings = drawn.map((partId) => outlines.get(partId)!);
+      const pieces: replicad.Drawing[] = [];
+      for (const group of overlappingGroups(drawings)) {
+        pieces.push(
+          group.length === 1
+            ? drawings[group[0]]
+            : await this.fusedOutline(
+                group.map((i) => drawn[i]),
+                solids,
+                outlines,
+                context,
+              ),
+        );
+      }
+      const drawing = combineDrawings(pieces);
+      if (shapesOf(drawing).length === 0) {
+        throw new Error("There is nothing to draw: the shapes have no outline");
+      }
+      return drawing;
+    });
+    return id;
+  }
+
+  /**
+   * One outline of parts that overlap, as an SVG Export draws them all fused
+   * together: the 3D parts fused and seen from below, and the drawings
+   * fused, then the two fused together.
+   */
+  private async fusedOutline(
+    partIds: string[],
+    solids: Set<string>,
+    outlines: Map<string, replicad.Drawing>,
+    context: RequestContext,
+  ): Promise<replicad.Drawing> {
+    const fusedOf = async (ids: string[]): Promise<ReplicadObject> => {
+      return this.get(await this.fuseMany(ids, context), context);
+    };
+    const solidIds = partIds.filter((id) => solids.has(id));
+    const sketchIds = partIds.filter((id) => !solids.has(id));
+    let outline: replicad.Drawing | undefined;
+    if (solidIds.length === 1) {
+      outline = outlines.get(solidIds[0]);
+    } else if (solidIds.length > 1) {
+      const fused = (await fusedOf(solidIds)) as replicad.Shape3D;
+      try {
+        outline = outlineProjection(
+          replicad.drawProjection(fused, "bottom").visible,
+          fused,
+        );
+      } finally {
+        releaseShape(fused);
+      }
+    }
+    if (sketchIds.length > 0) {
+      const sketch =
+        sketchIds.length === 1
+          ? outlines.get(sketchIds[0])!
+          : ((await fusedOf(sketchIds)) as replicad.Drawing);
+      outline = outline ? outline.fuse(sketch) : sketch;
+    }
+    return outline!;
+  }
+
+  /**
    * The cutters that `cutMany` would pass to its boolean: no duplicates,
    * empty shapes, or cutters already known not to touch `toCut`. Sorted, so
    * the same set always makes the same id.
@@ -1933,16 +2157,56 @@ class GeometryProvider {
     return await putShape(context.project, id, JSON.stringify(assembly), true);
   }
 
+  /**
+   * The shapes among `ids` that aren't stored, each by the id it is stored
+   * under: a moved or rotated shape by the shape it was moved from.
+   * References, whose files are stored apart, are left out.
+   */
+  async missingShapes(
+    ids: string[],
+    context: RequestContext,
+  ): Promise<string[]> {
+    const keys = new Set<string>();
+    for (const id of ids) {
+      if (
+        typeof id === "string" &&
+        id !== this.EMPTY_SHAPE_SENTINEL &&
+        !isReferenceId(id)
+      ) {
+        keys.add(storedKey(id));
+      }
+    }
+    return keys.size > 0 ? missingKeys(context.project, [...keys]) : [];
+  }
+
+  /**
+   * A cached result stored with cacheAssemblyStructure, or undefined if
+   * there is none or its shapes aren't all stored any more. Shapes can be
+   * deleted without the results that name them, as when a sweep or an
+   * eviction is cut short, and such a result is computed again rather than
+   * handed out: everything using it would fail with "not found in cache".
+   */
   async getAssembly(
     id: string,
     context: RequestContext,
   ): Promise<AbundanceObject | undefined> {
-    return await getShape(context.project, id).then((shape) => {
-      if (shape && shape.type == "AbundanceObject") {
-        return JSON.parse(shape.serialized) as AbundanceObject;
-      }
+    this.updateLRU(context.project);
+    const shape = await getShape(context.project, id);
+    if (!shape || shape.type != "AbundanceObject") {
       return undefined;
-    });
+    }
+    const assembly = JSON.parse(shape.serialized) as AbundanceObject;
+    const missing = await this.missingShapes(
+      flattenAssembly(assembly).map((leaf) => leaf.geometry),
+      context,
+    );
+    if (missing.length > 0) {
+      console.warn(
+        `[cache] ${id} names ${missing.length} shape(s) no longer stored, such as ${missing[0]}: computing it again`,
+      );
+      return undefined;
+    }
+    return assembly;
   }
 
   _makeId(type: string, ...args: any[]) {

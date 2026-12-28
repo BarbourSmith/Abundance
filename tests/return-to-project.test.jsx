@@ -53,13 +53,14 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   GlobalVariables.topLevelMolecule = null;
+  GlobalVariables.currentBranch = null;
   vi.unstubAllGlobals();
   vi.clearAllMocks();
 });
 
-async function returnWith(molecule) {
+async function returnWith(molecule, options) {
   GlobalVariables.topLevelMolecule = molecule;
-  await act(() => project.loadProjectManager("me", "Box"));
+  await act(() => project.loadProjectManager("me", "Box", options));
 }
 const molecule = (values) => ({ disable: vi.fn(), ...values });
 
@@ -81,4 +82,32 @@ it("loads it when another project is in memory", async () => {
 it("loads it when nothing is in memory", async () => {
   await returnWith(null);
   expect(loadProject).toHaveBeenCalledTimes(1);
+});
+
+it("keeps a project left on a branch, for the editor that wants that branch", async () => {
+  const left = molecule({ loadedProjectKey: "me/Box" });
+  GlobalVariables.currentBranch = "idea";
+  await returnWith(left, { branch: "idea" });
+  expect(loadProject).not.toHaveBeenCalled();
+  expect(GlobalVariables.currentBranch).toBe("idea");
+
+  // Run mode shows it as it is, whatever branch that's on
+  await returnWith(left);
+  expect(loadProject).not.toHaveBeenCalled();
+  expect(GlobalVariables.currentBranch).toBe("idea");
+});
+
+it("loads the branch the editor wants when another one is in memory", async () => {
+  // Run mode, opened by its link, loaded the default branch
+  const left = molecule({ loadedProjectKey: "me/Box" });
+  await returnWith(left, { branch: "idea" });
+  expect(loadProject).toHaveBeenCalledTimes(1);
+  expect(GlobalVariables.topLevelMolecule).not.toBe(left);
+  expect(GlobalVariables.currentBranch).toBe("idea");
+});
+
+it("opens the default branch unless one is asked for", async () => {
+  GlobalVariables.currentBranch = "left-over";
+  await returnWith(null);
+  expect(GlobalVariables.currentBranch).toBeNull();
 });

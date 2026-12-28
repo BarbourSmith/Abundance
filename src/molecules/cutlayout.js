@@ -1,5 +1,10 @@
 import Atom from "../prototypes/atom.js";
 import GlobalVariables from "../js/globalvariables.js";
+import {
+  computedWithoutMissingShapes,
+  missingShapeId,
+  rebuildMissingShape,
+} from "../js/missingShapes.js";
 //import GlobalVariables from '../js/globalvariables.js'
 import { proxy } from "comlink";
 import { Status } from "../prototypes/observableEntity.js";
@@ -272,7 +277,17 @@ export default class CutLayout extends Atom {
     return super.deleteNode(backgroundClickAfter, deletePath, silent);
   }
 
-  handleNewPlacements(placements, forGeom, isFinalPlacement = false) {
+  /**
+   * Take new placements and show them. `layoutWarning` is what nesting had to
+   * say about them, such as a part it could not place.
+   * @returns {Promise} Resolves once the layout is displayed.
+   */
+  handleNewPlacements(
+    placements,
+    forGeom,
+    isFinalPlacement = false,
+    layoutWarning = "",
+  ) {
     if (forGeom !== this.placementsFor) {
       // Another layout, rather than a part moved by hand in this one
       this.placedSizes = undefined;
@@ -285,10 +300,11 @@ export default class CutLayout extends Atom {
     this.placements = placements;
     this.placementsFor = forGeom;
     this.placedParts = partsIn(forGeom) ?? this.placedParts;
-    this.displayLayout(isFinalPlacement);
+    const displayed = this.displayLayout(isFinalPlacement, layoutWarning);
     if (this.setInputChanged) {
       this.setInputChanged(this.placements);
     }
+    return displayed;
   }
 
   /**
@@ -545,7 +561,12 @@ export default class CutLayout extends Atom {
     });
   }
 
-  displayLayout(isFinalPlacement = false) {
+  /**
+   * Show the parts where the placements put them. A final layout that has
+   * parts overlapping, off their sheet or without a place carries a warning
+   * saying so, after any `layoutWarning` from nesting.
+   */
+  displayLayout(isFinalPlacement = false, layoutWarning = "") {
     if (this.matchPlacementsToParts()) {
       this.waitForNewLayout();
       return Promise.resolve();
@@ -565,13 +586,17 @@ export default class CutLayout extends Atom {
             ([now]) => now,
           )
         : null;
+      let problems = "";
       const display = GlobalVariables.cad.displayLayout(
         inputGeom,
         placements,
-        proxy((message) => {
-          // TODO(tristan): warnings get cleared whenever we setReady.
-          this.setWarning(message);
-        }),
+        // Layouts shown while nesting is still running are not checked:
+        // each is replaced by the next one.
+        isFinalPlacement
+          ? proxy((message) => {
+              problems = message;
+            })
+          : null,
         this.getLayoutConfig(),
         this.getContext(),
       );
@@ -593,8 +618,15 @@ export default class CutLayout extends Atom {
             this.waitForNewLayout();
             return;
           }
+          computedWithoutMissingShapes(this);
           // setReady stores the value and re-renders a selected atom.
           this.setReady(result);
+          // Becoming ready clears the atom's alert, so the warning goes on
+          // afterwards and stays until the layout changes.
+          const warning = [layoutWarning, problems].filter(Boolean).join(" ");
+          if (warning) {
+            this.setWarning(warning);
+          }
           if (this.setInputChanged) {
             this.setInputChanged(this.status);
           }
@@ -651,7 +683,15 @@ export default class CutLayout extends Atom {
     // If we have saved placements, try to display them with the current geometry.
     // If the geometry structure has changed, displayLayout will fail and we'll warn the user and reset placements.
     if (this.getPlacements()?.length > 0) {
-      this.displayLayout(true).catch(() => {
+      this.displayLayout(true).catch((err) => {
+        if (missingShapeId(err)) {
+          // A part left the geometry cache: the geometry didn't change, so
+          // the placements stay. Out of PROCESSING first, or the news that
+          // the atoms making it again are done wouldn't reach this atom.
+          this.setError(err);
+          rebuildMissingShape(this, err);
+          return;
+        }
         console.warn(
           "Failed to display saved placements with new geometry. Clearing placements.",
         );
@@ -721,10 +761,10 @@ export default class CutLayout extends Atom {
         this.getLayoutConfig(),
         this.getContext(),
       )
-      .then(([result, placements]) => {
-        this.handleNewPlacements(placements, inputGeom, true);
-        this.setReady(result);
-      })
+      .then(([, placements]) =>
+        // Displays the placements and becomes ready with them.
+        this.handleNewPlacements(placements, inputGeom, true),
+      )
       .catch((err) => {
         this.alertingErrorHandler()(err);
         this.selected = false; // Deselect self so that the atom renders in red with the warning attached.
@@ -786,6 +826,9 @@ export default class CutLayout extends Atom {
       return;
     }
 
+    // What nesting has to say about its result, such as a part it could not
+    // place. Kept to go back on the atom once the layout is displayed.
+    let layoutWarning = "";
     GlobalVariables.cad
       .layout(
         inputGeom,
@@ -796,6 +839,7 @@ export default class CutLayout extends Atom {
           }
         }),
         proxy((message) => {
+          layoutWarning = message;
           this.setWarning(message);
         }),
         proxy((placements) => {
@@ -807,7 +851,12 @@ export default class CutLayout extends Atom {
       )
       .then((layoutAndPositions) => {
         const [layout, positions] = layoutAndPositions;
-        this.handleNewPlacements(positions, inputGeom, true);
+        return this.handleNewPlacements(
+          positions,
+          inputGeom,
+          true,
+          layoutWarning,
+        );
       })
       .catch((err) => {
         this.alertingErrorHandler()(err);
