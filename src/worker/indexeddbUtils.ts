@@ -271,6 +271,40 @@ export async function shapeExists(
   });
 }
 
+/**
+ * The keys that have nothing stored under them, checked in one transaction.
+ */
+export async function missingKeys(
+  projectId: string,
+  shapeKeys: string[],
+): Promise<string[]> {
+  if (shapeKeys.length === 0) return [];
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE_NAME, "readonly");
+    const store = tx.objectStore(STORE_NAME);
+    const missing: string[] = [];
+    for (const shapeKey of shapeKeys) {
+      const req = store.count([projectId, shapeKey]);
+      req.onsuccess = () => {
+        if (req.result === 0) missing.push(shapeKey);
+      };
+    }
+    tx.oncomplete = () => {
+      db.close();
+      resolve(missing);
+    };
+    tx.onerror = () => {
+      db.close();
+      reject(tx.error);
+    };
+    tx.onabort = () => {
+      db.close();
+      reject(tx.error);
+    };
+  });
+}
+
 /** How many visited entries between `filter` progress callbacks. */
 const FILTER_PROGRESS_INTERVAL = 500;
 

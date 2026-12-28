@@ -36,6 +36,11 @@ import FileRow from "./FileRow.jsx";
 import HighlightRow from "./HighlightRow.jsx";
 import ForkStatusRow from "./ForkStatusRow.jsx";
 import { jogValue, restoreCaret } from "../../utils/caretJog";
+import {
+  sliderPosition,
+  sliderTrack,
+  sliderValue,
+} from "../../js/rangeSlider.js";
 import { max } from "mathjs";
 import useMoreBelow from "../../hooks/useMoreBelow.js";
 import "../../styles/SimpleControlPanel.css";
@@ -1196,7 +1201,17 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                         />
                       </div>
                     );
-                  case "rangeSlider":
+                  case "rangeSlider": {
+                    // Runs past max when max isn't a whole number of steps
+                    // from min, so that both ends can be reached
+                    const track = sliderTrack(
+                      config.min ?? 0,
+                      config.max ?? 100,
+                      config.step,
+                    );
+                    const shownValue = currentValue ?? track.min;
+                    const valueAt = (e) =>
+                      sliderValue(Number(e.target.value), track);
                     return (
                       <div key={key} className="scp-row">
                         <span
@@ -1209,21 +1224,19 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                           <div className="scp-range-stack">
                             <input
                               type="range"
-                              value={currentValue ?? config.min ?? 0}
-                              min={config.min ?? 0}
-                              max={config.max ?? 100}
-                              step={config.step ?? 1}
+                              value={sliderPosition(shownValue, track)}
+                              min={track.min}
+                              max={track.end}
+                              step={track.step}
+                              aria-valuetext={String(shownValue)}
                               onChange={(e) => {
-                                const numValue = Number(e.target.value);
-                                handleChange(numValue);
+                                handleChange(valueAt(e));
                               }}
                               onMouseUp={(e) => {
-                                const numValue = Number(e.target.value);
-                                commitChange(key, numValue, config);
+                                commitChange(key, valueAt(e), config);
                               }}
                               onTouchEnd={(e) => {
-                                const numValue = Number(e.target.value);
-                                commitChange(key, numValue, config);
+                                commitChange(key, valueAt(e), config);
                               }}
                               disabled={isDisabled}
                               {...commonProps}
@@ -1232,7 +1245,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                             <div className="scp-range-scale">
                               <span>{config.min ?? 0}</span>
                               <span className="scp-range-value">
-                                {currentValue ?? config.min ?? 0}
+                                {shownValue}
                               </span>
                               <span>{config.max ?? 100}</span>
                             </div>
@@ -1240,6 +1253,7 @@ export const SimpleControlPanel = forwardRef(function SimpleControlPanel(
                         </div>
                       </div>
                     );
+                  }
                   case "boolean":
                     return (
                       <HighlightRow

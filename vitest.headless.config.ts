@@ -1,5 +1,6 @@
 import { configDefaults, defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
+import { transpileCodeAtom } from "./bridge/transpile.js";
 
 export default defineConfig({
   plugins: [react()],
@@ -53,6 +54,14 @@ export default defineConfig({
       headless: true,
       provider: "playwright",
       instances: [{ browser: "chromium" }],
+      // Tests call these from the page through `commands` in
+      // @vitest/browser/context; they run in Node.
+      commands: {
+        // Transpiles Code atom TypeScript with esbuild, as the agent bridge
+        // does for set_code (tests/code-atom-guide.test.js).
+        transpileCodeAtom: (_context, source: string) =>
+          transpileCodeAtom(source),
+      },
     },
   },
 });

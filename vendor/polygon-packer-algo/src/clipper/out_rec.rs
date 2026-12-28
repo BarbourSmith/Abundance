@@ -361,6 +361,23 @@ impl OutRec {
         }
     }
 
+    /// The points of the ring that `index` is part of.
+    pub fn ring(&self, index: usize) -> Vec<usize> {
+        let mut result = Vec::new();
+        let mut current = index;
+
+        while current != UNASSIGNED {
+            result.push(current);
+            current = self.next(current);
+
+            if current == index {
+                break;
+            }
+        }
+
+        result
+    }
+
     fn get_length(&self, index: usize) -> usize {
         let prev_index = self.prev(index);
 
@@ -462,7 +479,7 @@ impl OutRec {
             if poly1_y == out_y {
                 if poly1_x == out_x || (poly0_y == out_y && (poly1_x > out_x) == (poly0_x < out_x))
                 {
-                    return 0;
+                    return -1;
                 }
             }
 
@@ -473,10 +490,13 @@ impl OutRec {
                 if offset_x0 >= 0 && offset_x1 > 0 {
                     result = 1 - result;
                 } else if (offset_x0 >= 0 && offset_x1 <= 0) || (offset_x0 < 0 && offset_x1 > 0) {
-                    let d = offset_x0 * (poly1_y - out_y) - offset_x1 * (poly0_y - out_y);
+                    // 64 bits: the products pass the 32-bit range once the
+                    // points are more than about 46,000 units apart.
+                    let d = offset_x0 as i64 * (poly1_y - out_y) as i64
+                        - offset_x1 as i64 * (poly0_y - out_y) as i64;
 
                     if d == 0 {
-                        return 0;
+                        return -1;
                     }
 
                     if (d > 0) == (poly1_y > poly0_y) {

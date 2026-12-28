@@ -201,13 +201,22 @@ Every save adds a version of your project on GitHub. To find one again easily, g
 
 Changes you haven't saved yet are waiting in the editor when you go back to it. If you revert, they're saved as a version first.
 
+### Branches
+
+Most projects never need them, but a branch lets you try something without touching the project everyone sees. It's a copy of the project with versions of its own, kept in the same GitHub repository. Everything about branches is in the version history, under the button beside **View** and **Compare** that names the branch you're on (usually `main`).
+
+- **New branch** starts one from the version you're looking at, and switches to it.
+- Choosing a branch from the list **switches** to it: the list shows its versions, and **Back to Editor** opens the project on it. From then on your saves go to that branch, and the editor shows its name in the top bar until you switch back. Your project's link, its thumbnail and what others see in Run Mode stay as they are on the main branch.
+- **Compare** can show what a branch changed: choose "this branch with…" above the list.
+- **Open Pull Request** (or "Pull request into main" in the branch list) opens the pull request page for the two branches, where you can see the changes once more and merge them.
+
 
 # Working with an AI Agent
 
 An AI agent running on your computer, such as Claude Code, can look at and edit the project open in Abundance. It can list atoms, read errors, render images of parts, export files, change parameters, write code atoms, and wire atoms together.
 
 1. Start the agent bridge. Claude Code starts it automatically from this repository's `.mcp.json`. See [bridge/README.md](bridge/README.md) for other setups.
-2. In Abundance, open **Connect an AI agent**: the sparkle button on the right in Run Mode, or the last button in the column on the left in Create Mode (also **AI Agent** in its menu). Adding `#agent` to the end of the page address opens it too.
+2. Open your project in Abundance's editor (Create Mode) and open **Connect an AI agent**: the sparkle button at the end of the column of menus on the left. Adding `#agent` to the end of the page address opens it too.
 3. Paste the bridge's pairing token and turn on **Connect local AI agent**.
 
 Once connected, the agent can change the project. Each change the agent makes is one step you can undo, labeled "AI:", and saved versions stay in the project's GitHub history. Use Chrome or Firefox, since Safari blocks this connection.

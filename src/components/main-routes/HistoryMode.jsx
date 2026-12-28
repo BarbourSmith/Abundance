@@ -4,6 +4,15 @@ import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import GlobalVariables from "../../js/globalvariables.js";
 import { Octokit } from "../../js/githubClient.js";
 import {
+  branchNameProblem,
+  branchTip,
+  createBranch,
+  listBranches,
+  rememberBranch,
+  rememberedBranch,
+  toBranchName,
+} from "../../js/projectBranches.js";
+import {
   addVersions,
   fetchVersion,
   listVersions,
@@ -11,6 +20,8 @@ import {
   parseVersion,
   pinImportedFiles,
   revertToVersion,
+  saveProjectFile,
+  SAVED_BEFORE_SWITCHING,
   updateIndexAfterRevert,
   versionName,
 } from "../../js/projectVersions.js";
@@ -76,17 +87,36 @@ function useModelArea() {
   }, [width, height]);
 }
 
-/** What the address asks for: ?version=<id> or ?compare=<older>...<newer> */
+const NO_SELECTION = {
+  mode: "view",
+  viewedId: null,
+  comparedIds: [],
+  otherBranch: null,
+};
+
+/**
+ * What the address asks for: ?version=<id>, ?compare=<older>...<newer>, or
+ * ?with=<branch> to compare the branch shown with another.
+ */
 function selectionFromAddress(searchParams) {
+  const otherBranch = searchParams.get("with");
+  if (otherBranch) return { ...NO_SELECTION, mode: "compare", otherBranch };
   const compared = searchParams.get("compare")?.split("...") ?? [];
   if (compared.length === 2 && compared.every(Boolean)) {
-    return { mode: "compare", viewedId: null, comparedIds: compared };
+    return { ...NO_SELECTION, mode: "compare", comparedIds: compared };
   }
-  return {
-    mode: "view",
-    viewedId: searchParams.get("version"),
-    comparedIds: [],
-  };
+  return { ...NO_SELECTION, viewedId: searchParams.get("version") };
+}
+
+/** The same text, beginning a sentence. */
+const sentence = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** The project's default branch, if the editor has loaded its repository. */
+function knownDefaultBranch(owner, repoName) {
+  const repo = GlobalVariables.currentRepo;
+  const isThisProject =
+    repo?.full_name?.toLowerCase() === `${owner}/${repoName}`.toLowerCase();
+  return isThisProject ? (repo.default_branch ?? null) : null;
 }
 
 /** Said once a version has computed, if there's something to say. */
@@ -104,11 +134,31 @@ function describeResult({ value, failure, stuck }) {
 }
 
 /**
- * A project's version history: look at the model at any point, see what
- * changed between two versions, and go back to one. Nothing here edits the
- * project; reverting adds a new version on top of the others.
+ * The version history of one branch of a project: look at the model at any
+ * point, see what changed between two versions or from another branch, and go
+ * back to a version. Nothing here edits the project; reverting adds a new
+ * version on top of the others. For most projects the one branch is all
+ * there is, and it's never mentioned.
+ *
+ * @prop {VersionSession} session - Lasts while the page shows this project
+ * @prop {string|null} branch - The branch shown: null for the default one
+ * @prop {string|null} defaultBranch - Its name, once known
+ * @prop {object[]|null} branches - The project's branches, once listed
+ * @prop {Function} reloadBranches - Lists them again; resolves to the list
+ * @prop {Function} showBranch - Shows another branch in place of this one
+ * @prop {object} asked - What the address asked to see of this branch
  */
-function ProjectHistory({ owner, repoName }) {
+function BranchHistory({
+  owner,
+  repoName,
+  session,
+  branch,
+  defaultBranch,
+  branches,
+  reloadBranches,
+  showBranch,
+  asked,
+}) {
   const { authorizedUserOcto, isRestoringSession, setIsReturningFromMode } =
     useAuth();
   const { activeAtom, setActiveAtom, setNotification } = useAppState();
@@ -116,20 +166,24 @@ function ProjectHistory({ owner, repoName }) {
     useRendering();
   const { fetchFileContent, fetchRawFileContent } = useFileImport();
   const navigate = useNavigate();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [, setSearchParams] = useSearchParams();
 
-  const [session] = useState(() => new VersionSession(owner, repoName));
   const [savedVersions, setSavedVersions] = useState([]);
   const [nextPage, setNextPage] = useState(1); // null when all are listed
   const [listing, setListing] = useState("loading");
   const [listError, setListError] = useState(null);
 
-  const [asked] = useState(() => selectionFromAddress(searchParams));
   const [mode, setMode] = useState(asked.mode);
   // The version viewed, or null for the current one
   const [viewedId, setViewedId] = useState(asked.viewedId);
   // Up to two versions to compare, in the order they were checked
   const [comparedIds, setComparedIds] = useState(asked.comparedIds);
+  // The branch this one is compared with, in place of two of its versions
+  const [otherBranch, setOtherBranch] = useState(asked.otherBranch);
+  // The new branch being named: { text }, or null
+  const [naming, setNaming] = useState(null);
+  // What's being done about branches, for the dialog and the menu
+  const [branchWork, setBranchWork] = useState(null);
   const [status, setStatus] = useState(null);
   const [comparison, setComparison] = useState(null);
   const [shown, setShown] = useState({
@@ -159,14 +213,18 @@ function ProjectHistory({ owner, repoName }) {
 
   // -- The list of versions ---------------------------------------------------
 
-  const unsavedChanges = session.live?.hasUnsavedChanges;
+  // The project in the editor belongs to the branch it was opened on. On any
+  // other branch, every version comes from GitHub.
+  const live =
+    session.live && session.liveBranch === branch ? session.live : null;
+  const unsavedChanges = live?.hasUnsavedChanges;
   const versions = unsavedChanges
     ? [{ id: UNSAVED, unsaved: true }, ...savedVersions]
     : savedVersions;
   const currentId = versions[0]?.id;
   // The project in the editor is the current version, unless it has changes
   // that aren't in any version yet
-  const sourceOf = (id) => (session.live && id === currentId ? LIVE : id);
+  const sourceOf = (id) => (live && id === currentId ? LIVE : id);
 
   const client = () =>
     authorizedUserOcto ??
@@ -183,6 +241,7 @@ function ProjectHistory({ owner, repoName }) {
         const result = await listVersions(client(), {
           owner,
           repo: repoName,
+          branch: branch ?? undefined,
           page,
         });
         found = addVersions(found, result.versions);
@@ -207,13 +266,6 @@ function ProjectHistory({ owner, repoName }) {
     listingBegun.current = true;
     loadMore([asked.viewedId, ...asked.comparedIds].filter(Boolean));
   }, [isRestoringSession]);
-
-  // -- Setting the editor's project aside -------------------------------------
-
-  useEffect(() => {
-    session.begin();
-    return () => setActiveAtom(session.end());
-  }, [session]);
 
   useEffect(() => {
     GlobalVariables.meshRef = meshRef;
@@ -259,12 +311,43 @@ function ProjectHistory({ owner, repoName }) {
   };
 
   const viewed = viewedId ?? currentId;
-  const viewedSource =
-    viewedId === null && session.live ? LIVE : sourceOf(viewed);
+  const viewedSource = viewedId === null && live ? LIVE : sourceOf(viewed);
   const comparing = mode === "compare";
   const [newer, older] = versions.filter(({ id }) => comparedIds.includes(id));
-  const olderSource = comparing && older ? sourceOf(older.id) : null;
-  const newerSource = comparing && older ? sourceOf(newer.id) : null;
+
+  // What this branch is called, and the one it's compared with, if any
+  const branchName = branch ?? defaultBranch;
+  const other =
+    comparing && otherBranch
+      ? (branches?.find(({ name }) => name === otherBranch) ?? null)
+      : null;
+  // Two branches are compared as a pull request between them would be: the
+  // default branch is what the other one's changes are measured against
+  const thisIsBase = branch === null;
+  const branchSides = other &&
+    currentId && {
+      base: thisIsBase ? branchName : other.name,
+      head: thisIsBase ? other.name : branchName,
+    };
+
+  // The two sides of the comparison, the earlier one first: where each comes
+  // from, and what to call it
+  let sides = null;
+  if (branchSides) {
+    const here = {
+      source: sourceOf(currentId),
+      name: `the ${branchName} branch`,
+    };
+    const there = { source: other.id, name: `the ${other.name} branch` };
+    sides = thisIsBase ? [here, there] : [there, here];
+  } else if (comparing && !otherBranch && older) {
+    sides = [older, newer].map((version) => ({
+      source: sourceOf(version.id),
+      name: versionName(version),
+    }));
+  }
+  const olderSource = sides?.[0].source ?? null;
+  const newerSource = sides?.[1].source ?? null;
 
   useEffect(() => {
     if (isRestoringSession) return undefined;
@@ -299,8 +382,8 @@ function ProjectHistory({ owner, repoName }) {
       setStatus(describeResult(result) || null);
     };
 
-    const outputOf = async (version, source) => {
-      setStatus({ text: `Computing ${versionName(version)}…`, isBusy: true });
+    const outputOf = async ({ source, name }) => {
+      setStatus({ text: `Computing ${name}…`, isBusy: true });
       try {
         return source === LIVE
           ? await session.liveOutput(signal)
@@ -308,7 +391,7 @@ function ProjectHistory({ owner, repoName }) {
       } catch (error) {
         signal.throwIfAborted();
         throw new Error(
-          `${versionName(version)} couldn't be computed. ${error.message}`,
+          `${sentence(name)} couldn't be computed. ${error.message}`,
         );
       }
     };
@@ -318,8 +401,8 @@ function ProjectHistory({ owner, repoName }) {
       setActiveAtom(null);
       setComparison(null);
       GlobalVariables.resetView();
-      const before = await outputOf(older, olderSource);
-      const after = await outputOf(newer, newerSource);
+      const before = await outputOf(sides[0]);
+      const after = await outputOf(sides[1]);
       setStatus({ text: "Comparing the two versions…", isBusy: true });
       const result = await session.compare(before, after, signal);
       signal.throwIfAborted();
@@ -360,13 +443,21 @@ function ProjectHistory({ owner, repoName }) {
   useEffect(() => {
     const shareable = (id) => id && id !== UNSAVED;
     const params = {};
+    if (branch) params.branch = branch;
     if (!comparing) {
       if (shareable(viewedId)) params.version = viewedId;
+    } else if (otherBranch) {
+      params.with = otherBranch;
     } else if (older && shareable(newer.id)) {
       params.compare = `${older.id}...${newer.id}`;
     }
     if (listing !== "loading") setSearchParams(params, { replace: true });
-  }, [listing, comparing, viewedId, older?.id, newer?.id]);
+  }, [listing, branch, comparing, otherBranch, viewedId, older?.id, newer?.id]);
+
+  // A branch to compare with that the project doesn't have (any more)
+  useEffect(() => {
+    if (otherBranch && branches && !other && comparing) setOtherBranch(null);
+  }, [otherBranch, branches, other, comparing]);
 
   const changeMode = (nextMode) => {
     if (nextMode === "compare" && !older) {
@@ -398,18 +489,21 @@ function ProjectHistory({ owner, repoName }) {
       const result = await revertToVersion(authorizedUserOcto, {
         owner,
         repo: repoName,
+        branch: branch ?? undefined,
         version,
         project,
         unsavedProject: unsavedChanges ? session.unsavedProject() : undefined,
       });
-      if (result.committed) {
+      // The index lists the project as it is on its default branch
+      if (result.committed && branch === null) {
         updateIndexAfterRevert({ owner, repo: repoName, project }).catch(
           (error) => console.warn("Couldn't update the project index:", error),
         );
       }
-      // Open the project afresh, as it is now
+      // Open the project afresh, as it is now, on this branch
       session.discard();
       setIsReturningFromMode(false);
+      rememberBranch(owner, repoName, branch);
       loadNextAt(`${owner}/${repoName}`, version.id);
       setNotification(
         result.committed
@@ -427,15 +521,177 @@ function ProjectHistory({ owner, repoName }) {
   };
 
   const leave = (path) => {
-    // The editor picks the project up where the user left it, if it's there
-    setIsReturningFromMode(path !== "/" && session.live !== null);
+    // The editor picks the project up where the user left it, if it's there.
+    // What it had open is no use to it once another branch was switched to.
+    if (session.live && !live) session.discard();
+    setIsReturningFromMode(path !== "/" && live !== null);
     navigate(path);
   };
+
+  const backToProject = () => {
+    if (!isOwner) return leave(`/run/${owner}/${repoName}`);
+    // The editor opens the branch its owner was looking at
+    rememberBranch(owner, repoName, branch);
+    leave(`/${owner}/${repoName}`);
+  };
+
+  // -- Branches ---------------------------------------------------------------
+
+  /**
+   * Save what the editor hasn't yet, before this branch is left behind: the
+   * editor opens another branch from GitHub, without them.
+   * @returns {Promise<boolean>} Whether it's safe to go on
+   */
+  const saveUnsavedChanges = async () => {
+    if (!unsavedChanges || !isOwner) return true;
+    try {
+      await saveProjectFile(authorizedUserOcto, {
+        owner,
+        repo: repoName,
+        branch: branch ?? undefined,
+        content: session.unsavedProject(),
+        message: SAVED_BEFORE_SWITCHING,
+      });
+      session.markLiveSaved();
+      return true;
+    } catch (error) {
+      console.error("Couldn't save before leaving the branch:", error);
+      setNotification(
+        `Your unsaved changes couldn't be saved, so nothing was changed: ${error.message}`,
+        "error",
+      );
+      return false;
+    }
+  };
+
+  const switchBranch = async (name) => {
+    if (name === branchName || branchWork) return;
+    setBranchWork("Switching…");
+    try {
+      if (!(await saveUnsavedChanges())) return;
+      if (unsavedChanges) await reloadBranches(); // this one has a new version
+      // Where the editor opens the project from now on
+      if (isOwner) {
+        rememberBranch(owner, repoName, name === defaultBranch ? null : name);
+      }
+      showBranch(name);
+    } finally {
+      setBranchWork(null);
+    }
+  };
+
+  // A branch starts from the version on screen: an earlier one, or else the
+  // newest, with whatever the editor hasn't saved yet
+  const viewedVersion = versions.find(({ id }) => id === viewed);
+  const viewingEarlier =
+    !comparing &&
+    viewed !== currentId &&
+    viewedVersion !== undefined &&
+    !viewedVersion.unsaved;
+  const newBranchName = toBranchName(naming?.text ?? "");
+  const newBranchProblem = branchNameProblem(
+    newBranchName,
+    (branches ?? []).map(({ name }) => name),
+  );
+
+  const createNewBranch = async () => {
+    setBranchWork("Creating…");
+    try {
+      if (!(await saveUnsavedChanges())) return;
+      const from = viewingEarlier
+        ? viewed
+        : await branchTip(authorizedUserOcto, {
+            owner,
+            repo: repoName,
+            branch: branchName,
+          });
+      await createBranch(authorizedUserOcto, {
+        owner,
+        repo: repoName,
+        name: newBranchName,
+        from,
+      });
+      await reloadBranches();
+      rememberBranch(owner, repoName, newBranchName);
+      setNotification(
+        `You're now on the new branch "${newBranchName}". Changes you save are kept on it.`,
+        "notice",
+      );
+      showBranch(newBranchName);
+    } catch (error) {
+      console.error("Couldn't create the branch:", error);
+      setNotification(`Couldn't create the branch: ${error.message}`, "error");
+    } finally {
+      setBranchWork(null);
+      setNaming(null);
+    }
+  };
+
+  /** Open the page that proposes merging one branch into another. */
+  const openPullRequest = async ({ base, head }) => {
+    if (branchWork) return;
+    setBranchWork("Saving…");
+    try {
+      if (!(await saveUnsavedChanges())) return;
+    } finally {
+      setBranchWork(null);
+    }
+    // That page works from GitHub, and leaves no project open
+    session.discard();
+    setIsReturningFromMode(false);
+    const project = `${owner}/${repoName}`;
+    navigate(
+      `/pull/${project}/${project}?${new URLSearchParams({ base, head })}`,
+    );
+  };
+
+  // Only the owner makes branches, so anyone else has nothing to choose from
+  // until there's a second one
+  const branchMenu =
+    branches && branchName && (isOwner || branches.length > 1)
+      ? {
+          name: branchName,
+          busy: branchWork,
+          items: () => [
+            { heading: "Switch to" },
+            ...branches.map(({ name }) => ({
+              label: name,
+              icon: name === branchName ? "check" : "branch",
+              onClick: () => switchBranch(name),
+            })),
+            ...(isOwner
+              ? [
+                  {
+                    label: "New branch\u2026",
+                    icon: "plus",
+                    onClick: () => setNaming({ text: "" }),
+                  },
+                ]
+              : []),
+            ...(isOwner && branch !== null
+              ? [
+                  {
+                    label: `Pull request into ${defaultBranch}\u2026`,
+                    icon: "pullRequest",
+                    onClick: () =>
+                      openPullRequest({ base: defaultBranch, head: branch }),
+                  },
+                ]
+              : []),
+          ],
+        }
+      : null;
+
+  // Offered when comparing, once the project has a branch to compare with
+  const otherBranches = (branches ?? [])
+    .map(({ name }) => name)
+    .filter((name) => name !== branchName);
 
   return (
     <div className="history-mode">
       <TopBar
         tag="Read only"
+        branch={branch}
         showPath={!comparing}
         onLeave={() => leave("/")}
       />
@@ -517,10 +773,86 @@ function ProjectHistory({ owner, repoName }) {
         hasMore={nextPage !== null}
         onLoadMore={() => loadMore()}
         backLabel={isOwner ? "Back to Editor" : "Back to Project"}
-        onBack={() =>
-          leave(isOwner ? `/${owner}/${repoName}` : `/run/${owner}/${repoName}`)
+        onBack={backToProject}
+        branchMenu={branchMenu}
+        otherBranches={otherBranches}
+        otherBranch={comparing ? otherBranch : null}
+        onOtherBranchChange={setOtherBranch}
+        branchSides={branchSides || null}
+        onPullRequest={
+          isOwner && branchSides && !branchWork
+            ? () => openPullRequest(branchSides)
+            : undefined
         }
       />
+
+      {naming && (
+        <dialog
+          open
+          className="share-dialog dialog-shell dialog-scroll version-confirm"
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && !branchWork) setNaming(null);
+          }}
+        >
+          <h3>New Branch</h3>
+          <p>
+            A branch is a copy of the project to try changes on. It starts as{" "}
+            {viewingEarlier ? (
+              <>
+                the version from <strong>{versionName(viewedVersion)}</strong>
+              </>
+            ) : (
+              <>
+                <strong>{branchName}</strong> is now
+              </>
+            )}
+            , and what you save on it stays on it until you merge it back with a
+            pull request.
+          </p>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!newBranchProblem && !branchWork) createNewBranch();
+            }}
+          >
+            <input
+              autoFocus
+              type="text"
+              className="version-branch-name"
+              aria-label="Branch name"
+              placeholder="Branch name"
+              value={naming.text}
+              disabled={Boolean(branchWork)}
+              onChange={(e) => setNaming({ text: e.target.value })}
+            />
+            <p className="version-branch-hint" role="status">
+              {naming.text.trim() === ""
+                ? "\u00a0"
+                : (newBranchProblem ??
+                  (newBranchName !== naming.text
+                    ? `It will be called "${newBranchName}".`
+                    : "\u00a0"))}
+            </p>
+            <div className="dialog-actions">
+              <button
+                type="button"
+                className="abundance-button abundance-button-secondary"
+                disabled={Boolean(branchWork)}
+                onClick={() => setNaming(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="abundance-button abundance-button-primary"
+                disabled={Boolean(newBranchProblem) || Boolean(branchWork)}
+              >
+                {branchWork ?? "Create Branch"}
+              </button>
+            </div>
+          </form>
+        </dialog>
+      )}
 
       {reverting && (
         <dialog
@@ -562,6 +894,88 @@ function ProjectHistory({ owner, repoName }) {
         </dialog>
       )}
     </div>
+  );
+}
+
+/**
+ * A project's version history. It sets the editor's project aside for as long
+ * as the page is open, and shows one of the project's branches at a time.
+ */
+function ProjectHistory({ owner, repoName }) {
+  const { authorizedUserOcto, isRestoringSession } = useAuth();
+  const { setActiveAtom, setNotification } = useAppState();
+  const [searchParams] = useSearchParams();
+
+  const [session] = useState(() => new VersionSession(owner, repoName));
+  useEffect(() => {
+    session.begin();
+    return () => setActiveAtom(session.end());
+  }, [session]);
+
+  const [defaultBranch, setDefaultBranch] = useState(() =>
+    knownDefaultBranch(owner, repoName),
+  );
+  const [branches, setBranches] = useState(null); // null until listed
+
+  // The branch the address names, or else the one the editor would open
+  const [first] = useState(() => ({
+    branch: searchParams.get("branch") ?? rememberedBranch(owner, repoName),
+    asked: selectionFromAddress(searchParams),
+  }));
+  const [chosen, setChosen] = useState(first.branch);
+  const [hasSwitched, setHasSwitched] = useState(false);
+  const branch = chosen && chosen !== defaultBranch ? chosen : null;
+
+  const reloadBranches = async () => {
+    try {
+      const listed = await listBranches(
+        authorizedUserOcto ??
+          new Octokit({ headers: { "X-GitHub-Api-Version": "2022-11-28" } }),
+        { owner, repo: repoName, defaultBranch: defaultBranch ?? undefined },
+      );
+      setDefaultBranch(listed.defaultBranch);
+      setBranches(listed.branches);
+      return listed.branches;
+    } catch (error) {
+      // The history works without them, on the branch it has
+      console.warn("Couldn't list the project's branches:", error);
+      return null;
+    }
+  };
+  useEffect(() => {
+    if (!isRestoringSession) reloadBranches();
+  }, [isRestoringSession]);
+
+  const showBranch = (name) => {
+    setHasSwitched(true);
+    setChosen(name);
+  };
+
+  // A branch remembered from an earlier visit, or named by an old link, may
+  // have been deleted since
+  useEffect(() => {
+    if (!branch || !branches) return;
+    if (branches.some(({ name }) => name === branch)) return;
+    if (rememberedBranch(owner, repoName) === branch) {
+      rememberBranch(owner, repoName, null);
+    }
+    setNotification(
+      `This project no longer has a branch called "${branch}", so its main versions are shown.`,
+      "warning",
+      10000,
+    );
+    showBranch(null);
+  }, [branch, branches]);
+
+  return (
+    <BranchHistory
+      // Another branch has its own versions: begin again with those
+      key={branch ?? ""}
+      {...{ owner, repoName, session, branch, defaultBranch, branches }}
+      reloadBranches={reloadBranches}
+      showBranch={showBranch}
+      asked={hasSwitched ? NO_SELECTION : first.asked}
+    />
   );
 }
 

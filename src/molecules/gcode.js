@@ -2,6 +2,10 @@ import Atom from "../prototypes/atom.js";
 import { isReferenceLeaf } from "../worker/references";
 import { groupPartsBySheet } from "../worker/cutLayoutSheets";
 import GlobalVariables from "../js/globalvariables.js";
+import {
+  computedWithoutMissingShapes,
+  rebuildMissingShape,
+} from "../js/missingShapes.js";
 
 import { saveAs } from "file-saver";
 import { Status } from "../prototypes/observableEntity.js";
@@ -247,6 +251,14 @@ export default class Gcode extends Atom {
       await this._generateSheetsGcode(sheets, isCurrent);
     } catch (err) {
       if (!isCurrent()) return;
+      // A shape the toolpaths are made from left the geometry cache: the
+      // atoms that made it compute again, and this one after them, unless
+      // that didn't reach this atom's inputs
+      if (rebuildMissingShape(this, err) && !this.inputsAreReady()) {
+        this.progress = 1.0;
+        this.processing = false;
+        return;
+      }
       console.error(
         "Error generating G-code in " + this.getAtomPath() + ":",
         err,
@@ -587,6 +599,7 @@ export default class Gcode extends Atom {
       partsGcode,
     }));
     this.gcodeGenerated = true;
+    computedWithoutMissingShapes(this);
     this.parseGcodeString(this.gcodeFiles).then(() => {
       // Deferred meanwhile (see js/demand.js): it computes again when needed
       if (!this.isEnabled() || !isCurrent()) return;

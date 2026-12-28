@@ -176,7 +176,7 @@ try {
   await check("loads the project", async () => {
     try {
       await page
-        .getByRole("button", { name: "Connect an AI agent" })
+        .getByRole("button", { name: "Share this project" })
         .waitFor({ timeout: 60_000 });
     } catch {
       throw new Error(
@@ -189,14 +189,27 @@ try {
   });
   if (!results.at(-1).ok) throw PROJECT_DID_NOT_LOAD;
 
+  // People connect agents from the editor, so run mode has no AI agent button.
+  // These checks stay in run mode, which never saves, and open the dialog with
+  // an #agent link, which works on every page.
+  await check("shows no AI agent button in run mode", async () => {
+    assert.equal(
+      await page.getByRole("button", { name: "Connect an AI agent" }).count(),
+      0,
+    );
+  });
+
   const dialog = () =>
     page.getByRole("dialog", { name: "Connect an AI agent" });
-
-  await check("opens Connect an AI agent from an #agent link", async () => {
+  const openDialog = async () => {
     await page.evaluate(() => {
       window.location.hash = "agent";
     });
     await dialog().waitFor({ timeout: 5000 });
+  };
+
+  await check("opens Connect an AI agent from an #agent link", async () => {
+    await openDialog();
     assert.equal(await page.evaluate(() => window.location.hash), "");
     await dialog().getByRole("button", { name: "Done" }).click();
     await dialog().waitFor({ state: "detached", timeout: 5000 });
@@ -205,11 +218,11 @@ try {
   await check(
     "saves a pasted token even when the dialog is closed with Escape",
     async () => {
-      await page.getByRole("button", { name: "Connect an AI agent" }).click();
+      await openDialog();
       await dialog().getByLabel("Pairing token").fill("abd-not-the-real-token");
       await page.keyboard.press("Escape");
       await dialog().waitFor({ state: "detached", timeout: 5000 });
-      await page.getByRole("button", { name: "Connect an AI agent" }).click();
+      await openDialog();
       await dialog()
         .getByPlaceholder("Paired. Paste a new token to replace it.")
         .waitFor({ timeout: 5000 });
@@ -223,8 +236,8 @@ try {
     },
   );
 
-  await check("pairs through the AI agent button", async () => {
-    await page.getByRole("button", { name: "Connect an AI agent" }).click();
+  await check("pairs through the Connect an AI agent dialog", async () => {
+    await openDialog();
     await dialog().getByLabel("Pairing token").fill(token);
     await dialog().getByLabel("Port").fill(String(port));
     await dialog().getByLabel("Connect local AI agent").check();
@@ -358,6 +371,228 @@ try {
     );
     assert.equal((await call("list_atoms")).data.atoms.length, before);
   });
+
+  await check(
+    "re-points a deferred Extract Tag, and a failed batch leaves it as it was",
+    async () => {
+      const before = (await call("list_atoms")).data.atoms.length;
+      // A part tagged "e2e wood", picked out by an Extract Tag in a molecule
+      // whose output nothing uses
+      const { data: setup } = await call("apply_edits", {
+        description: "e2e Extract Tag setup",
+        edits: [
+          { tool: "add_atom", arguments: { type: "Rectangle", ref: "E2E_R" } },
+          {
+            tool: "add_atom",
+            arguments: {
+              type: "Extrude",
+              ref: "E2E_Board",
+              inputs: { geometry: "E2E_R" },
+            },
+          },
+          {
+            tool: "add_atom",
+            arguments: {
+              type: "Tag",
+              ref: "E2E_Tag",
+              params: { "Add Tag": "e2e wood" },
+              inputs: { geometry: "E2E_Board" },
+            },
+          },
+          {
+            tool: "add_atom",
+            arguments: { type: "Molecule", name: "E2E_Sheets" },
+          },
+          {
+            tool: "add_atom",
+            arguments: {
+              type: "Input",
+              molecule: "E2E_Sheets",
+              name: "Shapes",
+              ref: "E2E_Shapes",
+              params: { "Input Type": "geometry" },
+            },
+          },
+          {
+            tool: "connect",
+            arguments: { from: "E2E_Tag", to: "E2E_Sheets", input: "Shapes" },
+          },
+          {
+            tool: "add_atom",
+            arguments: {
+              type: "ExtractTag",
+              molecule: "E2E_Sheets",
+              inputs: { geometry: "E2E_Shapes" },
+            },
+          },
+        ],
+      });
+      try {
+        const id = (edit) => setup.results[edit].result.id;
+        const [tag, sheets, extract] = [id(2), id(3), id(6)];
+        await call("wait_for_settle", { timeout_ms: 120_000 });
+        await call("set_param", {
+          atom: extract,
+          param: "e2e wood",
+          value: true,
+        });
+        // Leaving the molecule defers the Extract Tag; then the tag is renamed
+        await call("open_molecule", { molecule: sheets });
+        await call("open_molecule", { molecule: "" });
+        const { data: inside } = await call("list_atoms", { molecule: sheets });
+        assert.equal(
+          inside.atoms.find((a) => a.id === extract)?.status,
+          "deferred",
+          JSON.stringify(inside.atoms),
+        );
+        await call("set_param", {
+          atom: tag,
+          param: "Add Tag",
+          value: "e2e cnc",
+        });
+        await call("wait_for_settle", { timeout_ms: 120_000 });
+        const steps = (await call("get_undo_history")).data.steps;
+
+        // Edits 1 to 3 re-point it, which needs its tags as they are now. Edit
+        // 4 fails, so none of them stay.
+        const failed = await expectError(
+          "apply_edits",
+          {
+            description: "should roll back",
+            edits: [
+              {
+                tool: "set_param",
+                arguments: {
+                  atom: extract,
+                  param: "e2e wood (missing)",
+                  value: false,
+                },
+              },
+              {
+                tool: "set_param",
+                arguments: { atom: extract, param: "e2e cnc", value: true },
+              },
+              {
+                tool: "set_param",
+                arguments: { atom: extract, param: "Untagged", value: true },
+              },
+              {
+                tool: "set_param",
+                arguments: { atom: tag, param: "No such param", value: 1 },
+              },
+            ],
+          },
+          "NOT_FOUND",
+        );
+        assert.match(failed.message, /^Edit 4 \(set_param\) failed/);
+        const { data: after } = await call("get_atom", { atom: extract });
+        assert.equal(after.name, "Extract e2e wood");
+        assert.deepEqual(
+          after.params.map((p) => [p.label, p.value]),
+          [
+            ["e2e cnc", false],
+            ["e2e wood (missing)", true],
+            ["Untagged", false],
+            ["Not Keep Out", false],
+          ],
+        );
+        assert.deepEqual((await call("get_undo_history")).data.steps, steps);
+      } finally {
+        // Undo the setup and each later edit that recorded an undo step
+        for (let i = 0; i < 5; i++) {
+          if ((await call("list_atoms")).data.atoms.length === before) break;
+          await call("undo");
+        }
+        await call("wait_for_settle", { timeout_ms: 120_000 });
+      }
+      assert.equal((await call("list_atoms")).data.atoms.length, before);
+    },
+  );
+
+  await check(
+    "rewires an Assembly's parts when a batch that deleted them fails",
+    async () => {
+      const before = (await call("list_atoms")).data.atoms.length;
+      const parts = ["E2E_A", "E2E_B", "E2E_C"];
+      const { data: setup } = await call("apply_edits", {
+        description: "e2e Assembly setup",
+        edits: [
+          {
+            tool: "add_atom",
+            arguments: { type: "Rectangle", ref: "E2E_Base" },
+          },
+          ...parts.map((ref) => ({
+            tool: "add_atom",
+            arguments: {
+              type: "Extrude",
+              ref,
+              inputs: { geometry: "E2E_Base" },
+            },
+          })),
+          {
+            tool: "add_atom",
+            arguments: {
+              type: "Assembly",
+              ref: "E2E_Asm",
+              params: { makeDisjoint: false },
+            },
+          },
+          ...parts.map((from, i) => ({
+            tool: "connect",
+            arguments: { from, to: "E2E_Asm", input: `Shape${i + 1}` },
+          })),
+        ],
+      });
+      const id = (edit) => setup.results[edit].result.id;
+      const [a, b, c, assembly] = [id(1), id(2), id(3), id(4)];
+      const wiring = async () =>
+        (await call("get_atom", { atom: assembly })).data.inputs
+          .filter((input) => input.name.startsWith("Shape"))
+          .map((input) => [input.name, input.from?.id ?? null]);
+      try {
+        await call("wait_for_settle", { timeout_ms: 120_000 });
+        const wired = await wiring();
+        assert.deepEqual(wired, [
+          ["Shape 1", a],
+          ["Shape2", b],
+          ["Shape3", c],
+          ["Shape4", null],
+        ]);
+        // Deleting A and B leaves the Assembly one free input, so undoing the
+        // delete has to put Shape2 back to wire B into it
+        await expectError(
+          "apply_edits",
+          {
+            description: "should roll back",
+            edits: [
+              { tool: "delete_atoms", arguments: { atoms: [a, b] } },
+              {
+                tool: "set_param",
+                arguments: { atom: assembly, param: "No such param", value: 1 },
+              },
+            ],
+          },
+          "NOT_FOUND",
+        );
+        await call("wait_for_settle", { timeout_ms: 120_000 });
+        assert.deepEqual(await wiring(), wired);
+        const { data: assembled } = await call("get_atom", { atom: assembly });
+        assert.equal(
+          assembled.status,
+          "ready",
+          JSON.stringify(assembled.error),
+        );
+        assert.equal(assembled.output?.part_count, 3);
+      } finally {
+        for (let i = 0; i < 5; i++) {
+          if ((await call("list_atoms")).data.atoms.length === before) break;
+          await call("undo");
+        }
+        await call("wait_for_settle", { timeout_ms: 120_000 });
+      }
+      assert.equal((await call("list_atoms")).data.atoms.length, before);
+    },
+  );
 
   await check(
     "imports RotatePattern from the library and patterns a part",
@@ -604,11 +839,14 @@ try {
       );
       const { project } = await second.call(undefined, "get_project", {});
       assert.equal(`${project.owner}/${project.repo}`, PROJECT);
+      // The dialog shows the connection's status
+      await openDialog();
       await waitFor(
         async () =>
-          (await page.getByText("AI agents connected: 2 chats").count()) > 0,
+          (await dialog().getByText("AI agents connected: 2 chats").count()) >
+          0,
         5_000,
-        "the chip to count two chats",
+        "the dialog to count two chats",
       );
       // The first chat still works, and the tab stays connected to it alone
       // once the second chat closes
@@ -616,13 +854,15 @@ try {
       await second.stop();
       await waitFor(
         async () =>
-          (await page
+          (await dialog()
             .getByText("AI agent connected", { exact: true })
             .count()) > 0,
         5_000,
-        "the chip to count one chat",
+        "the dialog to count one chat",
       );
       assert.equal(hub.listSessions().length, 1);
+      await dialog().getByRole("button", { name: "Done" }).click();
+      await dialog().waitFor({ state: "detached", timeout: 5000 });
     } finally {
       await second.stop();
     }

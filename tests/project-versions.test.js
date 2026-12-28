@@ -20,6 +20,7 @@ import {
   parseVersion,
   pinImportedFiles,
   revertToVersion,
+  saveProjectFile,
   takeNextLoad,
   versionName,
 } from "../src/js/projectVersions.js";
@@ -155,6 +156,20 @@ describe("listing versions", () => {
       { owner: "me", repo: "Box", page: 2 },
     );
     expect(last.hasMore).toBe(false);
+    // No branch is named, so GitHub lists the default one
+    expect(request.mock.calls[1][1]).not.toHaveProperty("sha");
+  });
+
+  it("lists the versions of a branch when one is named", async () => {
+    const request = vi.fn().mockResolvedValueOnce({ data: [] });
+    await listVersions(
+      { request },
+      { owner: "me", repo: "Box", branch: "idea" },
+    );
+    expect(request.mock.calls[0][1]).toMatchObject({
+      sha: "idea",
+      path: "project.abundance",
+    });
   });
 
   it("adds a page without the versions that are listed already", () => {
@@ -311,6 +326,9 @@ describe("reverting", () => {
         },
       };
       this.lastPictureCommit = "User Save";
+      // The branch the commits are on, and whether its name was asked for
+      this.ref = "heads/trunk";
+      this.askedForDefaultBranch = false;
     }
     tree(files) {
       const sha = `tree:${JSON.stringify(Object.entries(files).sort())}`;
@@ -342,9 +360,10 @@ describe("reverting", () => {
       if (method !== "GET") this.writes.push(route);
       switch (`${method} ${path}`) {
         case "GET ":
+          this.askedForDefaultBranch = true;
           return { data: { default_branch: "trunk" } };
         case "GET /git/ref/{ref}":
-          expect(params.ref).toBe("heads/trunk");
+          expect(params.ref).toBe(this.ref);
           return { data: { object: { sha: this.head } } };
         case "GET /git/commits/{commit_sha}":
           return {
@@ -383,6 +402,7 @@ describe("reverting", () => {
             },
           };
         case "PATCH /git/refs/{ref}":
+          expect(params.ref).toBe(this.ref);
           expect(params.force).toBe(false);
           this.onRefUpdate();
           if (this.commits.get(params.sha).parents[0] !== this.head) {
@@ -488,6 +508,39 @@ describe("reverting", () => {
     });
     expect(repo.files(repo.head)).toEqual(repo.files(last));
     expect(repo.log()[1]).toBe("Save before reverting");
+  });
+
+  it("reverts the branch it's told to", async () => {
+    repo.ref = "heads/idea";
+    await revertToVersion(repo, { ...target(), branch: "idea" });
+    expect(repo.files(repo.head)["project.abundance"]).toBe("p1");
+    expect(repo.askedForDefaultBranch).toBe(false);
+  });
+
+  it("saves a project file as a version of its own", async () => {
+    const saving = {
+      owner: "me",
+      repo: "Box",
+      content: "p3",
+      message: "Save before switching branches",
+    };
+    const result = await saveProjectFile(repo, saving);
+    expect(result).toEqual({ committed: true, id: repo.head });
+    expect(repo.files(repo.head)).toMatchObject({
+      "project.abundance": "blob of p3",
+      "README.md": "r2", // made again at the editor's next save
+    });
+    expect(repo.log()[0]).toBe("Save before switching branches");
+
+    // Nothing to save: no empty version
+    const again = await saveProjectFile(repo, saving);
+    expect(again).toEqual({ committed: false, id: repo.head });
+    expect(repo.log()).toHaveLength(4);
+
+    repo.ref = "heads/idea";
+    repo.askedForDefaultBranch = false;
+    await saveProjectFile(repo, { ...saving, content: "p4", branch: "idea" });
+    expect(repo.askedForDefaultBranch).toBe(false);
   });
 
   it("makes no commit when nothing would change", async () => {

@@ -68,10 +68,12 @@ export default function ParamsMenu({
   const navigate = useNavigate();
 
   // A forked project's top molecule shows how it compares with its parent
-  // (not on a read-only page such as the version history)
+  // (not on a read-only page such as the version history, nor on a branch of
+  // the owner's own: the comparison is of the fork's default branch)
   const showsForkStatus = Boolean(
     !readOnly &&
     activeAtom?.topLevel &&
+    !GlobalVariables.currentBranch &&
     GlobalVariables.currentAWSnode?.parentRepo != null,
   );
   const fork = useForkStatus(authorizedUserOcto, showsForkStatus);

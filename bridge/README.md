@@ -39,10 +39,10 @@ Bridges from before this release hold the shared port alone and don't share it. 
    npm run bridge:token
    ```
 
-4. Open Abundance in Chrome or Firefox and open **Connect an AI agent**. In run mode it's the sparkle button in the column on the right. In the editor it's the last button in the column on the left, or **AI Agent** in the menu. You can also add `#agent` to the end of any Abundance address. The same settings are in Developer Settings (Ctrl+Shift+D, or Cmd+Shift+D on a Mac).
+4. Open your project in the Abundance editor in Chrome or Firefox and open **Connect an AI agent**: the sparkle button at the end of the column of menus on the left. You can also add `#agent` to the end of any Abundance address. The same settings are in Developer Settings (Ctrl+Shift+D, or Cmd+Shift+D on a Mac).
 5. Paste the token, check the port, and turn on **Connect local AI agent**.
 
-A chip at the top of the window shows the connection. A connected agent can change the project.
+The sparkle button then shows the connection: a colored dot, with details when you point at it. A connected agent can change the project.
 
 Without a copy of this repository, have the AI app install the published package. Ask it:
 
@@ -124,7 +124,7 @@ npm run agent:library
 
 ## Troubleshooting
 
-- **"Can't reach the bridge"**: the bridge isn't running, or it's on a different port. Check `bridge_status`, then press Retry in the chip.
+- **"Can't reach the bridge"**: the bridge isn't running, or it's on a different port. Check `bridge_status`, then point at the sparkle button and press Retry.
 - **"couldn't prove it has your pairing token"**: the program on that port has a different token, or isn't the Abundance bridge. Ask the agent for the token again (`bridge_status`), paste it, and press Retry. The tab stops retrying until then.
 - **"doesn't use the current bridge handshake"**: the bridge is older than 0.2.0. Restart the AI app so `@latest` installs a new one, or update a pinned install.
 - **Paired, but the token field is empty**: the page keeps the token only as a key it can't read back. Paste a token to replace it. Turning the connection off forgets it.

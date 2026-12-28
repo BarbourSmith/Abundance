@@ -1,5 +1,6 @@
 import React, { useEffect, useState, useRef } from "react";
 import useWindowSize, { getWindowSize } from "../../hooks/useWindowSize.js";
+import { rememberedBranch } from "../../js/projectBranches.js";
 import GlobalVariables from "../../js/globalvariables.js";
 import { AgentButton } from "../secondary/AgentBridge.jsx";
 import TopMenu from "../secondary/TopMenu.jsx";
@@ -125,7 +126,10 @@ function CreateMode() {
   useEffect(() => {
     if (owner && repoName && !isCheckingSession) {
       console.log("Attempting to load project:", owner, repoName);
-      loadProjectManager(owner, repoName);
+      // On the branch its owner last switched it to here, if they ever did
+      loadProjectManager(owner, repoName, {
+        branch: rememberedBranch(owner, repoName),
+      });
     }
   }, [owner, repoName, isCheckingSession]);
 
@@ -305,6 +309,13 @@ function CreateMode() {
     };
     agentBridge.pullRequestHandler = async ({ title, description }) => {
       const repo = GlobalVariables.currentRepo;
+      const branch = GlobalVariables.currentBranch;
+      if (branch && branch !== repo?.default_branch) {
+        return {
+          opened: false,
+          message: `This project is open on its "${branch}" branch, where its changes are saved. The user can open a pull request from that branch on the project's Version history page.`,
+        };
+      }
       if (!repo?.parent) {
         return {
           opened: false,

@@ -14,7 +14,7 @@ export default class BasePacker {
 
   #wasmBuffer: ArrayBuffer;
 
-  /** Resolves once the WASM module (and any workers) are ready; start() must wait for it. */
+  /** Resolves once the WASM module (and any workers) are ready; start() and stop() must wait for it. */
   public readonly ready: Promise<void>;
 
   constructor() {

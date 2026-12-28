@@ -178,6 +178,31 @@ button.top-bar-crumb:focus-visible {
   font-weight: 600;
 }
 
+/* The branch the project is open on, when it isn't the default one */
+.top-bar-branch {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 200px;
+  border-color: var(--abundance-color-lightPurple);
+  background: transparent;
+  color: var(--abundance-color-lightPurple);
+}
+.top-bar-branch > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.top-bar-branch > svg {
+  flex: none;
+}
+button.top-bar-branch {
+  cursor: pointer;
+}
+button.top-bar-branch:hover {
+  background: var(--abundance-color-primaryWashStrong);
+}
+
 /* Progress and notifications, against the right edge beside the menu */
 .top-bar-status,
 .top-bar-slot {

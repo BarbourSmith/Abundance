@@ -5,6 +5,7 @@ import { useAppState, useAuth, useRendering } from "../../contexts/index.js";
 import GoUpLevelButton from "./GoUpLevelButton.jsx";
 import CanvasSwitch from "./CanvasSwitch.jsx";
 import RegisteredMark from "./RegisteredMark.jsx";
+import MenuIcon from "../icons/MenuIcons.jsx";
 import { useSetTopBarSlot } from "../../contexts/TopBarContext.jsx";
 
 import "../../styles/TopBar.css";
@@ -81,9 +82,10 @@ function MoleculePath() {
  * `tag` says how the project is open when it can't be edited, and `onLeave`
  * replaces what the logo does. `project`, its name and owner, goes in the place
  * of the path where the project can't be opened up. Outside the editor,
- * `showName` puts Abundance's lettering there, with `back` after it. With
- * `setExpandedMenu`, which opens a side menu, the bar has the switch between the
- * design and its fabrication.
+ * `showName` puts Abundance's lettering there, with `back` after it. `branch`
+ * names the branch the project is open on when it isn't the default one, and
+ * with `onBranchClick` it's a button. With `setExpandedMenu`, which opens a side
+ * menu, the bar has the switch between the design and its fabrication.
  */
 export default function TopBar({
   tag,
@@ -91,6 +93,8 @@ export default function TopBar({
   showName = false,
   project,
   back,
+  branch,
+  onBranchClick,
   onLeave,
   setExpandedMenu,
   children,
@@ -145,6 +149,23 @@ export default function TopBar({
       )}
       {back}
       {setExpandedMenu && <CanvasSwitch setExpandedMenu={setExpandedMenu} />}
+      {branch &&
+        (onBranchClick ? (
+          <button
+            type="button"
+            className="top-bar-tag top-bar-branch"
+            title={`You're working on the "${branch}" branch. Open the version history to switch.`}
+            onClick={onBranchClick}
+          >
+            <MenuIcon name="branch" size={12} />
+            <span>{branch}</span>
+          </button>
+        ) : (
+          <span className="top-bar-tag top-bar-branch" title="Branch">
+            <MenuIcon name="branch" size={12} />
+            <span>{branch}</span>
+          </span>
+        ))}
       {tag && <span className="top-bar-tag">{tag}</span>}
       <div className="top-bar-status">
         {computingLabel && !showName && (

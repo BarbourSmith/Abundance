@@ -14,6 +14,9 @@ on:
       - "src/molecules/code.js"
       - "src/components/secondary/AgentBridge.jsx"
       - "tests/agent-runtime.test.js"
+      - "tests/code-atom-guide.test.js"
+      - "AI_PROMPT_FOR_CODE_ATOMS.md"
+      - "vitest.headless.config.ts"
       - "package.json"
       - "package-lock.json"
       - ".github/workflows/agent-bridge.yaml"
@@ -39,7 +42,7 @@ jobs:
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
       - name: Runtime tests (headless browser)
-        run: npx vitest run --config=vitest.headless.config.ts tests/agent-runtime.test.js
+        run: npx vitest run --config=vitest.headless.config.ts tests/agent-runtime.test.js tests/code-atom-guide.test.js
       - name: Build
         # Node's default heap, about 2 GB here, is too small for this build:
         # without more it often dies of "JavaScript heap out of memory".

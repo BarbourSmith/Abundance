@@ -3,12 +3,19 @@ import MenuIcon from "../icons/MenuIcons.jsx";
 
 /**
  * A button in the top bar that opens a menu under it. Arrow keys, Home and End
- * move through the items; Escape closes it and returns to the button.
+ * move through the items; Escape closes it and returns to the button. Used
+ * outside the top bar too, with a `className` for the button.
  * @prop {function} items - Returns the menu's entries, read each time it's
  *   drawn: { label, icon, onClick, external?, danger?, disabled? }, or
  *   { heading } for a label above the entries that follow it.
  */
-export default function BarMenu({ id, label, items, children }) {
+export default function BarMenu({
+  id,
+  label,
+  items,
+  className = "top-bar-button",
+  children,
+}) {
   const [open, setOpen] = useState(false);
   const root = useRef(null);
   const button = useRef(null);
@@ -67,7 +74,7 @@ export default function BarMenu({ id, label, items, children }) {
         ref={button}
         id={id}
         type="button"
-        className="top-bar-button"
+        className={className}
         aria-label={label}
         title={label}
         aria-haspopup="menu"
