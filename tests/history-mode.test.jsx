@@ -810,10 +810,8 @@ describe("branches", () => {
     await openHistory();
     expect(branchButton().textContent).toBe("idea");
     await choose("Pull request into main\u2026");
-    await waitFor(() =>
-      expect(where.pathname).toBe("/pull/tester/Box/tester/Box"),
-    );
-    expect(where.search).toBe("?base=main&head=idea");
+    await waitFor(() => expect(where.pathname).toBe("/collaborate/tester/Box"));
+    expect(where.search).toBe("?branch=idea");
     expect(mocks.setReturning).toHaveBeenLastCalledWith(false);
   });
 

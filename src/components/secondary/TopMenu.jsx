@@ -323,7 +323,7 @@ function TopMenu({
     setRecomputeProgress(0);
   };
 
-  /** Compare with the original or look at what others sent */
+  /** Compare with the original or the main branch, or see what others sent */
   const openCollaborate = async () => {
     if (GlobalVariables.projectIsLoading) {
       setNotification(
@@ -339,31 +339,11 @@ function TopMenu({
     // The project stays open in the background, so coming back is instant
     setIsReturningFromMode(true);
     const { owner, repoName } = GlobalVariables.currentAWSnode;
-    navigate(`/collaborate/${owner}/${repoName}`);
+    navigate(
+      `/collaborate/${owner}/${repoName}${branchQuery(GlobalVariables.currentBranch)}`,
+    );
   };
 
-  /**
-   * Propose this project's changes to the one it's a copy of, in Collaborate,
-   * or those of a branch of its own to its default branch.
-   */
-  const openPullRequest = async () => {
-    const repo = GlobalVariables.currentRepo;
-    const branch = GlobalVariables.currentBranch;
-    if (!branch || branch === repo.default_branch) {
-      openCollaborate();
-      return;
-    }
-    const { pathname } = window.location;
-    // That page works from what's on GitHub
-    if (!(await saveChangesFirst("The pull request wasn't opened"))) return;
-    if (window.location.pathname !== pathname) return; // left in the meantime
-    const own = `${repo.owner.login}/${repo.name}`;
-    const branches = new URLSearchParams({
-      base: repo.default_branch,
-      head: branch,
-    });
-    navigate(`/pull/${own}/${own}?${branches}`);
-  };
   const openCollaborateRef = useRef();
   openCollaborateRef.current = openCollaborate;
   useEffect(() => {
@@ -446,7 +426,7 @@ function TopMenu({
       {
         label: "Pull request",
         icon: "pullRequest",
-        onClick: openPullRequest,
+        onClick: openCollaborate,
         disabled,
       },
       {
@@ -506,7 +486,8 @@ function TopMenu({
       >
         <PullRequestNotice
           project={waiting.key}
-          requests={waiting.requests}
+          // Not the user's own, from another branch
+          requests={waiting.requests.filter((sent) => !sent.isFromBranch)}
           onReview={openCollaborate}
         />
         <BarMenu id="top-menu-button" label="Project" items={projectMenu}>

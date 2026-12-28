@@ -46,7 +46,14 @@ vi.mock("../src/js/collaboration.js", async (importOriginal) => ({
     repo: "Box",
     requests: [],
     copies: 0,
-    fork: { parentOwner: "maker", parentRepo: "Box", sent: { number: 1 } },
+    branch: "main",
+    openBranch: null,
+    fork: {
+      branch: "main",
+      parentOwner: "maker",
+      parentRepo: "Box",
+      sent: { number: 1 },
+    },
   }),
   getOriginalChanges: mocks.get,
 }));

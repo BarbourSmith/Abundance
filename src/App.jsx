@@ -6,6 +6,7 @@ import {
   // BrowserRouter as Router,
   Routes,
   Route,
+  Navigate,
   useNavigate,
   useLocation,
 } from "react-router-dom";
@@ -37,7 +38,7 @@ import {
 import { clearHighlight } from "./js/partHighlight.js";
 import LoginMode from "./components/main-routes/LoginMode.jsx";
 import RunMode from "./components/main-routes/RunMode.jsx";
-import PullMode from "./components/main-routes/PullMode.jsx";
+import PullLink from "./components/main-routes/PullLink.jsx";
 import CreateMode from "./components/main-routes/CreateMode.jsx";
 import PreviewCreateMode from "./components/main-routes/PreviewCreateMode.jsx";
 import HistoryMode from "./components/main-routes/HistoryMode.jsx";
@@ -1145,20 +1146,9 @@ function AppContent() {
         <Route path="/user-guide" element={<UserGuidePage />} />
         <Route
           path="/pull/:baseOwner/:baseRepo/:headOwner/:headRepo"
-          element={
-            <ProjectProvider cad={cad} loadProject={loadProject}>
-              <PullMode processing={processing} setProcessing={setProcessing} />
-            </ProjectProvider>
-          }
+          element={<PullLink />}
         />
-        <Route
-          path="/pull"
-          element={
-            <ProjectProvider cad={cad} loadProject={loadProject}>
-              <PullMode processing={processing} setProcessing={setProcessing} />
-            </ProjectProvider>
-          }
-        />
+        <Route path="/pull" element={<Navigate to="/" replace />} />
         <Route
           path="/run/:owner/:repoName"
           element={

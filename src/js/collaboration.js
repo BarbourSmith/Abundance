@@ -2,7 +2,8 @@
  * What the Collaborate tab knows about a project (see CollaborateMode.jsx):
  * how a copy differs from its original, and the changes people sent to it.
  *
- * On GitHub a copy is a fork, and changes are sent as a pull request.
+ * On GitHub a copy is a fork, and changes are sent as a pull request. A branch
+ * is handled as a copy of the project's default branch.
  */
 import { compareProjects } from "./atomChanges.js";
 import { getRepo } from "./forkStatus.js";
@@ -12,6 +13,7 @@ import {
   parseVersion,
   pinImportedFiles,
 } from "./projectVersions.js";
+import { branchTip } from "./projectBranches.js";
 import { fetchPullRequest, mergePullRequest } from "./pullRequests.js";
 import {
   compareBranches,
@@ -19,6 +21,7 @@ import {
   openPullRequest,
   pullRequestDescription,
   pullRequestHeadMismatch,
+  sameRepo,
   syncHeadWithBase,
 } from "./pullRequestSync.js";
 
@@ -71,6 +74,10 @@ function asRequest(pr) {
   };
 }
 
+/** Whether a pull request is from another branch of the project itself. */
+const isFromBranch = ({ owner, repo }, { headOwner, headRepo }) =>
+  sameRepo({ baseOwner: owner, baseRepo: repo, headOwner, headRepo });
+
 /** The changes people sent to a project, newest first. */
 async function listRequests(octo, { owner, repo, branch }) {
   const { data } = await octo.request("GET /repos/{owner}/{repo}/pulls", {
@@ -81,8 +88,25 @@ async function listRequests(octo, { owner, repo, branch }) {
     per_page: 100,
     headers: NO_CACHE,
   });
-  return data.map(asRequest);
+  return data.map(asRequest).map((request) => ({
+    ...request,
+    isFromBranch: isFromBranch({ owner, repo }, request),
+  }));
 }
+
+/** What messages call the two sides of a comparison. */
+const sideNames = ({ isBranch, branch, parentBranch }) =>
+  isBranch
+    ? {
+        original: `The ${parentBranch} branch`,
+        own: `The ${branch} branch`,
+        updated: `The ${branch} branch with what's new on ${parentBranch}`,
+      }
+    : {
+        original: "The original",
+        own: "Your copy",
+        updated: "Your copy with their changes",
+      };
 
 /** The last pull request from a copy to its original, or null. */
 async function lastSent(octo, fork) {
@@ -117,6 +141,7 @@ export function compareIncoming(
   { start, own, latest },
   ownVersion,
   latestVersion,
+  names = sideNames({}),
 ) {
   let { merged, conflicts } = mergeProjects(start, latest, own);
   if (conflicts.length > 0) {
@@ -126,10 +151,10 @@ export function compareIncoming(
     ({ merged } = mergeProjects(start, latest, own, resolutions));
   }
   return {
-    before: savedSide("Your copy", own, ownVersion),
+    before: savedSide(names.own, own, ownVersion),
     after: {
       id: `incoming@${latestVersion.id}+${ownVersion.id}`,
-      name: "Your copy with their changes",
+      name: names.updated,
       getProject: async () =>
         [ownVersion, latestVersion].reduce(
           pinImportedFiles,
@@ -159,6 +184,7 @@ async function compareWithOriginal(octo, fork) {
   const ownVersion = { owner: fork.owner, repo: fork.repo, id: headSha };
   const latestVersion = { ...original, id: baseSha };
   const isBehind = compare.behind_by > 0;
+  const names = sideNames(fork);
   const [start, own, latest] = await Promise.all([
     readProject(octo, startVersion),
     readProject(octo, ownVersion),
@@ -170,25 +196,24 @@ async function compareWithOriginal(octo, fork) {
     isAhead: compare.ahead_by > 0,
     isBehind,
     mine: {
-      before: savedSide("The original", start, startVersion),
-      after: savedSide("Your copy", own, ownVersion),
+      before: savedSide(names.original, start, startVersion),
+      after: savedSide(names.own, own, ownVersion),
       ...compareProjects(start, own),
     },
     theirs: isBehind
-      ? compareIncoming({ start, own, latest }, ownVersion, latestVersion)
+      ? compareIncoming(
+          { start, own, latest },
+          ownVersion,
+          latestVersion,
+          names,
+        )
       : null,
     sent,
   };
 }
 
 /** A copy compared with its original, or with the error that prevented it. */
-async function loadFork(octo, project, parent) {
-  const fork = {
-    ...project,
-    parentOwner: parent.owner.login,
-    parentRepo: parent.name,
-    parentBranch: parent.default_branch || project.branch,
-  };
+async function loadFork(octo, fork) {
   try {
     return await compareWithOriginal(octo, fork);
   } catch (error) {
@@ -198,13 +223,34 @@ async function loadFork(octo, project, parent) {
   }
 }
 
+/** Whether a project still has a branch. */
+async function hasBranch(octo, project) {
+  try {
+    await branchTip(octo, project);
+    return true;
+  } catch (error) {
+    if (error?.status === 404) return false;
+    throw error;
+  }
+}
+
 /**
  * @param {object} octo - Authorized Octokit instance
- * @param {{owner: string, repo: string}} project - One of the user's own
- * @returns {Promise<object>} With `fork.error` instead of a comparison if the
- *   original couldn't be read
+ * @param {object} project - One of the user's own
+ * @param {string} project.owner
+ * @param {string} project.repo
+ * @param {string|null} [project.openBranch] - The branch to look at, if not
+ *   the default one. It's compared with that.
+ * @param {boolean} [project.withOriginal] - Compare the branch of a copy with
+ *   the copy's original instead
+ * @returns {Promise<object>} `branch` is the default one, and `openBranch`
+ *   null if it's that or is gone. `fork.error` replaces a comparison if the
+ *   other side couldn't be read.
  */
-export async function loadCollaboration(octo, { owner, repo }) {
+export async function loadCollaboration(
+  octo,
+  { owner, repo, openBranch = null, withOriginal = false },
+) {
   const { data } = await octo.request("GET /repos/{owner}/{repo}", {
     owner,
     repo,
@@ -212,25 +258,50 @@ export async function loadCollaboration(octo, { owner, repo }) {
   });
   const branch = data.default_branch || "main";
   const project = { owner: data.owner.login, repo: data.name, branch };
-  const [requests, fork] = await Promise.all([
+  const isOnBranch =
+    !!openBranch &&
+    openBranch !== branch &&
+    (await hasBranch(octo, { owner, repo, branch: openBranch }));
+  const shownBranch = isOnBranch ? openBranch : branch;
+  const own = { ...project, branch: shownBranch };
+  let fork = null;
+  if (isOnBranch && !(withOriginal && data.parent)) {
+    fork = {
+      ...own,
+      isBranch: true,
+      parentOwner: project.owner,
+      parentRepo: project.repo,
+      parentBranch: branch,
+    };
+  } else if (data.parent) {
+    fork = {
+      ...own,
+      parentOwner: data.parent.owner.login,
+      parentRepo: data.parent.name,
+      parentBranch: data.parent.default_branch || branch,
+    };
+  }
+  const [requests, compared] = await Promise.all([
     listRequests(octo, project),
-    data.parent ? loadFork(octo, project, data.parent) : null,
+    fork && loadFork(octo, fork),
   ]);
   return {
     ...project,
+    openBranch: isOnBranch ? openBranch : null,
+    isCopy: !!data.parent,
     copies: data.forks_count ?? 0,
     requests,
-    fork,
+    fork: compared,
     // As it is now, for when it isn't open in the editor
     current: {
-      getProject: () => readProject(octo, { owner, repo, id: branch }),
+      getProject: () => readProject(octo, { owner, repo, id: shownBranch }),
     },
   };
 }
 
 /** How many things wait for the user: changes sent, and a newer original. */
 export const waitingIn = ({ requests, fork }) =>
-  requests.length + (fork?.isBehind ? 1 : 0);
+  requests.length + (fork?.isBehind && !fork.isBranch ? 1 : 0);
 
 /**
  * The same count and the changes people sent, without loading the projects.
@@ -361,10 +432,16 @@ async function openPullRequestFor(octo, fork, text) {
     description: text.trim(),
   });
   if (result.status === "no-changes") {
-    throw new Error("There's nothing in your copy that the original lacks.");
+    throw new Error(
+      fork.isBranch
+        ? `There's nothing on ${fork.branch} that ${fork.parentBranch} lacks.`
+        : "There's nothing in your copy that the original lacks.",
+    );
   }
   if (result.status === "behind") {
-    throw new Error("The original changed in the meantime. Try again.");
+    throw new Error(
+      `${sideNames(fork).original} changed in the meantime. Try again.`,
+    );
   }
 }
 
@@ -389,7 +466,8 @@ export async function sendChanges(octo, fork, text, askWhichToKeep) {
 /**
  * Makes the changes someone sent part of the project: exactly the ones that
  * were compared, or nothing.
- * @returns {Promise<string|null>} The project's commit afterwards, or null if
+ * @returns {Promise<{sha: string, headSha: string}|null>} The commits the
+ *   project and the branch the changes came from are at afterwards, or null if
  *   the user stopped it
  */
 export async function acceptRequest(octo, project, request, askWhichToKeep) {
@@ -426,7 +504,7 @@ export async function acceptRequest(octo, project, request, askWhichToKeep) {
       throw new Error("These changes have to be accepted on GitHub.");
     }
   }
-  return mergePullRequest(octo, ref, headSha);
+  return { sha: await mergePullRequest(octo, ref, headSha), headSha };
 }
 
 const UNITS = [

@@ -212,7 +212,7 @@ Most projects never need them, but a branch lets you try something without touch
 - **New branch** starts one from the version you're looking at, and switches to it.
 - Choosing a branch from the list **switches** to it: the list shows its versions, and **Back to Editor** opens the project on it. From then on your saves go to that branch, and the editor shows its name in the top bar until you switch back. Your project's link, its thumbnail and what others see in Run Mode stay as they are on the main branch.
 - **Compare** can show what a branch changed: choose "this branch with…" above the list.
-- **Open Pull Request** (or "Pull request into main" in the branch list) opens the pull request page for the two branches, where you can see the changes once more and merge them.
+- **Open Pull Request** (or "Pull request into main" in the branch list) opens the **Collaborate** tab for the branch, where you can see its changes once more and merge them into the main one.
 
 
 # Working with an AI Agent
@@ -416,6 +416,8 @@ The **Collaborate** tab beside Design and Fabricate is for working on a project 
 - **See them** shows what the owner changed since, and your copy as it would be with it, before you take anything.
 - **Get them** brings those changes into your copy. If you both changed the same thing, you choose which to keep.
 - **Send my changes** offers your changes to the owner, with a note from you. On GitHub this is a pull request. Anything you save until they answer is added to it.
+
+**If your project is open on a branch**, it compares the branch with the main one in the same way. **Open a pull request into main** proposes the branch's changes, and **Merge** then shows them once more and makes them part of the main branch, which is what others see. You stay on your branch until you switch in Version history. In a copy, **Compare with the original instead** compares the branch with the project you copied, so you can send it from there.
 
 **If it is your own project**, it lists the changes people sent you. Open one to see what it would change, then **Accept** or **Decline** it. Accepted changes become a new version of your project, and you can go back in Version history. If nobody has sent any, you get a link to share.
 

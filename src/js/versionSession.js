@@ -146,22 +146,19 @@ const deselectAll = (molecule) =>
   });
 
 /**
- * The versions of a project shown or compared on one page. The pull request
- * view uses it too, to compute the two sides of a pull request.
+ * The versions of a project shown or compared on one page.
  */
 export class VersionSession {
   /**
    * Takes note of the open project; nothing changes until begin().
    * @param {string} owner
    * @param {string} repoName
-   * @param {{openProject?: boolean}} [options] - With openProject false, the
-   *   project open in the editor plays no part, even if it's this one
    */
-  constructor(owner, repoName, { openProject = true } = {}) {
+  constructor(owner, repoName) {
     this.owner = owner;
     this.repoName = repoName;
     /** The project the user was editing, or null if none was open. */
-    this.live = openProject ? findOpenProject(owner, repoName) : null;
+    this.live = findOpenProject(owner, repoName);
     /** The branch that project is open on: null for the default branch. */
     this.liveBranch = this.live
       ? (GlobalVariables.currentBranch ?? null)

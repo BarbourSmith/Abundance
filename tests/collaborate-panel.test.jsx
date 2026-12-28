@@ -45,6 +45,7 @@ const actions = {
   accept: vi.fn(),
   decline: vi.fn(),
 };
+const onCompareWith = vi.fn();
 const show = (props) =>
   render(
     <CollaboratePanel
@@ -59,6 +60,7 @@ const show = (props) =>
       onPoint={vi.fn()}
       onOpen={vi.fn()}
       actions={actions}
+      onCompareWith={onCompareWith}
       {...props}
     />,
   );
@@ -123,6 +125,20 @@ it("shows what became of changes that were sent", () => {
   expect(screen.getByText(/accepted the changes/)).toBeTruthy();
 });
 
+it("doesn't open the form again when changes are taken back", () => {
+  const panel = (sent) => (
+    <CollaboratePanel
+      project={project({ fork: { ...fork, sent } })}
+      actions={actions}
+    />
+  );
+  const { rerender } = render(panel(null));
+  fireEvent.click(button("Send my changes"));
+  rerender(panel({ ...request, state: "waiting" }));
+  rerender(panel({ ...request, state: "closed" }));
+  expect(button("Send my changes")).toBeTruthy();
+});
+
 it("asks about each thing both sides changed", () => {
   const answer = vi.fn();
   const conflict = (id) => ({
@@ -164,6 +180,80 @@ it("accepts or declines a request once it can be seen", () => {
   });
   fireEvent.click(button("Decline"));
   expect(actions.decline).toHaveBeenCalledWith("Too wide");
+});
+
+it("compares a branch with the main one, and merges it", () => {
+  const onOpen = vi.fn();
+  const branch = {
+    ...fork,
+    isBranch: true,
+    branch: "taller",
+    parentBranch: "main",
+  };
+  const onBranch = (over) =>
+    project({ branch: "main", openBranch: "taller", fork: branch, ...over });
+  show({ project: onBranch() });
+  expect(screen.getByText("Compared with main")).toBeTruthy();
+  expect(screen.getByText("main changed 1 thing since")).toBeTruthy();
+  expect(button(/^Compare with/)).toBeNull(); // not a copy
+  fireEvent.click(button("Open a pull request into main"));
+  fireEvent.click(button("Open"));
+  expect(actions.send).toHaveBeenCalledWith("");
+  cleanup();
+
+  // Once it's open, it's shown there and not also in the list
+  const own = { ...request, isFromBranch: true, headBranch: "taller" };
+  show({
+    project: onBranch({
+      isCopy: true,
+      requests: [own],
+      fork: { ...branch, sent: { ...own, state: "waiting" } },
+    }),
+    onOpen,
+  });
+  expect(screen.queryByText("From your branches")).toBeNull();
+  fireEvent.click(button("Compare with the original instead"));
+  expect(onCompareWith).toHaveBeenCalledWith(true);
+  fireEvent.click(button("Merge…"));
+  expect(onOpen).toHaveBeenCalledWith(7);
+  cleanup();
+
+  const opened = {
+    project: onBranch({ requests: [own] }),
+    request: own,
+    comparison: { changes: [change] },
+  };
+  show(opened);
+  fireEvent.click(button("Merge into main"));
+  expect(actions.accept).toHaveBeenCalled();
+  fireEvent.click(button("Close it"));
+  expect(actions.decline).toHaveBeenCalledWith("");
+  cleanup();
+
+  const answer = vi.fn();
+  const conflicts = [{ id: "a", label: "Top", main: "10", head: "20" }];
+  show({ ...opened, question: { conflicts, mine: "main", answer } });
+  expect(screen.getByText("Both branches changed Top")).toBeTruthy();
+  fireEvent.click(button(/^taller: .*20/));
+  expect(answer).toHaveBeenCalledWith({ a: "head" });
+});
+
+it("lists what people sent apart from the user's own branches", () => {
+  const own = {
+    ...request,
+    number: 8,
+    title: "Taller",
+    isFromBranch: true,
+    headBranch: "taller",
+  };
+  show({ project: project({ requests: [request, own] }) });
+  expect(screen.getByText("1 person sent you changes")).toBeTruthy();
+  expect(screen.getByText("From your branches")).toBeTruthy();
+  cleanup();
+  show({ project: project({ requests: [own] }) });
+  expect(screen.getByRole("heading", { level: 2 }).textContent).toBe(
+    "From your branches",
+  );
 });
 
 it("offers to share a project nobody has worked on", () => {

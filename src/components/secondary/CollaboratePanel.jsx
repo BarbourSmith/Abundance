@@ -7,6 +7,62 @@ import { COMPARISON_PARTS } from "../../js/versionComparison.js";
 
 const things = (count) => (count === 1 ? "1 thing" : `${count} things`);
 
+/** How to talk about a copy and its original, or a branch and the main one. */
+const wordsFor = (fork) => {
+  const { isBranch, branch, parentBranch, parentOwner, parentRepo } = fork;
+  return isBranch
+    ? {
+        title: `Compared with ${parentBranch}`,
+        about: `You're on the ${branch} branch`,
+        failed: `Couldn't compare it with ${parentBranch}`,
+        them: parentBranch,
+        newer: `${parentBranch} has a newer version`,
+        unchanged: `This branch has nothing new for ${parentBranch}`,
+        changed: (count) => `This branch changed ${things(count)}`,
+        ownNewer: "This branch has a newer version",
+        back: "This branch's changes",
+        preview: "The model shows this branch as it would be with these.",
+        both: (names) =>
+          `This branch also changed ${names}. You choose which to keep when you get them.`,
+        getAll: "Get these changes",
+        adds: "This adds them to this branch. You can go back in Version history.",
+      }
+    : {
+        title: "Compared with the original",
+        about: `Copied from ${parentRepo} by ${parentOwner}`,
+        failed: "Couldn't compare it with the original",
+        them: parentOwner,
+        newer: `${parentOwner} saved a newer version`,
+        unchanged: "You haven't changed anything yet",
+        changed: (count) => `You changed ${things(count)}`,
+        ownNewer: "You saved a newer version",
+        back: "Your changes",
+        preview: "The model shows your copy as it would be with these.",
+        both: (names) =>
+          `You also changed ${names}. You choose which to keep when you get them.`,
+        getAll: "Get their changes",
+        adds: "This adds them to your copy. You can go back in Version history.",
+      };
+};
+
+/**
+ * What the sides of a conflict are called: `main` is the project being merged
+ * into, `head` the changes.
+ */
+const conflictSides = (project, request, mine) => {
+  const branches = request
+    ? request.isFromBranch && { main: project.branch, head: request.headBranch }
+    : project.fork.isBranch && {
+        main: project.fork.parentBranch,
+        head: project.fork.branch,
+      };
+  if (branches) return { who: "Both branches", ...branches };
+  const them = request ? request.by : project.fork.parentOwner;
+  return mine === "main"
+    ? { who: "You both", main: "Mine", head: them }
+    : { who: "You both", main: them, head: "Mine" };
+};
+
 const SYMBOLS = {
   added: ["+", "New"],
   changed: ["•", "Changed"],
@@ -46,7 +102,7 @@ function ChangeList({ changes, onPoint }) {
 }
 
 /** Which version to keep of what both sides changed, one at a time. */
-function Conflicts({ question, them }) {
+function Conflicts({ question, sides }) {
   const [choices, setChoices] = useState({});
   const { conflicts, mine, answer } = question;
   const index = conflicts.findIndex(({ id }) => !choices[id]);
@@ -63,16 +119,16 @@ function Conflicts({ question, them }) {
   return (
     <div className="collab-question" role="group" aria-label="Which to keep">
       <strong>
-        You both changed {conflict.label || "the project"}
+        {sides.who} changed {conflict.label || "the project"}
         {conflicts.length > 1 && ` (${index + 1} of ${conflicts.length})`}
       </strong>
       <p className="collab-quiet">Which do you want to keep?</p>
       <div className="collab-buttons">
         <button type="button" onClick={() => keep(mine)}>
-          Mine: {describeConflictValue(conflict[mine])}
+          {sides[mine]}: {describeConflictValue(conflict[mine])}
         </button>
         <button type="button" onClick={() => keep(theirs)}>
-          {them}: {describeConflictValue(conflict[theirs])}
+          {sides[theirs]}: {describeConflictValue(conflict[theirs])}
         </button>
       </div>
       <button
@@ -201,7 +257,38 @@ function Sent({ sent, owner, busy, onTakeBack }) {
   );
 }
 
-/** How a copy differs from its original, both ways. */
+/** The open pull request from a branch to the main one. */
+function BranchRequest({ sent, fork, busy, onReview, onClose }) {
+  return (
+    <section className="collab-section">
+      <h3>Pull request into {fork.parentBranch}</h3>
+      <p className="collab-quiet">
+        {sent.description || sent.title}, {timeAgo(sent.date)}.{" "}
+        <a href={sent.url} target="_blank" rel="noreferrer">
+          See on GitHub
+        </a>
+      </p>
+      <p className="collab-quiet">
+        Anything you save on {fork.branch} is added to it until it's merged.
+      </p>
+      <div className="collab-buttons">
+        <button type="button" disabled={!!busy} onClick={onClose}>
+          {busy === "take-back" ? "Closing it…" : "Close it"}
+        </button>
+        <button
+          type="button"
+          className="is-main"
+          disabled={!!busy}
+          onClick={onReview}
+        >
+          Merge…
+        </button>
+      </div>
+    </section>
+  );
+}
+
+/** How a copy differs from its original, or a branch from main, both ways. */
 function CopyView({
   fork,
   busy,
@@ -209,20 +296,33 @@ function CopyView({
   note,
   onPoint,
   onSeeTheirs,
+  onReview,
+  otherView,
   actions,
 }) {
   const [writing, setWriting] = useState(false);
+  const { isBranch } = fork;
+  const waiting = fork.sent?.state === "waiting";
+  // Once sent, so that taking it back doesn't open the form again
+  useEffect(() => {
+    if (waiting) setWriting(false);
+  }, [waiting]);
   const owner = fork.parentOwner;
+  const words = wordsFor(fork);
+  const heading = (
+    <>
+      <h2>{words.title}</h2>
+      <p className="collab-quiet">{words.about}</p>
+      {otherView}
+      {note}
+    </>
+  );
   if (fork.error) {
     return (
       <>
-        <h2>Compared with the original</h2>
-        <p className="collab-quiet">
-          Copied from {fork.parentRepo} by {owner}
-        </p>
-        {note}
+        {heading}
         <p className="collab-status is-error">
-          Couldn't compare it with the original: {fork.error}
+          {words.failed}: {fork.error}
         </p>
       </>
     );
@@ -230,28 +330,26 @@ function CopyView({
   const { changes } = fork.mine;
   const { sent } = fork;
   const theirs = fork.theirs?.changes ?? [];
-  const waiting = sent?.state === "waiting";
   // Said until there's something new to send
-  const outcome =
-    !waiting && sent?.headSha === fork.headSha && sent.state === "closed"
+  const outcome = isBranch
+    ? null
+    : !waiting && sent?.headSha === fork.headSha && sent.state === "closed"
       ? `${owner} didn't take the changes you sent.`
       : sent?.state === "accepted" && !fork.isAhead
         ? `${owner} accepted the changes you sent.`
         : null;
+  // Merging a branch leaves it behind by a commit that changes nothing
+  const showsTheirs = fork.isBehind && !(isBranch && theirs.length === 0);
   return (
     <>
-      <h2>Compared with the original</h2>
-      <p className="collab-quiet">
-        Copied from {fork.parentRepo} by {owner}
-      </p>
-      {note}
+      {heading}
       {outcome && <p className="collab-note">{outcome}</p>}
-      {fork.isBehind && (
+      {showsTheirs && (
         <section className="collab-section">
           <h3>
             {theirs.length > 0
-              ? `${owner} changed ${things(theirs.length)} since`
-              : `${owner} saved a newer version`}
+              ? `${words.them} changed ${things(theirs.length)} since`
+              : words.newer}
           </h3>
           {theirs.length > 0 && (
             <p className="collab-quiet">{nameChanges(theirs)}</p>
@@ -279,14 +377,19 @@ function CopyView({
       <section className="collab-section">
         <h3>
           {!fork.isAhead
-            ? "You haven't changed anything yet"
+            ? words.unchanged
             : changes.length > 0
-              ? `You changed ${things(changes.length)}`
-              : "You saved a newer version"}
+              ? words.changed(changes.length)
+              : words.ownNewer}
         </h3>
         {fork.isAhead && <ChangeList changes={changes} onPoint={onPoint} />}
       </section>
-      {waiting ? (
+      {waiting && isBranch ? (
+        <BranchRequest
+          {...{ sent, fork, busy, onReview }}
+          onClose={actions.takeBack}
+        />
+      ) : waiting ? (
         <Sent
           sent={sent}
           owner={owner}
@@ -295,14 +398,27 @@ function CopyView({
         />
       ) : writing ? (
         <TextForm
-          label="What did you change, and why?"
-          action="Send"
-          busyAction="Sending…"
-          required
+          {...(isBranch
+            ? {
+                label: "What did you change? (optional)",
+                action: "Open",
+                busyAction: "Opening…",
+                note: `You can look at it once more before it's merged into ${fork.parentBranch}.${
+                  showsTheirs
+                    ? ` This branch gets what's new on ${fork.parentBranch} first.`
+                    : ""
+                }`,
+              }
+            : {
+                label: "What did you change, and why?",
+                action: "Send",
+                busyAction: "Sending…",
+                required: true,
+                note: `This opens a pull request on GitHub. ${owner} decides whether to use it.${
+                  fork.isBehind ? " Your copy gets their changes first." : ""
+                }`,
+              })}
           busy={!!busy}
-          note={`This opens a pull request on GitHub. ${owner} decides whether to use it.${
-            fork.isBehind ? " Your copy gets their changes first." : ""
-          }`}
           onCancel={() => setWriting(false)}
           onSubmit={actions.send}
         />
@@ -315,7 +431,9 @@ function CopyView({
               disabled={!!busy}
               onClick={() => setWriting(true)}
             >
-              Send my changes
+              {isBranch
+                ? `Open a pull request into ${fork.parentBranch}`
+                : "Send my changes"}
             </button>
           </div>
         )
@@ -327,20 +445,19 @@ function CopyView({
 /** What the owner of the original changed since, before taking it. */
 function TheirsView({ fork, busy, question, onPoint, onBack, actions }) {
   const { changes, both } = fork.theirs;
+  const words = wordsFor(fork);
   return (
     <>
-      <h2>What {fork.parentOwner} changed</h2>
+      <h2>What {words.them} changed</h2>
       <button
         type="button"
         className="collab-link-button is-back"
         disabled={!!busy}
         onClick={onBack}
       >
-        ‹ Your changes
+        ‹ {words.back}
       </button>
-      <p className="collab-quiet">
-        The model shows your copy as it would be with these.
-      </p>
+      <p className="collab-quiet">{words.preview}</p>
       <section className="collab-section">
         <h3>
           {`${things(changes.length)} ${
@@ -349,10 +466,7 @@ function TheirsView({ fork, busy, question, onPoint, onBack, actions }) {
         </h3>
         <ChangeList changes={changes} onPoint={onPoint} />
         {both.length > 0 && !question && (
-          <p className="collab-quiet">
-            You also changed {both.join(", ")}. You choose which to keep when
-            you get them.
-          </p>
+          <p className="collab-quiet">{words.both(both.join(", "))}</p>
         )}
       </section>
       {question ?? (
@@ -363,20 +477,19 @@ function TheirsView({ fork, busy, question, onPoint, onBack, actions }) {
             disabled={!!busy}
             onClick={actions.getTheirs}
           >
-            {busy === "get" ? "Getting them…" : "Get their changes"}
+            {busy === "get" ? "Getting them…" : words.getAll}
           </button>
-          <p className="collab-quiet">
-            This adds them to your copy. You can go back in Version history.
-          </p>
+          <p className="collab-quiet">{words.adds}</p>
         </div>
       )}
     </>
   );
 }
 
-/** One set of changes someone sent. */
+/** One set of changes someone sent, or from a branch of the project. */
 function RequestView({
   request,
+  mainBranch,
   comparison,
   busy,
   question,
@@ -386,6 +499,7 @@ function RequestView({
 }) {
   const [declining, setDeclining] = useState(false);
   const count = comparison?.changes.length;
+  const { isFromBranch } = request;
   return (
     <>
       <h2>{request.title}</h2>
@@ -398,7 +512,8 @@ function RequestView({
         ‹ All changes
       </button>
       <p className="collab-quiet">
-        From {request.by}, {timeAgo(request.date)}
+        From {isFromBranch ? `the ${request.headBranch} branch` : request.by},{" "}
+        {timeAgo(request.date)}
       </p>
       {request.description && (
         <p className="collab-text">{request.description}</p>
@@ -429,9 +544,15 @@ function RequestView({
               <button
                 type="button"
                 disabled={!!busy}
-                onClick={() => setDeclining(true)}
+                onClick={() =>
+                  isFromBranch ? actions.decline("") : setDeclining(true)
+                }
               >
-                Decline
+                {!isFromBranch
+                  ? "Decline"
+                  : busy === "decline"
+                    ? "Closing it…"
+                    : "Close it"}
               </button>
               <button
                 type="button"
@@ -440,12 +561,20 @@ function RequestView({
                 disabled={!!busy || !comparison}
                 onClick={actions.accept}
               >
-                {busy === "accept" ? "Accepting…" : "Accept"}
+                {isFromBranch
+                  ? busy === "accept"
+                    ? "Merging…"
+                    : `Merge into ${mainBranch}`
+                  : busy === "accept"
+                    ? "Accepting…"
+                    : "Accept"}
               </button>
             </div>
             <p className="collab-quiet">
-              Accepting adds these to your project. You can go back in Version
-              history.
+              {isFromBranch
+                ? `Merging adds these to ${mainBranch}, which is what others see.`
+                : "Accepting adds these to your project."}{" "}
+              You can go back in Version history.
             </p>
           </div>
         ))}
@@ -463,25 +592,45 @@ function Requests({ requests, onOpen }) {
     >
       <strong>{request.title}</strong>
       <span className="collab-quiet">
-        {request.by}, {timeAgo(request.date)}
+        {request.isFromBranch ? request.headBranch : request.by},{" "}
+        {timeAgo(request.date)}
       </span>
     </button>
   ));
 }
 
-function requestsHeading(requests) {
-  const people = new Set(requests.map(({ by }) => by)).size;
-  return `${people === 1 ? "1 person" : `${people} people`} sent you changes`;
+/** Pull requests in the order they're shown, each kind under its heading. */
+function groupRequests(requests) {
+  const sent = requests.filter(({ isFromBranch }) => !isFromBranch);
+  const fromBranches = requests.filter(({ isFromBranch }) => isFromBranch);
+  const people = new Set(sent.map(({ by }) => by)).size;
+  return [
+    {
+      heading: `${people === 1 ? "1 person" : `${people} people`} sent you changes`,
+      requests: sent,
+    },
+    { heading: "From your branches", requests: fromBranches },
+  ].filter((group) => group.requests.length > 0);
 }
+
+const RequestSections = ({ groups, onOpen }) =>
+  groups.map(({ heading, requests }) => (
+    <section key={heading} className="collab-section">
+      <h3>{heading}</h3>
+      <Requests requests={requests} onOpen={onOpen} />
+    </section>
+  ));
 
 /** A project that isn't a copy, or that has been sent changes. */
 function OwnerView({ requests, copies, shareUrl, note, onOpen }) {
-  if (requests.length > 0) {
+  const [first, ...others] = groupRequests(requests);
+  if (first) {
     return (
       <>
-        <h2>{requestsHeading(requests)}</h2>
+        <h2>{first.heading}</h2>
         {note}
-        <Requests requests={requests} onOpen={onOpen} />
+        <Requests requests={first.requests} onOpen={onOpen} />
+        <RequestSections groups={others} onOpen={onOpen} />
         <section className="collab-section">
           <h3>Invite more people</h3>
           <p className="collab-quiet">{copiesMade(copies)}</p>
@@ -540,8 +689,8 @@ export function ComparisonKey({ shown, onShownChange, onBack }) {
 }
 
 /**
- * The Collaborate tab's panel: how a copy compares with its original, the
- * changes others sent, or how to get some.
+ * The Collaborate tab's panel: how a copy compares with its original, or a
+ * branch with the main one, the changes others sent, or how to get some.
  *
  * @prop {object|null} project - From loadCollaboration, once loaded
  * @prop {object|null} request - The set of changes that is open
@@ -553,6 +702,8 @@ export function ComparisonKey({ shown, onShownChange, onBack }) {
  * @prop {string|null} note - What was just done
  * @prop {{text: string, isError?: boolean}|null} status - What's going on
  * @prop {(change: object|null) => void} onPoint
+ * @prop {(withOriginal: boolean) => void} onCompareWith - Compares the branch
+ *   of a copy with the copy's original, or with its main branch again
  */
 export default function CollaboratePanel({
   project,
@@ -566,18 +717,39 @@ export default function CollaboratePanel({
   shareUrl,
   onPoint,
   onOpen,
+  onCompareWith,
   actions,
 }) {
   const conflicts = question && (
     <Conflicts
       question={question}
-      them={request ? request.by : project.fork.parentOwner}
+      sides={conflictSides(project, request, question.mine)}
     />
   );
   const noteLine = note && (
     <p className="collab-note" role="status">
       {note}
     </p>
+  );
+  const fork = project?.fork;
+  // The branch's own pull request is shown with its changes
+  const listed = (project?.requests ?? []).filter(
+    ({ number }) =>
+      !(
+        fork?.isBranch &&
+        fork.sent?.state === "waiting" &&
+        fork.sent.number === number
+      ),
+  );
+  const otherView = project?.openBranch && project.isCopy && (
+    <button
+      type="button"
+      className="collab-link-button is-back"
+      disabled={!!busy}
+      onClick={() => onCompareWith(!!fork.isBranch)}
+    >
+      Compare with {fork.isBranch ? "the original" : project.branch} instead
+    </button>
   );
   const statusLine = useRef(null);
   useEffect(() => {
@@ -591,31 +763,27 @@ export default function CollaboratePanel({
         <RequestView
           key={request.number}
           {...{ request, comparison, busy, onPoint, actions }}
+          mainBranch={project.branch}
           question={conflicts}
           onBack={() => onOpen(null)}
         />
       ) : seesTheirs ? (
         <TheirsView
-          fork={project.fork}
+          fork={fork}
           {...{ busy, onPoint, actions }}
           question={conflicts}
           onBack={() => onOpen(null)}
         />
-      ) : project?.fork ? (
+      ) : fork ? (
         <>
           <CopyView
-            fork={project.fork}
-            {...{ busy, onPoint, actions }}
+            {...{ fork, busy, otherView, onPoint, actions }}
+            onReview={() => onOpen(fork.sent.number)}
             onSeeTheirs={() => onOpen("theirs")}
             question={conflicts}
             note={noteLine}
           />
-          {project.requests.length > 0 && (
-            <section className="collab-section">
-              <h3>{requestsHeading(project.requests)}</h3>
-              <Requests requests={project.requests} onOpen={onOpen} />
-            </section>
-          )}
+          <RequestSections groups={groupRequests(listed)} onOpen={onOpen} />
         </>
       ) : project ? (
         <OwnerView
