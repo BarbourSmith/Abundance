@@ -62,6 +62,7 @@ function CreateMode() {
     setExportPopUp,
     redirectType,
     setNotification,
+    projectLoadCount,
   } = useAppState();
 
   const { devSettingsOpenerRef } = useDevSettings();
@@ -711,6 +712,7 @@ function CreateMode() {
             windowSize={windowSize}
             dockHeight={dockHeight}
             panelWidth={panel.pane.taken}
+            projectLoadCount={projectLoadCount}
             ref={meshRef}
           />
         </div>

@@ -291,7 +291,7 @@ export function ProjectProvider({ children, cad, loadProject }) {
         setOpenBranch(branch ?? null);
 
         //if loading a new project, reset the view
-        GlobalVariables.resetView();
+        GlobalVariables.resetView({ isNewProject: true });
 
         // ===== STEP 2: Recover from localStorage if applicable =====
         // If this is a reauthentication or return, check localStorage for

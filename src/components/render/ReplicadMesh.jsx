@@ -67,7 +67,7 @@ function cornerDot() {
 }
 
 export default React.memo(
-  forwardRef(function ShapeMeshes({ isSolid, cameraZoom, setProcessing }, ref) {
+  forwardRef(function ShapeMeshes({ isSolid, setProcessing }, ref) {
     const { mesh, setOutdatedMesh, plane, selectionModeAtom, selectionVersion } = useRendering();
     const { invalidate, raycaster, camera } = useThree();
 

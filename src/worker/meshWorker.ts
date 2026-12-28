@@ -31,6 +31,7 @@ import {
 
 type DisplayMesh = {
   cameraZoom: number;
+  placeholder?: boolean; // the "No output to display" text
   faces?: ShapeMesh;
   edges?: {
     lines: number[];
@@ -393,7 +394,10 @@ function toTypedArrays(mesh: DisplayMesh): ArrayBuffer[] {
  */
 async function generateDefaultMesh(): Promise<DisplayMesh[]> {
   const s = performance.now();
-  const defaultMesh = textMesh("No output to display");
+  const defaultMesh = (await textMesh("No output to display")).map((entry) => ({
+    ...entry,
+    placeholder: true,
+  }));
   console.debug("generated default mesh. took ", performance.now() - s, "ms");
 
   return defaultMesh;

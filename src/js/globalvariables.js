@@ -702,8 +702,10 @@ class GlobalVariables {
 
   /**
    * Clear current display and camera position.
+   * @param {object} [options]
+   * @param {boolean} [options.isNewProject] - Whether another project opens
    */
-  resetView() {
+  resetView(_options) {
     // Placeholder function - implementation is set in App.jsx
   }
 

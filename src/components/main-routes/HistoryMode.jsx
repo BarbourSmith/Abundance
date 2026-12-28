@@ -736,6 +736,7 @@ function BranchHistory({
       </div>
       <div className="parent flex-parent" id="lowerHalf">
         <LowerHalf
+          comparesVersions
           windowSize={
             comparing
               ? {

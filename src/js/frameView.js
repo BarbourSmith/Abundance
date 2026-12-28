@@ -1,18 +1,33 @@
 import * as THREE from "three";
+import { referenceBounds } from "./referenceItems.js";
 
 /**
  * The box around what is drawn of a model.
  * @param {object[]} entries - Display mesh entries, from the rendering context
+ * @param {object} [options]
+ * @param {boolean} [options.placeholder] - Measure the "No output to display"
+ *   text too, which is otherwise left out
  * @returns {THREE.Box3} Empty if nothing is drawn
  */
-export function meshBounds(entries) {
+export function meshBounds(entries, { placeholder = false } = {}) {
   const box = new THREE.Box3();
   const point = new THREE.Vector3();
   for (const entry of Array.isArray(entries) ? entries : []) {
+    if (entry.placeholder && !placeholder) continue;
     const points = entry.faces?.vertices ?? entry.edges?.lines ?? [];
     for (let i = 0; i + 2 < points.length; i += 3) {
       box.expandByPoint(point.set(points[i], points[i + 1], points[i + 2]));
     }
+  }
+  return box;
+}
+
+/** Grows a box to hold references (images, PDF pages, 3D models) too. */
+export function growToReferences(box, items) {
+  for (const item of items ?? []) {
+    const { min, max } = referenceBounds(item);
+    box.expandByPoint(new THREE.Vector3(...min));
+    box.expandByPoint(new THREE.Vector3(...max));
   }
   return box;
 }
