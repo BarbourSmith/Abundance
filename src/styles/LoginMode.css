@@ -281,7 +281,7 @@
   flex: none;
   width: clamp(230px, 34%, 460px);
   margin-bottom: 20px;
-  padding: 20px;
+  padding: 16px 20px 0;
   overflow-y: auto;
   border: 1px solid var(--abundance-color-paperBorder);
   border-radius: var(--abundance-radius-sm);
@@ -294,14 +294,18 @@
   -webkit-user-select: text;
 }
 
-/* Run mode's project details (RunPanel.css), on a light panel */
+/* Run mode's project details (RunPanel.css), on a light panel. The picture
+   gives up its height so that the rest fits without scrolling. */
 .project-preview .run-details {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
   --run-line: var(--abundance-color-paperBorder);
   --panel-foreground: var(--abundance-color-ink);
 }
 
 .project-preview .run-details h2 {
-  margin-top: 16px;
+  margin-top: 12px;
   font-size: var(--abundance-text-xl);
 }
 
@@ -311,27 +315,64 @@
   font-size: var(--abundance-text-sm);
 }
 
-.project-preview .run-stat,
+.project-preview .run-stat {
+  color: var(--abundance-color-inkMuted);
+}
+
 .project-preview .run-details-original a,
 .project-preview .run-details-text a {
   color: var(--abundance-color-primary);
 }
 
+.project-preview .run-details-text {
+  margin-top: 10px;
+  font-size: var(--abundance-text-sm);
+  line-height: 1.4;
+}
+
+.project-preview .run-details-text > :last-child {
+  margin-bottom: 0;
+}
+
 .project-preview .run-stats {
-  margin-bottom: 14px;
+  margin: 10px 0;
+  padding: 2px 0;
+  font-size: var(--abundance-text-sm);
+}
+
+/* Up, as there's often no room under them */
+.project-preview .run-stat::after {
+  top: auto;
+  bottom: calc(100% + 6px);
 }
 
 .project-preview-empty {
   text-align: center;
 }
 
-.project-preview-image {
+.project-preview .run-details > * {
+  flex: none;
+}
+
+/* The space under it all, also when it scrolls */
+.project-preview .run-details::after {
+  content: "";
+  flex: 0 0 14px;
+}
+
+.project-preview .run-details > .project-preview-image {
+  position: relative;
   display: grid;
+  flex: 0 1 auto;
   place-items: center;
+  width: 100%;
+  min-height: 80px;
   aspect-ratio: 4 / 3;
 }
 
 .project-preview-image img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
   object-fit: contain;

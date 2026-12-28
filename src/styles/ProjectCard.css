@@ -124,7 +124,7 @@
 }
 
 .project-card-likes svg {
-  fill: currentColor;
+  fill: var(--abundance-color-danger);
 }
 
 /* Smaller cards, with the outline around the name too */

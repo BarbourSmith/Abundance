@@ -4,35 +4,12 @@ import { SimpleControlPanel } from "./SimpleControlPanel";
 import { useControls } from "../../hooks/useControls";
 import GlobalVariables from "../../js/globalvariables";
 import { likeScore } from "../../js/likeScore.js";
+import { rankingCategory, rankingColor } from "../../js/ranking.js";
 import { useQuery } from "react-query";
 import useDebounce from "../../hooks/useDebounce.js";
 import { useAuth } from "../../contexts/AuthContext";
 
 import "../../styles/GitSearchMenu.css";
-/**
- * Get color for ranking star based on value
- * 0 = grey, 3 = yellow, 5 = green with gradient between
- */
-const getRankingColor = (ranking) => {
-  if (!ranking || ranking === 0) return "#999999"; // grey
-  if (ranking >= 5) return "#22c55e"; // green
-  if (ranking >= 4) return "#84cc16"; // lime
-  if (ranking >= 3) return "#eab308"; // yellow
-  if (ranking >= 2) return "#f97316"; // orange
-  return "#ef4444"; // red
-};
-
-/**
- * Get ranking category text based on value
- */
-const getRankingCategory = (ranking) => {
-  if (!ranking || ranking === 0) return "Unranked";
-  if (ranking >= 5) return "Highly popular";
-  if (ranking >= 4) return "Popular";
-  if (ranking >= 3) return "Established";
-  if (ranking >= 2) return "Early stage";
-  return "Unranked";
-};
 
 /**
  * Format date into readable format
@@ -348,7 +325,7 @@ export default function GitSearchMenu({
                 xmlns="http://www.w3.org/2000/svg"
                 title={`Ranking: ${item.ranking || 0}`}
                 className="git-rank-star"
-                fill={getRankingColor(item.ranking)}
+                fill={rankingColor(item.ranking)}
                 width="16"
                 height="16"
               >
@@ -518,13 +495,13 @@ export default function GitSearchMenu({
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
                         className="git-rank-star"
-                        fill={getRankingColor(panelItem.ranking)}
+                        fill={rankingColor(panelItem.ranking)}
                         width="16"
                         height="16"
                       >
                         <path d="M8 .2l4.9 15.2L0 6h16L3.1 15.4z" />
                       </svg>
-                      <p>{getRankingCategory(panelItem.ranking)}</p>
+                      <p>{rankingCategory(panelItem.ranking)}</p>
                     </div>
                     <div className="git-stats-row">
                       {panelItem.userRanking !== undefined && (

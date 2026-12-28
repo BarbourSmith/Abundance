@@ -8,12 +8,9 @@ import {
   parseIndexDate,
 } from "../../js/projectNameUtils.js";
 import { likeScore } from "../../js/likeScore.js";
+import { rankingCategory, rankingColor } from "../../js/ranking.js";
 import MenuIcon from "../icons/MenuIcons.jsx";
 import TagSwitches from "./TagSwitches.jsx";
-
-// From here up, a project's rating says other projects use it. Most finished
-// projects are at 1, which would read as a bad review.
-const LOWEST_SHOWN_RATING = 2;
 
 /** "Edited yesterday, created December 6, 2026", or as much as is known. */
 export function projectDates({ dateModified, dateCreated }, now = new Date()) {
@@ -43,16 +40,17 @@ export function projectDates({ dateModified, dateCreated }, now = new Date()) {
   return text && text[0].toUpperCase() + text.slice(1);
 }
 
-/** A number under an icon that says what it is when pointed at or tapped. */
-function Stat({ icon, label, value }) {
+/** A number or a word beside an icon that says what it is when pointed at or tapped. */
+function Stat({ icon, label, value, color }) {
   return (
     <button
       type="button"
-      className="run-stat"
+      className={`run-stat${color ? " is-filled" : ""}`}
+      style={{ color }}
       data-tip={label}
       aria-label={`${label}: ${value}`}
     >
-      <MenuIcon name={icon} size={20} />
+      <MenuIcon name={icon} size={16} />
       <b>{value}</b>
     </button>
   );
@@ -78,14 +76,24 @@ export function ProjectFacts({
 }) {
   const rating = Number(node?.ranking) || 0;
   const stats = [
-    ["heart", "Likes", Math.max(0, likeScore(node) + likesSince)],
-    ["users", "People who worked on it", people],
-    [
-      "star",
-      "How much other projects use it, from 1 to 5",
-      rating >= LOWEST_SHOWN_RATING && `${rating}/5`,
-    ],
-  ].filter(([, , value]) => value);
+    node && {
+      icon: "heart",
+      label: "Likes",
+      value: Math.max(0, likeScore(node) + likesSince),
+      color: "var(--abundance-color-danger)",
+    },
+    node && {
+      icon: "star",
+      label: "How much other projects use it",
+      value: rankingCategory(rating),
+      color: rankingColor(rating),
+    },
+    people && {
+      icon: "users",
+      label: "People who worked on it",
+      value: people,
+    },
+  ].filter(Boolean);
   const dates = node && projectDates(node);
 
   return (
@@ -112,8 +120,8 @@ export function ProjectFacts({
       )}
       {stats.length > 0 && (
         <div className="run-stats">
-          {stats.map(([icon, label, value]) => (
-            <Stat key={icon} {...{ icon, label, value }} />
+          {stats.map((stat) => (
+            <Stat key={stat.icon} {...stat} />
           ))}
         </div>
       )}

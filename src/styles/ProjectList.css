@@ -163,7 +163,7 @@
 }
 
 .project-row .project-card-likes {
-  color: var(--abundance-color-primary);
+  color: var(--abundance-color-ink);
   font-weight: 600;
 }
 
