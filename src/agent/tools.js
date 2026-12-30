@@ -1119,7 +1119,7 @@ export const TOOLS = [
     name: "open_pull_request",
     permission: "edit",
     description:
-      "Save the project, then open a pull request proposing its changes to the project it was forked from. The other project's owner sees it on GitHub. The page asks the user first; if they decline, the call fails, so don't retry unless they ask. Returns the pull request's URL, or why none was opened: the project isn't a fork, a pull request is already open (the save updated it), or the original has newer changes the user must merge in first from the Pull Request menu.",
+      "Save the project, then open a pull request proposing its changes to the project it was forked from. The other project's owner sees it on GitHub. The page asks the user first; if they decline, the call fails, so don't retry unless they ask. Returns the pull request's URL, or why none was opened: the project isn't a fork, it is open on a branch (the user opens and merges a branch's pull request in the Collaborate tab), a pull request is already open (the save updated it), or the original has newer changes the user must take in first in the Collaborate tab.",
     inputSchema: {
       type: "object",
       properties: {
