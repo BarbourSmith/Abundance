@@ -103,17 +103,16 @@ class GlobalVariables {
       // What Part was called before it had cut and printed parts. Saved
       // projects still contain it, but it isn't offered for new ones.
       addBOMTag: { creator: Part, atomType: "Add-BOM-Tag", hidden: true },
-      color: { creator: Color, atomType: "Color", atomCategory: "Tags" },
+      pickParts: {
+        creator: PickParts,
+        atomType: "PickParts",
+        atomCategory: "Tags",
+      },
       keepout: { creator: KeepOut, atomType: "KeepOut", atomCategory: "Tags" },
       tag: { creator: Tag, atomType: "Tag", atomCategory: "Tags" },
       extracttag: {
         creator: ExtractTag,
         atomType: "ExtractTag",
-        atomCategory: "Tags",
-      },
-      pickParts: {
-        creator: PickParts,
-        atomType: "PickParts",
         atomCategory: "Tags",
       },
       // The Fabrication canvas is saved as a Molecule with isFabrication set,
@@ -166,6 +165,7 @@ class GlobalVariables {
         atomCategory: "Actions",
       },
       move: { creator: Move, atomType: "Move", atomCategory: "Actions" },
+      color: { creator: Color, atomType: "Color", atomCategory: "Actions" },
       gcode: {
         creator: Gcode,
         atomType: "Gcode",
