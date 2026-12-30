@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import AppWindow from "../secondary/AppWindow.jsx";
 import "../../styles/ThumbnailDialog.css";
 
 /**
@@ -29,60 +30,47 @@ export default function ThumbnailDialog({
   if (!isOpen) return null;
 
   return (
-    <div className="thumbnail-dialog-overlay">
-      <div className="thumbnail-dialog">
-        <div className="thumbnail-dialog-header">
-          <h2>Set Project Thumbnail</h2>
-          <button
-            className="thumbnail-dialog-close"
-            onClick={onClose}
-            aria-label="Close"
-          >
-            ✕
-          </button>
+    <AppWindow
+      id="project-thumbnail"
+      title="Set the project's picture"
+      onClose={onClose}
+      single
+    >
+      <div className="app-window-main">
+        <div className="app-window-body">
+          <img
+            src={imageDataUrl}
+            alt="Screenshot preview"
+            className="thumbnail-preview-image"
+          />
+          <p>
+            Use this as the picture for{" "}
+            <strong>{projectName || "this project"}</strong>?
+          </p>
+          <p className="app-window-note">
+            For another angle, turn the model and take the picture again.
+          </p>
         </div>
-
-        <div className="thumbnail-dialog-content">
-          <div className="thumbnail-preview-container">
-            <img
-              src={imageDataUrl}
-              alt="Screenshot preview"
-              className="thumbnail-preview-image"
-            />
-          </div>
-
-          <div className="thumbnail-dialog-message">
-            <p>
-              Use this screenshot as the default thumbnail for{" "}
-              <strong>{projectName || "this project"}</strong>?
-            </p>
-            <p
-              className="thumbnail-dialog-warning"
-              style={{ fontSize: "0.8rem", color: "#888888ce" }}
-            >
-              (Doesn't look like you expected? Try changing the camera angle and
-              taking another screenshot.)
-            </p>
-          </div>
-        </div>
-
-        <div className="thumbnail-dialog-footer">
+        <div className="app-window-foot">
           <button
-            className="thumbnail-dialog-btn thumbnail-dialog-btn-cancel"
+            type="button"
+            className="app-window-button"
+            data-autofocus
             onClick={onClose}
             disabled={isLoading}
           >
             Cancel
           </button>
           <button
-            className="thumbnail-dialog-btn thumbnail-dialog-btn-confirm"
+            type="button"
+            className="app-window-button app-window-button-primary"
             onClick={handleSetAsThumbnail}
             disabled={isLoading}
           >
-            {isLoading ? "Setting..." : "Set as Thumbnail"}
+            {isLoading ? "Setting..." : "Set picture"}
           </button>
         </div>
       </div>
-    </div>
+    </AppWindow>
   );
 }

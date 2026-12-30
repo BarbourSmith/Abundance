@@ -2,11 +2,12 @@ import React, { useMemo, useState } from "react";
 import MenuIcon from "../icons/MenuIcons.jsx";
 import { openLabel } from "../../js/openPullRequests.js";
 import { featuredImageUrl } from "../../js/featuredModels.js";
+import { likeScore } from "../../js/likeScore.js";
 import "../../styles/ProjectCard.css";
 
-/** How many likes a project has, shown beside a heart. */
+/** A project's likes and copies as one number, shown beside a heart. */
 export function LikeScore({ node }) {
-  const likes = Math.round(Number(node?.userRanking) || 0);
+  const likes = likeScore(node);
   if (likes < 1) return null;
   return (
     <span className="project-card-likes" title="Likes">

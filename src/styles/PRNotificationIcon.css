@@ -1,8 +1,7 @@
-/* Pull request bell, its dropdown and the "View all" modal. Surfaces use the
-   dialog colours, so they follow the dark and light themes. */
+/* Pull request bell, its dropdown and the "View all" window. The dropdown uses
+   the dialog colours, so it follows the dark and light themes. */
 
-.pr-bell,
-.pr-modal-backdrop {
+.pr-bell {
   --pr-surface: var(--dialog-background);
   --pr-text: var(--dialog-text);
   --pr-muted: color-mix(in srgb, var(--dialog-text) 60%, transparent);
@@ -165,78 +164,29 @@
   cursor: pointer;
 }
 
-/* "View all" modal */
-.pr-modal-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: var(--abundance-z-modal);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background-color: rgba(0, 0, 0, 0.5);
-}
-.pr-modal {
-  display: flex;
-  flex-direction: column;
-  max-width: 600px;
-  max-height: 80vh;
-  overflow: hidden;
-  border-radius: var(--abundance-radius-md);
-  background-color: var(--pr-surface);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
-  color: var(--pr-text);
-}
-.pr-modal-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--abundance-space-4);
-  border-bottom: 1px solid var(--pr-line);
-}
-.pr-modal-header h3 {
-  margin: 0;
-  font-size: var(--abundance-text-base);
-  font-weight: 600;
-}
-.pr-modal-close {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
+/* The "View all" window (AppWindow.jsx) */
+.pr-window {
+  --pr-muted: var(--control-text-muted);
+  --pr-line: var(--panel-separator);
+  --pr-hover: var(--panel-background-hover);
+  --pr-link: var(--control-accent);
   padding: 0;
-  border: none;
-  background: none;
-  color: var(--pr-muted);
-  font-size: var(--abundance-text-xl);
-  cursor: pointer;
 }
-.pr-modal-body {
-  flex: 1;
-  overflow-y: auto;
+.pr-window .pr-item {
+  padding: var(--abundance-space-3) 18px;
 }
-.pr-modal .pr-item {
-  padding: var(--abundance-space-3) var(--abundance-space-4);
-}
-.pr-modal .pr-item-title {
+.pr-window .pr-item-title {
   overflow: visible;
-  font-size: var(--abundance-text-sm);
+  font-size: var(--abundance-text-md);
   white-space: normal;
 }
-.pr-modal .pr-item-repo {
+.pr-window .pr-item-repo {
   margin-bottom: var(--abundance-space-1);
-  font-size: var(--abundance-text-xs);
+  font-size: var(--abundance-text-sm);
 }
-.pr-modal .pr-item-branch {
+.pr-window .pr-item-branch {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  overflow: visible;
   font-size: var(--abundance-text-xs);
-  white-space: normal;
-}
-.pr-modal-link {
-  color: var(--pr-link);
-  font-size: var(--abundance-text-2xs);
-  text-decoration: none;
 }

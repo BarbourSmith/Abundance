@@ -37,6 +37,7 @@ import {
   isRestrictedNode,
   withGitHubToken,
 } from "../js/indexApi.js";
+import { FILE_VERSION } from "../js/fileVersion.js";
 import { unknownAtomsMessage } from "../js/unknownAtoms.js";
 import { isTimeout, isWorthRetrying } from "../js/patientFetch.js";
 import ProjectLoadError from "../components/secondary/ProjectLoadError.jsx";
@@ -548,8 +549,10 @@ export function ProjectProvider({ children, cad, loadProject }) {
         },
       });
     } catch (err) {
-      window.alert(
-        "Error creating project. That name might be taken already. Please try again with a different name.",
+      setNotification(
+        "The project couldn't be created. The name may be taken, so try a different one.",
+        "error",
+        10000,
       );
       return null;
     }
@@ -570,7 +573,7 @@ export function ProjectProvider({ children, cad, loadProject }) {
     }
 
     var jsonRepOfProject = serializeProject();
-    jsonRepOfProject.filetypeVersion = 1;
+    jsonRepOfProject.filetypeVersion = FILE_VERSION;
     const projectContent = window.btoa(
       GlobalVariables.toBinaryStr(JSON.stringify(jsonRepOfProject, null, 4)),
     );
@@ -772,8 +775,10 @@ export function ProjectProvider({ children, cad, loadProject }) {
 
     // Display any errors or warnings to the user
     if (errors.length > 0) {
-      window.alert(
-        "Project created successfully!\n\nNote:\n" + errors.join("\n"),
+      setNotification(
+        `The project was created, but: ${errors.join(" ")}`,
+        "warning",
+        15000,
       );
     }
 
@@ -1288,7 +1293,7 @@ export function ProjectProvider({ children, cad, loadProject }) {
       const oldOwner = currentAWSnode.owner;
 
       if (!authorizedUserOcto || !currentUser) {
-        window.alert("Missing required data for renaming project.");
+        setNotification("Log in to rename a project.");
         return null;
       }
 
@@ -1420,9 +1425,7 @@ export function ProjectProvider({ children, cad, loadProject }) {
       return updatedAWSnode;
     } catch (err) {
       console.error("Error renaming project:", err);
-      window.alert(
-        "An error occurred while renaming the project. Please try again.",
-      );
+      setNotification("The project couldn't be renamed. Please try again.");
       return null;
     }
   };
@@ -1929,7 +1932,7 @@ export function ProjectProvider({ children, cad, loadProject }) {
         var jsonRepOfProject = serializeProject();
 
         // Add filetypeVersion before change detection so it's consistent
-        jsonRepOfProject.filetypeVersion = 1;
+        jsonRepOfProject.filetypeVersion = FILE_VERSION;
 
         //Don't save again if nothing has changed since the project was
         //loaded or last committed (unless forceSave is true)

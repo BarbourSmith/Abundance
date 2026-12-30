@@ -12,9 +12,9 @@
 }
 
 .dev-settings-modal {
-  background-color: var(--abundance-color-surfaceWell);
-  border: 2px solid var(--abundance-color-lightPurple);
-  border-radius: var(--abundance-radius-md);
+  background-color: var(--panel-background);
+  border: 1px solid var(--panel-separator);
+  border-radius: 16px;
   max-width: 680px;
   width: 90%;
   max-height: 80vh;
@@ -27,14 +27,15 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 20px;
-  border-bottom: 1px solid var(--abundance-color-lightPurple);
+  padding: 10px 14px 10px 18px;
+  border-bottom: 1px solid var(--panel-separator);
 }
 
 .dev-settings-header h2 {
   margin: 0;
   color: var(--panel-foreground);
-  font-size: var(--abundance-text-2xl);
+  font-size: var(--abundance-text-base);
+  font-weight: 700;
   font-family: var(--abundance-font-ui);
 }
 
@@ -42,7 +43,7 @@
   background: none;
   border: none;
   color: var(--abundance-color-lightPurple);
-  font-size: var(--abundance-text-2xl);
+  font-size: var(--abundance-text-lg);
   cursor: pointer;
   padding: 0;
   width: 2em;
@@ -106,39 +107,38 @@
 .dev-settings-footer {
   display: flex;
   gap: 10px;
-  padding: 20px;
-  border-top: 1px solid var(--abundance-color-lightPurple);
+  padding: 12px 16px;
+  border-top: 1px solid var(--panel-separator);
   justify-content: flex-end;
 }
 
 .dev-settings-reset-btn,
 .dev-settings-close-submit-btn {
-  padding: 8px 16px;
-  border: 1px solid var(--abundance-color-lightPurple);
-  border-radius: var(--abundance-radius-sm);
-  font-family: var(--abundance-font-ui);
-  font-size: var(--abundance-text-md);
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1.5px solid var(--control-accent);
+  border-radius: var(--abundance-radius-md);
+  font: 600 var(--abundance-text-md) var(--abundance-font-ui);
   cursor: pointer;
   transition: all 0.2s;
 }
 
 .dev-settings-reset-btn {
-  background-color: var(--abundance-color-surfaceRaised);
-  color: var(--panel-foreground);
+  background: transparent;
+  color: var(--control-accent);
 }
 
 .dev-settings-reset-btn:hover {
-  background-color: var(--abundance-color-darkGrey);
+  background: var(--abundance-color-primaryWashStrong);
 }
 
 .dev-settings-close-submit-btn {
   background-color: var(--abundance-color-lightPurple);
-  color: var(--abundance-color-surfaceWell);
-  font-weight: 500;
+  color: var(--panel-background);
 }
 
 .dev-settings-close-submit-btn:hover {
-  background-color: var(--abundance-color-veryLightPurpleHighlight);
+  filter: brightness(1.08);
 }
 
 /* Scrollbar styling for the modal content */

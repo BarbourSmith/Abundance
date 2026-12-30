@@ -10,6 +10,7 @@ import "../src/prototypes/attachmentpoint.js";
 import Molecule from "../src/molecules/molecule.js";
 import GlobalVariables from "../src/js/globalvariables.js";
 import { serializeProjectForChangeDetection } from "../src/js/projectSaveBaseline.js";
+import { FILE_VERSION } from "../src/js/fileVersion.js";
 import { unknownAtomsMessage } from "../src/js/unknownAtoms.js";
 
 const project = (type) => ({
@@ -69,6 +70,16 @@ it("doesn't hold a project back over a type that was removed", async () => {
   const top = await load(project("UploadSVG"));
   expect(unknownAtomsMessage(top)).toBe(null);
   expect(hole(top.serialize()).allAtoms).toHaveLength(2);
+});
+
+it("holds back a project from a newer file version, whatever is in it", async () => {
+  const newer = { ...project("Extrude"), filetypeVersion: FILE_VERSION + 1 };
+  expect(unknownAtomsMessage(await load(newer))).toMatch(/newer version/);
+  for (const filetypeVersion of [1, FILE_VERSION]) {
+    const top = await load({ ...project("Extrude"), filetypeVersion });
+    expect(unknownAtomsMessage(top)).toBe(null);
+    expect(top.serialize().fileTypeVersion).toBe(FILE_VERSION);
+  }
 });
 
 it("says nothing about a project it can build", async () => {

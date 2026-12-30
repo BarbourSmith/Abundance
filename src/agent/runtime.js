@@ -27,6 +27,8 @@ import {
 import AttachmentPoint from "../prototypes/attachmentpoint.js";
 import { ObservableEntity, Status } from "../prototypes/observableEntity.js";
 import { isDeferred, isStale, pin, unpin } from "../js/demand.js";
+import { FILE_VERSION } from "../js/fileVersion.js";
+import { openFabrication } from "../molecules/fabrication.js";
 import { compileParts, unusedParts } from "../js/BOM.js";
 import { extractBomList, flattenAssembly } from "../worker/util";
 import { parseTransformedId } from "../worker/lazyTransform";
@@ -2712,10 +2714,20 @@ const handlers = {
   async open_molecule({ molecule }, ctx) {
     // "" means the top level here, not "the molecule already open".
     const text = String(molecule).trim();
+    const top = topLevel();
+    const isNew =
+      text.toLowerCase() === "fabrication" &&
+      !children(top).some((a) => a.name.toLowerCase() === "fabrication");
+    if (isNew) {
+      // Made the first time it's opened, as the editor's Fabricate tab does
+      defaultMolecule(ctx); // first notice a molecule the user opened
+      await openFabrication();
+    }
     const mol =
-      text === "" || text === "/" ? topLevel() : resolveMolecule(molecule, ctx);
+      text === "" || text === "/" ? top : resolveMolecule(molecule, ctx);
     navigateFor(ctx, mol);
-    mol.selected = true;
+    // Selected, the Fabrication canvas could be taken by the Delete key
+    if (!mol.isFabrication) mol.selected = true;
     requestActiveAtom(mol);
     return { open_molecule: atomRef(mol) };
   },
@@ -3541,7 +3553,7 @@ const handlers = {
     const copied = target.remapIDs({
       allAtoms: atoms.map((a) => a.serialize()),
       allConnectors: internal,
-      fileTypeVersion: 1,
+      fileTypeVersion: FILE_VERSION,
     });
     const newID = new Map(
       oldIDs.map((id, i) => [id, copied.allAtoms[i].uniqueID]),

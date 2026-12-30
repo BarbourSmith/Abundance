@@ -1,3 +1,5 @@
+import { isNewerFile } from "./fileVersion.js";
+
 /**
  * Atoms in a project file that this version of Abundance can't create, most
  * often because the project was saved by a newer version. Each molecule keeps
@@ -40,12 +42,17 @@ export function countUnknownAtoms(molecule, counts = new Map()) {
 }
 
 /**
- * What to tell the user about a project's unknown atoms, or null if it has
- * none.
+ * What to tell the user about a project's unknown atoms, or about a file from
+ * a newer version of the app without any, which may hold other things this one
+ * would drop. Null if there's nothing to tell.
  */
 export function unknownAtomsMessage(molecule) {
   const counts = countUnknownAtoms(molecule);
-  if (counts.size === 0) return null;
+  if (counts.size === 0) {
+    return isNewerFile(molecule)
+      ? "This project was saved by a newer version of Abundance. Saving is off so nothing in it is lost. Reload the page to get the latest version."
+      : null;
+  }
   const types = [...counts].map(([type, n]) => `${type} (${n})`).join(", ");
   return `This project uses atoms that this version of Abundance doesn't have: ${types}. Parts of it can't be built, and saving is off so they aren't lost. Reload the page to get the latest version.`;
 }

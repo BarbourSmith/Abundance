@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import GlobalVariables from "../../js/globalvariables.js";
+import AppWindow from "./AppWindow.jsx";
 
 /**
  * Dialog to preview a GitHub molecule project (for non-owners)
@@ -37,56 +38,44 @@ function PreviewMoleculeDialog({
     navigate(`/preview/${owner}/${repoName}`);
   };
 
-  const handleClose = () => {
-    onClose();
-  };
-
   if (!isOpen) return null;
 
   return (
-    <dialog
-      open={isOpen}
-      className="share-dialog dialog-shell"
+    <AppWindow
+      id="preview-molecule-project"
+      title="Preview this project?"
+      onClose={onClose}
+      compact
     >
-      <h3>Preview Project?</h3>
-
-      <p>
-        View the project <strong>{moleculeName || repoName}</strong> in preview
-        mode.
-      </p>
-
-      <p className="dialog-note">
-        This will take you to a read-only preview of{" "}
-        <strong>
-          {owner}/{repoName}
-        </strong>
-        . You won't be able to edit it, but you can explore its structure. Would
-        you like to continue?
-      </p>
-
-      <div className="dialog-actions">
-        <button
-          onClick={handleClose}
-          autoFocus
-          className="abundance-button abundance-button-secondary"
-        >
-          Cancel
-        </button>
-        <button
-          onClick={handlePreview}
-          className="abundance-button abundance-button-primary"
-        >
-          Preview Project
-        </button>
+      <div className="app-window-main">
+        <div className="app-window-body">
+          <p>
+            This opens <strong>{moleculeName || repoName}</strong> to look
+            around in. You can't edit it.
+          </p>
+          <p className="app-window-note">
+            {owner}/{repoName}
+          </p>
+        </div>
+        <div className="app-window-foot">
+          <button
+            type="button"
+            className="app-window-button"
+            data-autofocus
+            onClick={onClose}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="app-window-button app-window-button-primary"
+            onClick={handlePreview}
+          >
+            Preview project
+          </button>
+        </div>
       </div>
-
-      <a
-        className="close-button"
-        onClick={handleClose}
-      >
-        {"\u00D7"}
-      </a>
-    </dialog>
+    </AppWindow>
   );
 }
 

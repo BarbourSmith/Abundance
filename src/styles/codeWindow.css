@@ -60,12 +60,13 @@
 }
 
 .code-version-btn {
-  padding: 2px 10px;
-  border-radius: var(--abundance-radius-sm);
-  border: 1px solid #555;
-  background: var(--abundance-color-surfaceRaised);
-  color: #ccc;
-  font-size: var(--abundance-text-xs);
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: var(--abundance-radius-md);
+  border: 1px solid var(--panel-separator);
+  background: transparent;
+  color: var(--control-text-muted);
+  font: 600 var(--abundance-text-xs) var(--abundance-font-ui);
   cursor: pointer;
   transition:
     background 0.15s,
@@ -74,9 +75,8 @@
 }
 
 .code-version-btn:hover {
-  background: var(--panel-background-hover);
-  border-color: #888;
-  color: #fff;
+  border-color: var(--control-accent);
+  color: var(--control-accent);
 }
 
 .code-close-btn {
@@ -84,9 +84,9 @@
 }
 
 .code-version-btn.active {
-  background: var(--abundance-color-primary);
-  border-color: var(--abundance-color-lightPurple);
-  color: #fff;
+  background: var(--control-accent);
+  border-color: var(--control-accent);
+  color: var(--panel-background);
 }
 
 .info-panels-section {

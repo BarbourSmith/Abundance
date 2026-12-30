@@ -6,6 +6,7 @@
  * user was editing is set aside first, still computed and with its undo steps
  * and unsaved changes, and is put back as it was when the history closes.
  */
+import { FILE_VERSION } from "./fileVersion.js";
 import Molecule from "../molecules/molecule.js";
 import { ObservableEntity, Status } from "../prototypes/observableEntity.js";
 import GlobalVariables from "./globalvariables.js";
@@ -301,7 +302,7 @@ export class VersionSession {
   /** The open project's file, with the changes that aren't saved yet. */
   unsavedProject() {
     const project = this.live.top.serialize();
-    project.filetypeVersion = 1;
+    project.filetypeVersion = FILE_VERSION;
     return JSON.stringify(project, null, 2);
   }
 

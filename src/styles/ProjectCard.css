@@ -92,22 +92,6 @@
   right: 6px;
 }
 
-.project-name-list.project-name-marked {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.project-name-marked > span:first-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.project-name-marked > .project-card-requests {
-  flex: none;
-  margin-right: 6px;
-}
-
 .project-card-name {
   display: block;
   margin-top: 7px;
@@ -140,7 +124,7 @@
 }
 
 .project-card-likes svg {
-  fill: currentColor;
+  fill: var(--abundance-color-danger);
 }
 
 /* Smaller cards, with the outline around the name too */

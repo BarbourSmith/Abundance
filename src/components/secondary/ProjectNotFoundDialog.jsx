@@ -1,6 +1,6 @@
 import React from "react";
+import AppWindow from "./AppWindow.jsx";
 
-import "../../styles/ProjectNotFoundDialog.css";
 /**
  * Dialog component that displays when a user tries to open a project that was not found on GitHub
  * @param {boolean} isOpen - Whether the dialog is visible
@@ -12,37 +12,41 @@ function ProjectNotFoundDialog({ isOpen, onClose, onRetry, projectName }) {
   if (!isOpen) return null;
 
   return (
-    <div className="popup-overlay" onClick={onClose}>
-      <div className="popup-content" onClick={(e) => e.stopPropagation()}>
-        <div className="popup-header">
-          <h3>Project Not Found</h3>
-        </div>
-        <div className="popup-body">
+    <AppWindow
+      id="project-not-found"
+      title="Project not found"
+      onClose={onClose}
+      compact
+    >
+      <div className="app-window-main">
+        <div className="app-window-body">
           <p>
-            The project <strong>"{projectName}"</strong> could not be found on
-            GitHub. It may have been deleted or made private by the owner.
+            <strong>{projectName}</strong> couldn't be found on GitHub. Its
+            owner may have deleted it or made it private.
           </p>
-          <p>Would you like to try loading it again?</p>
         </div>
-        <div className="dialog-actions">
+        <div className="app-window-foot">
           <button
-            className="abundance-button abundance-button-secondary"
+            type="button"
+            className="app-window-button"
+            data-autofocus
             onClick={onClose}
           >
             Cancel
           </button>
           <button
-            className="abundance-button abundance-button-primary"
+            type="button"
+            className="app-window-button app-window-button-primary"
             onClick={() => {
               onRetry();
               onClose();
             }}
           >
-            Try Again
+            Try again
           </button>
         </div>
       </div>
-    </div>
+    </AppWindow>
   );
 }
 

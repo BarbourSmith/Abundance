@@ -211,7 +211,7 @@ describe("the project open in the editor", () => {
     expect(session.showLive()).toBe(live);
     expect((await session.liveOutput(neverAborted)).geometry).toBe("circle-20");
     const saved = JSON.parse(session.unsavedProject());
-    expect(saved.filetypeVersion).toBe(1);
+    expect(saved.filetypeVersion).toBe(1.1);
     expect(
       saved.allAtoms
         .find((a) => a.uniqueID === "part")

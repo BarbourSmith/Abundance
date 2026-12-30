@@ -7,12 +7,10 @@ import {
   convertToDisplayName,
   parseIndexDate,
 } from "../../js/projectNameUtils.js";
+import { likeScore } from "../../js/likeScore.js";
+import { rankingCategory, rankingColor } from "../../js/ranking.js";
 import MenuIcon from "../icons/MenuIcons.jsx";
 import TagSwitches from "./TagSwitches.jsx";
-
-// From here up, a project's rating says other projects use it. Most finished
-// projects are at 1, which would read as a bad review.
-const LOWEST_SHOWN_RATING = 2;
 
 /** "Edited yesterday, created December 6, 2026", or as much as is known. */
 export function projectDates({ dateModified, dateCreated }, now = new Date()) {
@@ -42,54 +40,64 @@ export function projectDates({ dateModified, dateCreated }, now = new Date()) {
   return text && text[0].toUpperCase() + text.slice(1);
 }
 
-/** A number under an icon that says what it is when pointed at or tapped. */
-function Stat({ icon, label, value }) {
+/** A number or a word beside an icon that says what it is when pointed at or tapped. */
+function Stat({ icon, label, value, color }) {
   return (
     <button
       type="button"
-      className="run-stat"
+      className={`run-stat${color ? " is-filled" : ""}`}
+      style={{ color }}
       data-tip={label}
       aria-label={`${label}: ${value}`}
     >
-      <MenuIcon name={icon} size={20} />
+      <MenuIcon name={icon} size={16} />
       <b>{value}</b>
     </button>
   );
 }
 
 /**
- * Run mode's "See it": what the project is, who made it and when, what it's a
- * copy of, how it's liked and used, and which of its parts to show.
- * @prop {string} owner, repoName - The project in the page's address
+ * What a project is: who made it and when, what it's a copy of, and how it's
+ * liked and used.
+ * @prop {string} owner, repoName
  * @prop {object} [node] - Its record in the project index, once loaded
  * @prop {number} likesSince - Likes added or taken back on this page, which
  *   the index doesn't count until later
- * @prop {object} projectTags - From useProjectTags
+ * @prop {number|null} people - How many have worked on it
+ * @prop {{owner: string, repoName: string}|null} original
  */
-export default function ProjectDetails({
+export function ProjectFacts({
   owner,
   repoName,
   node,
   likesSince = 0,
-  projectTags,
+  people,
+  original,
 }) {
-  const people = useContributorCount(node?.owner, node?.repoName);
-  const original = useOriginalProject(node?.owner, node?.repoName);
   const rating = Number(node?.ranking) || 0;
   const stats = [
-    ["heart", "Likes", Math.max(0, (Number(node?.likes) || 0) + likesSince)],
-    ["branch", "Copies made", Number(node?.forks) || 0],
-    ["users", "People who worked on it", people],
-    [
-      "star",
-      "How much other projects use it, from 1 to 5",
-      rating >= LOWEST_SHOWN_RATING && `${rating}/5`,
-    ],
-  ].filter(([, , value]) => value);
+    node && {
+      icon: "heart",
+      label: "Likes",
+      value: Math.max(0, likeScore(node) + likesSince),
+      color: "var(--abundance-color-danger)",
+    },
+    node && {
+      icon: "star",
+      label: "How much other projects use it",
+      value: rankingCategory(rating),
+      color: rankingColor(rating),
+    },
+    people && {
+      icon: "users",
+      label: "People who worked on it",
+      value: people,
+    },
+  ].filter(Boolean);
   const dates = node && projectDates(node);
 
   return (
-    <div className="run-details">
+    <>
       <h2>{convertToDisplayName(node?.repoName || repoName)}</h2>
       <p className="run-details-by">by {node?.owner || owner}</p>
       {dates && <p className="run-details-by">{dates}</p>}
@@ -112,11 +120,27 @@ export default function ProjectDetails({
       )}
       {stats.length > 0 && (
         <div className="run-stats">
-          {stats.map(([icon, label, value]) => (
-            <Stat key={icon} {...{ icon, label, value }} />
+          {stats.map((stat) => (
+            <Stat key={stat.icon} {...stat} />
           ))}
         </div>
       )}
+    </>
+  );
+}
+
+/**
+ * Run mode's "See it": what the project is, and which of its parts to show.
+ * @prop {object} projectTags - From useProjectTags
+ * The others are ProjectFacts'.
+ */
+export default function ProjectDetails({ projectTags, ...project }) {
+  const { node } = project;
+  const people = useContributorCount(node?.owner, node?.repoName);
+  const original = useOriginalProject(node?.owner, node?.repoName);
+  return (
+    <div className="run-details">
+      <ProjectFacts {...project} {...{ people, original }} />
       <TagSwitches projectTags={projectTags} />
     </div>
   );

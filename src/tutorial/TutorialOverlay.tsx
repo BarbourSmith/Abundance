@@ -270,8 +270,11 @@ export const TutorialOverlay: React.FC = () => {
             </ReactMarkdown>
           </div>
 
-          <button onClick={complete} className="exit-tutorial-button">
-            Exit Tutorial
+          <button
+            onClick={complete}
+            className="abundance-button abundance-button-primary exit-tutorial-button"
+          >
+            Exit tutorial
           </button>
         </div>
         {currentStep.svgDiagram && (

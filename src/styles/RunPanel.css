@@ -150,7 +150,8 @@
 
 .run-stats {
   display: flex;
-  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 14px;
   margin: 14px 0 6px;
   padding: 6px 0;
   border: solid var(--run-line);
@@ -161,21 +162,25 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-height: 40px;
-  padding: 0 4px;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0;
   border: none;
   border-radius: var(--abundance-radius-md);
   background: none;
-  color: var(--abundance-color-lightPurple);
+  color: var(--abundance-color-mutedOnDark);
   font: inherit;
   cursor: default;
 }
 
+/* The heart and the star */
+.run-stat.is-filled svg {
+  fill: currentColor;
+}
+
 .run-stat b {
   color: var(--panel-foreground);
-  font-size: var(--abundance-text-lg);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .run-shown-tags {
@@ -302,13 +307,19 @@
   cursor: pointer;
 }
 
-.run-view-button:hover,
-.run-view-button[aria-pressed="true"] {
+.run-view-button:hover {
   color: var(--abundance-color-lightPurple);
 }
 
+/* Filled when on */
 .run-view-button[aria-pressed="true"] {
   border-color: var(--abundance-color-lightPurple);
+  background: var(--abundance-color-lightPurple);
+  color: var(--abundance-color-background);
+}
+
+.run-view-button[aria-pressed="true"]:hover {
+  filter: brightness(1.08);
 }
 
 .run-panel-toggle {
@@ -373,7 +384,6 @@
 }
 
 .run-stat:nth-child(n + 3)::after,
-.run-stat:last-child:not(:first-child)::after,
 .run-panel-toggle[data-tip]::after {
   right: 0;
   left: auto;

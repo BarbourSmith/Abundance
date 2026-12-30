@@ -2,14 +2,21 @@ import React, { createContext, useContext, useState } from "react";
 
 const BrowseSettingsContext = createContext();
 
+// How each project tab is sorted until the user picks something else
+const DEFAULT_SORTS = {
+  owned: "byDateModified",
+  liked: "byLikes",
+  all: "byStars",
+};
+
 /**
  * Context provider for session-persistent browse settings.
  * Maintains user preferences for project browsing across navigation,
  * as long as the page is not refreshed or the user logs out.
  */
 export function BrowseSettingsProvider({ children }) {
-  // Sort order state
-  const [orderType, setOrderType] = useState("byDateModified");
+  // The sort picked on each tab, by tab
+  const [sorts, setSorts] = useState({});
 
   // Filter state
   const [filters, setFilters] = useState({
@@ -22,15 +29,24 @@ export function BrowseSettingsProvider({ children }) {
   // Browse type state (list vs thumbnail)
   const [browseType, setBrowseType] = useState("thumb");
 
-  // Active project tab state
-  const [projectTab, setProjectTab] = useState("owned");
+  // The project tab last picked, null until one is
+  const [projectTab, setProjectTab] = useState(null);
 
   /**
-   * Update the sort order preference
+   * How a tab is sorted
+   * @param {string} tab
+   * @returns {string} byName, byForks, byStars, etc.
+   */
+  const orderTypeFor = (tab) =>
+    sorts[tab] ?? DEFAULT_SORTS[tab] ?? "byDateModified";
+
+  /**
+   * Update how a tab is sorted
+   * @param {string} tab
    * @param {string} newOrderType - The sort order (byName, byForks, byStars, etc.)
    */
-  const updateOrderType = (newOrderType) => {
-    setOrderType(newOrderType);
+  const updateOrderType = (tab, newOrderType) => {
+    setSorts((previous) => ({ ...previous, [tab]: newOrderType }));
   };
 
   /**
@@ -61,7 +77,7 @@ export function BrowseSettingsProvider({ children }) {
    * Reset all settings to their defaults (useful on logout)
    */
   const resetSettings = () => {
-    setOrderType("byDateModified");
+    setSorts({});
     setFilters({
       users: new Set(),
       tags: new Set(),
@@ -69,15 +85,15 @@ export function BrowseSettingsProvider({ children }) {
       showForks: true,
     });
     setBrowseType("thumb");
-    setProjectTab("owned");
+    setProjectTab(null);
   };
 
   const value = {
     // State
-    orderType,
     filters,
     browseType,
     projectTab,
+    orderTypeFor,
     // Updaters
     updateOrderType,
     updateFilters,
@@ -100,7 +116,7 @@ export function useBrowseSettings() {
   const context = useContext(BrowseSettingsContext);
   if (!context) {
     throw new Error(
-      "useBrowseSettings must be used within a BrowseSettingsProvider"
+      "useBrowseSettings must be used within a BrowseSettingsProvider",
     );
   }
   return context;

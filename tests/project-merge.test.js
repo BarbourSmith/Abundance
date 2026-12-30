@@ -194,6 +194,20 @@ describe("mergeProjects", () => {
     });
   });
 
+  it("takes the newest file version without asking", () => {
+    const at = (version, x) => ({
+      ...project([atom("id-1", "Circle", { diameter: x })]),
+      filetypeVersion: version,
+    });
+    const { merged, conflicts } = mergeProjects(
+      at(1, 1),
+      at(1.2, 1),
+      at(1.1, 2),
+    );
+    expect(conflicts).toEqual([]);
+    expect(merged.filetypeVersion).toBe(1.2);
+  });
+
   it("keeps a deletion when the other side left the atom alone", () => {
     const main = clone(base);
     main.allAtoms = main.allAtoms.filter((a) => a.uniqueID !== "id-4");

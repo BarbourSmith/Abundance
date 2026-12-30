@@ -169,7 +169,7 @@ function projectWords(node) {
   );
 }
 
-// The feed's like score (likes and forks), which "Most Liked" sorts by too
+// The feed's score, from likes and forks
 const popularity = (node) => Number(node.userRanking) || 0;
 
 /**

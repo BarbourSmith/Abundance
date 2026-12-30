@@ -109,19 +109,21 @@ it("shows what is known about the project", async () => {
   expect(screen.getByText("A lamp.")).toBeTruthy();
   await screen.findByRole("button", { name: "People who worked on it: 2" });
   expect(stats()).toEqual([
-    "Likes: 13",
-    "Copies made: 3",
+    "Likes: 16",
+    "How much other projects use it: Popular",
     "People who worked on it: 2",
-    "How much other projects use it, from 1 to 5: 4/5",
   ]);
 });
 
-it("leaves out zeros, a rating of 1, and people GitHub won't count", async () => {
+it("shows a zero and a rating of 1, but not people GitHub won't count", async () => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
   github.request.mockRejectedValue(new Error("rate limit"));
   details({ likes: 0, forks: 0, ranking: 1 }, { likesSince: -1 });
   await new Promise((resolve) => setTimeout(resolve, 20));
-  expect(stats()).toEqual([]);
+  expect(stats()).toEqual([
+    "Likes: 0",
+    "How much other projects use it: Unranked",
+  ]);
   // Nor is anything missing before the project has loaded
   cleanup();
   details(undefined);

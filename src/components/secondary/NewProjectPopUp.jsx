@@ -206,8 +206,14 @@ const NewProjectPopUp = ({ setExportPopUp, authorizedUserOcto, exporting }) => {
       setNewProjectBar,
     )
       .then((project) => {
-        setExportPopUp(false);
         setPending(false);
+        if (!project) {
+          setValidationErrors([
+            "The project couldn't be created. The name may be taken, so try a different one.",
+          ]);
+          return;
+        }
+        setExportPopUp(false);
         navigate(
           `/${GlobalVariables.currentAWSnode.owner}/${GlobalVariables.currentAWSnode.repoName}`,
         );
@@ -215,10 +221,10 @@ const NewProjectPopUp = ({ setExportPopUp, authorizedUserOcto, exporting }) => {
       .catch((error) => {
         console.error("Error creating project:", error);
         setPending(false);
-        window.alert(
+        setValidationErrors([
           error?.message ||
-            "An error occurred while creating the project. Please try again.",
-        );
+            "Something went wrong while creating the project. Please try again.",
+        ]);
       });
   };
 

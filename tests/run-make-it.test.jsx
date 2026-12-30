@@ -275,7 +275,7 @@ it("only tells the owner what is missing", () => {
   expect(screen.getByText("No material set: Cover")).toBeTruthy();
   expect(screen.getByText("Not in Fabrication: plywood")).toBeTruthy();
   expect(card("Cut from plywood").textContent).toContain(
-    "Add one in Fabrication",
+    "Add one in Fabricate",
   );
 });
 

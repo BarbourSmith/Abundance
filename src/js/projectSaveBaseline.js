@@ -1,3 +1,4 @@
+import { FILE_VERSION } from "./fileVersion.js";
 import { fetchGitHubFileContent } from "./githubFileUtils.js";
 
 /**
@@ -93,7 +94,7 @@ export function serializeProjectForChangeDetection(
   };
 
   return JSON.stringify(
-    { ...normalize(molecule, serialized), filetypeVersion: 1 },
+    { ...normalize(molecule, serialized), filetypeVersion: FILE_VERSION },
     (_, value) =>
       value && typeof value === "object" && !Array.isArray(value)
         ? Object.fromEntries(

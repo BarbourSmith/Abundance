@@ -9,6 +9,8 @@ vi.mock("../src/contexts/index.js", async (importOriginal) => {
   return {
     ...actual,
     useProject: () => ({ renameProject: async () => null }),
+    useAppState: () => ({ setNotification() {} }),
+    useBrowseSettings: () => ({ updateOrderType() {} }),
   };
 });
 

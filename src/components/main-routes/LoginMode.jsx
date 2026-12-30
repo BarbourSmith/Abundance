@@ -46,16 +46,16 @@ import FAQDisplay from "./FAQDisplay.jsx";
 import PRNotificationIcon from "../secondary/PRNotificationIcon.jsx";
 import InitialLog from "./InitialLog.jsx";
 import FeaturedShowcase from "./FeaturedShowcase.jsx";
-import ProjectCard, {
-  ProjectThumbnail,
-  PullRequestBadge,
-} from "../secondary/ProjectCard.jsx";
+import ProjectCard, { ProjectThumbnail } from "../secondary/ProjectCard.jsx";
+import { ProjectList, ProjectRow } from "../secondary/ProjectList.jsx";
+import MenuIcon from "../icons/MenuIcons.jsx";
 import { displayName } from "../../js/featuredShelves.js";
 import {
   listOpenPullRequests,
   withOpenPullRequests,
 } from "../../js/openPullRequests.js";
 import { githubAuthHeaders } from "../../js/indexApi.js";
+import { likeScore } from "../../js/likeScore.js";
 import { clearPendingOAuth } from "../../js/oauthState.js";
 import {
   getThumbnailUrl,
@@ -64,22 +64,6 @@ import {
 } from "./thumbnailUrls.js";
 
 import "../../styles/LoginMode.css";
-/**
- * Get color for ranking star based on value
- * 0 = grey, 3 = yellow, 5 = green with gradient between
- */
-const getRankingColor = (ranking) => {
-  if (!ranking || ranking === 0) return "#999999"; // grey
-  if (ranking >= 5) return "#22c55e"; // green
-  if (ranking >= 4) return "#84cc16"; // lime
-  if (ranking >= 3) return "#eab308"; // yellow
-  if (ranking >= 2) return "#f97316"; // orange
-  return "#ef4444"; // red
-};
-
-/**
- * adds individual projects after API call
- */
 /** The loaded projects that the filters let through. */
 function visibleProjects(projectsLoaded, filters) {
   let nodes = projectsLoaded ? projectsLoaded["repos"] : [];
@@ -135,37 +119,34 @@ const ListControls = ({
   projectsLoaded,
   refreshPullRequests,
 }) => {
-  const { updateBrowseType, orderType, updateOrderType } = useBrowseSettings();
+  const { browseType, updateBrowseType, orderTypeFor, updateOrderType } =
+    useBrowseSettings();
   return (
     <div className="sorting-button-div">
-      <button
-        className="list-thumb-button"
-        key="list-filter-button"
-        onClick={() => updateBrowseType("list")}
-      >
-        <img
-          src={import.meta.env.VITE_APP_PATH_FOR_PICS + "/imgs/list.svg"}
-          alt="list_search"
-          className="browse-icon"
-        />
-      </button>
-      <button
-        className="list-thumb-button"
-        key="thumb-filter-button"
-        onClick={() => updateBrowseType("thumb")}
-      >
-        <img
-          src={import.meta.env.VITE_APP_PATH_FOR_PICS + "/imgs/thumbnail.svg"}
-          alt="thumb_search"
-          className="browse-icon"
-        />
-      </button>
+      <div className="browse-toggle" role="group" aria-label="Show as">
+        {[
+          ["list", "list", "List"],
+          ["thumb", "grid", "Cards"],
+        ].map(([type, icon, label]) => (
+          <button
+            key={type}
+            type="button"
+            aria-label={label}
+            title={label}
+            aria-pressed={browseType === type}
+            onClick={() => updateBrowseType(type)}
+          >
+            <MenuIcon name={icon} size={18} />
+          </button>
+        ))}
+      </div>
       <label htmlFor="order-by" className="order-label">
         <select
           className="order-dropdown"
           id="order-by"
-          value={orderType}
-          onChange={(e) => updateOrderType(e.target.value)}
+          aria-label="Sort by"
+          value={orderTypeFor(projectToShow)}
+          onChange={(e) => updateOrderType(projectToShow, e.target.value)}
         >
           <option key={"name_order"} value={"byName"}>
             Name
@@ -210,7 +191,7 @@ const AddProject = ({
 }) => {
   const [svgCacheBuster, setSvgCacheBuster] = useState(Date.now());
   const [failedImages, setFailedImages] = useState(new Set());
-  const { browseType, orderType, filters } = useBrowseSettings();
+  const { browseType, orderTypeFor, filters } = useBrowseSettings();
   const nodes = visibleProjects(projectsLoaded, filters);
 
   // Featured: a spotlight and themed shelves instead of the sortable list
@@ -233,7 +214,7 @@ const AddProject = ({
               {...{
                 nodes,
                 browseType,
-                orderType,
+                orderType: orderTypeFor(projectToShow),
                 authorizedUserOcto,
                 svgCacheBuster,
                 failedImages,
@@ -250,9 +231,9 @@ const AddProject = ({
               <div className="load-more-row">
                 <button
                   onClick={() => setAllReposVisibleCount((prev) => prev + 300)}
-                  className="load-more-button"
+                  className="login-button login-button-outline"
                 >
-                  Load More Projects
+                  Load more projects
                 </button>
               </div>
             )}
@@ -268,14 +249,27 @@ const openRequestsIn = (node) =>
     ? (node.pullRequests?.length ?? 0)
     : 0;
 
-const ThumbItem = ({
-  node,
-  src,
-  compact,
-  onNotFound,
-  onMenu,
-  onImageError,
-}) => {
+/** A project's picture, at the address that loaded or the next to try. */
+const ProjectPicture = ({ node, src, onImageError }) =>
+  src ? (
+    <img
+      src={src}
+      alt=""
+      loading="lazy"
+      onError={() => onImageError(getThumbnailUrl(node))}
+    />
+  ) : (
+    <ProjectThumbnail
+      item={{
+        owner: node.owner,
+        repoName: node.repoName,
+        // Its own address didn't load, so try the others
+        node: { ...node, pngURL: null },
+      }}
+    />
+  );
+
+const ThumbItem = ({ node, picture, compact, onNotFound, onMenu }) => {
   return (
     <div
       className={"project-card" + (node.notFound ? " project-not-found" : "")}
@@ -290,25 +284,7 @@ const ThumbItem = ({
       onContextMenu={(e) => onMenu(e, node)}
     >
       <ProjectCard
-        picture={
-          src ? (
-            <img
-              src={src}
-              alt=""
-              loading="lazy"
-              onError={() => onImageError(getThumbnailUrl(node))}
-            />
-          ) : (
-            <ProjectThumbnail
-              item={{
-                owner: node.owner,
-                repoName: node.repoName,
-                // Its own address didn't load, so try the others
-                node: { ...node, pngURL: null },
-              }}
-            />
-          )
-        }
+        picture={picture}
         name={displayName(node.repoName)}
         compact={compact}
         detail={node.owner}
@@ -320,90 +296,6 @@ const ThumbItem = ({
   );
 };
 
-const ListItem = ({ node, onNotFound, onMenu }) => {
-  let dateCreated = new Date(node.dateCreated).toDateString(); //converts date to string
-  if (dateCreated == "Invalid Date") {
-    dateCreated = "Date Created";
-  }
-
-  // Get first 3 tags, excluding 'abundance-tool' tag
-  const displayTagsArr = node.topics
-    ? node.topics.filter((tag) => tag !== "abundance-tool").slice(0, 3)
-    : [];
-
-  return (
-    <div
-      className={`project-list ${node.notFound ? "project-not-found" : ""}`}
-      key={node.id}
-      id={node.id}
-      onClick={(e) => {
-        if (node.notFound) {
-          onNotFound(e, node);
-        } else {
-          GlobalVariables.currentAWSnode = node;
-        }
-      }}
-      onContextMenu={(e) => onMenu?.(e, node)} // <-- add right-click handler for list mode
-    >
-      <p className="project-name-list project-name-marked">
-        <span>{convertToDisplayName(node.repoName)}</span>
-        <PullRequestBadge count={openRequestsIn(node)} />
-      </p>
-
-      <p className="project-name-list">{node.owner}</p>
-
-      <p className="project-name-list">{dateCreated}</p>
-      <div
-        className={`project-name-list project-tags${displayTagsArr.length ? "" : " project-tags--empty"}`}
-      >
-        {displayTagsArr.length > 0 ? (
-          displayTagsArr.map((tag, idx) => (
-            <span key={tag + idx} className="bubble-tag">
-              {tag}
-            </span>
-          ))
-        ) : (
-          <span>No tags</span>
-        )}
-      </div>
-
-      <div className="list-stat">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          className="list-stat-star"
-          fill={getRankingColor(node.ranking)}
-          width="16"
-          height="16"
-        >
-          <path d="M8 .2l4.9 15.2L0 6h16L3.1 15.4z" />
-        </svg>
-        <p className="list-stat-value">
-          {typeof node.ranking === "number"
-            ? node.ranking.toFixed(2)
-            : node.ranking}
-        </p>
-      </div>
-
-      <div className="list-stat list-stat--likes">
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          className="list-stat-heart"
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-        >
-          <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
-        </svg>
-        <p className="list-stat-value">
-          {typeof node.userRanking === "number"
-            ? node.userRanking.toFixed(0)
-            : node.userRanking || "0"}
-        </p>
-      </div>
-    </div>
-  );
-};
-
 /**
  * One project in the list. Memoized, and defined outside ProjectDiv, so one
  * picture failing to load doesn't redraw every card.
@@ -411,6 +303,8 @@ const ListItem = ({ node, onNotFound, onMenu }) => {
 const ProjectLinkItem = React.memo(function ProjectLinkItem({
   node,
   browseType,
+  src,
+  onImageError,
   ...itemProps
 }) {
   const previewProps = useProjectPreview();
@@ -419,6 +313,8 @@ const ProjectLinkItem = React.memo(function ProjectLinkItem({
       e.preventDefault();
     }
   };
+
+  const picture = <ProjectPicture {...{ node, src, onImageError }} />;
 
   return (
     <Link
@@ -431,9 +327,13 @@ const ProjectLinkItem = React.memo(function ProjectLinkItem({
       {...previewProps(node)}
     >
       {browseType == "list" ? (
-        <ListItem node={node} {...itemProps} />
+        <ProjectRow
+          {...{ node, picture }}
+          openRequests={openRequestsIn(node)}
+          {...itemProps}
+        />
       ) : (
-        <ThumbItem node={node} {...itemProps} />
+        <ThumbItem {...{ node, picture }} {...itemProps} />
       )}
     </Link>
   );
@@ -450,6 +350,8 @@ export const ProjectDiv = ({
   projectToShow,
 }) => {
   const { renameProject } = useProject();
+  const { setNotification } = useAppState();
+  const { updateOrderType } = useBrowseSettings();
   const navigate = useNavigate();
 
   const [contextMenu, setContextMenu] = useState({
@@ -509,7 +411,7 @@ export const ProjectDiv = ({
       }
     } catch (error) {
       console.error("Error clearing notFound flag:", error);
-      window.alert("Error retrying project load. Please try again.");
+      setNotification("Couldn't open the project. Please try again.");
     }
   };
 
@@ -556,9 +458,7 @@ export const ProjectDiv = ({
     setRenamingProject(false);
 
     if (updatedProject) {
-      window.alert(`Project successfully renamed to "${newName}"`);
-      // Reload the page to show updated projects
-      // window.location.reload();
+      setNotification(`Project renamed to "${newName}"`, "notice");
     }
   };
 
@@ -609,7 +509,7 @@ export const ProjectDiv = ({
           : 0;
     },
     byLikes: function (a, b) {
-      return b.userRanking - a.userRanking;
+      return likeScore(b) - likeScore(a);
     },
     // Newest first; projects with no readable date go last
     byDateModified: function (a, b) {
@@ -618,16 +518,6 @@ export const ProjectDiv = ({
       return timeA === timeB ? 0 : timeA > timeB ? -1 : 1;
     },
   };
-  const dummyNode = {
-    forks: "Forks",
-    ranking: "",
-    userRanking: "Likes",
-    dateCreated: "Date Created",
-    owner: "Creator",
-    repoName: "Project Name",
-    topics: ["Tags"],
-  };
-
   // Add effect to close context menu on outside click
   React.useEffect(() => {
     if (!contextMenu.visible) return;
@@ -650,29 +540,33 @@ export const ProjectDiv = ({
     [nodes, orderType, sorters],
   );
 
+  const showCreator = projectToShow !== "owned";
+  const items = sortedNodes.map((node) => (
+    <ProjectLinkItem
+      key={node.owner + node.repoName}
+      node={node}
+      src={getImageSrc(node)}
+      {...{ browseType, compact, orderType, showCreator }}
+      onNotFound={handleNotFoundProjectClick}
+      onMenu={handleProjectRightClick}
+      onImageError={handleImageError}
+    />
+  ));
+
   return (
     <>
-      <div
-        className={
-          browseType == "list"
-            ? "project-item-div"
-            : "project-card-grid" + (compact ? " is-compact" : "")
-        }
-      >
-        {browseType == "list" ? <ListItem node={dummyNode} /> : null}
-        {sortedNodes.map((node) => (
-          <ProjectLinkItem
-            key={node.owner + node.repoName}
-            node={node}
-            src={getImageSrc(node)}
-            browseType={browseType}
-            compact={compact}
-            onNotFound={handleNotFoundProjectClick}
-            onMenu={handleProjectRightClick}
-            onImageError={handleImageError}
-          />
-        ))}
-      </div>
+      {browseType == "list" ? (
+        <ProjectList
+          {...{ orderType, showCreator }}
+          onSort={(order) => updateOrderType(projectToShow, order)}
+        >
+          {items}
+        </ProjectList>
+      ) : (
+        <div className={"project-card-grid" + (compact ? " is-compact" : "")}>
+          {items}
+        </div>
+      )}
       {/* Context menu dropdown */}
       {contextMenu.visible && (
         <div
@@ -756,7 +650,6 @@ export const ShowProjects = ({
   user,
   authorizedUserOcto,
 }) => {
-  const { updateOrderType } = useBrowseSettings();
   const [search, setSearch] = useState("");
   const debouncedSearchTerm = useDebounce(search, 200);
   // Normalize search term to match backend storage (replace spaces with underscores)
@@ -877,24 +770,6 @@ export const ShowProjects = ({
     queryFn: fetchLikedRepos,
     enabled: Boolean(signedInAs),
   });
-
-  const requestedTab = useLocation().state?.projectTab;
-  useEffect(() => {
-    setProjectsToShow(requestedTab || (user ? "owned" : "featured"));
-  }, [GlobalVariables.currentUser]);
-
-  // Reset sort order to tab default when switching tabs
-  useEffect(() => {
-    const defaultSort = {
-      owned: "byDateModified",
-      featured: "byLikes",
-      all: "byStars",
-      liked: "byLikes",
-    };
-    if (defaultSort[projectToShow]) {
-      updateOrderType(defaultSort[projectToShow]);
-    }
-  }, [projectToShow]);
 
   const handleSearchChange = (e) => {
     setSearch(e.target.value.toLowerCase());
@@ -1190,24 +1065,40 @@ function LoginMode() {
     isRestoringSession,
   } = useAuth();
   const { exportPopUp, setExportPopUp } = useAppState();
-  const { projectTab, updateProjectTab, updateOrderType, resetSettings } =
-    useBrowseSettings();
+  const {
+    projectTab,
+    updateProjectTab: setProjectsToShow,
+    resetSettings,
+  } = useBrowseSettings();
   const navigate = useNavigate();
   const location = useLocation();
 
   // Check if we're coming from run mode (Browse Projects was clicked)
   const fromRunMode = location.state?.fromRunMode;
 
-  const [noUserBrowsing, setNoUserBrowsing] = useState(fromRunMode || false);
+  // Or back from a project opened in this page's list
+  const [noUserBrowsing, setNoUserBrowsing] = useState(
+    Boolean(fromRunMode || projectTab),
+  );
 
-  // Use persistent projectTab from context
-  const projectToShow = projectTab;
-  const setProjectsToShow = (tab) => {
-    if (tab === "all") {
-      updateOrderType("byStars");
-    }
-    updateProjectTab(tab);
-  };
+  // The tab picked before opening a project is kept for coming back to
+  const signedIn = Boolean(isAuthorized && authorizedUserOcto);
+  const ownTab = projectTab === "owned" || projectTab === "liked";
+  const projectToShow =
+    projectTab && (signedIn || !ownTab)
+      ? projectTab
+      : signedIn
+        ? "owned"
+        : "featured";
+
+  // A link can ask for a tab. It's forgotten once shown, or coming back to
+  // this page would show it again instead of the tab picked since.
+  const requestedTab = location.state?.projectTab;
+  useEffect(() => {
+    if (!requestedTab) return;
+    setProjectsToShow(requestedTab);
+    navigate("/", { replace: true, state: { fromRunMode } });
+  }, [requestedTab]);
 
   const logoutHandler = () => {
     clearPendingOAuth();

@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import GlobalVariables from "../../js/globalvariables.js";
+import AppWindow from "./AppWindow.jsx";
 
 /**
  * Dialog to confirm navigation to an owned GitHub molecule project
@@ -24,55 +25,44 @@ function NavigateToMoleculeDialog({
     navigate(`/${owner}/${repoName}`);
   };
 
-  const handleStay = () => {
-    onClose();
-  };
-
   if (!isOpen) return null;
 
   return (
-    <dialog
-      open={isOpen}
-      className="share-dialog dialog-shell"
+    <AppWindow
+      id="open-molecule-project"
+      title="Open another project?"
+      onClose={onClose}
+      compact
     >
-      <h3>Navigate to Another Project?</h3>
-
-      <p>
-        You are about to navigate to the project{" "}
-        <strong>{moleculeName || repoName}</strong>.
-      </p>
-
-      <p className="dialog-note">
-        This will leave your current project and take you to{" "}
-        <strong>
-          {owner}/{repoName}
-        </strong>
-        . Would you like to continue?
-      </p>
-
-      <div className="dialog-actions">
-        <button
-          onClick={handleStay}
-          autoFocus
-          className="abundance-button abundance-button-secondary"
-        >
-          Cancel
-        </button>
-        <button
-          onClick={handleNavigate}
-          className="abundance-button abundance-button-primary"
-        >
-          Navigate to Project
-        </button>
+      <div className="app-window-main">
+        <div className="app-window-body">
+          <p>
+            This leaves your current project and opens{" "}
+            <strong>{moleculeName || repoName}</strong>.
+          </p>
+          <p className="app-window-note">
+            {owner}/{repoName}
+          </p>
+        </div>
+        <div className="app-window-foot">
+          <button
+            type="button"
+            className="app-window-button"
+            data-autofocus
+            onClick={onClose}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="app-window-button app-window-button-primary"
+            onClick={handleNavigate}
+          >
+            Open project
+          </button>
+        </div>
       </div>
-
-      <a
-        className="close-button"
-        onClick={handleStay}
-      >
-        {"\u00D7"}
-      </a>
-    </dialog>
+    </AppWindow>
   );
 }
 

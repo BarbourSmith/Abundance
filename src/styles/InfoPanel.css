@@ -201,18 +201,18 @@
 
 .console-clear-btn {
   background: none;
-  border: 1px solid var(--abundance-color-darkGrey);
+  border: 1px solid var(--panel-separator);
   color: var(--control-text-muted);
-  font-size: var(--abundance-text-2xs);
+  font: 600 var(--abundance-text-xs) var(--abundance-font-ui);
   cursor: pointer;
-  padding: 2px 8px;
-  border-radius: var(--abundance-radius-sm);
+  padding: 3px 10px;
+  border-radius: var(--abundance-radius-md);
   transition: color 0.2s ease, border-color 0.2s ease;
 }
 
 .console-clear-btn:hover {
-  color: var(--control-text);
-  border-color: var(--control-text-muted);
+  color: var(--control-accent);
+  border-color: var(--control-accent);
 }
 
 .console-body {

@@ -1,3 +1,4 @@
+import { FILE_VERSION } from "./fileVersion.js";
 import GlobalVariables from "./globalvariables.js";
 import { encodeProjectContentForGitHub } from "./projectContentCodec.js";
 import { version as appVersion } from "../../package.json";
@@ -80,7 +81,7 @@ async function pushSnapshotBranch(octokit, { owner, repo, report }) {
   });
 
   const project = GlobalVariables.topLevelMolecule.serialize();
-  project.filetypeVersion = 1;
+  project.filetypeVersion = FILE_VERSION;
   const files = {
     "project.abundance": encodeProjectContentForGitHub(
       JSON.stringify(project, null, 2),

@@ -1,6 +1,7 @@
 import Atom from "../prototypes/atom.js";
 import Connector from "../prototypes/connector.js";
 import AttachmentPoint from "../prototypes/attachmentpoint.js";
+import { FILE_VERSION } from "../js/fileVersion.js";
 import { isFromNewerVersion } from "../js/unknownAtoms.js";
 import GlobalVariables from "../js/globalvariables.js";
 import { fetchGitHubFileContent } from "../js/githubFileUtils.js";
@@ -369,6 +370,14 @@ export default class Molecule extends Atom {
     return { exportList, gcodeList };
   }
 
+  /** The 3D view shows something else now, not the previewed file. */
+  forgetPreview() {
+    const atom = this.previewedFile();
+    if (!atom) return;
+    atom._isPreviewing = false;
+    window.dispatchEvent(new CustomEvent("file-preview-changed"));
+  }
+
   /** Go back to the model when a file is previewed. */
   stopPreview() {
     const atom = this.previewedFile();
@@ -410,13 +419,15 @@ export default class Molecule extends Atom {
   }
 
   /**
-   * Run mode's "Make it": the parts list with each material's files in its
-   * section, then any other files, and how to put it together.
+   * The parts list with each material's files in its section, then any other
+   * files. Run mode's "Make it" and the parts list in Fabricate.
    * @param {function} setInputChanged - Rebuilds the panel
-   * @param {{isOwner?: boolean, readme?: string}} [options] - The owner also
-   *   sees what is missing, which only they can fix
+   * @param {object} [options]
+   * @param {boolean} [options.warnings] - Whether to say what may be wrong
+   * @param {string} [options.noFile] - What to say where parts to make have no
+   *   file
    */
-  createMakeParams(setInputChanged, { isOwner = false, readme = "" } = {}) {
+  createFilesParams(setInputChanged, { warnings = true, noFile = "" } = {}) {
     const inSection = (rows) =>
       Object.fromEntries(
         Object.entries(rows).map(([key, row]) => [
@@ -434,16 +445,16 @@ export default class Molecule extends Atom {
       Object.assign(group, inSection(rows));
     });
 
-    const params = this.createBom(setInputChanged, {
-      warnings: isOwner,
+    return this.createBom(setInputChanged, {
+      warnings,
       afterParts: ({ title, madeBy }) => {
         if (files[title]) return files[title];
-        if (!isOwner || madeBy === "Buy" || !this.fabrication) return {};
+        if (!noFile || madeBy === "Buy" || !this.fabrication) return {};
         return {
           [`${title} no file`]: {
             type: "note",
             inSection: true,
-            value: "Visitors get no file for these. Add one in Fabrication.",
+            value: noFile,
           },
         };
       },
@@ -456,6 +467,22 @@ export default class Molecule extends Atom {
             ...otherFiles,
           }
         : {},
+    });
+  }
+
+  /**
+   * Run mode's "Make it": the parts list with its files, and how to put it
+   * together.
+   * @param {function} setInputChanged - Rebuilds the panel
+   * @param {{isOwner?: boolean, readme?: string}} [options] - The owner also
+   *   sees what is missing, which only they can fix
+   */
+  createMakeParams(setInputChanged, { isOwner = false, readme = "" } = {}) {
+    const params = this.createFilesParams(setInputChanged, {
+      warnings: isOwner,
+      noFile: isOwner
+        ? "Visitors get no file for these. Add one in Fabricate."
+        : "",
     });
     if (!Object.keys(params).length) {
       params["Nothing to make"] = {
@@ -776,7 +803,7 @@ export default class Molecule extends Atom {
     const moleculeData = {
       allAtoms: GlobalVariables.atomsSelected,
       allConnectors: GlobalVariables.connectorsSelected || [],
-      fileTypeVersion: 1,
+      fileTypeVersion: FILE_VERSION,
       rightmostAtomID, // Pass the rightmost atom ID to connect after moving
     };
 
@@ -1574,7 +1601,7 @@ export default class Molecule extends Atom {
     if (this.unitsKey) {
       thisAsObject.unitsKey = this.unitsKey;
     }
-    thisAsObject.fileTypeVersion = 1;
+    thisAsObject.fileTypeVersion = FILE_VERSION;
     // Note: compiledBom is not saved - it can be regenerated from geometry tags on load
 
     return thisAsObject;
