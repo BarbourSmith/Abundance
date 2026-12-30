@@ -33,6 +33,7 @@ import {
   meshKey,
   splitDisplayMesh,
 } from "./js/displayScheduler.js";
+import { clearHighlight } from "./js/partHighlight.js";
 import LoginMode from "./components/main-routes/LoginMode.jsx";
 import RunMode from "./components/main-routes/RunMode.jsx";
 import PullMode from "./components/main-routes/PullMode.jsx";
@@ -630,6 +631,7 @@ function AppContent() {
 
   useEffect(() => {
     GlobalVariables.resetView = () => {
+      clearHighlight();
       GlobalVariables.displayedAtom = null;
       setOutdatedMesh(true);
       targetKeyRef.current = null;
@@ -675,6 +677,9 @@ function AppContent() {
       }
 
       const key = meshKey(moleculeValue, context);
+
+      // It belongs to what was shown until now
+      if (!backgroundMolecule) clearHighlight();
 
       if (backgroundMolecule) {
         backgroundKeyRef.current = key;

@@ -5,6 +5,7 @@ import WireframeMesh from "../render/WireframeMesh.jsx";
 import TopLevelWireframeMesh from "../render/TopLevelWireframeMesh.jsx";
 import globalvariables from "../../js/globalvariables.js";
 import { useRendering } from "../../contexts/index.js";
+import PartHighlight from "../render/PartHighlight.jsx";
 import NonReplicadMesh from "../render/NonReplicadMesh.jsx";
 import ReferenceMeshes from "../render/ReferenceMeshes.jsx";
 import { threeDViewPane, TOP_BAR_HEIGHT } from "../../js/editorLayout.js";
@@ -111,6 +112,7 @@ const LowerHalf = forwardRef(function LowerHalf(
                 ref={ref}
                 cameraZoom={cameraZoom}
               />
+              <PartHighlight />
             </ThreeContext>
           ) : (
             <div

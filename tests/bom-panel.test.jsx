@@ -12,6 +12,27 @@ import Molecule from "../src/molecules/molecule.js";
 
 afterEach(cleanup);
 
+it("shows the project's list whatever is selected in Fabrication", () => {
+  const project = Object.assign(Object.create(Molecule.prototype), {
+    atomType: "Molecule",
+    compiledBom: [
+      { BOMitemName: "Screw", numberNeeded: 2, costUSD: 1, source: "" },
+    ],
+  });
+  const fabrication = { isFabrication: true, parent: project };
+  render(
+    <AppStateProvider>
+      <Panel molecule={{ atomType: "FinishedDesign", parent: fabrication }} />
+    </AppStateProvider>,
+  );
+  expect(screen.getByText(/Screw/)).toBeTruthy();
+  // Each section is a card, with its total, and the rest is outside
+  const card = screen.getByText("Buy", { selector: "h3" }).parentElement;
+  expect(card.className).toBe("scp-section");
+  expect(card.textContent).toContain("Total");
+  expect(card.textContent).not.toContain("Download");
+});
+
 function Panel({ molecule }) {
   const { setActiveAtom } = useAppState();
   useEffect(() => setActiveAtom(molecule), [molecule]);

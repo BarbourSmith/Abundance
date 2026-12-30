@@ -82,11 +82,14 @@ describe("affiliateUrl", () => {
 
 describe("BOM side panel source links", () => {
   const sourceLinks = (compiledBom) => {
-    const params = Molecule.prototype.createBom.call({ compiledBom }, () => {});
+    const molecule = Object.create(Molecule.prototype, {
+      compiledBom: { value: compiledBom },
+    });
+    const rows = Object.values(molecule.createBom(() => {}));
     return Object.fromEntries(
-      compiledBom.map((item) => [
-        item.BOMitemName,
-        params[item.BOMitemName].sourceLink,
+      compiledBom.map(({ BOMitemName }) => [
+        BOMitemName,
+        rows.find(({ label }) => label === BOMitemName).sourceLink,
       ]),
     );
   };
@@ -121,9 +124,9 @@ describe("affiliate disclosure", () => {
   };
 
   const panelNote = (compiledBom) =>
-    Molecule.prototype.createBom.call({ compiledBom }, () => {})[
-      "Affiliate Disclosure"
-    ];
+    Object.create(Molecule.prototype, {
+      compiledBom: { value: compiledBom },
+    }).createBom(() => {})["Affiliate Disclosure"];
 
   const bomFile = (compiledBom) => {
     // Set the backing field: the setter disables the old molecule.

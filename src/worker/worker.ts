@@ -14,6 +14,7 @@ import { executeCode as code } from "./code";
 import {
   createAndDisplayDefaultLayout,
   displayLayout,
+  partFootprints,
   layout,
   orient,
   displayOrientation,
@@ -21,6 +22,7 @@ import {
 } from "./cutlayout";
 import { compareShapes, stopComparing } from "./compare";
 import { RequestContext } from "./geometryProvider";
+import { measureParts } from "./measureParts";
 import { reportCadProgress, reportCadWorkerLoaded } from "./progress";
 import {
   assembly,
@@ -1109,6 +1111,7 @@ if (
     difference,
     layout,
     displayLayout,
+    partFootprints,
     orient,
     displayOrientation,
     createAndDisplayDefaultLayout,
@@ -1122,6 +1125,7 @@ if (
     resetView,
     visualizeGcodeIncremental,
     getBoundingBox,
+    measureParts,
     isAssembly,
     extractParts,
     missingShapes,
@@ -1204,6 +1208,7 @@ export {
   createAndDisplayDefaultLayout,
   difference,
   displayLayout,
+  partFootprints,
   downExport,
   exportMeshes,
   extractParts,
@@ -1211,6 +1216,7 @@ export {
   fillet,
   findFlatFaces,
   getBoundingBox,
+  measureParts,
   importingSTEP,
   importingSTL,
   readSTLAsSolid,

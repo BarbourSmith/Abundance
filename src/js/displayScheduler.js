@@ -24,6 +24,7 @@
 /** Slots in priority order, highest first. */
 export const DISPLAY_SLOTS = Object.freeze([
   "foreground",
+  "highlight",
   "selection",
   "background",
   "topLevel",

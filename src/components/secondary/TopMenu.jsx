@@ -47,6 +47,7 @@ export function SaveButton({ onClick }) {
  * Settings), and the dialogs they open.
  */
 function TopMenu({
+  setExpandedMenu,
   savePopUp,
   setSavePopUp,
   saveProject,
@@ -454,7 +455,11 @@ function TopMenu({
 
   return (
     <>
-      <TopBar branch={openBranch} onBranchClick={openVersionHistory}>
+      <TopBar
+        setExpandedMenu={setExpandedMenu}
+        branch={openBranch}
+        onBranchClick={openVersionHistory}
+      >
         <BarMenu id="top-menu-button" label="Project" items={projectMenu}>
           <MenuIcon name="folder" />
         </BarMenu>

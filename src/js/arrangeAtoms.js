@@ -32,7 +32,9 @@ function roleOf(atom) {
  * @param {(atom: object) => boolean} free - which atoms may be placed
  */
 export function moleculeGraph(molecule, free) {
-  const atoms = molecule.nodesOnTheScreen || [];
+  const atoms = (molecule.nodesOnTheScreen || []).filter(
+    (atom) => !atom.isFabrication,
+  );
   const nodes = atoms.map((atom) => ({
     id: String(atom.uniqueID),
     x: Number(atom.x) || 0,

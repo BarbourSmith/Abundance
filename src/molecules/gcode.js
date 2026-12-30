@@ -218,6 +218,9 @@ export default class Gcode extends Atom {
    * Uses global serialization lock to prevent concurrent Kirimoto calls
    */
   async _generateGcode() {
+    // When something changes meanwhile, these files are for the old parts
+    const run = this.gcodeRun;
+    const isCurrent = () => run === this.gcodeRun;
     // Initialize progress tracking
     this.progress = 0.0;
     this.processing = true;
@@ -244,8 +247,10 @@ export default class Gcode extends Atom {
           sheet.parts = await this._sortParts(sheet.parts);
         }
       }
-      await this._generateSheetsGcode(sheets);
+      if (!isCurrent()) return;
+      await this._generateSheetsGcode(sheets, isCurrent);
     } catch (err) {
+      if (!isCurrent()) return;
       // A shape the toolpaths are made from left the geometry cache: the
       // atoms that made it compute again, and this one after them, unless
       // that didn't reach this atom's inputs
@@ -560,8 +565,9 @@ export default class Gcode extends Atom {
    * Generate one G-code file per sheet, each from its parts in cutting order.
    * @param {Array<{index: number, center: number[], parts: Array}>} sheets
    *   From _partsBySheet, with each sheet's parts sorted
+   * @param {() => boolean} [isCurrent] - Whether the files are still wanted
    */
-  async _generateSheetsGcode(sheets) {
+  async _generateSheetsGcode(sheets, isCurrent = () => true) {
     this.setProcessing();
     this.progress = 0.0;
     const totalParts = sheets.reduce((n, sheet) => n + sheet.parts.length, 0);
@@ -570,8 +576,9 @@ export default class Gcode extends Atom {
     for (const sheet of sheets) {
       const partsGcode = await this._generatePartsGcode(sheet.parts, () => {
         partsDone++;
-        this.progress = partsDone / totalParts;
+        if (isCurrent()) this.progress = partsDone / totalParts;
       });
+      if (!isCurrent()) return null;
       if (partsGcode.length > 0) {
         generated.push({ sheet, partsGcode });
       }
@@ -595,7 +602,7 @@ export default class Gcode extends Atom {
     computedWithoutMissingShapes(this);
     this.parseGcodeString(this.gcodeFiles).then(() => {
       // Deferred meanwhile (see js/demand.js): it computes again when needed
-      if (!this.isEnabled()) return;
+      if (!this.isEnabled() || !isCurrent()) return;
       const geometryValue = this.findIOValue("geometry");
       this.setReady(geometryValue);
     });
@@ -929,6 +936,7 @@ export default class Gcode extends Atom {
     if (this.pullDeferredSources()) {
       return;
     }
+    this.gcodeRun = (this.gcodeRun ?? 0) + 1;
 
     // Check for errors in inputs first
     if (this.inputsHaveErrors()) {
@@ -946,6 +954,7 @@ export default class Gcode extends Atom {
       }
     } else {
       // If not all inputs are ready, set to waiting
+      this.progress = 1.0;
       this.setWaiting();
     }
   }
@@ -1002,6 +1011,41 @@ export default class Gcode extends Atom {
     return file && file.sheetCount > 1
       ? `${name}-sheet-${file.sheet}.gcode`
       : `${name}.gcode`;
+  }
+
+  /**
+   * Outside the editor there is no Cut Layout to select, so when these files
+   * wait for one, offer its button here.
+   */
+  createLayoutParams(setInputChanged) {
+    const layout = this.inputs.find((input) => input.name === "geometry")
+      ?.connectors[0]?.attachmentPoint1?.parentMolecule;
+    if (!layout?.needsLayout) return {};
+    layout.setInputChanged = setInputChanged;
+    const key = `${this.uniqueID}-layout`;
+    if (layout.computing) {
+      return {
+        [key]: {
+          type: "button",
+          label: "Halt Layout",
+          title: "Stop, and use the best layout so far",
+          onClick: () => layout.haltAndDisplay(setInputChanged),
+        },
+      };
+    }
+    if (!layout.needsLayout()) return {};
+    return {
+      [`${key}-note`]: {
+        type: "note",
+        value: `${this.findIOValue("Part Name") || this.partName}: arrange the parts on sheets to get the cut files.`,
+      },
+      [key]: {
+        type: "button",
+        label: "Compute Layout",
+        title: "This can take a couple of minutes",
+        onClick: () => layout.computeValueButton(setInputChanged),
+      },
+    };
   }
 
   /**
