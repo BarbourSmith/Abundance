@@ -679,6 +679,7 @@ function Collaboration({
           windowSize={onPhone ? modelSize : windowSize}
           fullHeight={onPhone}
           canExpand={false}
+          comparesVersions
           ref={meshRef}
         />
       </div>

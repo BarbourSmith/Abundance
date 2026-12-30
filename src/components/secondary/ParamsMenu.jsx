@@ -71,7 +71,7 @@ export default function ParamsMenu({
       />
     </svg>
   );
-  const { activeAtom } = useAppState();
+  const { activeAtom, projectLoadCount } = useAppState();
   const { authorizedUserOcto, userScopes } = useAuth();
 
   const [inputChanged, setInputChanged] = useState("");
@@ -104,7 +104,11 @@ export default function ParamsMenu({
     values,
     setControlValue,
     { controls, registerControl, removeControl },
-  ] = useControls(inputParamsConfig, [activeAtom, inputChanged]);
+  ] = useControls(inputParamsConfig, [
+    activeAtom,
+    inputChanged,
+    projectLoadCount,
+  ]);
 
   const screenHeight = window.innerHeight;
 

@@ -6,16 +6,14 @@ import {
 } from "./displayMeshGeometry.js";
 
 /**
- * Generate a high-resolution PNG from mesh data returned by the worker
- * @param {Array} meshArray - Array of mesh objects from worker with { faces, edges, color, cameraZoom }
+ * Generate a high-resolution PNG from mesh data returned by the worker,
+ * framed by its bounding sphere, so any shape fills the image uncut
+ * @param {Array} meshArray - Array of mesh objects from worker with { faces, edges, color }
  * @param {number} width - Output width in pixels (default: 1000)
  * @param {number} height - Output height in pixels (default: 1000)
  * @param {object} [options]
- * @param {boolean} [options.fit] - Frame the part tightly using its bounding
- *   sphere, so any shape fills the image without clipping. Without it the
- *   original thumbnail framing is used.
  * @param {"iso"|"iso_below"|"top"|"bottom"|"front"|"back"|"left"|"right"} [options.view]
- *   Camera direction when `fit` is set. "iso" is a three-quarter view from the
+ *   Camera direction. "iso" is a three-quarter view from the
  *   front right and above, "iso_below" the same from below; the others look
  *   straight down an axis with Z up, matching the 3D view.
  * @param {THREE.Object3D[]} [options.objects] - More objects to draw and
@@ -46,13 +44,9 @@ export async function generateMeshPNG(
     scene.background = null; // Transparent background
 
     // Convert mesh data to Three.js objects using replicad-threejs-helper
-    let cameraZoom = 1;
     const meshGroup = new THREE.Group();
 
     for (const m of meshArray) {
-      // Store camera zoom from first mesh (they should all be the same)
-      if (m.cameraZoom) cameraZoom = m.cameraZoom;
-
       // Skip point-only geometries for PNG generation
       if (m.point) continue;
 
@@ -101,28 +95,21 @@ export async function generateMeshPNG(
       .setFromObject(meshGroup)
       .union(new THREE.Box3().setFromObject(extraGroup));
     const center = boundingBox.getCenter(new THREE.Vector3());
-    const camera = options.fit
-      ? fitCameraToBounds(boundingBox, center, width, height, view)
-      : thumbnailCamera(boundingBox, center, width, height);
+    const camera = fitCameraToBounds(boundingBox, center, width, height, view);
 
     // Add lighting to match ThreeContext
     const ambientLight = new THREE.AmbientLight(0xffffff, 0.9);
     scene.add(ambientLight);
 
-    // Directional light comes from the same direction as the camera
     const directionalLight = new THREE.DirectionalLight(0xffffff, 0.5);
-    if (options.fit) {
-      // Light from above and off to one side, not from the camera, so faces
-      // at different angles get different shading and edges read clearly.
-      // Views from below get the light from below, so undersides are lit.
-      const below = camera.position.z < center.z - 1e-9;
-      const lightOffset = new THREE.Vector3(0.4, -0.8, below ? -1.2 : 1.2)
-        .normalize()
-        .multiplyScalar(camera.position.distanceTo(center));
-      directionalLight.position.copy(center).add(lightOffset);
-    } else {
-      directionalLight.position.copy(camera.position);
-    }
+    // Light from above and off to one side, not from the camera, so faces
+    // at different angles get different shading and edges read clearly.
+    // Views from below get the light from below, so undersides are lit.
+    const below = camera.position.z < center.z - 1e-9;
+    const lightOffset = new THREE.Vector3(0.4, -0.8, below ? -1.2 : 1.2)
+      .normalize()
+      .multiplyScalar(camera.position.distanceTo(center));
+    directionalLight.position.copy(center).add(lightOffset);
     directionalLight.target.position.copy(center);
     scene.add(directionalLight);
     scene.add(directionalLight.target);
@@ -164,43 +151,8 @@ export async function generateMeshPNG(
   }
 }
 
-const FOV_DEGREES = 75;
-/** Narrower lens for fitted renders: less perspective stretch on compact parts. */
-const FIT_FOV_DEGREES = 30;
-
-/** The original project-thumbnail camera: fixed angle, generous padding. */
-function thumbnailCamera(boundingBox, center, width, height) {
-  const size = boundingBox.getSize(new THREE.Vector3());
-  const maxDim = Math.max(size.x, size.y, size.z) * 2.2; // Add padding
-
-  // Use near/far planes calculated from bounding box to prevent clipping
-  const distance = maxDim * 1.5;
-  const near = Math.max(0.1, distance - maxDim * 2);
-  const far = distance + maxDim * 2;
-  const camera = new THREE.PerspectiveCamera(
-    FOV_DEGREES,
-    width / height,
-    near,
-    far,
-  );
-
-  // Position camera to look at the mesh center from a raised angle
-  camera.position.set(
-    center.x + maxDim * 0.8,
-    center.y + maxDim * 0.2,
-    center.z + maxDim * 0.26,
-  );
-  camera.lookAt(center);
-
-  // Calculate appropriate zoom to frame the mesh properly
-  // This ensures consistent sizing compared to useScreenshotCapture
-  const vFOV = (camera.fov * Math.PI) / 180;
-  const requiredDistance = Math.abs(maxDim / 2 / Math.tan(vFOV / 2));
-  const actualDistance = camera.position.distanceTo(center);
-  camera.zoom = actualDistance / requiredDistance;
-  camera.updateProjectionMatrix();
-  return camera;
-}
+/** A narrow lens: less perspective stretch on compact parts. */
+const FOV_DEGREES = 30;
 
 const VIEW_DIRECTIONS = {
   // Three-quarter view from the front right, above, so a box shows three faces.
@@ -225,12 +177,12 @@ function fitCameraToBounds(boundingBox, center, width, height, view) {
   const sphere = boundingBox.getBoundingSphere(new THREE.Sphere());
   const radius = Math.max(sphere.radius, 1e-6);
   const aspect = width / height;
-  const vHalf = (FIT_FOV_DEGREES * Math.PI) / 360;
+  const vHalf = (FOV_DEGREES * Math.PI) / 360;
   const hHalf = Math.atan(Math.tan(vHalf) * aspect);
   const distance = (radius / Math.sin(Math.min(vHalf, hHalf))) * 1.05;
 
   const camera = new THREE.PerspectiveCamera(
-    FIT_FOV_DEGREES,
+    FOV_DEGREES,
     aspect,
     Math.max(distance - radius * 1.5, distance * 0.001),
     distance + radius * 1.5,

@@ -2148,7 +2148,6 @@ const handlers = {
     try {
       dataUrl = await generateMeshPNG(mesh, size, size, {
         view,
-        fit: true,
         objects: built.objects,
       });
     } finally {

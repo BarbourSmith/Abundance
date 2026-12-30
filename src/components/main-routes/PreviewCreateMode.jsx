@@ -46,6 +46,7 @@ function PreviewCreateMode() {
     exportPopUp,
     redirectType,
     setNotification,
+    projectLoadCount,
   } = useAppState();
   const {
     setMesh,
@@ -286,6 +287,7 @@ function PreviewCreateMode() {
           windowSize={windowSize}
           dockHeight={dockHeight}
           panelWidth={panel.pane.taken}
+          projectLoadCount={projectLoadCount}
           ref={meshRef}
         />
       </div>

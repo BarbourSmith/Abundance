@@ -1,12 +1,12 @@
-import React, { memo, useEffect, useState, forwardRef } from "react";
+import React, { memo, useEffect, forwardRef } from "react";
 import ThreeContext from "../render/ThreeContext.jsx";
 import ReplicadMesh from "../render/ReplicadMesh.jsx";
 import WireframeMesh from "../render/WireframeMesh.jsx";
 import TopLevelWireframeMesh from "../render/TopLevelWireframeMesh.jsx";
-import globalvariables from "../../js/globalvariables.js";
 import { useRendering } from "../../contexts/index.js";
 import PartHighlight from "../render/PartHighlight.jsx";
 import NonReplicadMesh from "../render/NonReplicadMesh.jsx";
+import FrameProject from "../render/FrameProject.jsx";
 import FrameToolpaths from "../render/FrameToolpaths.jsx";
 import ReferenceMeshes from "../render/ReferenceMeshes.jsx";
 import { threeDViewPane, TOP_BAR_HEIGHT } from "../../js/editorLayout.js";
@@ -20,6 +20,8 @@ const LowerHalf = forwardRef(function LowerHalf(
     dockHeight = 0,
     panelWidth = 0, // what a panel at its left side takes
     canExpand = true,
+    projectLoadCount, // the view is fitted again when it changes
+    comparesVersions = false, // shows versions in place of the open project
   },
   ref,
 ) {
@@ -29,7 +31,7 @@ const LowerHalf = forwardRef(function LowerHalf(
     ? windowSize
     : threeDViewPane(windowSize, viewExpanded, dockHeight, panelWidth);
   const pane = { ...whole, width: whole.width - panelWidth };
-  const { mesh, wireMesh, wireParam, solidParam, isViewingOutputMesh, selectionModeAtom } =
+  const { wireMesh, wireParam, solidParam, isViewingOutputMesh, selectionModeAtom } =
     useRendering();
 
   // Where the buttons over the 3D view go (ExpandViewButton.css): from the
@@ -47,20 +49,6 @@ const LowerHalf = forwardRef(function LowerHalf(
       style.removeProperty("--view-buttons-top");
     };
   }, [right, panelWidth, buttonsTop]);
-
-  const [cameraZoom, setCameraZoom] = useState(1);
-
-  useEffect(() => {
-    /*Reset the camera zoom to 1 when a new molecule is loaded*/
-    setCameraZoom(1);
-  }, [globalvariables.currentAWSnode]);
-
-  useEffect(() => {
-    if (cameraZoom == 1 && mesh && mesh[0]) {
-      /*console.log("mesh[0].cameraZoom", mesh[0].cameraZoom);*/
-      setCameraZoom(mesh[0].cameraZoom);
-    }
-  }, [mesh]);
 
   return (
     <>
@@ -107,22 +95,18 @@ const LowerHalf = forwardRef(function LowerHalf(
             </div>
           )}
           {wireMesh ? (
-            <ThreeContext
-              {...{
-                cameraZoom,
-              }}
-            >
+            <ThreeContext cameraZoom={1}>
+              <FrameProject
+                hasProject={!comparesVersions}
+                opened={projectLoadCount}
+              />
               {wireParam && !isViewingOutputMesh && !selectionModeAtom ? (
                 <WireframeMesh />
               ) : null}
               <TopLevelWireframeMesh />
               <NonReplicadMesh />
               <ReferenceMeshes />
-              <ReplicadMesh
-                isSolid={solidParam}
-                ref={ref}
-                cameraZoom={cameraZoom}
-              />
+              <ReplicadMesh isSolid={solidParam} ref={ref} />
               <PartHighlight />
               {/* After it, which puts the view back when it's done */}
               <FrameToolpaths />

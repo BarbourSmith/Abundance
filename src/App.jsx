@@ -630,7 +630,7 @@ function AppContent() {
   }, [shortCutsOn]);
 
   useEffect(() => {
-    GlobalVariables.resetView = () => {
+    GlobalVariables.resetView = ({ isNewProject = false } = {}) => {
       clearHighlight();
       GlobalVariables.displayedAtom = null;
       setOutdatedMesh(true);
@@ -643,6 +643,12 @@ function AppContent() {
       setReferenceItems([]);
       setBackgroundReferenceItems([]);
       setNonReplicadGeometry(null);
+      if (isNewProject) {
+        // The 3D view would be fitted to the one that was open before
+        topLevelKeyRef.current = null;
+        displayScheduler.cancel("topLevel");
+        setTopLevelWireMesh(null);
+      }
     };
     GlobalVariables.setSelectionModeAtom = setSelectionModeAtom;
     GlobalVariables.setOutdatedMesh = setOutdatedMesh;
