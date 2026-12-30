@@ -252,6 +252,33 @@ export default class Export extends Atom {
   }
 
   /**
+   * The file to download in run mode, as a row of "Make it".
+   * @param {function} _setInputChanged
+   * @param {function} onPreview - Shows the file in the 3D view
+   */
+  createDownloadRows(_setInputChanged, onPreview) {
+    const partName =
+      this.findIOValue("Part Name") || this.partName || "Unnamed part";
+    const type = String(this.findIOValue("File Type") ?? "").toLowerCase();
+    return {
+      [`${this.uniqueID}-export`]: {
+        type: "fileRow",
+        label: `${partName}.${type}`,
+        disabled: this.status !== Status.READY,
+        eyeIcon: () => onPreview(),
+        onDownload: () => {
+          this.exportFile();
+          window.dispatchEvent(
+            new CustomEvent("user-notification", {
+              detail: { message: "Preparing your export.", type: "notice" },
+            }),
+          );
+        },
+      },
+    };
+  }
+
+  /**
    * The function which is called when you press the download button.
    */
   async exportFile() {

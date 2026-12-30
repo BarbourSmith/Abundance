@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import MenuIcon from "../icons/MenuIcons.jsx";
+import { openLabel } from "../../js/openPullRequests.js";
 import { featuredImageUrl } from "../../js/featuredModels.js";
 import "../../styles/ProjectCard.css";
 
@@ -14,6 +15,18 @@ export function LikeScore({ node }) {
       </svg>
       <span className="project-card-sr-only">Likes: </span>
       {likes}
+    </span>
+  );
+}
+
+/** Marks a project with open pull requests, and says how many. */
+export function PullRequestBadge({ count }) {
+  if (!count) return null;
+  return (
+    <span className="project-card-requests" title={openLabel(count)}>
+      <MenuIcon name="pullRequest" size={12} />
+      <span aria-hidden="true">{count}</span>
+      <span className="project-card-sr-only">{openLabel(count)}</span>
     </span>
   );
 }
@@ -68,6 +81,7 @@ export function ProjectThumbnail({ item, onGone }) {
  * @prop {string} detail - Who made it, or when it was edited
  * @prop {object?} node - The project's record, for its likes
  * @prop {boolean} isFork - Marks the picture
+ * @prop {number} openRequests - How many pull requests to mark it with
  * @prop {boolean} compact - Leaves out the quiet line (in an .is-compact grid)
  */
 export default function ProjectCard({
@@ -76,6 +90,7 @@ export default function ProjectCard({
   detail,
   node,
   isFork,
+  openRequests,
   compact,
 }) {
   return (
@@ -87,6 +102,7 @@ export default function ProjectCard({
             <MenuIcon name="branch" size={13} />
           </span>
         )}
+        <PullRequestBadge count={openRequests} />
       </span>
       <span className="project-card-name" title={name}>
         {name}

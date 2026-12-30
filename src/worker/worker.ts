@@ -35,6 +35,7 @@ import {
 } from "./interaction";
 import { circle, rectangle, regularPolygon, text, vertex } from "./shapes";
 import { AbundanceObject, AbundanceLeaf } from "./util";
+import { findCopies } from "./samePart";
 import * as util from "./util";
 import {
   ReferenceGeometryType,
@@ -1126,6 +1127,7 @@ if (
     visualizeGcodeIncremental,
     getBoundingBox,
     measureParts,
+    findCopies,
     isAssembly,
     extractParts,
     missingShapes,
@@ -1217,6 +1219,7 @@ export {
   findFlatFaces,
   getBoundingBox,
   measureParts,
+  findCopies,
   importingSTEP,
   importingSTL,
   readSTLAsSolid,

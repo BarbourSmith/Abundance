@@ -1,6 +1,19 @@
 import { describe, it, expect } from "vitest";
 import { mergeProjects } from "../src/js/projectMerge.js";
 
+const part = (id, material, extra = {}) => ({
+  atomType: "Part",
+  uniqueID: id,
+  x: 0.5,
+  y: 0.5,
+  ioValues: [
+    { name: "Made By", ioValue: "Cut" },
+    { name: "Material", ioValue: material, currentEquation: material },
+  ],
+  BOMitem: { BOMitemName: "Side", madeBy: "Cut", material },
+  ...extra,
+});
+
 const atom = (uniqueID, atomType, ioValues = {}, extra = {}) => ({
   atomType,
   x: 0.5,
@@ -247,5 +260,158 @@ describe("mergeProjects", () => {
     expect(conflicts).toEqual([]);
     expect(merged.allAtoms[0].allAtoms[0].ioValues[0].ioValue).toBe(7);
     expect(merged.allAtoms[1].ioValues[0].ioValue).toBe(20);
+  });
+});
+
+describe("values an atom saves more than once", () => {
+  it("are asked about once, and follow the answer", () => {
+    const [base, main, head] = ["pine", "oak", "birch"].map((material) =>
+      project([part("id-2", material)]),
+    );
+    const { conflicts, merged } = mergeProjects(base, main, head);
+    expect(conflicts).toMatchObject([
+      { label: "Part › Material", base: "pine", main: "oak", head: "birch" },
+    ]);
+    expect(merged.allAtoms[0]).toEqual(head.allAtoms[0]);
+    expect(
+      mergeProjects(base, main, head, { [conflicts[0].id]: "main" }).merged
+        .allAtoms[0],
+    ).toEqual(main.allAtoms[0]);
+  });
+
+  it("are still asked about when an old part only has the entry", () => {
+    const [base, main, head] = ["pine", "oak", "birch"].map((material) =>
+      project([part("id-2", material, { ioValues: [] })]),
+    );
+    const { conflicts } = mergeProjects(base, main, head);
+    expect(conflicts.map(({ label }) => label)).toEqual([
+      "Part › BOMitem › material",
+    ]);
+  });
+
+  it("keep a layout with the sizes it was made for", () => {
+    const layout = (sheet, size) =>
+      project([
+        atom(
+          "id-2",
+          "CutLayout",
+          {},
+          { placements: [[{ id: sheet }]], placedSizes: [size] },
+        ),
+      ]);
+    const [base, main, head] = [layout(1, 1), layout(2, 2), layout(3, 3)];
+    const { conflicts } = mergeProjects(base, main, head);
+    expect(conflicts).toHaveLength(1);
+    const { merged } = mergeProjects(base, main, head, {
+      [conflicts[0].id]: "main",
+    });
+    expect(merged.allAtoms[0]).toMatchObject({
+      placements: [[{ id: 2 }]],
+      placedSizes: [2],
+    });
+  });
+});
+
+describe("the Fabrication canvas", () => {
+  // As the app makes it, with IDs from `first` on
+  const fabrication = (first, materials) => {
+    const start = `id-${first + 1}`;
+    const rows = materials.map((material, i) => {
+      const uniqueID = `id-${first + 2 + i}`;
+      const pick = {
+        atomType: "PickParts",
+        uniqueID,
+        madeBy: "Print",
+        material,
+      };
+      return {
+        pick: { ...pick, x: 0.27, y: 0.2 + i * 0.2 },
+        chain: {
+          madeBy: "Print",
+          material,
+          atoms: [uniqueID],
+          made: JSON.stringify([[pick, [], [start]]]),
+        },
+      };
+    });
+    return {
+      atomType: "Molecule",
+      name: "Fabrication",
+      isFabrication: true,
+      uniqueID: `id-${first}`,
+      allAtoms: [
+        { atomType: "FinishedDesign", uniqueID: start, x: 0.08, y: 0.5 },
+        ...rows.map(({ pick }) => pick),
+      ],
+      allConnectors: rows.map(({ pick }) => ({
+        ap1ID: start,
+        ap2ID: pick.uniqueID,
+        ap2Name: "geometry",
+      })),
+      chains: rows.map(({ chain }) => chain),
+    };
+  };
+  const base = project([atom("id-2", "Circle", { diameter: 10 })]);
+  const withCanvas = (first, materials, extras = []) =>
+    project([
+      ...clone(base).allAtoms,
+      ...extras,
+      fabrication(first, materials),
+    ]);
+  const canvases = ({ merged }) =>
+    merged.allAtoms.filter((a) => a.isFabrication);
+
+  it.each([
+    ["different IDs", 20],
+    ["some of the same IDs", 11],
+  ])("stays one when both sides made it, with %s", (_, first) => {
+    const main = withCanvas(10, ["PLA"], [atom("id-3", "Move", {})]);
+    const head = withCanvas(first, ["PLA"]);
+    const result = mergeProjects(base, main, head);
+    expect(result.conflicts).toEqual([]);
+    expect(canvases(result)).toEqual([main.allAtoms[2]]);
+  });
+
+  it("gets the rows of both sides, each once and in a place of its own", () => {
+    const result = mergeProjects(
+      base,
+      withCanvas(10, ["PLA", "PETG"]),
+      withCanvas(11, ["TPU", "PLA"]),
+    );
+    expect(result.conflicts).toEqual([]);
+    const [canvas] = canvases(result);
+    expect(canvases(result)).toHaveLength(1);
+    const picks = canvas.allAtoms.filter((a) => a.atomType === "PickParts");
+    expect(picks.map(({ material }) => material)).toEqual([
+      "PLA",
+      "PETG",
+      "TPU",
+    ]);
+    expect(new Set(picks.map(({ y }) => y.toFixed(2))).size).toBe(3);
+    // The notes and wires still say which atoms they are about
+    expect(canvas.chains).toHaveLength(3);
+    for (const { material, atoms, made } of canvas.chains) {
+      const pick = picks.find((a) => a.material === material);
+      expect(atoms).toEqual([pick.uniqueID]);
+      expect(JSON.parse(made)[0][0].uniqueID).toBe(pick.uniqueID);
+      expect(canvas.allConnectors).toContainEqual({
+        ap1ID: "id-11",
+        ap2ID: pick.uniqueID,
+        ap2Name: "geometry",
+      });
+    }
+    expect(canvas.allConnectors).toHaveLength(3);
+  });
+
+  it("doesn't ask when both sides got new rows", () => {
+    const start = withCanvas(10, ["PLA"]);
+    const add = (material) => withCanvas(10, ["PLA", material]);
+    const result = mergeProjects(start, add("PETG"), add("TPU"));
+    expect(result.conflicts).toEqual([]);
+    expect(canvases(result)[0].chains.map(({ material }) => material)).toEqual([
+      "PLA",
+      "PETG",
+      "TPU",
+    ]);
   });
 });

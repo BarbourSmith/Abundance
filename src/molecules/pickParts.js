@@ -26,7 +26,7 @@ export default class PickParts extends Atom {
     this.atomType = "PickParts";
     this.name = "Pick Parts";
     this.description =
-      "Picks the parts tagged with one material, to cut or print them together. Untick a part to leave it out, or pick one part by name. Parts are tagged with Part atoms in the design.";
+      "Picks the parts tagged with one material, to cut or print them together. Identical parts to print are picked once. Untick a part to leave it out, or pick one part by name. Parts are tagged with Part atoms in the design.";
 
     /**
      * Which parts to pick, as set on their Part atoms. A material of "" picks
@@ -49,8 +49,13 @@ export default class PickParts extends Atom {
      * @type {{name: string, madeBy: string, material: string}|null}
      */
     this.namedPart = null;
-    /** How many copies of it to pick, or null for all in the design */
+    /**
+     * How many copies of it to pick. Null is for all in the design, or to
+     * print, one of each that is different.
+     */
     this.howMany = null;
+    /** How many different shapes the last comparison found among the copies */
+    this.different = 1;
 
     this.addAllIOs([
       { name: "geometry", valueType: "geometry" },
@@ -66,6 +71,15 @@ export default class PickParts extends Atom {
 
   get byName() {
     return this.pickBy === "Name";
+  }
+
+  /**
+   * Whether to pick one of each identical part. A print file needs only one,
+   * as the slicer makes the copies, while cut parts are laid out together.
+   */
+  get oneOfEach() {
+    const from = this.byName ? this.namedPart : this;
+    return from?.madeBy === "Print" && (!this.byName || this.howMany === null);
   }
 
   updateName() {
@@ -118,8 +132,7 @@ export default class PickParts extends Atom {
   }
 
   /** How many copies of the named part the connected shape has. */
-  copies() {
-    const shape = this.findIOValue("geometry");
+  copies(shape = this.findIOValue("geometry")) {
     let count = 0;
     if (!shape?.geometry) return count;
     walkAssembly(shape, (node) => {
@@ -201,6 +214,8 @@ export default class PickParts extends Atom {
     if (this.status === Status.DISABLED) return;
     this._upstreamChecks = (this._upstreamChecks || 0) + 1;
     if (this.pullDeferredSources()) return;
+    // Drops the answer to an earlier comparison
+    const run = (this._computeGeneration = (this._computeGeneration || 0) + 1);
 
     if (this.inputsHaveErrors()) {
       this.setUpstreamError();
@@ -208,23 +223,53 @@ export default class PickParts extends Atom {
       this.setWaiting();
     } else {
       this.updateName();
-      let left = this.byName ? (this.howMany ?? Infinity) : Infinity;
-      const picked = filterAssembly(
-        this.findIOValue("geometry"),
-        (node) =>
-          left > 0 &&
-          Array.isArray(node.bom) &&
-          node.bom.some((entry) => this.picks(entry)) &&
-          left-- > 0,
-      );
-      if (picked) {
-        this.clearAlert();
-        this.setReady(picked);
-      } else {
-        this.setWaiting();
-        this.setInfo(this.nothingPicked());
+      const shape = this.findIOValue("geometry");
+      const left = this.byName ? (this.howMany ?? Infinity) : Infinity;
+      const parts = [];
+      this.filterParts(shape, (part) => parts.push(part));
+      const show = (isKept) => {
+        const picked = this.filterParts(shape, (_part, i) => isKept(i));
+        if (picked) {
+          this.clearAlert();
+          this.setReady(picked);
+        } else {
+          this.setWaiting();
+          this.setInfo(this.nothingPicked());
+        }
+      };
+      if (!this.oneOfEach || parts.length < 2) {
+        show((i) => i < left);
+        return;
       }
+      this.setProcessing();
+      const names = parts.map((part) =>
+        nameOf(part.bom.find((entry) => this.picks(entry))),
+      );
+      GlobalVariables.cad
+        .findCopies(parts, names, this.getContext())
+        .then((firsts) => {
+          if (run !== this._computeGeneration) return;
+          this.different = firsts.filter((first, i) => first === i).length;
+          show((i) => firsts[i] === i);
+          this.setInputChanged?.(this.status); // How Many follows from it
+        })
+        .catch((err) => {
+          if (run !== this._computeGeneration || err?.superseded) return;
+          this.alertingErrorHandler()(err);
+        });
     }
+  }
+
+  /** The picked parts of a shape that `keep` returns something true for. */
+  filterParts(shape, keep) {
+    let index = 0;
+    return filterAssembly(
+      shape,
+      (node) =>
+        Array.isArray(node.bom) &&
+        node.bom.some((entry) => this.picks(entry)) &&
+        !!keep(node, index++),
+    );
   }
 
   createInputParams(setInputChanged) {
@@ -268,17 +313,22 @@ export default class PickParts extends Atom {
           if (!part || title === current) return;
           this.namedPart = part;
           this.howMany = null;
+          this.different = 1;
           changed(title);
         },
       },
     };
     const count = this.copies();
+    const toPrint = this.namedPart?.madeBy === "Print";
+    // What it picks unless told otherwise
+    const usual = toPrint ? Math.min(this.different, count) : count;
+    const howMany = Math.min(this.howMany ?? usual, count);
     if (count) {
       params[this.uniqueID + "howMany"] = {
         type: "number",
         label: "How Many",
         title: `The design has ${count}`,
-        value: Math.min(this.howMany ?? count, count),
+        value: howMany,
         step: 1,
         min: 1,
         max: count,
@@ -287,12 +337,17 @@ export default class PickParts extends Atom {
           const number = Math.round(Number(value));
           if (!(number >= 1)) return;
           // All of them stays all when the design gets more
-          const howMany = number >= count ? null : number;
-          if (howMany === this.howMany) return;
-          this.howMany = howMany;
-          changed(`${howMany} copies`);
+          const chosen = Math.min(number, count) === usual ? null : number;
+          if (chosen === this.howMany) return;
+          this.howMany = chosen;
+          changed(`${chosen} copies`);
         },
       };
+      if (toPrint && howMany < count)
+        params[this.uniqueID + "copies"] = {
+          type: "note",
+          value: `The design needs ${count}. Identical ones only have to be in the file once.`,
+        };
     }
     return params;
   }
@@ -332,6 +387,15 @@ export default class PickParts extends Atom {
         onHighlight: (on) => this.highlight(on ? name : null),
       };
     });
+    if (
+      this.madeBy === "Print" &&
+      [...this.parts().values()].some((n) => n > 1)
+    )
+      params[this.uniqueID + "copies"] = {
+        type: "note",
+        value:
+          "Identical parts are picked once. Print as many copies as shown here.",
+      };
     return params;
   }
 

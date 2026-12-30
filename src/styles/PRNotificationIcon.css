@@ -143,9 +143,6 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.pr-branch-name {
-  font-family: var(--abundance-font-mono);
-}
 .pr-empty {
   padding: 10px var(--abundance-space-3);
   color: var(--pr-muted);

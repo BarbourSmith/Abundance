@@ -57,6 +57,31 @@ const EyeIcon = () => (
   </svg>
 );
 
+/** What is cut from a sheet, seen from above. A button if it can be shown. */
+function SheetPicture({ picture, fileName, shown, disabled, onClick }) {
+  const [, , width, height] = picture.viewBox;
+  const drawing = (
+    <svg viewBox={picture.viewBox.join(" ")} aria-hidden="true">
+      {picture.sheet && <rect width={width} height={height} />}
+      <path d={picture.path} />
+    </svg>
+  );
+  if (!onClick) return <div className="file-row-picture">{drawing}</div>;
+  return (
+    <button
+      type="button"
+      className="file-row-picture"
+      disabled={disabled}
+      aria-label={`Show what ${fileName} cuts in the 3D view`}
+      aria-pressed={shown}
+      title={`Show what ${fileName} cuts in the 3D view`}
+      onClick={onClick}
+    >
+      {drawing}
+    </button>
+  );
+}
+
 /**
  * One generated file in the parameters panel: its name, then icon buttons to
  * download it and to send it to the Maslow (after confirming the machine's
@@ -65,7 +90,8 @@ const EyeIcon = () => (
  * config: {label (the file name), disabled, onDownload, send: {title,
  * getAddress, saveAddress, onSend}, eyeIcon, eyeActive, onEye, and for
  * choosing which of several files to preview: onSelect, selected,
- * selectTitle}
+ * selectTitle. `picture` is a sheet's from toolpathPicture, which previews it
+ * when clicked, if there's a choice}
  */
 function FileRow({ config }) {
   const [confirming, setConfirming] = useState(false);
@@ -76,10 +102,20 @@ function FileRow({ config }) {
     <div
       className={
         "file-row" +
+        (config.picture ? " file-row-pictured" : "") +
         (config.selected ? " file-row-selected" : "") +
         (config.summary ? " file-row-summary" : "")
       }
     >
+      {config.picture && (
+        <SheetPicture
+          picture={config.picture}
+          fileName={fileName}
+          shown={Boolean(config.selected || config.eyeActive)}
+          disabled={disabled}
+          onClick={config.onSelect ?? (config.eyeIcon && config.onEye)}
+        />
+      )}
       {config.onSelect ? (
         <button
           type="button"
@@ -121,6 +157,7 @@ function FileRow({ config }) {
           onClick={() => config.onDownload()}
         >
           <DownloadIcon />
+          <span className="file-row-action">Download</span>
         </button>
       )}
       {config.send && (
@@ -134,6 +171,7 @@ function FileRow({ config }) {
           onClick={() => setConfirming(true)}
         >
           <SendIcon />
+          <span className="file-row-action">Send to Maslow</span>
         </button>
       )}
       {confirming && (

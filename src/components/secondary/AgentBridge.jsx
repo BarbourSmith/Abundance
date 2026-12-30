@@ -1,6 +1,5 @@
 import React, {
   useCallback,
-  useContext,
   useEffect,
   useRef,
   useState,
@@ -10,7 +9,6 @@ import { agentBridge } from "../../agent/bridgeClient.js";
 import GlobalVariables from "../../js/globalvariables.js";
 import { useAppState } from "../../contexts/AppStateContext.jsx";
 import { useDevSettings } from "../../contexts/DevSettingsContext.jsx";
-import { PanelDockContext } from "./SimpleControlPanel.jsx";
 import { version as appVersion } from "../../../package.json";
 import "../../styles/DevSettingsModal.css";
 import "../../styles/AgentBridge.css";
@@ -45,79 +43,33 @@ export function AgentIcon({ size = 20, color = "#c4a3d5" }) {
 }
 
 /**
- * Square button that opens the Connect an AI agent dialog. Each mode places it
- * next to its own buttons with `style` (position, top, right, ...). While the
- * bridge is on, it also shows the connection status: a colored dot on the
- * button, with details on hover or focus, beside it towards `detailsSide`. In a
- * PanelDock it's a row like the menus' headings.
+ * The top bar's button for the Connect an AI agent dialog. While the bridge is
+ * on, a colored dot on it shows the connection status, with details under it on
+ * hover or focus.
  */
-export function AgentButton({ size = 40, style, detailsSide = "left" }) {
+export function AgentButton() {
   const state = useAgentBridgeState();
   const enabled = state.settings.enabled;
-  const docked = useContext(PanelDockContext);
-
   const label = enabled ? statusText(state) : "Connect an AI agent";
-  if (docked) {
-    return (
-      <div className="scp scp--docked" role="status" aria-live="polite">
-        <button
-          id="Agent-button"
-          type="button"
-          className="scp-docked-header"
-          onClick={openAgentDialog}
-        >
-          <AgentIcon size={18} />
-          <span className="scp-title">{label}</span>
-          {enabled && <AgentStatusDot state={state} />}
-        </button>
-      </div>
-    );
-  }
 
-  const button = (
-    <button
-      id="Agent-button"
-      style={{
-        position: enabled ? "relative" : "fixed",
-        background: "var(--abundance-color-background)",
-        border: "1px solid var(--panel-border)",
-        boxShadow: "0 4px 16px rgba(20,24,31,0.16)",
-        borderRadius: 4,
-        width: size,
-        height: size,
-        minWidth: 0,
-        minHeight: 0,
-        padding: 0,
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        cursor: "pointer",
-        transition: "box-shadow 0.2s",
-        fontFamily: "var(--abundance-font-mono)",
-        outline: "none",
-        zIndex: 2,
-        ...(enabled ? {} : style),
-      }}
-      onClick={openAgentDialog}
-      title={enabled ? undefined : label}
-      aria-label={label}
-    >
-      <AgentIcon />
-      {enabled && <AgentStatusDot state={state} className="agent-button-dot" />}
-    </button>
-  );
-
-  if (!enabled) return button;
   return (
-    <div
-      className="agent-button-status"
-      data-details={detailsSide}
-      role="status"
-      aria-live="polite"
-      style={{ position: "fixed", zIndex: 2, ...style }}
-    >
-      <AgentChipDetails state={state} className="agent-button-details" />
-      {button}
+    <div className="agent-button-status" role="status" aria-live="polite">
+      <button
+        id="Agent-button"
+        type="button"
+        className="top-bar-button"
+        onClick={openAgentDialog}
+        title={enabled ? undefined : label}
+        aria-label={label}
+      >
+        <AgentIcon />
+        {enabled && (
+          <AgentStatusDot state={state} className="agent-button-dot" />
+        )}
+      </button>
+      {enabled && (
+        <AgentChipDetails state={state} className="agent-button-details" />
+      )}
     </div>
   );
 }

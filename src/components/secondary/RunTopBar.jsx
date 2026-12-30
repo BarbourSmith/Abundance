@@ -20,8 +20,9 @@ const SPARK_COUNT = 8;
  * or, if it's someone else's, seeing how it's built and copying it.
  * @prop {string} owner, repoName - The project in the page's address
  * @prop {boolean} isOwner - It belongs to whoever is signed in
+ * @prop {function} onLike - Called with whether a like was added or taken back
  */
-export default function RunTopBar({ owner, repoName, isOwner }) {
+export default function RunTopBar({ owner, repoName, isOwner, onLike }) {
   const { authorizedUserOcto, authRedirectHandler, setIsReturningFromMode } =
     useAuth();
   const { redirectType, setRedirectType, setNotification } = useAppState();
@@ -142,6 +143,7 @@ export default function RunTopBar({ owner, repoName, isOwner }) {
       if (!response.ok) {
         throw new Error("Like request failed: " + response.status);
       }
+      onLike?.(shouldLike);
       if (shouldLike) {
         setSparkKey((key) => key + 1);
         setNotification("Liked project", "notice");
@@ -230,7 +232,7 @@ export default function RunTopBar({ owner, repoName, isOwner }) {
         <button
           id="Share-button"
           type="button"
-          className="top-bar-button has-label"
+          className="top-bar-button has-label run-labelled"
           aria-label="Share this project"
           title="Share this project"
           disabled={!loaded}
@@ -242,7 +244,7 @@ export default function RunTopBar({ owner, repoName, isOwner }) {
         <button
           id="Star-button"
           type="button"
-          className="top-bar-button has-label run-like"
+          className="top-bar-button has-label run-labelled run-like"
           aria-label="Like this project"
           aria-pressed={starredState}
           title={starredState ? "Unlike this project" : "Like this project"}
@@ -268,10 +270,11 @@ export default function RunTopBar({ owner, repoName, isOwner }) {
             id="create-mode-btn"
             type="button"
             className="top-bar-action"
+            aria-label="Edit"
             onClick={() => openIn("")}
           >
             <MenuIcon name="pencil" size={16} />
-            Edit
+            <span>Edit</span>
           </button>
         ) : (
           <>

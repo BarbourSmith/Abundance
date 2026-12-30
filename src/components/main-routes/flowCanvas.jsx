@@ -18,6 +18,7 @@ import {
   isSideBySide,
 } from "../../js/editorLayout.js";
 import { sizeCanvas, watchPixelRatio } from "../../js/canvasResolution.js";
+import { drawMarkedAtoms } from "../../js/changeMarks.js";
 import {
   setViewExpanded,
   useViewExpanded,
@@ -39,11 +40,13 @@ export default memo(function FlowCanvas({
   windowSize,
   topInset = 0,
   dockHeight = 0,
+  panelWidth = 0, // what a panel at the 3D view's left takes
   redirectType,
   saveProject,
   setSaveState,
   setSavePopUp,
   isPreview = false,
+  marks = null, // what a comparison marks on the atoms (see changeMarks.js)
 }) {
   /** State for github molecule search input */
   const [isHovering, setIsHovering] = useState(false);
@@ -69,7 +72,7 @@ export default memo(function FlowCanvas({
   let longPressTimer = useRef(null);
   let touchStartPos = useRef({ x: 0, y: 0 });
   const size = windowSize ?? { width: 0, height: 0 };
-  const pane = flowCanvasPane(size, topInset, dockHeight);
+  const pane = flowCanvasPane(size, topInset, dockHeight, panelWidth);
   const canvasHeight = pane.height;
   // Wider than its place on a phone, where it scrolls sideways
   const canvasWidth = flowCanvasWidth(pane.width, canvasHeight);
@@ -180,7 +183,11 @@ export default memo(function FlowCanvas({
 
     GlobalVariables.c.clearRect(0, 0, canvasSize.width, canvasSize.height);
 
-    GlobalVariables.currentMolecule?.nodesOnTheScreen.forEach((atom) => {
+    if (marks) {
+      drawMarkedAtoms(molecule, marks);
+      return;
+    }
+    molecule?.nodesOnTheScreen.forEach((atom) => {
       atom.update();
     });
   };
@@ -240,7 +247,8 @@ export default memo(function FlowCanvas({
     // Convert viewport coordinates to canvas-relative coordinates
     const canvasCoords = getCanvasCoordinates(clientX, clientY);
 
-    GlobalVariables.currentMolecule.nodesOnTheScreen.forEach((molecule) => {
+    // There's none for a moment when versions are compared
+    GlobalVariables.currentMolecule?.nodesOnTheScreen.forEach((molecule) => {
       molecule.mouseMove(canvasCoords.x, canvasCoords.y);
     });
   };

@@ -1,0 +1,44 @@
+/* How a copy compares with its original (ForkStatusLine.jsx) */
+.fork-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin-bottom: var(--abundance-space-3);
+  padding: 0 4px 0 10px;
+  border: 1px solid var(--run-line);
+  border-radius: var(--abundance-radius-sm);
+  background: #242834;
+  color: var(--abundance-color-lightPurple);
+  font-size: var(--abundance-text-sm);
+}
+
+.fork-status svg {
+  flex: none;
+}
+
+.fork-status-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fork-status button {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 34px;
+  padding: 0;
+  border: none;
+  border-radius: var(--abundance-radius-sm);
+  background: none;
+  color: var(--abundance-color-mutedOnDark);
+  cursor: pointer;
+}
+
+.fork-status button:hover {
+  color: var(--abundance-color-lightPurple);
+}

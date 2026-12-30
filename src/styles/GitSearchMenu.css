@@ -36,13 +36,12 @@
 .git-project-info-panel {
   padding: 10px;
   display: flex;
-  position: absolute;
+  position: fixed;
   background-color: var(--gitsearch-Panel-background);
   border: 2px solid var(--abundance-color-lightPurple);
   color: rgb(10, 9, 10);
   width: 340px;
-  right: 360px;
-  top: 100px;
+  bottom: 64px;
   z-index: 10;
   gap: 20px;
 }

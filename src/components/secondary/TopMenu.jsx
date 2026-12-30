@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useState } from "react";
+import React, { memo, useEffect, useRef, useState } from "react";
 import GlobalVariables from "../../js/globalvariables.js";
 import SaveVersionDialog from "./SaveVersionDialog.jsx";
 import ShareDialog from "./ShareDialog.jsx";
@@ -15,14 +15,19 @@ import {
 import useUnsavedChanges, {
   hasUnsavedChanges,
 } from "../../hooks/useUnsavedChanges.js";
+import useWaiting from "../../hooks/useWaiting.js";
 import { useProgressBar } from "./ProgressBarManager.jsx";
 import TopBar from "./TopBar.jsx";
+import CanvasSwitch from "./CanvasSwitch.jsx";
+import PullRequestNotice from "./PullRequestNotice.jsx";
+import { AgentButton } from "./AgentBridge.jsx";
 import BarMenu from "./BarMenu.jsx";
 import MenuIcon from "../icons/MenuIcons.jsx";
 import BugReportDialog from "./BugReportDialog.jsx";
 import { openBugReport, OPEN_BUG_REPORT_EVENT } from "../../js/bugReport.js";
 import { namedVersionMessage } from "../../js/projectVersions.js";
 import { arrangeOpenMolecule } from "../../js/arrangeAtoms.js";
+import { OPEN_COLLABORATE_EVENT } from "../../js/collaboration.js";
 import { branchQuery } from "../../js/projectBranches.js";
 import useOpenBranch from "../../hooks/useOpenBranch.js";
 
@@ -106,6 +111,7 @@ function TopMenu({
   }, []);
 
   const navigate = useNavigate();
+  const waiting = useWaiting(authorizedUserOcto);
 
   // Register progress bars with the manager
   useProgressBar("save", savePopUp, saveState, "Saving", false);
@@ -317,25 +323,54 @@ function TopMenu({
     setRecomputeProgress(0);
   };
 
-  /**
-   * Compare with the project this was forked from, or with itself. A project
-   * open on a branch of its own is compared with its default branch.
-   */
-  const openPullRequest = () => {
-    const repo = GlobalVariables.currentRepo;
-    const own = `${repo.owner.login}/${repo.name}`;
-    const branch = GlobalVariables.currentBranch;
-    if (branch && branch !== repo.default_branch) {
-      const branches = new URLSearchParams({
-        base: repo.default_branch,
-        head: branch,
-      });
-      navigate(`/pull/${own}/${own}?${branches}`);
+  /** Compare with the original or look at what others sent */
+  const openCollaborate = async () => {
+    if (GlobalVariables.projectIsLoading) {
+      setNotification(
+        "Wait for the project to finish loading, then open Collaborate.",
+        "warning",
+      );
       return;
     }
-    // parent.full_name is "owner/repo"
-    navigate(`/pull/${repo.parent?.full_name ?? own}/${own}`);
+    const { pathname } = window.location;
+    // Everything there works from what's on GitHub
+    if (!(await saveChangesFirst("Collaborate wasn't opened"))) return;
+    if (window.location.pathname !== pathname) return; // left in the meantime
+    // The project stays open in the background, so coming back is instant
+    setIsReturningFromMode(true);
+    const { owner, repoName } = GlobalVariables.currentAWSnode;
+    navigate(`/collaborate/${owner}/${repoName}`);
   };
+
+  /**
+   * Propose this project's changes to the one it's a copy of, in Collaborate,
+   * or those of a branch of its own to its default branch.
+   */
+  const openPullRequest = async () => {
+    const repo = GlobalVariables.currentRepo;
+    const branch = GlobalVariables.currentBranch;
+    if (!branch || branch === repo.default_branch) {
+      openCollaborate();
+      return;
+    }
+    const { pathname } = window.location;
+    // That page works from what's on GitHub
+    if (!(await saveChangesFirst("The pull request wasn't opened"))) return;
+    if (window.location.pathname !== pathname) return; // left in the meantime
+    const own = `${repo.owner.login}/${repo.name}`;
+    const branches = new URLSearchParams({
+      base: repo.default_branch,
+      head: branch,
+    });
+    navigate(`/pull/${own}/${own}?${branches}`);
+  };
+  const openCollaborateRef = useRef();
+  openCollaborateRef.current = openCollaborate;
+  useEffect(() => {
+    const open = () => openCollaborateRef.current();
+    window.addEventListener(OPEN_COLLABORATE_EVENT, open);
+    return () => window.removeEventListener(OPEN_COLLABORATE_EVENT, open);
+  }, []);
 
   const openOnGitHub = (path = "") =>
     window.open(GlobalVariables.currentRepo.html_url + path);
@@ -456,10 +491,24 @@ function TopMenu({
   return (
     <>
       <TopBar
-        setExpandedMenu={setExpandedMenu}
         branch={openBranch}
         onBranchClick={openVersionHistory}
+        canvasSwitch={
+          <>
+            <CanvasSwitch
+              setExpandedMenu={setExpandedMenu}
+              onCollaborate={openCollaborate}
+              waiting={waiting.count}
+            />
+            <AgentButton />
+          </>
+        }
       >
+        <PullRequestNotice
+          project={waiting.key}
+          requests={waiting.requests}
+          onReview={openCollaborate}
+        />
         <BarMenu id="top-menu-button" label="Project" items={projectMenu}>
           <MenuIcon name="folder" />
         </BarMenu>

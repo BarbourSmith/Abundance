@@ -1,0 +1,34 @@
+/* The notice about pull requests in the editor's top bar
+   (PullRequestNotice.jsx). It is a .top-bar-notice that stays until dismissed. */
+
+.pull-request-notice {
+  flex: none;
+  align-self: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0 4px 0 10px;
+  border-radius: 10px;
+  color: var(--abundance-color-fontWhite);
+  font: 500 var(--abundance-text-sm) var(--abundance-font-ui);
+}
+
+.pull-request-notice > svg {
+  flex: none;
+  color: var(--tone);
+}
+
+.pull-request-notice button:first-of-type {
+  color: var(--tone);
+}
+
+/* No room for it beside the buttons, so it hangs under the bar */
+@media (max-width: 1250px) {
+  .pull-request-notice {
+    position: absolute;
+    top: calc(100% + 8px);
+    left: auto;
+    right: 8px;
+    max-width: calc(100% - 16px);
+    box-shadow: 0 4px 16px rgba(20, 24, 31, 0.3);
+  }
+}

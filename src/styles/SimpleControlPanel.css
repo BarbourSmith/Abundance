@@ -449,6 +449,14 @@
   margin: 0;
   padding: 8px 12px;
 }
+/* The readme fills its card instead of having a box of its own */
+.scp-section .scp-markdown {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: none;
+}
 .scp-row--part {
   flex-wrap: wrap;
   align-items: baseline;

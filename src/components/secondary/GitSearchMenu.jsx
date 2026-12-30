@@ -1,4 +1,5 @@
 import { useEffect, useState, useMemo, use } from "react";
+import { createPortal } from "react-dom";
 import { SimpleControlPanel } from "./SimpleControlPanel";
 import { useControls } from "../../hooks/useControls";
 import GlobalVariables from "../../js/globalvariables";
@@ -49,17 +50,17 @@ const formatDate = (dateString) => {
   }
 };
 
+/**
+ * Searches for a molecule to add, in the editor's panel.
+ * @prop {number} panelRight - Where the panel ends. What's pointed at in the
+ *   list is described to the right of it, where there's room.
+ */
 export default function GitSearchMenu({
   activeAtom,
-  id,
-  contentCollapsed,
-  setContentCollapsed,
+  panelRight,
   setParamsMenuExpanded,
-  position,
-  collapsedOffset,
   gitRef,
   setUserNotification,
-  closeMenu,
 }) {
   const [inputChanged, setInputChanged] = useState("");
   const [inputValue, setInputValue] = useState("");
@@ -481,185 +482,156 @@ export default function GitSearchMenu({
     { controls, registerControl, removeControl },
   ] = useControls(gitParams, [inputChanged, gitList]);
 
-  const screenHeight = window.innerHeight;
-
-  // GitHub logo icon, scaled for 20x20 viewBox
-  const GitHubIcon = ({ size = 14 }) => (
-    <svg
-      width={size}
-      height={size}
-      viewBox="0 0 20 20"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <g transform="scale(0.0083, -0.0083) translate(0, -2400)">
-        <path
-          d="M970 2301 c-305 -68 -555 -237 -727 -493 -301 -451 -241 -1056 143-1442 115 -116 290 -228 422 -271 49 -16 55 -16 77 -1 24 16 25 20 25 135 l0 118 -88 -5 c-103 -5 -183 13 -231 54 -17 14 -50 62 -73 106 -38 74 -66 108-144 177 -26 23 -27 24 -9 37 43 32 130 1 185 -65 96 -117 133 -148 188 -160 49 -10 94 -6 162 14 9 3 21 24 27 48 6 23 22 58 35 77 l24 35 -81 16 c-170 35-275 96-344 200 -64 96-85 179-86 334 0 146 16 206 79 288 28 36 31 47 23 68 -15 36 -11 188 5 234 13 34 20 40 47 43 45 5 129 -24 214 -72 l73 -42 64 15 c91 21 364 20 446 0 l62 -16 58 35 c77 46 175 82 224 82 39 0 39 -1 55 -52 17 -59 20 -166 5 -217 -8 -30 -6 -39 16 -68 109 -144 121 -383 29 -579 -62-129 -193-219 -369-252 l-84 -16 31 -55 32 -56 3 -223 4 -223 25 -16 c23-15 28-15 76 2 80 27 217 101 292 158 446 334 590 933 343 1431 -145 293-419 518-733 602 -137 36 -395 44 -525 15z"
-          fill="var(--control-text-muted)"
-        />
-      </g>
-    </svg>
-  );
+  const infoLeft = panelRight + 8;
+  const infoFits = infoLeft + 364 <= window.innerWidth;
 
   return (
     <>
-      <div>
-        <SimpleControlPanel
-          controls={controls}
-          id={id}
-          position={position || { top: screenHeight / 2 - 10, left: 55 }}
-          title={"Github Molecule Search"}
-          initialCollapsed={true}
-          minWidth={280}
-          maxHeight={350}
-          collapsedIcon={GitHubIcon}
-          collapsedOffset={collapsedOffset} // shifts expanded panel by 45px right, 45px down
-          contentCollapsed={contentCollapsed}
-          setContentCollapsed={setContentCollapsed}
-          ref={gitRef}
-          closeMenu={closeMenu}
-        />
-      </div>
-      {isHovering ? (
-        <div
-          className="git-project-info-panel"
-          height={screenHeight / 2}
-          style={{
-            position: "absolute",
-            top: position?.top - 85 || 0,
-            left: position?.left + 350 || 0,
-          }}
-        >
-          <div className="git-info-left">
-            <img
-              src={
-                panelItem.isLocal
-                  ? panelItem.iconPath
-                  : panelItem.pngURL || panelItem.svgURL
-              }
-              onError={({ currentTarget }) => {
-                currentTarget.onerror = null; // prevents looping
-                currentTarget.src = "/imgs/defaultThumbnail.svg";
-              }}
-              alt={panelItem.isLocal ? panelItem.atomType : panelItem.repoName}
-            />
-            {!panelItem.isLocal && (
-              <div className="git-stats">
-                <div className="git-stat">
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="git-rank-star"
-                    fill={getRankingColor(panelItem.ranking)}
-                    width="16"
-                    height="16"
-                  >
-                    <path d="M8 .2l4.9 15.2L0 6h16L3.1 15.4z" />
-                  </svg>
-                  <p>{getRankingCategory(panelItem.ranking)}</p>
-                </div>
-                <div className="git-stats-row">
-                  {panelItem.userRanking !== undefined && (
+      <SimpleControlPanel
+        embedded
+        id="atom-git-search-panel"
+        controls={controls}
+        ref={gitRef}
+      />
+      {isHovering && infoFits
+        ? createPortal(
+            <div className="git-project-info-panel" style={{ left: infoLeft }}>
+              <div className="git-info-left">
+                <img
+                  src={
+                    panelItem.isLocal
+                      ? panelItem.iconPath
+                      : panelItem.pngURL || panelItem.svgURL
+                  }
+                  onError={({ currentTarget }) => {
+                    currentTarget.onerror = null; // prevents looping
+                    currentTarget.src = "/imgs/defaultThumbnail.svg";
+                  }}
+                  alt={
+                    panelItem.isLocal ? panelItem.atomType : panelItem.repoName
+                  }
+                />
+                {!panelItem.isLocal && (
+                  <div className="git-stats">
                     <div className="git-stat">
                       <svg
                         xmlns="http://www.w3.org/2000/svg"
-                        className="git-stat-icon"
-                        fill={panelItem.userRanking > 0 ? "#ef4444" : "#999999"}
+                        className="git-rank-star"
+                        fill={getRankingColor(panelItem.ranking)}
                         width="16"
                         height="16"
-                        viewBox="0 0 24 24"
                       >
-                        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                        <path d="M8 .2l4.9 15.2L0 6h16L3.1 15.4z" />
                       </svg>
-                      <span>{panelItem.userRanking}</span>
+                      <p>{getRankingCategory(panelItem.ranking)}</p>
                     </div>
-                  )}
-                  {panelItem.parentRepo && (
-                    <div className="git-stat git-stat--fork">
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        className="git-stat-icon"
-                        fill="#999999"
-                        width="16"
-                        height="16"
-                        viewBox="0 0 24 24"
-                      >
-                        <path d="M6 3a3 3 0 0 0-3 3v2.5H1v2h2V18a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3V10.5h2v-2h-2V6a3 3 0 0 0-3-3H6zm0 2h12a1 1 0 0 1 1 1v2.5H5V6a1 1 0 0 1 1-1zm0 12a1 1 0 0 1-1-1v-6h14v6a1 1 0 0 1-1 1H6z" />
-                      </svg>
-                      <span title={`Fork of ${panelItem.parentRepo}`}>
-                        Fork
-                      </span>
+                    <div className="git-stats-row">
+                      {panelItem.userRanking !== undefined && (
+                        <div className="git-stat">
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            className="git-stat-icon"
+                            fill={
+                              panelItem.userRanking > 0 ? "#ef4444" : "#999999"
+                            }
+                            width="16"
+                            height="16"
+                            viewBox="0 0 24 24"
+                          >
+                            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                          </svg>
+                          <span>{panelItem.userRanking}</span>
+                        </div>
+                      )}
+                      {panelItem.parentRepo && (
+                        <div className="git-stat git-stat--fork">
+                          <svg
+                            xmlns="http://www.w3.org/2000/svg"
+                            className="git-stat-icon"
+                            fill="#999999"
+                            width="16"
+                            height="16"
+                            viewBox="0 0 24 24"
+                          >
+                            <path d="M6 3a3 3 0 0 0-3 3v2.5H1v2h2V18a3 3 0 0 0 3 3h12a3 3 0 0 0 3-3V10.5h2v-2h-2V6a3 3 0 0 0-3-3H6zm0 2h12a1 1 0 0 1 1 1v2.5H5V6a1 1 0 0 1 1-1zm0 12a1 1 0 0 1-1-1v-6h14v6a1 1 0 0 1-1 1H6z" />
+                          </svg>
+                          <span title={`Fork of ${panelItem.parentRepo}`}>
+                            Fork
+                          </span>
+                        </div>
+                      )}
                     </div>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
 
-          <div className="git-info">
-            {panelItem.isLocal ? (
-              // Display info for local atoms
-              <>
-                <div>
-                  <strong>Atom Type: </strong>
-                  <span>{panelItem.atomType}</span>
-                </div>
-                <div>
-                  <strong>Category: </strong>
-                  <span>{panelItem.atomCategory || "General"}</span>
-                </div>
-                <div>
-                  <strong>Source: </strong>
-                  <span>Local Atom (Circular Menu)</span>
-                </div>
-                <div>
-                  <strong>Description: </strong>
-                  <span>Click to place this atom on the canvas</span>
-                </div>
-              </>
-            ) : (
-              // Display info for GitHub repos
-              <>
-                <div>
-                  <strong>Project Name: </strong>
-                  <span>{panelItem.repoName}</span>
-                </div>
-                <div>
-                  <strong>Creator: </strong>
-                  <span>{panelItem.owner}</span>
-                </div>
-                <div>
-                  <strong>Description: </strong>
-                  <span>{panelItem.description || null}</span>
-                </div>
-                <div>
-                  <strong>Topics: </strong>
-                  <span>{panelItem.topics}</span>
-                </div>
-                <div>
-                  <strong>Created: </strong>
-                  <span>{formatDate(panelItem.dateCreated)}</span>
-                </div>
-                {panelItem.projectInputs &&
-                  panelItem.projectInputs.length > 0 && (
+              <div className="git-info">
+                {panelItem.isLocal ? (
+                  // Display info for local atoms
+                  <>
                     <div>
-                      <strong>Molecule Inputs: </strong>
-                      <div className="git-inputs">
-                        {panelItem.projectInputs.map((input, idx) => (
-                          <div key={idx} className="git-input">
-                            <span>{input.name}</span>
-                            <span className="git-input-type">
-                              ({input.type})
-                            </span>
-                          </div>
-                        ))}
-                      </div>
+                      <strong>Atom Type: </strong>
+                      <span>{panelItem.atomType}</span>
                     </div>
-                  )}
-              </>
-            )}
-          </div>
-        </div>
-      ) : null}
+                    <div>
+                      <strong>Category: </strong>
+                      <span>{panelItem.atomCategory || "General"}</span>
+                    </div>
+                    <div>
+                      <strong>Source: </strong>
+                      <span>Local Atom (Circular Menu)</span>
+                    </div>
+                    <div>
+                      <strong>Description: </strong>
+                      <span>Click to place this atom on the canvas</span>
+                    </div>
+                  </>
+                ) : (
+                  // Display info for GitHub repos
+                  <>
+                    <div>
+                      <strong>Project Name: </strong>
+                      <span>{panelItem.repoName}</span>
+                    </div>
+                    <div>
+                      <strong>Creator: </strong>
+                      <span>{panelItem.owner}</span>
+                    </div>
+                    <div>
+                      <strong>Description: </strong>
+                      <span>{panelItem.description || null}</span>
+                    </div>
+                    <div>
+                      <strong>Topics: </strong>
+                      <span>{panelItem.topics}</span>
+                    </div>
+                    <div>
+                      <strong>Created: </strong>
+                      <span>{formatDate(panelItem.dateCreated)}</span>
+                    </div>
+                    {panelItem.projectInputs &&
+                      panelItem.projectInputs.length > 0 && (
+                        <div>
+                          <strong>Molecule Inputs: </strong>
+                          <div className="git-inputs">
+                            {panelItem.projectInputs.map((input, idx) => (
+                              <div key={idx} className="git-input">
+                                <span>{input.name}</span>
+                                <span className="git-input-type">
+                                  ({input.type})
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                  </>
+                )}
+              </div>
+            </div>,
+            document.body,
+          )
+        : null}
     </>
   );
 }

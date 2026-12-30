@@ -275,12 +275,19 @@ export default class Fabrication extends Molecule {
   }
 }
 
+/** Whether a project is open with all its atoms, so its canvases can be shown. */
+export function projectHasLoaded() {
+  const top = GlobalVariables.topLevelMolecule;
+  // One waiting for its file is an empty molecule that's neither of these
+  return (
+    !!(top?.topLevel || top?.loadedProjectKey) &&
+    !GlobalVariables.projectIsLoading
+  );
+}
+
 /** Show the project's Design canvas, from anywhere in the project. */
 export function openDesign() {
-  while (
-    GlobalVariables.currentMolecule &&
-    !GlobalVariables.currentMolecule.topLevel
-  ) {
+  while (GlobalVariables.currentMolecule?.parent) {
     GlobalVariables.currentMolecule.goToParentMolecule();
   }
   return GlobalVariables.currentMolecule;

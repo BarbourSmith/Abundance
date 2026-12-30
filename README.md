@@ -166,7 +166,7 @@ Additionally update the extrude heights and the z-move in your project to ensure
 
 In addition to the Atoms provided by Abundance, you can import other Users public projects as Molecules. Some of these projects are objects (like our box example) and some are tools.
 
-Add a Github Molecule atom from the top-right menu. This molecule searches all public projects by name and readme description. We're going to import a project called "Fillet_SidesOnly". Once imported you'll see this project appear as another molecule in your flow panel.
+Add a Github Molecule atom from the top-right menu, or press **Alt**. The panel beside the 3D view then searches all public projects by name and readme description. Press Enter to search. We're going to import a project called "Fillet_SidesOnly". Once imported you'll see this project appear as another molecule in your flow panel.
 
 <img width="477" alt="github search" src="https://github.com/user-attachments/assets/785f57a9-9fc5-45e2-8cdf-88cf3223fb1e" />
 
@@ -187,9 +187,13 @@ Open the Share menu in the top bar and choose **Run mode**. This view of your pr
 
 <img width="1333" alt="run mode" src="https://github.com/user-attachments/assets/e2036acf-7233-41cb-83a9-b8af0b847dae">
 
-Notice that the "input" atoms of your project are rendered as user-modifiable values in this view. Changing them will update the project. Additionally, any export atoms in your project are rendered here as "Export <...>" buttons the user can click to download the linked component of your project in the format you selected.
+The model is on the left and a panel is on the right, or under the model on a phone. The icons over the model show or hide the grid, the axes, the model's surfaces and the panel. The panel has three tabs:
 
-Additionally, from here other users of Abundance can choose **Make a copy** to fork your project and make deeper modifications, or **See how it's built** to look at its atoms. See the section on Forking and Pull Requests below.
+- **See it** has the project's description, when it was last edited, its likes and copies, how many people worked on it, and checkboxes to show or hide its materials, tags and tagged parts in the model. If other projects use it, it also has a rating for that from 2 to 5. Point at an icon to see what it means.
+- **Change it** has your "input" atoms as values anyone can change. Changing them updates the model, not your project. **Reset** puts them all back.
+- **Make it** has the parts list with everything needed to make the project: what to buy, then each material to cut or print with its files to download. A cut file can also be sent to a Maslow, and a click on the picture of a sheet shows its cuts in the 3D view. Files go with the material their **Pick Parts** atom takes; any others are listed at the end. Your readme comes last. When you are signed in as the owner, it also says what is missing; visitors don't see that.
+
+Additionally, from here other users of Abundance can choose **Make a copy** to fork your project and make deeper modifications, or **See how it's built** to look at its atoms. See the section on Collaborate below.
 
 ## Version History
 
@@ -216,7 +220,7 @@ Most projects never need them, but a branch lets you try something without touch
 An AI agent running on your computer, such as Claude Code, can look at and edit the project open in Abundance. It can list atoms, read errors, render images of parts, export files, change parameters, write code atoms, and wire atoms together.
 
 1. Start the agent bridge. Claude Code starts it automatically from this repository's `.mcp.json`. See [bridge/README.md](bridge/README.md) for other setups.
-2. Open your project in Abundance's editor (Create Mode) and open **Connect an AI agent**: the sparkle button at the end of the column of menus on the left. Adding `#agent` to the end of the page address opens it too.
+2. Open your project in Abundance's editor (Create Mode) and open **Connect an AI agent**: the sparkle button beside the Collaborate tab in the top bar. Adding `#agent` to the end of the page address opens it too.
 3. Paste the bridge's pairing token and turn on **Connect local AI agent**.
 
 Once connected, the agent can change the project. Each change the agent makes is one step you can undo, labeled "AI:", and saved versions stay in the project's GitHub history. Use Chrome or Firefox, since Safari blocks this connection.
@@ -346,7 +350,7 @@ return scaledShape;
 
 #### README
 
-The README atom provides notes to the next person reading the project. The text of the readme input is added to the readme page of the project (similar to this page you are reading now), and shows in the README menu beside the 3D view.
+The README atom provides notes to the next person reading the project. The text of the readme input is added to the readme page of the project (similar to this page you are reading now), and shows in Run Mode under **Make it**.
 
 <img width="588" alt="readme-example" src="https://github.com/user-attachments/assets/5ca90c52-4341-4b96-bb9f-36dcc70ea744" />
 
@@ -376,7 +380,7 @@ This atom used to be called Add BOM Tag. Projects that have one still work, and 
 
 ### Fabrication
 
-The **Design / Fabrication** switch at the top of the editor opens a second canvas, where the parts you tagged are prepared for cutting and printing. It starts from a **Finished Design** atom, which brings in the shape connected to the project's output.
+**Fabricate**, in the switch at the top of the editor, opens a second canvas, where the parts you tagged are prepared for cutting and printing. It starts from a **Finished Design** atom, which brings in the shape connected to the project's output.
 
 Each material gets a ready-made row of atoms, which you can change like any others:
 
@@ -401,7 +405,21 @@ To make one part on its own, for example to cut a ruined post again, add a Pick 
 
 After changing which parts are picked, press **Compute Layout** again. Tick the same parts as before and their last layout comes back.
 
-Resizing a part also calls for a new layout, as the old one could leave parts overlapping or off the sheet. Until then there are no cut files to download. In run mode, **Compute Layout** is next to the files that are waiting for it.
+Resizing a part also calls for a new layout, as the old one could leave parts overlapping or off the sheet. Until then there are no cut files to download. In run mode, **Compute Layout** is in the material's section of **Make it**.
+
+### Collaborate
+
+The **Collaborate** tab beside Design and Fabricate is for working on a project with other people. A number on it says how many things are waiting for you.
+
+**If your project is a copy of someone else's**, it compares the two. Your changes are listed, colored on the atoms, and shown in the model: green for what you added, red for what is gone. Point at a change to see where it is.
+
+- **See them** shows what the owner changed since, and your copy as it would be with it, before you take anything.
+- **Get them** brings those changes into your copy. If you both changed the same thing, you choose which to keep.
+- **Send my changes** offers your changes to the owner, with a note from you. On GitHub this is a pull request. Anything you save until they answer is added to it.
+
+**If it is your own project**, it lists the changes people sent you. Open one to see what it would change, then **Accept** or **Decline** it. Accepted changes become a new version of your project, and you can go back in Version history. If nobody has sent any, you get a link to share.
+
+Your project is saved before the tab opens. The atoms can be looked at there but not changed. Click an atom, or open a molecule, to see its shape. **Back to the comparison** returns the model to the colored one.
 
 ### Inputs
 

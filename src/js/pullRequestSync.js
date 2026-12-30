@@ -61,23 +61,36 @@ async function readProject(octo, owner, repo, entry) {
 const sameEntry = (a, b) => a?.sha === b?.sha && a?.mode === b?.mode;
 
 /** Whether a pull request's two sides are branches of one repository. */
-const sameRepo = ({ baseOwner, baseRepo, headOwner, headRepo }) =>
+export const sameRepo = ({ baseOwner, baseRepo, headOwner, headRepo }) =>
   `${baseOwner}/${baseRepo}`.toLowerCase() ===
   `${headOwner}/${headRepo}`.toLowerCase();
 
-/** Compares the head branch against the base branch, by their current commits. */
-async function compareBranches(
+/**
+ * Compares the head branch against the base branch, by their current commits.
+ * @param {object} octo - Authorized Octokit instance
+ * @param {object} options - baseOwner, baseRepo, headOwner, headRepo, branch,
+ *   and baseBranch or headBranch if one isn't called the same
+ */
+export async function compareBranches(
   octo,
-  { baseOwner, baseRepo, headOwner, headRepo, baseBranch, headBranch },
+  {
+    baseOwner,
+    baseRepo,
+    headOwner,
+    headRepo,
+    branch,
+    baseBranch = branch,
+    headBranch = branch,
+  },
 ) {
   // Compare exact commits: comparing branch names can return stale results
   // for a few seconds after a push
-  const getBranchSha = async (owner, repo, branch) =>
+  const getBranchSha = async (owner, repo, name) =>
     (
       await octo.request("GET /repos/{owner}/{repo}/git/ref/{ref}", {
         owner,
         repo,
-        ref: `heads/${branch}`,
+        ref: `heads/${name}`,
         headers: NO_CACHE,
       })
     ).data.object.sha;
@@ -299,6 +312,20 @@ export async function syncHeadWithBase(
   return { status: "synced", headSha: mergeCommit.sha };
 }
 
+const DESCRIPTION_HEADING = "Description:\n";
+const COMPARISON_HEADING = "## Comparison";
+
+/** What the sender wrote, from the body of a pull request. */
+export function pullRequestDescription(body) {
+  const text = (body ?? "").replace(/\r\n/g, "\n").split(COMPARISON_HEADING)[0];
+  if (text.includes(DESCRIPTION_HEADING)) {
+    return text.split(DESCRIPTION_HEADING).slice(1).join("").trim();
+  }
+  return /^This pull request (compares|merges) (the )?changes /.test(text)
+    ? ""
+    : text.trim();
+}
+
 /**
  * The body of a pull request from a fork, or between two branches of one
  * project, with before and after pictures.
@@ -317,9 +344,9 @@ export function pullRequestBody({
   const summary = sameRepo({ baseOwner, baseRepo, headOwner, headRepo })
     ? `This pull request merges the changes on the ${headBranch} branch into ${baseBranch}.`
     : `This pull request compares changes from ${headOwner}/${headRepo} to ${baseOwner}/${baseRepo}.`;
-  return `${summary}${description ? `\n\nDescription:\n${description}` : ""}
+  return `${summary}${description ? `\n\n${DESCRIPTION_HEADING}${description}` : ""}
 
-## Comparison
+${COMPARISON_HEADING}
 
 | Adding | Removing |
 |--------|----------|

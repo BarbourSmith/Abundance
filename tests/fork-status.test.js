@@ -1,10 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import GlobalVariables from "../src/js/globalvariables.js";
-import {
-  fetchForkStatus,
-  resetForkToParent,
-  syncForkWithParent,
-} from "../src/js/forkStatus.js";
+import { fetchForkStatus } from "../src/js/forkStatus.js";
 
 const FORK_REPO = {
   name: "chair",
@@ -74,82 +70,5 @@ describe("fetchForkStatus", () => {
     expect(await fetchForkStatus(octo, { owner: "me", repo: "chair" })).toBe(
       null,
     );
-  });
-});
-
-describe("syncForkWithParent", () => {
-  const STATUS = {
-    parentOwner: "maker",
-    parentRepo: "chair",
-    owner: "me",
-    repo: "chair",
-    branch: "main",
-  };
-
-  it("fast-forwards a fork with no changes of its own", async () => {
-    const requests = [];
-    const octo = {
-      request: async (route, params) => {
-        requests.push({ route, params });
-        if (route === "GET /repos/{owner}/{repo}/git/ref/{ref}") {
-          return { data: { object: { sha: `${params.owner}-sha` } } };
-        }
-        if (route === "GET /repos/{owner}/{repo}/compare/{basehead}") {
-          return { data: { ahead_by: 0, behind_by: 2 } };
-        }
-        if (route === "PATCH /repos/{owner}/{repo}/git/refs/{ref}") {
-          return { data: {} };
-        }
-        throw new Error(`Unexpected request ${route}`);
-      },
-    };
-    expect(await syncForkWithParent(octo, STATUS)).toBe("maker-sha");
-    const update = requests.find((r) => r.route.startsWith("PATCH")).params;
-    expect(update).toMatchObject({
-      owner: "me",
-      repo: "chair",
-      ref: "heads/main",
-      sha: "maker-sha",
-      force: false,
-    });
-  });
-});
-
-describe("resetForkToParent", () => {
-  it("force-moves the fork's branch to the parent's latest commit", async () => {
-    const requests = [];
-    const octo = {
-      request: async (route, params) => {
-        requests.push({ route, params });
-        if (route === "GET /repos/{owner}/{repo}/git/ref/{ref}") {
-          return { data: { object: { sha: `${params.owner}-sha` } } };
-        }
-        if (route === "PATCH /repos/{owner}/{repo}/git/refs/{ref}") {
-          return { data: {} };
-        }
-        throw new Error(`Unexpected request ${route}`);
-      },
-    };
-    const sha = await resetForkToParent(octo, {
-      parentOwner: "maker",
-      parentRepo: "chair",
-      parentBranch: "master",
-      owner: "me",
-      repo: "chair",
-      branch: "main",
-    });
-    expect(sha).toBe("maker-sha");
-    expect(requests[0].params).toMatchObject({
-      owner: "maker",
-      repo: "chair",
-      ref: "heads/master",
-    });
-    expect(requests[1].params).toMatchObject({
-      owner: "me",
-      repo: "chair",
-      ref: "heads/main",
-      sha: "maker-sha",
-      force: true,
-    });
   });
 });

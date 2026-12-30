@@ -74,6 +74,40 @@
   color: var(--abundance-color-inkMuted);
 }
 
+/* Open pull requests: on the picture's corner, or after a name in the list */
+.project-card-requests {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: var(--abundance-color-primary);
+  color: #ffffff;
+  font: 600 var(--abundance-text-2xs) / 1.2 var(--abundance-font-ui);
+}
+
+.project-card-picture .project-card-requests {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+}
+
+.project-name-list.project-name-marked {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.project-name-marked > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.project-name-marked > .project-card-requests {
+  flex: none;
+  margin-right: 6px;
+}
+
 .project-card-name {
   display: block;
   margin-top: 7px;
