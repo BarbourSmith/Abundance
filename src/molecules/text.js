@@ -35,7 +35,12 @@ export default class Text extends Atom {
     this.addAllIOs([
       { name: "Font Size", valueType: "number", defaultValue: 10.0 },
       { name: "Text", valueType: "string", defaultValue: "Lorem Ipsum" },
-      { name: "Font Family", valueType: "string", defaultValue: "ROBOTO" },
+      {
+        name: "Font Family",
+        valueType: "string",
+        defaultValue: "ROBOTO",
+        options: { isChoice: true },
+      },
       { name: "geometry", valueType: "geometry", type: "output" },
     ]);
     this.setValues(values);
