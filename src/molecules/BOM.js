@@ -67,7 +67,12 @@ export default class Part extends Atom {
     this.addAllIOs([
       { name: "geometry", valueType: "geometry" },
       { name: "geometry", valueType: "geometry", type: "output" },
-      { name: "Made By", valueType: "string", defaultValue: "Buy" },
+      {
+        name: "Made By",
+        valueType: "string",
+        defaultValue: "Buy",
+        options: { isChoice: true },
+      },
       { name: "Item Name", valueType: "string", defaultValue: "New Item" },
       { name: "Material", valueType: "string", defaultValue: "" },
       { name: "Number Needed", valueType: "number", defaultValue: 1 },
