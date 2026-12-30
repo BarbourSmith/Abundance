@@ -19,6 +19,7 @@ import {
 } from "../js/undoCommands.js";
 import { meshKey, splitDisplayMesh } from "../js/displayScheduler.js";
 import { exportGeometryAsGLB } from "../js/exportGLB.js";
+import { exportGeometryAsPDF } from "../js/patternPdf.js";
 import { displayMaterialOf } from "../js/materials.js";
 import {
   extractBase64FromDataURL,
@@ -2594,7 +2595,7 @@ const handlers = {
     };
   },
 
-  async export_geometry({ atom: ref, format }, ctx) {
+  async export_geometry({ atom: ref, format, page_size: pageSize }, ctx) {
     const atom = ref ? resolveAtom(ref) : defaultMolecule(ctx);
     const value = await requireComputedGeometry(atom, ctx);
     if (!hasShapes(value)) {
@@ -2608,17 +2609,22 @@ const handlers = {
     const blob =
       format === "GLB"
         ? await exportGeometryAsGLB(value, units, atom.getContext(), tolerance)
-        : await GlobalVariables.cad.downExport(
-            value,
-            format,
-            96,
-            units,
-            atom.getContext(),
-            tolerance,
-            undefined,
-            undefined,
-            atom.name || "export",
-          );
+        : format === "PDF"
+          ? await exportGeometryAsPDF(value, units, atom.getContext(), {
+              name: atom.name || "export",
+              pageSize,
+            })
+          : await GlobalVariables.cad.downExport(
+              value,
+              format,
+              96,
+              units,
+              atom.getContext(),
+              tolerance,
+              undefined,
+              undefined,
+              atom.name || "export",
+            );
     const buffer = await blob.arrayBuffer();
     return {
       filename: `${atom.name || "export"}.${format.toLowerCase()}`,

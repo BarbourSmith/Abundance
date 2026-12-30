@@ -57,4 +57,38 @@ describe("the mesh worker shows a drawing", () => {
       await pool.terminate();
     }
   }, 60000);
+
+  it("with too many curves to fill at once, such as the marks of a sewing pattern", async () => {
+    await util.init(false);
+    const context = { project: `drawing-mesh-many-${Date.now()}` };
+    const [count, sides] = [3000, 12];
+    const shapes = Array.from({ length: count }, (_, i) =>
+      replicad
+        .drawPolysides(4, sides)
+        .translate((i % 60) * 10, Math.floor(i / 60) * 10),
+    );
+    const id = await util.geometryProvider.addSingularToCache(
+      new replicad.Drawing(
+        new replicad.Blueprints(shapes.map((shape) => shape.blueprint)),
+      ),
+      context,
+      "drawing-mesh-many-test",
+      [],
+    );
+    const pool = workerpool.pool(MeshWorkerURL, {
+      maxWorkers: 1,
+      workerOpts: { type: "module" },
+    });
+    try {
+      const { mesh } = await pool.exec("generateDisplayMesh", [
+        leaf2D(id),
+        context,
+      ]);
+      // The top and bottom of each, and two triangles a side
+      const triangles = mesh.flatMap((m) => m.faces.triangles).length / 3;
+      expect(triangles).toBe(count * (2 * (sides - 2) + 2 * sides));
+    } finally {
+      await pool.terminate();
+    }
+  }, 60000);
 });

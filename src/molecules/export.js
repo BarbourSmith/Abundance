@@ -3,6 +3,7 @@ import GlobalVariables from "../js/globalvariables.js";
 import { saveAs } from "file-saver";
 import { Status } from "../prototypes/observableEntity.js";
 import { exportGeometryAsGLB } from "../js/exportGLB.js";
+import { exportGeometryAsPDF, PAGE_SIZES } from "../js/patternPdf.js";
 
 /**
  * This class creates an atom which supports uploading a .svg file
@@ -71,6 +72,11 @@ export default class Export extends Atom {
         valueType: "string",
         defaultValue: this.partName,
       },
+      {
+        name: "Page Size",
+        valueType: "string",
+        defaultValue: PAGE_SIZES[0],
+      },
     ]);
 
     this.setValues(values);
@@ -101,7 +107,7 @@ export default class Export extends Atom {
   /**
    * Override the logic for determining if inputs are ready.
    * Only check the essential inputs needed for compute() - "geometry" and "File Type".
-   * "Part Name", "Resolution (dpi)" and "STL Tolerance" are only used during download and can be set
+   * The others are only used during download and can be set
    * via the parameter menu without connections.
    */
   inputsAreReady() {
@@ -130,7 +136,7 @@ export default class Export extends Atom {
     // custom param panel below.
     super.createInputParams(setInputChanged);
     let inputParams = {};
-    const exportOptions = ["STEP", "STL", "GLB", "SVG", "TXT"];
+    const exportOptions = ["STEP", "STL", "GLB", "SVG", "PDF", "TXT"];
 
     /** Runs through active atom inputs and adds IO parameters to default param*/
 
@@ -185,6 +191,23 @@ export default class Export extends Atom {
             label: input.name + (isMM ? " (mm)" : " (in)"),
             disabled: false,
             step: isMM ? 0.01 : 0.001,
+            onChange: (value) => {
+              if (input.value !== value) {
+                input.setValue(value);
+              }
+            },
+          };
+        }
+        if (
+          input.name == "Page Size" &&
+          this.findIOValue("File Type") === "PDF"
+        ) {
+          inputParams[this.uniqueID + input.name] = {
+            type: "select",
+            value: input.value ?? PAGE_SIZES[0],
+            options: PAGE_SIZES,
+            label: input.name,
+            disabled: checkConnector(),
             onChange: (value) => {
               if (input.value !== value) {
                 input.setValue(value);
@@ -305,18 +328,23 @@ export default class Export extends Atom {
               this.getContext(),
               stlTolerance,
             )
-          : await GlobalVariables.cad.downExport(
-              geometry,
-              fileType,
-              resolution,
-              units,
-              this.getContext(),
-              stlTolerance,
-              undefined,
-              undefined,
-              // A STEP file names its part, and slicers show that name
-              partName,
-            );
+          : fileType === "PDF"
+            ? await exportGeometryAsPDF(geometry, units, this.getContext(), {
+                name: partName,
+                pageSize: this.findIOValue("Page Size") ?? undefined,
+              })
+            : await GlobalVariables.cad.downExport(
+                geometry,
+                fileType,
+                resolution,
+                units,
+                this.getContext(),
+                stlTolerance,
+                undefined,
+                undefined,
+                // A STEP file names its part, and slicers show that name
+                partName,
+              );
 
       saveAs(result, partName + "." + fileType.toLowerCase());
     } catch (err) {
@@ -340,6 +368,14 @@ export default class Export extends Atom {
     superSerialObject.resolution = this.resolution;
     superSerialObject.importIndex = this.importIndex;
     superSerialObject.partName = this.partName;
+    // Saved only once it's changed, so that the Export atoms of older projects
+    // still match how Fabricate made them (see Fabrication.signature)
+    superSerialObject.ioValues = superSerialObject.ioValues?.filter(
+      ({ name, ioValue, currentEquation = ioValue }) =>
+        name !== "Page Size" ||
+        ioValue !== PAGE_SIZES[0] ||
+        currentEquation !== ioValue,
+    );
 
     return superSerialObject;
   }

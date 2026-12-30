@@ -2,7 +2,8 @@
 // parts as seen from below. It used to fuse every part first, which on a cut
 // plan with a lot of text (sheet outlines with hundreds of letters as labels)
 // took minutes or ran OpenCascade out of memory. Now only parts that overlap
-// are fused (src/worker/exportOutline.ts), and 3D parts with straight sides
+// are fused (src/worker/exportOutline.ts; marks on a piece are kept apart, see
+// svg-export-marks.test.js), and 3D parts with straight sides
 // are outlined from their bottom faces instead of projected
 // (src/worker/projectionOutline.ts). The last test is a benchmark: a plan of
 // three sheets with about 1,500 letters.
@@ -82,7 +83,7 @@ const shapesWithAreas = (drawing) =>
 
 /**
  * A frame with a label in it, two bars that cross, two that meet end to end,
- * and a square inside a block: six outlines once what overlaps is fused.
+ * and a block: six outlines once what overlaps is fused.
  */
 async function samplePlan() {
   return assemblyOf([
@@ -93,7 +94,6 @@ async function samplePlan() {
     await at(await rectangle(50, 20, context), -200, 300),
     await at(await rectangle(50, 20, context), -150, 300),
     await at(await rectangle(100, 60, context), 100, 300),
-    await at(await rectangle(10, 10, context), 100, 300),
   ]);
 }
 
@@ -115,7 +115,6 @@ describe("SVG export of parts that do and don't overlap", () => {
       );
     expect(near(100, 0).area).toBeCloseTo(80 * 20 + 20 * 80 - 20 * 20, 3);
     expect(near(-175, 300).area).toBeCloseTo(100 * 20, 3);
-    // The square inside the block is part of it
     expect(near(100, 300).area).toBeCloseTo(100 * 60, 3);
     expect(near(0, 0).area).toBeCloseTo(400 * 200 - 388 * 188, 3);
   });

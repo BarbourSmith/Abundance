@@ -34,6 +34,8 @@ import {
   shrinkWrapSketches,
 } from "./interaction";
 import { circle, rectangle, regularPolygon, text, vertex } from "./shapes";
+import { MARK_COLOR, shapesOf, svgFile } from "./exportOutline";
+import { PrintPiece, printPieces } from "./printOutlines";
 import { AbundanceObject, AbundanceLeaf } from "./util";
 import { findCopies } from "./samePart";
 import * as util from "./util";
@@ -188,9 +190,9 @@ function findFlatFaces(
   });
 }
 /**
- * Prepares geometry for visualization export in various file formats (STL, STEP, GLB, SVG, TXT).
+ * Prepares geometry for visualization export in various file formats (STL, STEP, GLB, SVG, PDF, TXT).
  * @param {AbundanceObject|string} input - The geometry to export (AbundanceObject for 3D formats, string for TXT)
- * @param {string} fileType - The file type for export ("STL", "STEP", "GLB", "SVG", or "TXT")
+ * @param {string} fileType - The file type for export ("STL", "STEP", "GLB", "SVG", "PDF", or "TXT")
  * @returns {Promise<targetID>} A promise that resolves to ID of the result when the export preparation is completed successfully
  */
 function visExport(
@@ -220,13 +222,35 @@ function visExport(
     }
     // GLB keeps each part separate with its color, so show it that way.
     if (fileType == "GLB") return geometryToExport;
-    if (fileType == "SVG") {
-      return {
+    // A PDF prints drawings with what is drawn on them, and solids as outlines
+    const isFlat = util
+      .flattenAssembly(geometryToExport)
+      .every((leaf) => leaf.geometryType === "replicad.Drawing");
+    if (fileType == "PDF" && isFlat) return geometryToExport;
+    if (fileType == "SVG" || fileType == "PDF") {
+      const { cut, marks } = await svgOutline(geometryToExport, context);
+      const pieces: AbundanceLeaf = {
         ...geometryToExport,
-        geometry: await svgOutline(geometryToExport, context),
+        geometry: cut,
         geometryType: "replicad.Drawing",
         color: "#fefffa",
       };
+      const drawing = await loadDrawing(marks, context);
+      if (shapesOf(drawing).length === 0) return pieces;
+      // Just above the pieces, or the two would flicker in the 3D view
+      const { width, height } = (await loadDrawing(cut, context)).boundingBox;
+      const lift = Math.max(width, height) / 2000;
+      return util.assemblyOf([
+        { ...pieces, plane: util.XYPlane },
+        {
+          geometry: marks,
+          geometryType: "replicad.Drawing",
+          color: MARK_COLOR,
+          tags: [],
+          bom: [],
+          plane: { ...util.XYPlane, origin: [0, 0, lift] },
+        },
+      ]);
     }
     const fusedGeometry = await fuseAssembly(geometryToExport, context);
     return {
@@ -236,17 +260,29 @@ function visExport(
   });
 }
 
+async function loadDrawing(
+  id: string,
+  context: RequestContext,
+): Promise<replicad.Drawing> {
+  const drawing = await util.geometryProvider!.get(id, context);
+  if (!(drawing instanceof replicad.Drawing)) {
+    throw new Error("SVG export requires 2D geometry");
+  }
+  return drawing;
+}
+
 /**
- * The id of the drawing an SVG Export makes of `geometry`: its drawings as
- * they are and its 3D parts as seen from below, as closed outlines. Parts
- * that overlap are fused into one outline; parts that don't are left apart
- * rather than fused, so a plan with hundreds of letters exports in seconds
- * (see exportOutline.ts). Wires and points have no outline and are left out.
+ * The ids of the drawings an SVG Export makes of `geometry`. What to cut is
+ * its drawings as they are and its 3D parts as seen from below, as closed
+ * outlines. Parts that overlap are fused into one outline; parts that don't
+ * are left apart rather than fused, so a plan with hundreds of letters exports
+ * in seconds. The marks are the flat shapes that lie on those pieces (see
+ * exportOutline.ts). Wires and points have no outline and are left out.
  */
 function svgOutline(
   geometry: AbundanceObject,
   context: RequestContext,
-): Promise<string> {
+): Promise<{ cut: string; marks: string }> {
   const parts = util
     .flattenAssembly(geometry)
     .filter(
@@ -258,6 +294,24 @@ function svgOutline(
     parts.map((leaf) => leaf.geometry),
     context,
   );
+}
+
+/** What a PDF Export of `input` prints. See printOutlines.ts. */
+async function exportPieces(
+  input: AbundanceObject,
+  context: RequestContext,
+): Promise<PrintPiece[]> {
+  await started;
+  if (typeof input === "string") {
+    throw new Error("PDF export needs a shape. Use TXT export for text.");
+  }
+  const geometry = util.extractKeepOut(input);
+  if (!geometry) {
+    throw new Error(
+      "Geometry To Export has no geometry after keepout is applied",
+    );
+  }
+  return printPieces(geometry, context);
 }
 
 /**
@@ -309,17 +363,14 @@ async function downExport(
   }
 
   if (fileType == "SVG") {
-    // The same drawing the Export atom shows, from the cache if it has run
-    const drawing = await util.geometryProvider!.get(
-      await svgOutline(geometryToExport, context),
-      context,
-    );
-    if (!(drawing instanceof replicad.Drawing)) {
-      throw new Error("SVG export requires 2D geometry");
-    }
+    // The same drawings the Export atom shows, from the cache if it has run
+    const { cut, marks } = await svgOutline(geometryToExport, context);
     const scaleUnit = units == "Inches" ? 1 : units == "MM" ? 25.4 : 1;
-    const scaling = svgResolution / scaleUnit;
-    const svg = drawing.scale(scaling).toSVG(scaling);
+    const svg = svgFile(
+      await loadDrawing(cut, context),
+      await loadDrawing(marks, context),
+      svgResolution / scaleUnit,
+    );
     return new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
   }
 
@@ -984,6 +1035,7 @@ const REFERENCE_POLICY: Record<string, ["reject", string] | ["skip"]> = {
   displayOrientation: ["skip"],
   downExport: ["skip"],
   exportMeshes: ["skip"],
+  exportPieces: ["skip"],
   findFlatFaces: ["skip"],
   layout: ["skip"],
   orient: ["skip"],
@@ -1102,6 +1154,7 @@ if (
     visExport,
     downExport,
     exportMeshes,
+    exportPieces,
     shrinkWrapSketches,
     move,
     rotate,
@@ -1213,6 +1266,7 @@ export {
   partFootprints,
   downExport,
   exportMeshes,
+  exportPieces,
   extractParts,
   extrude,
   fillet,

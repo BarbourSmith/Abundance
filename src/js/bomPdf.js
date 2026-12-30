@@ -37,10 +37,12 @@ const COLUMNS = { tick: 20, shop: 120, quantity: 54, cost: 66, size: 150 };
 /** Regions whose standard paper is US Letter; it's A4 everywhere else. */
 const LETTER_REGIONS = "BZ CA CL CO CR GT MX NI PA PH PR SV US VE".split(" ");
 
-const paperSize = () =>
-  LETTER_REGIONS.includes(navigator.language.split("-").pop())
-    ? { width: 612, height: 792 }
-    : { width: 595, height: 842 };
+/** Paper sizes in points. */
+export const LETTER = { width: 612, height: 792 };
+export const A4 = { width: 595, height: 842 };
+
+export const paperSize = () =>
+  LETTER_REGIONS.includes(navigator.language.split("-").pop()) ? LETTER : A4;
 
 const SHOP = "Where to buy";
 

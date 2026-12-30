@@ -3,6 +3,7 @@ import type { ShapeMesh } from "replicad";
 import * as replicad from "replicad";
 import { loadFont } from "./fonts";
 import { ReplicadObject, RequestContext } from "./geometryProvider";
+import { shapesOf } from "./exportOutline";
 import { text } from "./shapes";
 import type { AbundanceLeaf, AbundanceObject } from "./util";
 import * as util from "./util";
@@ -448,11 +449,49 @@ function drawingOutlines(shape: any, outlines: any[] = []): any[] {
 }
 
 /**
- * Display meshes for a drawing. A drawing that can't be filled as a whole,
+ * How many curves of a drawing are filled at once. OpenCascade crashes
+ * somewhere past 30,000, which the marks of a whole sewing pattern in an SVG
+ * Export have.
+ */
+const CURVES_AT_ONCE = 10000;
+
+/** Display meshes for a drawing, a batch of its shapes at a time. */
+function drawingMeshes(
+  drawing: replicad.Drawing,
+  plane: replicad.Plane,
+  cameraZoom: number,
+  color: string,
+): DisplayMesh[] {
+  const batches: ReturnType<typeof shapesOf>[] = [];
+  let curves = Infinity;
+  for (const shape of shapesOf(drawing)) {
+    const more = drawingOutlines(shape).reduce(
+      (sum, outline) => sum + outline.curves.length,
+      0,
+    );
+    if (curves + more > CURVES_AT_ONCE) {
+      batches.push([]);
+      curves = 0;
+    }
+    batches[batches.length - 1].push(shape);
+    curves += more;
+  }
+  if (batches.length < 2) {
+    return batchMeshes(drawing, plane, cameraZoom, color);
+  }
+  return batches.flatMap((shapes) => {
+    heartbeat("meshing");
+    const batch = new replicad.Drawing(new replicad.Blueprints(shapes));
+    return batchMeshes(batch, plane, cameraZoom, color);
+  });
+}
+
+/**
+ * Display meshes for a drawing of not too many curves. A drawing that can't be filled as a whole,
  * such as an SVG export's projection, which can come back as open fragments,
  * is shown piece by piece: closed outlines filled, open ones as lines.
  */
-function drawingMeshes(
+function batchMeshes(
   drawing: replicad.Drawing,
   plane: replicad.Plane,
   cameraZoom: number,
