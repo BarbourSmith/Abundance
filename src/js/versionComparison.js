@@ -3,8 +3,8 @@ import { KEEP_OUT_COLOR, KEEP_OUT_TAG } from "./materials.js";
 import { EMPTY_ASSEMBLY } from "../worker/util";
 
 /**
- * The parts of a comparison and the color each is drawn in: green and grey as
- * in the pull request view, and the see-through red of a keep out for what is
+ * The parts of a comparison and the color each is drawn in: green and grey,
+ * and the see-through red of a keep out for what is
  * gone, so it doesn't hide what's left.
  */
 export const COMPARISON_PARTS = [

@@ -145,7 +145,10 @@ describe("accepting", () => {
       hasConflicts: false,
     });
     requests.mergePullRequest.mockResolvedValue("done");
-    expect(await acceptRequest({}, project, request)).toBe("done");
+    expect(await acceptRequest({}, project, request)).toEqual({
+      sha: "done",
+      headSha: "seen",
+    });
     expect(requests.mergePullRequest.mock.calls[0][2]).toBe("seen");
     expect(sync.syncHeadWithBase).not.toHaveBeenCalled();
   });
@@ -170,7 +173,10 @@ describe("accepting", () => {
       .mockResolvedValueOnce({ status: "synced", headSha: "solved" });
     requests.mergePullRequest.mockResolvedValue("done");
     const ask = async () => ({ c1: "main" });
-    expect(await acceptRequest({}, project, request, ask)).toBe("done");
+    expect(await acceptRequest({}, project, request, ask)).toEqual({
+      sha: "done",
+      headSha: "solved",
+    });
     expect(requests.mergePullRequest.mock.calls[0][2]).toBe("solved");
   });
 });
@@ -210,6 +216,8 @@ it("lists what people sent to a project that isn't a copy", async () => {
   expect(project.requests[0]).toMatchObject({ by: "sam", description: "" });
   expect(waitingIn(project)).toBe(1);
   expect(waitingIn({ requests: [], fork: { isBehind: true } })).toBe(1);
+  const branch = { isBehind: true, isBranch: true };
+  expect(waitingIn({ requests: [], fork: branch })).toBe(0);
 });
 
 describe("a copy whose original", () => {
@@ -285,6 +293,106 @@ describe("a copy whose original", () => {
     expect(project.requests).toHaveLength(1);
     expect(project.fork.error).toBeTruthy();
     expect(waitingIn(project)).toBe(1);
+  });
+});
+
+describe("a branch", () => {
+  const saved = {
+    atomType: "Molecule",
+    topLevel: true,
+    allAtoms: [],
+    allConnectors: [],
+  };
+  const github = {
+    request: async (route, params) => {
+      if (route.endsWith("/pulls")) {
+        const repo = { name: "Lamp", owner: { login: "Me" } };
+        const head = { repo, ref: "taller", sha: "taller-sha" };
+        const isOriginal = params.owner === "maker";
+        return {
+          data: isOriginal
+            ? []
+            : [{ number: 9, title: "Taller", state: "open", head }],
+        };
+      }
+      if (route.includes("/git/ref/")) {
+        if (params.ref === "heads/gone") {
+          throw Object.assign(new Error("Not Found"), { status: 404 });
+        }
+        const name = params.ref.replace("heads/", "");
+        return { data: { object: { sha: `${params.owner}-${name}` } } };
+      }
+      if (route.includes("/compare/")) {
+        return {
+          data: {
+            ahead_by: 1,
+            behind_by: 0,
+            merge_base_commit: { sha: params.basehead },
+          },
+        };
+      }
+      if (route.includes("/contents/")) return { data: JSON.stringify(saved) };
+      return {
+        data: {
+          owner: { login: "me" },
+          name: "lamp",
+          default_branch: "main",
+          parent: {
+            owner: { login: "maker" },
+            name: "lamp",
+            default_branch: "main",
+          },
+        },
+      };
+    },
+  };
+  const load = (more) =>
+    loadCollaboration(github, { owner: "me", repo: "lamp", ...more });
+
+  it("is compared with the main one, and can be proposed to it", async () => {
+    const project = await load({ openBranch: "taller" });
+    expect(project).toMatchObject({ branch: "main", openBranch: "taller" });
+    expect(project.fork).toMatchObject({
+      isBranch: true,
+      branch: "taller",
+      parentOwner: "me",
+      parentBranch: "main",
+      headSha: "me-taller",
+      sent: { number: 9, state: "waiting" },
+    });
+    expect(project.requests[0].isFromBranch).toBe(true);
+    sync.syncHeadWithBase.mockResolvedValue({
+      status: "up-to-date",
+      headSha: "me-taller",
+    });
+    await sendChanges({}, project.fork, "");
+    expect(sync.openPullRequest.mock.calls[0][1]).toMatchObject({
+      baseOwner: "me",
+      headOwner: "me",
+      branch: "taller",
+      baseBranch: "main",
+      title: "", // named after the branches
+    });
+  });
+
+  it("of a copy can be compared with the original instead", async () => {
+    const { fork: copy } = await load({
+      openBranch: "taller",
+      withOriginal: true,
+    });
+    expect(copy).toMatchObject({ branch: "taller", parentOwner: "maker" });
+    expect(copy.isBranch).toBeUndefined();
+  });
+
+  it("that is gone, or the main one, leaves the project as it was", async () => {
+    for (const openBranch of ["gone", "main", null]) {
+      const project = await load({ openBranch });
+      expect(project.openBranch).toBeNull();
+      expect(project.fork).toMatchObject({
+        branch: "main",
+        parentOwner: "maker",
+      });
+    }
   });
 });
 

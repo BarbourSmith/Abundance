@@ -16,14 +16,12 @@ const PARENT_TAB = { faq: "getting_started" };
  * @prop {string} current - Key of the one that's open
  * @prop {boolean} signedIn - Whether to include the user's own lists
  * @prop {boolean} isNewUser - Draws attention to Getting started
- * @prop {boolean} hasPullRequests - Marks My projects
  */
 export default function ProjectTabs({
   current,
   onSelect,
   signedIn,
   isNewUser,
-  hasPullRequests,
 }) {
   const row = useRef(null);
   const open = (signedIn && PARENT_TAB[current]) || current;
@@ -50,14 +48,6 @@ export default function ProjectTabs({
           onClick={() => onSelect(key)}
         >
           {label}
-          {key === "owned" && hasPullRequests && (
-            <span
-              className="pr-dot"
-              role="img"
-              aria-label="You have pull requests"
-              title="You have pull requests"
-            />
-          )}
         </button>
       ))}
     </nav>

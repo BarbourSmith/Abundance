@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import useWindowSize from "../../hooks/useWindowSize.js";
 import { noteWaiting } from "../../hooks/useWaiting.js";
 import { forgetForkStatus } from "../../hooks/useForkStatus.js";
@@ -92,16 +92,25 @@ function findInModel(change, { output, top }) {
 }
 
 /**
- * Working on a project with others: how a copy compares with its original,
- * and the changes others sent to it. The atoms and the model can be looked at
+ * Working on a project with others: how a copy compares with its original, or
+ * a branch with the main one, and the changes others sent to it. The atoms and the model can be looked at
  * but not changed. As in the version history, the project open in the editor
  * is set aside and put back on leaving.
  *
+ * @prop {string|null} branch - The branch to look at; null for the default one
+ * @prop {number|null} firstNumber - The pull request to open first
  * @prop {string|null} firstNote - What was done before it started over
  * @prop {(note: string) => void} onProjectChanged - Starts this over, as the
  *   project set aside is out of date
  */
-function Collaboration({ owner, repoName, firstNote, onProjectChanged }) {
+function Collaboration({
+  owner,
+  repoName,
+  branch,
+  firstNumber,
+  firstNote,
+  onProjectChanged,
+}) {
   const { authorizedUserOcto, isRestoringSession, setIsReturningFromMode } =
     useAuth();
   const { activeAtom, setActiveAtom, setNotification } = useAppState();
@@ -113,9 +122,11 @@ function Collaboration({ owner, repoName, firstNote, onProjectChanged }) {
   const [session] = useState(() => new VersionSession(owner, repoName));
   const [project, setProject] = useState(null);
   const [loads, setLoads] = useState(0);
+  // For the branch of a copy: compared with the original, not the copy's main
+  const [withOriginal, setWithOriginal] = useState(false);
   const [note, setNote] = useState(firstNote);
   // A request's number, or "theirs" for what changed in the original
-  const [openNumber, setOpenNumber] = useState(null);
+  const [openNumber, setOpenNumber] = useState(firstNumber);
   const [requestComparison, setRequestComparison] = useState(null);
   const [status, setStatus] = useState(null);
   // What the 3D view compares: { result, before, after }, the last two with
@@ -203,14 +214,22 @@ function Collaboration({ owner, repoName, firstNote, onProjectChanged }) {
     setStatus({ text: "Checking GitHub…", isBusy: true });
     Promise.resolve(loadsHeld(key)) // left and opened again during a change
       .then(() =>
-        loadCollaboration(authorizedUserOcto, { owner, repo: repoName }),
+        loadCollaboration(authorizedUserOcto, {
+          owner,
+          repo: repoName,
+          openBranch: branch,
+          withOriginal,
+        }),
       )
       .then((loaded) => {
         if (left) return;
-        noteWaiting(key, {
-          count: waitingIn(loaded),
-          requests: loaded.requests,
-        });
+        // The count is about the default branch, whichever one is open
+        if (!loaded.openBranch) {
+          noteWaiting(key, {
+            count: waitingIn(loaded),
+            requests: loaded.requests,
+          });
+        }
         setStatus(null);
         setProject(loaded);
       })
@@ -225,7 +244,7 @@ function Collaboration({ owner, repoName, firstNote, onProjectChanged }) {
     return () => {
       left = true;
     };
-  }, [isOwner, authorizedUserOcto, loads]);
+  }, [isOwner, authorizedUserOcto, loads, withOriginal]);
 
   const request =
     project?.requests.find(({ number }) => number === openNumber) ?? null;
@@ -268,8 +287,10 @@ function Collaboration({ owner, repoName, firstNote, onProjectChanged }) {
       GlobalVariables.heldDisplay = null;
       setComparison(null);
       let top;
-      if (session.live) top = session.showLive();
-      else {
+      // The one in the editor can be on another branch
+      if (session.live && session.liveBranch === (project.openBranch ?? null)) {
+        top = session.showLive();
+      } else {
         setStatus({ text: "Loading the project…", isBusy: true });
         const { getProject } = project.current;
         top = await session.showVersion("current", getProject, signal);
@@ -429,11 +450,16 @@ function Collaboration({ owner, repoName, firstNote, onProjectChanged }) {
       setQuestion({ conflicts, mine, answer });
     });
 
-  /** The project is at another commit now, so the one set aside is outdated. */
-  const startOver = ({ sha, note: said }) => {
-    // That commit is on the default branch. A project switched to another one
-    // opens there, and saving this over it would undo what it has.
-    if (!rememberedBranch(owner, repoName)) loadNextAt(key, sha);
+  /**
+   * The project is at another commit now, so the one set aside is outdated.
+   * `commits` has the new commit of each branch that got one.
+   */
+  const startOver = ({ commits, note: said }) => {
+    // The editor opens the branch last switched to. Another one's commit,
+    // saved over it, would undo what it has.
+    const next =
+      commits[rememberedBranch(owner, repoName) ?? project.branch] ?? null;
+    if (next) loadNextAt(key, next);
     forgetForkStatus(key);
     if (hasLeft.current) {
       setNotification(said, "success");
@@ -445,7 +471,7 @@ function Collaboration({ owner, repoName, firstNote, onProjectChanged }) {
 
   /**
    * Do something on GitHub. `act` returns what to say about it and, if the
-   * project changed, its commit now, or null if the user stopped it.
+   * project changed, its commits now, or null if the user stopped it.
    */
   const perform = (name, act) => {
     if (busy) return;
@@ -469,7 +495,7 @@ function Collaboration({ owner, repoName, firstNote, onProjectChanged }) {
     try {
       const done = await act();
       if (!done) return;
-      if (done.sha) {
+      if (done.commits) {
         startOver(done);
         return;
       }
@@ -480,8 +506,10 @@ function Collaboration({ owner, repoName, firstNote, onProjectChanged }) {
       console.error(`Couldn't ${name}:`, error);
       if (error.headSha) {
         startOver({
-          sha: error.headSha,
-          note: `You have their latest changes, but yours weren't sent. ${error.message}`,
+          commits: { [fork.branch]: error.headSha },
+          note: fork.isBranch
+            ? `This branch has what's new on ${fork.parentBranch}, but the pull request wasn't opened. ${error.message}`
+            : `You have their latest changes, but yours weren't sent. ${error.message}`,
         });
         return;
       }
@@ -503,7 +531,14 @@ function Collaboration({ owner, repoName, firstNote, onProjectChanged }) {
           fork,
           askWhichToKeep("head"),
         );
-        return sha && { sha, note: "You have their latest changes." };
+        return (
+          sha && {
+            commits: { [fork.branch]: sha },
+            note: fork.isBranch
+              ? `This branch has what's new on ${fork.parentBranch}.`
+              : "You have their latest changes.",
+          }
+        );
       }),
     send: (text) =>
       perform("send", async () => {
@@ -515,8 +550,13 @@ function Collaboration({ owner, repoName, firstNote, onProjectChanged }) {
         );
         if (!sent) return null;
         return {
-          note: `Your changes were sent to ${fork.parentOwner}.`,
-          sha: sent.headSha === fork.headSha ? undefined : sent.headSha,
+          note: fork.isBranch
+            ? "The pull request is open."
+            : `Your changes were sent to ${fork.parentOwner}.`,
+          commits:
+            sent.headSha === fork.headSha
+              ? undefined
+              : { [fork.branch]: sent.headSha },
         };
       }),
     takeBack: () =>
@@ -526,22 +566,38 @@ function Collaboration({ owner, repoName, firstNote, onProjectChanged }) {
           baseRepo: fork.parentRepo,
           number: fork.sent.number,
         });
-        return { note: "You took your changes back." };
+        return {
+          note: fork.isBranch
+            ? "The pull request was closed. Your changes are still on this branch."
+            : "You took your changes back.",
+        };
       }),
     accept: () =>
       perform("accept", async () => {
-        const sha = await acceptRequest(
+        const accepted = await acceptRequest(
           octo,
           project,
           request,
           askWhichToKeep("main"),
         );
-        return (
-          sha && {
-            sha,
+        if (!accepted) return null;
+        if (!request.isFromBranch) {
+          return {
+            commits: { [project.branch]: accepted.sha },
             note: `“${request.title}” is now part of your project.`,
-          }
-        );
+          };
+        }
+        return {
+          commits: {
+            [project.branch]: accepted.sha,
+            [request.headBranch]: accepted.headSha,
+          },
+          note: `The ${request.headBranch} branch was merged into ${project.branch}.${
+            project.openBranch
+              ? ` You're still on ${project.openBranch}. You can switch in Version history.`
+              : ""
+          }`,
+        };
       }),
     decline: (reason) =>
       perform("decline", async () => {
@@ -550,7 +606,11 @@ function Collaboration({ owner, repoName, firstNote, onProjectChanged }) {
           { baseOwner: owner, baseRepo: repoName, number: request.number },
           reason,
         );
-        return { note: `${request.by} was told you declined it.` };
+        return {
+          note: request.isFromBranch
+            ? "The pull request was closed. Its changes are still on the branch."
+            : `${request.by} was told you declined it.`,
+        };
       }),
   };
 
@@ -579,6 +639,7 @@ function Collaboration({ owner, repoName, firstNote, onProjectChanged }) {
     >
       <TopBar
         onLeave={() => leave("/")}
+        branch={project?.openBranch}
         canvasSwitch={
           <CanvasTabs
             selected="collaborate"
@@ -636,6 +697,11 @@ function Collaboration({ owner, repoName, firstNote, onProjectChanged }) {
         shareUrl={`${window.location.origin}/run/${key}`}
         onPoint={setPointedAt}
         onOpen={open}
+        onCompareWith={(original) => {
+          open(null);
+          setProject(null);
+          setWithOriginal(original);
+        }}
       />
       {comparison && (
         <ComparisonKey
@@ -652,14 +718,19 @@ const inSentence = (name) => name.charAt(0).toLowerCase() + name.slice(1);
 
 export default function CollaborateMode() {
   const { owner, repoName } = useParams();
-  const key = `${owner}/${repoName}`;
+  const [params] = useSearchParams();
+  // The branch the address names, or else the one the editor opens
+  const branch = params.get("branch") ?? rememberedBranch(owner, repoName);
+  const number = Number(params.get("request")) || null;
+  const key = `${owner}/${repoName} ${branch ?? ""}`;
   // Once the project has changed on GitHub, start from what's there now
   const [round, setRound] = useState({ key, count: 0, note: null });
   const current = round.key === key ? round : { key, count: 0, note: null };
   return (
     <Collaboration
       key={`${key} ${current.count}`}
-      {...{ owner, repoName, firstNote: current.note }}
+      {...{ owner, repoName, branch, firstNote: current.note }}
+      firstNumber={current.count === 0 ? number : null}
       onProjectChanged={(note) =>
         setRound({ key, count: current.count + 1, note })
       }

@@ -309,7 +309,7 @@ function CreateMode() {
       if (branch && branch !== repo?.default_branch) {
         return {
           opened: false,
-          message: `This project is open on its "${branch}" branch, where its changes are saved. The user can open a pull request from that branch on the project's Version history page.`,
+          message: `This project is open on its "${branch}" branch, where its changes are saved. The user can open a pull request from that branch, and merge it, in the Collaborate tab.`,
         };
       }
       if (!repo?.parent) {

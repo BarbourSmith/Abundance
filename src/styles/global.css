@@ -315,12 +315,6 @@
   background: var(--abundance-color-primaryWash);
 }
 
-.abundance-button-danger {
-  border-color: var(--abundance-color-danger);
-  background: var(--abundance-color-danger);
-  color: #ffffff;
-}
-
 /* Pressed feedback on every button: a slight shrink and a darker inset while
    it's held. `scale` rather than transform, so buttons that already use
    transform keep it; :where() so buttons with their own transition keep it. */
@@ -362,11 +356,6 @@ button:not(:disabled):active,
   line-height: 1.5;
 }
 
-.dialog-shell .dialog-note {
-  font-size: var(--abundance-text-md);
-  opacity: 0.85;
-}
-
 /* Something the action will destroy, e.g. a fork's own commits */
 .dialog-shell .dialog-warning {
   padding: var(--abundance-space-2) var(--abundance-space-3);
@@ -396,10 +385,6 @@ button:not(:disabled):active,
   resize: vertical;
 }
 
-.dialog-shell-wide {
-  min-width: min(450px, calc(100vw - 40px));
-}
-
 .dialog-shell input[aria-invalid="true"] {
   border-color: var(--abundance-color-danger);
 }
@@ -422,93 +407,6 @@ button:not(:disabled):active,
 .share-dialog.dialog-scroll {
   max-height: 80vh;
   overflow-y: auto;
-}
-
-.dialog-shell .dialog-title-danger {
-  color: var(--abundance-color-danger);
-}
-
-.dialog-shell textarea.dialog-textarea-tall {
-  width: 100%;
-  min-height: 100px;
-  margin-bottom: var(--abundance-space-4);
-  box-sizing: border-box;
-}
-
-/* Raw text from a service, such as a GitHub error message */
-.dialog-code {
-  margin-bottom: var(--abundance-space-4);
-  padding: var(--abundance-space-3);
-  border-radius: var(--abundance-radius-sm);
-  background: var(--abundance-color-primaryWash);
-  font-family: var(--abundance-font-mono);
-  font-size: var(--abundance-text-sm);
-  word-break: break-word;
-}
-
-/* Status callouts keep their own light fills, so their text is dark */
-.dialog-callout {
-  margin-bottom: var(--abundance-space-4);
-  padding: var(--abundance-space-3);
-  border-left: 4px solid;
-  border-radius: var(--abundance-radius-sm);
-  color: var(--abundance-color-ink);
-}
-
-.dialog-shell .dialog-callout p {
-  margin: 0;
-}
-
-.dialog-shell .dialog-callout p.dialog-callout-title {
-  margin-bottom: 10px;
-  font-weight: 700;
-}
-
-.dialog-callout-warning {
-  border-color: #ffc107;
-  background: #fff3cd;
-}
-
-.dialog-callout-success {
-  border-color: #28a745;
-  background: #d4edda;
-}
-
-.dialog-choices {
-  margin: 0 0 var(--abundance-space-3);
-  padding: var(--abundance-space-2) var(--abundance-space-3);
-  border: 1px solid var(--dialog-border);
-  border-radius: var(--abundance-radius-sm);
-}
-
-.dialog-choices legend {
-  font-weight: 700;
-}
-
-.dialog-shell .dialog-choice {
-  display: flex;
-  align-items: center;
-  gap: var(--abundance-space-2);
-  margin-bottom: var(--abundance-space-1);
-  font-weight: 400;
-}
-
-/* Puts a dialog above another one that is still open */
-.share-dialog.dialog-raised {
-  z-index: 11;
-}
-
-/* "Computing…" note in the corner of the 3D view */
-.viewport-status {
-  position: absolute;
-  right: 10px;
-  bottom: var(--abundance-space-2);
-  z-index: 10;
-  color: #666;
-  font-family: var(--abundance-font-mono);
-  font-size: var(--abundance-text-2xs);
-  pointer-events: none;
-  user-select: none;
 }
 
 /* Hide number input spinners for Chrome, Safari, Edge, Opera */
@@ -559,13 +457,6 @@ body {
 .header-bar {
   position: absolute;
   top: 15px;
-  left: 15px;
-  z-index: var(--abundance-z-overlay);
-}
-
-.header-bar-run {
-  position: absolute;
-  bottom: 15px;
   left: 15px;
   z-index: var(--abundance-z-overlay);
 }

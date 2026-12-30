@@ -115,9 +115,8 @@ function Tabs({ start = "owned", ...props }) {
 const open = () => document.querySelector(".project-tab[aria-current]");
 
 it("marks the open tab, and only shows your lists when signed in", () => {
-  const { rerender } = render(<Tabs signedIn hasPullRequests isNewUser />);
+  const { rerender } = render(<Tabs signedIn isNewUser />);
   expect(open().textContent).toBe("My projects");
-  expect(screen.getByLabelText("You have pull requests")).toBeTruthy();
   expect(button("Getting started").className).toContain("highlight");
   fireEvent.click(button("Getting started"));
   expect(open().textContent).toBe("Getting started");

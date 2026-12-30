@@ -370,8 +370,8 @@ export function pullRequestTitle({
 
 /**
  * Opens a pull request from the head (a fork, or a branch of the base's own
- * repository) to its base, or finds the one already open. Unlike the Pull Request page, it doesn't merge the base's
- * newer changes into the head: that commits to the head behind the open
+ * repository) to its base, or finds the one already open. It doesn't merge the
+ * base's newer changes into the head: that commits to the head behind the open
  * editor's back, and its next save would undo them.
  *
  * @param {object} octo - Authorized Octokit instance

@@ -1,6 +1,6 @@
 /**
  * Renaming the open project reloads the page, and duplicating it copies what's
- * on GitHub, so its changes are saved first.
+ * on GitHub, so its changes are saved first. So they are for Collaborate.
  *
  * Run: npx vitest run --config=vitest.headless.config.ts tests/saves-first.test.jsx
  */
@@ -19,6 +19,7 @@ import GlobalVariables from "../src/js/globalvariables.js";
 const mocks = vi.hoisted(() => ({
   unsaved: false,
   calls: [],
+  octokit: { request: async () => ({ data: {} }) },
   notify: vi.fn(),
 }));
 
@@ -27,7 +28,10 @@ vi.mock("../src/hooks/useUnsavedChanges.js", () => ({
   hasUnsavedChanges: () => mocks.unsaved,
 }));
 vi.mock("../src/contexts/index.js", () => ({
-  useAuth: () => ({ authorizedUserOcto: {} }),
+  useAuth: () => ({
+    authorizedUserOcto: mocks.octokit,
+    setIsReturningFromMode: () => {},
+  }),
   useAppState: () => ({ setNotification: mocks.notify }),
   useRendering: () => ({}),
   useProject: () => ({
@@ -118,6 +122,40 @@ it("duplicates someone else's project without trying to save to it", async () =>
   choose("Duplicate", { unsaved: true });
   await waitFor(() => expect(mocks.calls).toEqual(["duplicate Crate"]));
 });
+
+it.each([true, false])(
+  "shows on the Collaborate tab that it saves first (works: %s)",
+  async (saveWorks) => {
+    mocks.unsaved = true;
+    GlobalVariables.currentAWSnode = { owner: "tester", repoName: "Box" };
+    let finish;
+    const saveProject = vi.fn(async () => {
+      await new Promise((resolve) => (finish = resolve));
+      if (saveWorks) mocks.unsaved = false;
+    });
+    render(
+      <MemoryRouter initialEntries={["/tester/Box"]}>
+        <TopMenu saveProject={saveProject} />
+        <Where />
+      </MemoryRouter>,
+    );
+    const press = () =>
+      fireEvent.click(screen.getByRole("button", { name: /Collaborate/ }));
+    const spinner = () => screen.queryByLabelText("Saving first");
+    expect(spinner()).toBeNull();
+    press();
+    await waitFor(() => expect(finish).toBeTruthy());
+    expect(spinner()).toBeTruthy();
+    press(); // impatient
+    finish();
+    await waitFor(() => expect(spinner()).toBeNull());
+    expect(saveProject).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("where").textContent).toBe(
+      saveWorks ? "/collaborate/tester/Box" : "/tester/Box",
+    );
+    GlobalVariables.currentAWSnode = null;
+  },
+);
 
 it("opens the copy only once changes are saved", async () => {
   const beforeOpening = vi.fn().mockResolvedValue(false);

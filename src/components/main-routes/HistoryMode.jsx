@@ -5,6 +5,7 @@ import AppWindow from "../secondary/AppWindow.jsx";
 import GlobalVariables from "../../js/globalvariables.js";
 import { Octokit } from "../../js/githubClient.js";
 import {
+  branchQuery,
   branchNameProblem,
   branchTip,
   createBranch,
@@ -628,8 +629,8 @@ function BranchHistory({
     }
   };
 
-  /** Open the page that proposes merging one branch into another. */
-  const openPullRequest = async ({ base, head }) => {
+  /** Open Collaborate, where a branch is merged into the default one. */
+  const openPullRequest = async (head) => {
     if (branchWork) return;
     setBranchWork("Saving…");
     try {
@@ -637,13 +638,7 @@ function BranchHistory({
     } finally {
       setBranchWork(null);
     }
-    // That page works from GitHub, and leaves no project open
-    session.discard();
-    setIsReturningFromMode(false);
-    const project = `${owner}/${repoName}`;
-    navigate(
-      `/pull/${project}/${project}?${new URLSearchParams({ base, head })}`,
-    );
+    leave(`/collaborate/${owner}/${repoName}${branchQuery(head)}`);
   };
 
   // Only the owner makes branches, so anyone else has nothing to choose from
@@ -674,8 +669,7 @@ function BranchHistory({
                   {
                     label: `Pull request into ${defaultBranch}\u2026`,
                     icon: "pullRequest",
-                    onClick: () =>
-                      openPullRequest({ base: defaultBranch, head: branch }),
+                    onClick: () => openPullRequest(branch),
                   },
                 ]
               : []),
@@ -782,7 +776,7 @@ function BranchHistory({
         branchSides={branchSides || null}
         onPullRequest={
           isOwner && branchSides && !branchWork
-            ? () => openPullRequest(branchSides)
+            ? () => openPullRequest(branchSides.head)
             : undefined
         }
       />
