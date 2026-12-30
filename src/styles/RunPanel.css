@@ -261,17 +261,24 @@
   flex-basis: 90px;
 }
 
-/* A click on the picture does the same */
-.scp--embedded .file-row-pictured .file-row-icon:not(:has(.file-row-action)) {
-  display: none;
+/* Under a sheet's picture: its name and the eye, then the other buttons */
+.scp--embedded .file-row-pictured .file-row-name {
+  flex-basis: calc(100% - 48px);
+}
+
+.scp--embedded .file-row-icon {
+  width: 32px;
+  height: 32px;
+}
+
+.scp--embedded .file-row-icon:not(.file-row-icon-active) {
+  border-color: var(--run-line);
 }
 
 .scp--embedded .file-row-icon:has(.file-row-action) {
   gap: 6px;
   width: auto;
-  height: 32px;
   padding: 0 10px;
-  border-color: var(--run-line);
   font: 500 var(--abundance-text-sm) var(--abundance-font-ui);
 }
 
