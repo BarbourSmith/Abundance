@@ -20,12 +20,11 @@ import {
   loadSavedBom,
   serializeProjectForChangeDetection,
 } from "./js/projectSaveBaseline.js";
-import { hiddenTagsOf, shownTagsOf } from "./js/hiddenTags.js";
+import { filterGeometry, viewFilterOf } from "./js/viewFilter.js";
 import { takeNextLoad } from "./js/projectVersions.js";
 import { rememberBranch, setOpenBranch } from "./js/projectBranches.js";
 import { unknownAtomsMessage } from "./js/unknownAtoms.js";
 import { isWorthRetrying } from "./js/patientFetch.js";
-import { filterGeometryByTags } from "./utils/geometryFilterByTags.js";
 import {
   CadWorkerManager,
   savedCadTimeoutSeconds,
@@ -303,8 +302,7 @@ function AppContent() {
     setNonReplicadGeometry,
     setReferenceItems,
     setBackgroundReferenceItems,
-    activeTags,
-    setActiveTags,
+    viewFilter,
     setComputingLabel,
     selectionModeAtom,
     setSelectionModeAtom,
@@ -567,7 +565,6 @@ function AppContent() {
   const targetKeyRef = React.useRef(null); // foreground mesh key
   const backgroundKeyRef = React.useRef(null); // background wireframe key
   const topLevelKeyRef = React.useRef(null); // top-level wireframe key
-  const previousTagsRef = React.useRef(new Set()); // Track previous tags to avoid unnecessary recalculation
   const activeAtomRef = React.useRef(activeAtom);
   activeAtomRef.current = activeAtom;
 
@@ -718,10 +715,6 @@ function AppContent() {
         return;
       }
 
-      // Trigger re-application of tag filtering to ensure correct tags are applied for new geometry
-      const top = GlobalVariables.topLevelMolecule;
-      setActiveTags(shownTagsOf(top));
-
       if (nonReplicadGeometryFromAtom?.hideMainMesh) {
         // Drop any pending mesh render so it doesn't override the
         // non-replicad geometry (e.g. gcode visualization) after computing
@@ -737,18 +730,15 @@ function AppContent() {
       targetKeyRef.current = key;
       setIsViewingOutputMesh(backgroundKeyRef.current === key);
       setOutdatedMesh(true);
-      // Only the project as a whole has parts hidden. It's done here too, as
-      // the tags that are shown can be the same as for the last result.
-      const hiddenTags = hiddenTagsOf(top);
-      const hidesParts =
-        hiddenTags.size > 0 &&
-        moleculeValue === top.value &&
-        !GlobalVariables.readOnlyReason;
-      const displayedValue = hidesParts
-        ? (filterGeometryByTags(moleculeValue, {
-            has: (tag) => !hiddenTags.has(tag),
-          }) ?? EMPTY_DISPLAY_VALUE)
+      // Only the project as a whole has parts hidden
+      const top = GlobalVariables.topLevelMolecule;
+      const canHideParts =
+        moleculeValue === top?.value && !GlobalVariables.readOnlyReason;
+      const displayedValue = canHideParts
+        ? (filterGeometry(moleculeValue, viewFilterOf(top)) ??
+          EMPTY_DISPLAY_VALUE)
         : moleculeValue;
+      const hidesParts = displayedValue !== moleculeValue;
       displayScheduler.request("foreground", {
         args: [displayedValue, context],
         key: hidesParts ? meshKey(displayedValue, context) : key,
@@ -814,35 +804,23 @@ function AppContent() {
     setSelectionVersion,
   ]);
 
-  // TAG FILTERING - Apply tag filtering when tags change
+  // Redraw the model when the user shows or hides parts of it
   useEffect(() => {
-    // Check if tags actually changed
-    const tagsChanged =
-      activeTags.size !== previousTagsRef.current.size ||
-      Array.from(activeTags).some((tag) => !previousTagsRef.current.has(tag));
-
-    // Update previous tags ref
-    previousTagsRef.current = new Set(activeTags);
-
-    // Skip if tags didn't actually change
-    if (!tagsChanged) {
-      return;
-    }
+    if (!viewFilter) return;
 
     // Only filter if we're viewing the top-level molecule AND not in export/gcode preview mode
     if (
       activeAtom === GlobalVariables.topLevelMolecule &&
       activeAtom?.value &&
-      // Collaborate and Version history have no switches for tags. Their tags
-      // are only known once the project has computed, and until then this
-      // would hide every tagged part.
+      // Collaborate and Version history have no list to show them again with
       !GlobalVariables.readOnlyReason
     ) {
       const context = activeAtom.getContext();
-      const filteredGeometry = filterGeometryByTags(
-        activeAtom.value,
-        activeTags,
-      );
+      const filteredGeometry =
+        filterGeometry(
+          activeAtom.value,
+          viewFilterOf(GlobalVariables.topLevelMolecule),
+        ) ?? EMPTY_DISPLAY_VALUE;
       // The foreground target this filter applies to. If the user displays
       // something else before the filtered mesh is ready, it is discarded.
       const baseKey = targetKeyRef.current;
@@ -863,12 +841,12 @@ function AppContent() {
           createPuppeteerDiv();
         },
         onError: (e) => {
-          console.error("[activeTags effect] Error regenerating mesh:", e);
+          console.error("[viewFilter effect] Error regenerating mesh:", e);
           createPuppeteerDiv();
         },
       });
     }
-  }, [activeTags]);
+  }, [viewFilter]);
 
   /**
    * Load a project from the repository

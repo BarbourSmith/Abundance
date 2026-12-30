@@ -10,7 +10,7 @@ import {
 import { likeScore } from "../../js/likeScore.js";
 import { rankingCategory, rankingColor } from "../../js/ranking.js";
 import MenuIcon from "../icons/MenuIcons.jsx";
-import TagSwitches from "./TagSwitches.jsx";
+import ShownParts from "./ShownParts.jsx";
 
 /** "Edited yesterday, created December 6, 2026", or as much as is known. */
 export function projectDates({ dateModified, dateCreated }, now = new Date()) {
@@ -131,17 +131,17 @@ export function ProjectFacts({
 
 /**
  * Run mode's "See it": what the project is, and which of its parts to show.
- * @prop {object} projectTags - From useProjectTags
+ * @prop {object} viewFilter - From useViewFilter
  * The others are ProjectFacts'.
  */
-export default function ProjectDetails({ projectTags, ...project }) {
+export default function ProjectDetails({ viewFilter, ...project }) {
   const { node } = project;
   const people = useContributorCount(node?.owner, node?.repoName);
   const original = useOriginalProject(node?.owner, node?.repoName);
   return (
     <div className="run-details">
       <ProjectFacts {...project} {...{ people, original }} />
-      <TagSwitches projectTags={projectTags} />
+      <ShownParts viewFilter={viewFilter} />
     </div>
   );
 }

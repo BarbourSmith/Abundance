@@ -1,21 +1,32 @@
 /**
- * Hiding parts of the model by their tags and names.
+ * Hiding parts of the model by their tags and names (src/js/viewFilter.js).
  *
  * Run: npx vitest run --config=vitest.headless.config.ts tests/geometry-filter-by-tags.test.js
  */
 import { expect, it } from "vitest";
 import "../src/js/globalvariables.js"; // first, as Molecule and it need each other
 import Molecule from "../src/molecules/molecule.js";
-import { filterGeometryByTags } from "../src/utils/geometryFilterByTags.js";
+import {
+  filterGeometry,
+  isTagShown,
+  onlyTags,
+  setViewFilter,
+  SHOW_ALL,
+  viewFilterOf,
+  viewListOf,
+  withHidden,
+  withShown,
+} from "../src/js/viewFilter.js";
 
-const node = (geometry, tags = [], part) => ({
+const node = (geometry, tags = [], part, material) => ({
   geometry,
-  tags,
-  bom: part ? [{ BOMitemName: part }] : [],
+  tags: material ? [...tags, material] : tags,
+  bom: part ? [{ BOMitemName: part, material }] : [],
 });
 const model = node([
-  node("base", ["plywood"], "Base"),
-  node([node("top", ["plywood"], "Top"), node("bulb", [], "Bulb")], ["head"]),
+  node("base", [], "Base", "plywood"),
+  node([node("top", [], "Top", "plywood"), node("bulb", [], "Bulb")], ["head"]),
+  node("jig", ["jig"]),
   node("plain"),
 ]);
 const leaves = (shape) =>
@@ -24,33 +35,69 @@ const leaves = (shape) =>
     : Array.isArray(shape.geometry)
       ? shape.geometry.flatMap(leaves)
       : [shape.geometry];
+const list = viewListOf(model);
+const shown = (filter) => leaves(filterGeometry(model, filter));
+const hide = (...tags) => withHidden(SHOW_ALL, tags);
 
-it("lists the tags, and the parts that have no material too", async () => {
+it("lists parts and tags by name, without the materials", async () => {
+  expect(list.parts).toEqual(["part:Base", "part:Bulb", "part:Top"]);
+  expect(list.tags).toEqual(["head", "jig"]);
+  expect(viewListOf(undefined).parts).toEqual([]);
+
   const molecule = Object.assign(Object.create(Molecule.prototype), {
     value: model,
   });
   await molecule.extractAndCacheTags();
-  const all = molecule.projectAvailableTags;
-  expect([...all].sort()).toEqual([
-    "head",
-    "part:Base",
-    "part:Bulb",
-    "part:Top",
-    "plywood",
-  ]);
+  expect(molecule.projectAvailableTags).toContain("part:Bulb");
+});
 
-  const without = (...hidden) =>
-    leaves(
-      filterGeometryByTags(
-        model,
-        new Set(all.filter((tag) => !hidden.includes(tag))),
-      ),
-    );
-  expect(without()).toEqual(["base", "top", "bulb", "plain"]);
-  // One of a part's tags is enough to hide it
-  expect(without("part:Base")).toEqual(["top", "bulb", "plain"]);
-  expect(without("plywood")).toEqual(["bulb", "plain"]);
-  expect(without("part:Bulb")).toEqual(["base", "top", "plain"]);
-  expect(without("head")).toEqual(["base", "plain"]);
-  expect(without(...all)).toEqual(["plain"]);
+it("hides shapes with a hidden tag, and leaves the others", () => {
+  expect(filterGeometry(model, SHOW_ALL)).toBe(model);
+  expect(shown(hide("part:Base"))).toEqual(["top", "bulb", "jig", "plain"]);
+  expect(shown(hide("head"))).toEqual(["base", "jig", "plain"]);
+  expect(filterGeometry(model, onlyTags([]))).toBe(null);
+});
+
+it("shows one part or tag alone, without the untagged shapes", () => {
+  expect(shown(onlyTags(["part:Top"]))).toEqual(["top"]);
+  expect(shown(onlyTags(["head"]))).toEqual(["top", "bulb"]);
+  // Then another next to it, and the first one no longer
+  const two = withShown(onlyTags(["part:Top"]), ["jig"]);
+  expect(shown(two)).toEqual(["top", "jig"]);
+  expect(shown(withHidden(two, ["part:Top"]))).toEqual(["jig"]);
+});
+
+it("shows all of a tag that was partly shown", () => {
+  const filter = onlyTags(["part:Top"]);
+  const off = withHidden(filter, ["head"]);
+  expect(shown(off)).toEqual([]);
+  expect(shown(withShown(off, ["head"]))).toEqual(["top", "bulb"]);
+});
+
+it("knows that a part is hidden by its tag", () => {
+  const filter = hide("head");
+  expect(isTagShown(list, filter, "part:Top")).toBe(false);
+  expect(isTagShown(list, filter, "part:Base")).toBe(true);
+  const top = withShown(filter, ["part:Top"]);
+  expect(isTagShown(list, top, "part:Top")).toBe(false);
+  expect(shown(withShown(filter, ["head"]))).toEqual(leaves(model));
+});
+
+it("tells the places of a reused shape apart", () => {
+  const leg = node("leg", [], "Leg");
+  const table = node([node([leg], ["left"]), node([leg], ["right"])]);
+  expect(leaves(filterGeometry(table, hide("left")))).toEqual(["leg"]);
+});
+
+it("shows a model whose tags were deleted", () => {
+  const untagged = node([node("plain")]);
+  expect(filterGeometry(untagged, onlyTags(["jig"]))).toBe(untagged);
+});
+
+it("remembers what is hidden, until the project is opened again", () => {
+  const top = {};
+  setViewFilter(top, hide("jig"));
+  expect([...viewFilterOf(top).hidden]).toEqual(["jig"]);
+  expect(viewFilterOf({})).toBe(SHOW_ALL);
+  expect(viewFilterOf(null)).toBe(SHOW_ALL);
 });

@@ -35,8 +35,9 @@ export function RenderingProvider({ children }) {
   const [showTopLevelWireframe, setShowTopLevelWireframe] = useState(false);
   const [topLevelWireMesh, setTopLevelWireMesh] = useState(null);
 
-  // Tag visibility state - Set of tag names that are currently visible
-  const [activeTags, setActiveTags] = useState(new Set());
+  // The ViewFilter (viewFilter.js) the user last chose, to redraw the model
+  // with. Null until then.
+  const [viewFilter, setViewFilter] = useState(null);
 
   // Track if we're currently viewing the output mesh directly
   const [isViewingOutputMesh, setIsViewingOutputMesh] = useState(false);
@@ -92,9 +93,9 @@ export function RenderingProvider({ children }) {
     topLevelWireMesh,
     setTopLevelWireMesh,
 
-    // Tag visibility
-    activeTags,
-    setActiveTags,
+    // Which parts and tags are shown
+    viewFilter,
+    setViewFilter,
 
     // Output mesh viewing state
     isViewingOutputMesh,

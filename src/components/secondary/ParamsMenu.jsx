@@ -2,7 +2,7 @@ import React from "react";
 import { useState, useMemo } from "react";
 import { SimpleControlPanel } from "./SimpleControlPanel";
 import ForkStatusLine from "./ForkStatusLine.jsx";
-import TagSwitches from "./TagSwitches.jsx";
+import ShownParts from "./ShownParts.jsx";
 import { useControls } from "../../hooks/useControls";
 import { useAppState } from "../../contexts/index.js";
 import { useAuth } from "../../contexts/AuthContext";
@@ -25,7 +25,7 @@ function readOnlyControls(params) {
  * with the one it was copied from, and which of its tags to show.
  * @prop {boolean} embedded - In an EditorPanel, which says whose they are
  * @prop {boolean} comparesWithOriginal - Whether Collaborate can be opened
- * @prop {object} [projectTags] - From useProjectTags
+ * @prop {object} [viewFilter] - From useViewFilter
  * @prop {boolean} readOnly - The project can be looked at but not changed
  */
 export default function ParamsMenu({
@@ -40,7 +40,7 @@ export default function ParamsMenu({
   readOnly = false,
   embedded = false,
   comparesWithOriginal = false,
-  projectTags,
+  viewFilter,
 }) {
   // Molecule icon: large circle with a smaller center circle
   const AtomIcon = ({ size = 20 }) => (
@@ -124,8 +124,8 @@ export default function ParamsMenu({
           controls={controls}
           ref={panelRef}
         />
-        {activeAtom?.topLevel && projectTags && (
-          <TagSwitches projectTags={projectTags} />
+        {activeAtom?.topLevel && viewFilter && (
+          <ShownParts viewFilter={viewFilter} />
         )}
       </>
     );
