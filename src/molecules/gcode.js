@@ -1,4 +1,4 @@
-import { computeParams } from "./cutLayout.js";
+import { computeParams } from "./cutlayout.js";
 import Atom from "../prototypes/atom.js";
 import { toolpathPicture } from "../js/toolpathPicture.js";
 import { isReferenceLeaf } from "../worker/references";

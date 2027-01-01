@@ -1,4 +1,4 @@
-import { computeParams } from "./cutLayout.js";
+import { computeParams } from "./cutlayout.js";
 import Molecule from "./molecule.js";
 import GlobalVariables from "../js/globalvariables.js";
 import {
