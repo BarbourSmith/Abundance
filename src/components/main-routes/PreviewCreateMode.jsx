@@ -6,7 +6,9 @@ import FlowCanvas from "./flowCanvas.jsx";
 import BomMenu from "../secondary/BomMenu.jsx";
 import LowerHalf from "./lowerHalf.jsx";
 import EditorPanel from "../secondary/EditorPanel.jsx";
+import FabricateFlow from "../secondary/FabricateFlow.jsx";
 import EditorViewButtons from "../secondary/EditorViewButtons.jsx";
+import { fabricationIsOpen } from "../../molecules/fabrication.js";
 import { useEditorPanel } from "../../hooks/useEditorPanel.js";
 import { useViewFilter } from "../../hooks/useViewFilter.js";
 import CodeWindow from "../secondary/codeWindow.jsx";
@@ -200,7 +202,8 @@ function PreviewCreateMode() {
       }
     }
 
-    if (!GlobalVariables.ctrlDown) forwardKeyToPanel(e);
+    // The keys are for the bars there
+    if (!GlobalVariables.ctrlDown && !fabricationIsOpen()) forwardKeyToPanel(e);
   };
 
   const handleKeyUp = (e) => {
@@ -223,6 +226,8 @@ function PreviewCreateMode() {
     };
   }, []);
 
+  // Opening it sets the active atom, which renders this again
+  const inFabricate = fabricationIsOpen();
   const dockHeight = panelDockHeight(windowSize);
   const panel = useEditorPanel(
     windowSize,
@@ -252,7 +257,12 @@ function PreviewCreateMode() {
       />
       <EditorPanel {...{ panel, setExpandedMenu, activeAtom }}>
         {panel.tab === "params" ? (
-          <ParamsMenu embedded panelRef={panelRef} viewFilter={viewFilter} />
+          <ParamsMenu
+            embedded
+            suggestsAtoms={!inFabricate}
+            panelRef={panelRef}
+            viewFilter={viewFilter}
+          />
         ) : (
           <BomMenu />
         )}
@@ -277,16 +287,27 @@ function PreviewCreateMode() {
           topInset: TOP_BAR_HEIGHT,
           dockHeight,
           panelWidth: panel.pane.taken,
+          hidden: inFabricate,
           redirectType,
           saveProject: null,
           isPreview: true,
         }}
       />
+      {inFabricate && (
+        <FabricateFlow
+          key={GlobalVariables.topLevelMolecule.uniqueID}
+          project={GlobalVariables.topLevelMolecule}
+          panelWidth={panel.pane.taken}
+          setUserNotification={setNotification}
+          {...{ windowSize, dockHeight, setExpandedMenu }}
+        />
+      )}
       <div className="parent flex-parent" id="lowerHalf">
         <LowerHalf
           windowSize={windowSize}
           dockHeight={dockHeight}
           panelWidth={panel.pane.taken}
+          followsShown={inFabricate}
           projectLoadCount={projectLoadCount}
           ref={meshRef}
         />

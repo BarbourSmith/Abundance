@@ -23,7 +23,6 @@ import {
   isSamePart,
   madeByOf,
   missingNote,
-  noMaterialNote,
   partSections,
   sourceUrl,
   unusedParts,
@@ -31,7 +30,7 @@ import {
 } from "../js/BOM";
 import { clearHighlight, highlightPart } from "../js/partHighlight.js";
 import { makeBomPdf } from "../js/bomPdf.js";
-import { sectionPickedFor } from "../js/fileSection.js";
+import { sectionsPickedFor } from "../js/fileSection.js";
 import { viewTagsOf } from "../utils/geometryFilterByTags.js";
 import { convertToDisplayName } from "../js/projectNameUtils.js";
 
@@ -398,17 +397,19 @@ export default class Molecule extends Atom {
    * belong in.
    * @param {function} setInputChanged - Rebuilds the panel
    * @param {Set<string>} listed - The sections the list has
-   * @returns {Array<{section: string|null, rows: object}>} null for a file of
-   *   no one section
+   * @returns {Array<{section: string|null, sections: string[], rows: object}>}
+   *   section is null for a file of no one section
    */
   downloads(setInputChanged, listed) {
     const { exportList, gcodeList } = this.collectExportAndGcodeAtoms();
     return [...gcodeList, ...exportList].map((atom) => {
       atom.setInputChanged = setInputChanged;
-      const picked = sectionPickedFor(atom);
-      const section = listed.has(picked) ? picked : null;
+      const sections = sectionsPickedFor(atom);
+      const section =
+        sections.length === 1 && listed.has(sections[0]) ? sections[0] : null;
       return {
         section,
+        sections,
         rows: atom.createDownloadRows(
           setInputChanged,
           (sheet) => this.previewFile(atom, sheet),
@@ -420,7 +421,7 @@ export default class Molecule extends Atom {
 
   /**
    * The parts list with each material's files in its section, then any other
-   * files. Run mode's "Make it" and the parts list in Fabricate.
+   * files. For run mode's "Make it".
    * @param {function} setInputChanged - Rebuilds the panel
    * @param {object} [options]
    * @param {boolean} [options.warnings] - Whether to say what may be wrong
@@ -440,7 +441,10 @@ export default class Molecule extends Atom {
     );
     const files = {};
     const otherFiles = {};
-    this.downloads(setInputChanged, listed).forEach(({ section, rows }) => {
+    const inAFile = new Set();
+    const downloads = this.downloads(setInputChanged, listed);
+    downloads.forEach(({ section, sections, rows }) => {
+      sections.forEach((title) => inAFile.add(title));
       const group = section ? (files[section] ??= {}) : otherFiles;
       Object.assign(group, inSection(rows));
     });
@@ -450,6 +454,7 @@ export default class Molecule extends Atom {
       afterParts: ({ title, madeBy }) => {
         if (files[title]) return files[title];
         if (!noFile || madeBy === "Buy" || !this.fabrication) return {};
+        if (inAFile.has(title)) return {}; // one shared with other parts
         return {
           [`${title} no file`]: {
             type: "note",
@@ -992,17 +997,10 @@ export default class Molecule extends Atom {
   }
 
   /** What may be wrong with a parts list, to show above it. */
-  partsListWarnings(items) {
-    const unpicked = (this.fabrication?.missingMaterials() ?? []).map(
-      ({ madeBy, material }) =>
-        material || `parts to ${madeBy.toLowerCase()} with no material`,
-    );
-    return [
-      // Until the design is computed, nothing is known to be missing from it
-      this.value ? missingNote(unusedParts(this).missing) : null,
-      noMaterialNote(items),
-      unpicked.length ? `Not in Fabrication: ${unpicked.join(", ")}` : null,
-    ].filter(Boolean);
+  partsListWarnings() {
+    // Until the design is computed, nothing is known to be missing from it
+    const note = this.value ? missingNote(unusedParts(this).missing) : null;
+    return note ? [note] : [];
   }
 
   /**
@@ -1022,7 +1020,7 @@ export default class Molecule extends Atom {
     // Show this molecule’s parts list (top-level = full project; nested = local)
     const items = this.partsList();
     if (warnings) {
-      this.partsListWarnings(items).forEach((value, i) => {
+      this.partsListWarnings().forEach((value, i) => {
         bomParams[`Warning ${i}`] = { type: "note", value, warning: true };
       });
     }

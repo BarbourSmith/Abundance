@@ -87,6 +87,15 @@ export function fitsWell(view, box) {
   return isInView(view, box) && view.camera.zoom >= viewOf(view, box, 0.5).zoom;
 }
 
+/** Where the view is looking now, to go back to with look. */
+export function lookOf({ camera, controls }) {
+  return {
+    position: camera.position.clone(),
+    target: controls.target.clone(),
+    zoom: camera.zoom,
+  };
+}
+
 /** Looks there. */
 export function look({ camera, controls }, { position, target, zoom }) {
   camera.position.copy(position);

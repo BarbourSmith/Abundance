@@ -689,7 +689,7 @@ export function ComparisonKey({ shown, onShownChange, onBack }) {
 }
 
 /**
- * The Collaborate tab's panel: how a copy compares with its original, or a
+ * The Collaborate page's panel: how a copy compares with its original, or a
  * branch with the main one, the changes others sent, or how to get some.
  *
  * @prop {object|null} project - From loadCollaboration, once loaded

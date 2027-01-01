@@ -46,6 +46,7 @@ export default memo(function FlowCanvas({
   setSaveState,
   setSavePopUp,
   isPreview = false,
+  hidden = false, // in Fabricate, which has bars instead
   marks = null, // what a comparison marks on the atoms (see changeMarks.js)
 }) {
   /** State for github molecule search input */
@@ -82,7 +83,7 @@ export default memo(function FlowCanvas({
   // How far each molecule was scrolled, and the one showing
   const scrolledRef = useRef({ molecule: null, left: new WeakMap() });
 
-  const viewExpanded = useViewExpanded();
+  const viewExpanded = useViewExpanded() || hidden;
   // A project always opens with the canvas showing
   useEffect(() => () => setViewExpanded(false), []);
 
@@ -590,9 +591,7 @@ export default memo(function FlowCanvas({
       if (!clickHandledByMolecule && !event.touches) {
         /* Background click - molecule is active atom */
         setActiveAtom(GlobalVariables.currentMolecule);
-        setExpandedMenu(
-          GlobalVariables.currentMolecule.isFabrication ? "bom" : "params",
-        );
+        setExpandedMenu("params");
         GlobalVariables.currentMolecule.selected = true;
         GlobalVariables.currentMolecule.sendToRender();
       }

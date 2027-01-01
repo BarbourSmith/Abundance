@@ -26,6 +26,7 @@ function readOnlyControls(params) {
  * @prop {boolean} embedded - In an EditorPanel, which says whose they are
  * @prop {boolean} comparesWithOriginal - Whether Collaborate can be opened
  * @prop {object} [viewFilter] - From useViewFilter
+ * @prop {boolean} suggestsAtoms - Whether to offer atoms to place after it
  * @prop {boolean} readOnly - The project can be looked at but not changed
  */
 export default function ParamsMenu({
@@ -41,6 +42,7 @@ export default function ParamsMenu({
   embedded = false,
   comparesWithOriginal = false,
   viewFilter,
+  suggestsAtoms = true,
 }) {
   // Molecule icon: large circle with a smaller center circle
   const AtomIcon = ({ size = 20 }) => (
@@ -93,7 +95,19 @@ export default function ParamsMenu({
       };
     }
     if (readOnly) inputParams = readOnlyControls(inputParams);
-    else predictedParams = activeAtom.createPredictedParams();
+    else if (suggestsAtoms)
+      predictedParams = activeAtom.createPredictedParams();
+    // Fabricate has no canvas to show an atom's message on
+    if (activeAtom.parent?.isFabrication && activeAtom.alert?.message) {
+      inputParams = {
+        fabricationAlert: {
+          type: "note",
+          value: activeAtom.alert.message,
+          warning: true,
+        },
+        ...inputParams,
+      };
+    }
   }
 
   const inputParamsConfig = useMemo(() => {

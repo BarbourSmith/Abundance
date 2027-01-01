@@ -49,6 +49,37 @@ function sameFootprints(a, b, slack) {
 }
 
 /**
+ * What the panel of a file shows while the file waits for this layout: a
+ * button that computes it, or one that stops it. Empty once it's laid out.
+ */
+export function computeParams(layout, setInputChanged, start = "") {
+  layout.setInputChanged = setInputChanged;
+  const key = `${layout.uniqueID}-compute`;
+  if (layout.computing) {
+    return {
+      [key]: {
+        type: "button",
+        label: "Halt Layout",
+        title: "Stop, and use the best layout so far",
+        onClick: () => layout.haltAndDisplay(setInputChanged),
+      },
+    };
+  }
+  if (!layout.needsLayout()) return {};
+  return {
+    [`${key}-note`]: {
+      type: "note",
+      value: `${start}Arrange the parts on sheets to get the cut files. This can take a couple of minutes.`,
+    },
+    [key]: {
+      type: "button",
+      label: "Compute Layout",
+      onClick: () => layout.computeValueButton(setInputChanged),
+    },
+  };
+}
+
+/**
  * Rearrange all input geometries to fit on a sheet of material. Parts are packed
  * as densely as possible while still respecting part padding. In general, all parts
  * will be arranged to be as thin as possible, however there are some exceptions in

@@ -61,7 +61,7 @@ async function opensOnceLoaded() {
   expect(top.fabrication).toBeFalsy();
   expect(button("Fabricate").disabled).toBe(true);
   await load();
-  await vi.waitFor(() => expect(setExpandedMenu).toHaveBeenCalledWith("bom"));
+  await vi.waitFor(() => expect(setExpandedMenu).toHaveBeenCalledWith("params"));
   expect(GlobalVariables.currentMolecule).toBe(top.fabrication);
   await vi.waitFor(() =>
     expect(button("Fabricate").getAttribute("aria-pressed")).toBe("true"),

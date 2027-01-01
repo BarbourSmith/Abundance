@@ -1,5 +1,5 @@
 /**
- * What the Collaborate tab knows about a project (see CollaborateMode.jsx):
+ * What the Collaborate page knows about a project (see CollaborateMode.jsx):
  * how a copy differs from its original, and the changes people sent to it.
  *
  * On GitHub a copy is a fork, and changes are sent as a pull request. A branch
@@ -25,7 +25,7 @@ import {
   syncHeadWithBase,
 } from "./pullRequestSync.js";
 
-/** Sent to the window to open the tab. */
+/** Sent to the window to open the page. */
 export const OPEN_COLLABORATE_EVENT = "abundance-open-collaborate";
 
 const LONGEST_TITLE = 60;
@@ -64,7 +64,7 @@ function asRequest(pr) {
     url: pr.html_url,
     by: pr.user?.login ?? "Someone",
     title: pr.title,
-    // Sent from the tab, its title is how the description starts
+    // Sent from the page, its title is how the description starts
     description: description.replace(/\.$/, "") === pr.title ? "" : description,
     date: pr.created_at,
     headOwner: pr.head.repo?.owner?.login,

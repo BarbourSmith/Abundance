@@ -124,7 +124,7 @@ it("duplicates someone else's project without trying to save to it", async () =>
 });
 
 it.each([true, false])(
-  "shows on the Collaborate tab that it saves first (works: %s)",
+  "shows on the Collaborate menu that it saves first (works: %s)",
   async (saveWorks) => {
     mocks.unsaved = true;
     GlobalVariables.currentAWSnode = { owner: "tester", repoName: "Box" };
@@ -139,14 +139,18 @@ it.each([true, false])(
         <Where />
       </MemoryRouter>,
     );
-    const press = () =>
+    const openMenu = () =>
       fireEvent.click(screen.getByRole("button", { name: /Collaborate/ }));
+    const entry = () =>
+      screen.getByRole("menuitem", { name: "Changes from others" });
     const spinner = () => screen.queryByLabelText("Saving first");
     expect(spinner()).toBeNull();
-    press();
+    openMenu();
+    fireEvent.click(entry());
     await waitFor(() => expect(finish).toBeTruthy());
     expect(spinner()).toBeTruthy();
-    press(); // impatient
+    openMenu(); // impatient
+    expect(entry().disabled).toBe(true);
     finish();
     await waitFor(() => expect(spinner()).toBeNull());
     expect(saveProject).toHaveBeenCalledTimes(1);

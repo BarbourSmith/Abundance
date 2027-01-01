@@ -119,4 +119,59 @@ describe("the Export atom", () => {
     expect(calls[0][8]).toBe("Lid Hinge");
     expect(saveAs).toHaveBeenCalledWith(expect.any(Blob), "Lid Hinge.step");
   });
+
+  it("makes a file of each bed of a print layout, centered on its bed", async () => {
+    await import("../src/prototypes/attachmentpoint.js");
+    await import("../src/molecules/molecule.js");
+    const Export = (await import("../src/molecules/export.js")).default;
+    const GlobalVariables = (await import("../src/js/globalvariables.js"))
+      .default;
+    const { saveAs } = await import("file-saver");
+    const { assemblyOf } = await import("../src/worker/util.ts");
+    // One part in the middle of the first bed, and two on the next one
+    const on = async (index, x) => ({
+      ...(await worker.move(await part(), x, index * 110, 0, context)),
+      metadata: { cutLayoutSheet: { index, center: [0, index * 110] } },
+    });
+    const geometry = assemblyOf([
+      await on(0, 0),
+      await on(1, -20),
+      await on(1, 20),
+    ]);
+    const cad = GlobalVariables.cad;
+    GlobalVariables.cad = worker;
+    GlobalVariables.topLevelMolecule ??= { unitsKey: "MM" };
+    saveAs.mockClear();
+    const inputs = { "File Type": "STEP", "Part Name": "Feet", geometry };
+    const read = async ([blob, name]) => {
+      const shape = await replicad.importSTEP(blob);
+      const [[x0, y0], [x1, y1]] = shape.boundingBox.bounds;
+      return [name, ...[x0, y0, x1, y1].map(Math.round)];
+    };
+    try {
+      const atom = new Export({ x: 0.5, y: 0.5, uniqueID: "beds" });
+      atom.findIOValue = (name) => inputs[name];
+      atom.getContext = () => context;
+      atom.parent = { printsFrom: () => true };
+      expect(Object.values(atom.fileRows()).map((row) => row.label)).toEqual([
+        "Feet-sheet-1.step",
+        "Feet-sheet-2.step",
+        "All 2 sheets",
+      ]);
+      await atom.exportFile();
+      await atom.exportFile([1]);
+      // Parts that were cut, or never laid out, stay in one file
+      atom.parent = { printsFrom: () => false };
+      await atom.exportFile();
+    } finally {
+      GlobalVariables.cad = cad;
+    }
+    const files = await Promise.all(saveAs.mock.calls.map(read));
+    expect(files).toEqual([
+      ["Feet-sheet-1.step", -10, -10, 10, 10],
+      ["Feet-sheet-2.step", -30, -10, 30, 10],
+      ["Feet-sheet-2.step", -30, -10, 30, 10],
+      ["Feet.step", -30, -10, 30, 120],
+    ]);
+  }, 60000);
 });

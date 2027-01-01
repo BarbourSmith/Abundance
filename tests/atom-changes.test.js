@@ -1,5 +1,5 @@
 /**
- * The Collaborate tab's list of what changed between two project files.
+ * The Collaborate page's list of what changed between two project files.
  *
  * Run: npx vitest run --config=vitest.headless.config.ts tests/atom-changes.test.js
  */

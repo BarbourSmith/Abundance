@@ -83,8 +83,8 @@ function MoleculePath() {
  * of the path where the project can't be opened up. Outside the editor,
  * `showName` puts Abundance's lettering there, with `back` after it. `branch`
  * names the branch the project is open on when it isn't the default one, and
- * with `onBranchClick` it's a button. With `canvasSwitch`, the bar has the
- * switch between the project's canvases.
+ * with `onBranchClick` it's a button. `canvasSwitch`, the switch between the
+ * project's canvases, goes before the buttons.
  */
 export default function TopBar({
   tag,
@@ -147,7 +147,6 @@ export default function TopBar({
         showPath && <MoleculePath />
       )}
       {back}
-      {canvasSwitch}
       {branch &&
         (onBranchClick ? (
           <button
@@ -174,6 +173,7 @@ export default function TopBar({
         )}
         <div className="top-bar-slot" ref={setSlot} />
       </div>
+      {canvasSwitch}
       {children}
     </header>
   );

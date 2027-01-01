@@ -235,7 +235,7 @@ function Collaboration({
       })
       .catch((error) => {
         if (left) return;
-        console.error("Couldn't load the Collaborate tab:", error);
+        console.error("Couldn't load Collaborate:", error);
         setStatus({
           text: `Couldn't check GitHub: ${error.message}`,
           isError: true,
@@ -639,11 +639,11 @@ function Collaboration({
     >
       <TopBar
         onLeave={() => leave("/")}
+        tag="Collaborate"
         branch={project?.openBranch}
         canvasSwitch={
           <CanvasTabs
-            selected="collaborate"
-            waiting={project ? waitingIn(project) : 0}
+            selected={null}
             disabled={!!busy}
             onSelect={(canvas) => leave(`/${key}`, { canvas })}
           />

@@ -861,6 +861,64 @@ async function prepShapesForLayout(
   return [assembly, result];
 }
 
+/** A flat face a part can lie on, and the part's size when it does. */
+type RestingFace = {
+  index: number;
+  faceCount: number;
+  normal: [number, number, number];
+  // The longer and shorter side of its outline, then its height
+  size: [number, number, number];
+};
+
+const MAX_RESTING_FACES = 12;
+
+/**
+ * The flat faces a part can lie on, the largest first and one for each
+ * direction. Those with something of the part below them aren't included.
+ */
+async function restingFaces(
+  part: AbundanceObject,
+  context: RequestContext,
+): Promise<RestingFace[]> {
+  await util.init();
+  if (!util.isLeaf(part) || !util.is3D(part)) return [];
+  const geom = (await util.geometryProvider!.get(
+    part.geometry,
+    context,
+  )) as Shape3D;
+  const faces = geom.faces;
+  const found: RestingFace[] = [];
+  const flat = faces
+    .map((face, index) => ({ face, index }))
+    .filter(({ face }) => face.geomType === "PLANE")
+    .map((entry) => ({ ...entry, area: replicad.measureArea(entry.face) }))
+    .sort((a, b) => b.area - a.area)
+    // Small ones are steps and grooves, and there can be hundreds
+    .slice(0, MAX_RESTING_FACES * 4);
+  for (const { face, index } of flat) {
+    if (found.length >= MAX_RESTING_FACES) break;
+    const normal = normalOf(face);
+    const isKnown = found.some(
+      (other) =>
+        other.normal.reduce((sum, n, i) => sum + n * normal[i], 0) > 0.999,
+    );
+    if (isKnown) continue;
+    let laid = moveFaceToCuttingPlane(geom, face);
+    const { bounds, depth } = laid.boundingBox;
+    if (bounds[0][2] < -0.01 * Math.max(1, depth)) continue;
+    const angle = minWidthRotation(laid);
+    if (angle !== 0) laid = laid.rotate(angle, [0, 0, 0], [0, 0, 1]);
+    const { width, height } = laid.boundingBox;
+    found.push({
+      index,
+      faceCount: faces.length,
+      normal,
+      size: [Math.max(width, height), Math.min(width, height), depth],
+    });
+  }
+  return found;
+}
+
 /**
  * Pick orientations for each part in the assembly. Return the index of the face which should
  * be down on the XY plane.
@@ -1564,6 +1622,7 @@ export {
   displayLayout,
   layout,
   orient,
+  restingFaces,
   displayOrientation,
   partFootprints,
   LayoutConfig,

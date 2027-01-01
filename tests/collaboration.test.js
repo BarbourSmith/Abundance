@@ -1,5 +1,5 @@
 /**
- * What the Collaborate tab does on GitHub.
+ * What the Collaborate page does on GitHub.
  *
  * Run: npx vitest run --config=vitest.headless.config.ts tests/collaboration.test.js
  */
