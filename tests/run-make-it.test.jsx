@@ -286,15 +286,13 @@ it("only tells the owner what is missing", () => {
     atomType: "Molecule",
     isFabrication: true,
     nodesOnTheScreen: [],
-    missingMaterials: () => [PLYWOOD],
   };
   const { container } = show(project({ parts, fabrication }));
   expect(container.textContent).not.toMatch(/No material|Not in Fab|no file/);
 
   cleanup();
   show(project({ parts, fabrication }), { isOwner: true });
-  expect(screen.getByText("No material set: Cover")).toBeTruthy();
-  expect(screen.getByText("Not in Fabrication: plywood")).toBeTruthy();
+  expect(screen.queryByText(/No material set/)).toBeNull();
   expect(card("Cut from plywood").textContent).toContain(
     "Add one in Fabricate",
   );

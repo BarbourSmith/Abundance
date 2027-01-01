@@ -1,6 +1,6 @@
 /**
  * What changed between two versions of a project, in words and by atom: the
- * list in the Collaborate tab, and the colors on its canvas.
+ * list in the Collaborate page, and the colors on its canvas.
  *
  * Works on the saved project files, so it needs nothing computed. Moving an
  * atom on the canvas isn't a change, and neither is a value that only follows
@@ -171,6 +171,7 @@ const lostOldLayout = (before, after) =>
  * opened: a row for each material, as it was made.
  */
 function isUntouched(fabrication) {
+  if (Object.keys(fabrication.faces ?? {}).length) return false;
   const atoms = byId(fabrication);
   const made = new Set();
   const setOn = (atom) => {

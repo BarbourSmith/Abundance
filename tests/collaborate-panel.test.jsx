@@ -1,5 +1,5 @@
 /**
- * The Collaborate tab's panel and the switch that opens it.
+ * The Collaborate page's panel and the switch that leaves it.
  *
  * Run: npx vitest run --config=vitest.headless.config.ts tests/collaborate-panel.test.jsx
  */
@@ -265,17 +265,12 @@ it("offers to share a project nobody has worked on", () => {
   );
 });
 
-it("counts what is waiting on the switch", () => {
+it("has neither canvas selected, and goes back to either", () => {
   const onSelect = vi.fn();
-  render(<CanvasTabs selected="design" waiting={2} onSelect={onSelect} />);
-  fireEvent.click(button(/Collaborate/));
-  fireEvent.click(button("Design")); // open already
-  expect(onSelect.mock.calls).toEqual([["collaborate"]]);
-  expect(screen.getByLabelText("2 waiting")).toBeTruthy();
-  cleanup();
-  render(
-    <CanvasTabs selected="design" canCollaborate={false} onSelect={onSelect} />,
-  );
+  render(<CanvasTabs selected={null} onSelect={onSelect} />);
+  fireEvent.click(button("Design"));
+  fireEvent.click(button("Fabricate"));
+  expect(onSelect.mock.calls).toEqual([["design"], ["fabricate"]]);
   expect(button(/Collaborate/)).toBeNull();
 });
 

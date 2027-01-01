@@ -6,8 +6,9 @@ import MenuIcon from "../icons/MenuIcons.jsx";
  * move through the items; Escape closes it and returns to the button. Used
  * outside the top bar too, with a `className` for the button.
  * @prop {function} items - Returns the menu's entries, read each time it's
- *   drawn: { label, icon, onClick, external?, danger?, disabled? }, or
- *   { heading } for a label above the entries that follow it.
+ *   drawn: { label, icon, onClick, external?, danger?, disabled?, title?, key? }, or
+ *   { heading } for a label above the entries that follow it. Labels that may
+ *   repeat need a `key`.
  */
 export default function BarMenu({
   id,
@@ -101,7 +102,7 @@ export default function BarMenu({
               </div>
             ) : (
               <button
-                key={item.label}
+                key={item.key ?? item.label}
                 type="button"
                 role="menuitem"
                 tabIndex={-1}
@@ -113,7 +114,7 @@ export default function BarMenu({
                 }}
               >
                 <MenuIcon name={item.icon} size={16} />
-                <span>{item.label}</span>
+                <span title={item.title}>{item.label}</span>
                 {item.external && <MenuIcon name="external" size={14} />}
               </button>
             ),

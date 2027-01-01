@@ -1,0 +1,60 @@
+/* Styles for CollaborateMenu (src/components/secondary/CollaborateMenu.jsx), in
+   the editor's top bar. */
+
+/* On the button's corner */
+.collaborate-menu-count {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 16px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  border-radius: 8px;
+  background: var(--abundance-color-primary);
+  color: #ffffff;
+  font: 600 var(--abundance-text-2xs) / 16px var(--abundance-font-ui);
+  text-align: center;
+}
+
+/* In place of the icon while the project is saved to open Collaborate */
+.collaborate-menu-spinner {
+  width: 16px;
+  height: 16px;
+  box-sizing: border-box;
+  border: 2px solid var(--abundance-color-lightPurple);
+  border-top-color: transparent;
+  border-radius: 50%;
+  animation: collaborate-menu-spin 0.8s linear infinite;
+}
+@keyframes collaborate-menu-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* Still shows that something is going on */
+@media (prefers-reduced-motion: reduce) {
+  .collaborate-menu-spinner {
+    animation: collaborate-menu-fade 1.6s ease-in-out infinite alternate;
+  }
+  @keyframes collaborate-menu-fade {
+    to {
+      opacity: 0.4;
+    }
+  }
+}
+
+/* The titles of pull requests can be long */
+#collaborate-menu-button + .bar-menu-list {
+  grid-template-columns: minmax(0, 1fr);
+  width: max-content;
+  max-width: 340px;
+}
+#collaborate-menu-button + .bar-menu-list button > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 600px) {
+  #collaborate-menu-button + .bar-menu-list {
+    max-width: 250px;
+  }
+}

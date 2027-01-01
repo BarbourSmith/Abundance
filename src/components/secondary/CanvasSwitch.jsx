@@ -1,44 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import GlobalVariables from "../../js/globalvariables.js";
 import {
+  fabricationIsOpen,
   openDesign,
   openFabrication,
   projectHasLoaded,
 } from "../../molecules/fabrication.js";
 import { useAppState } from "../../contexts/index.js";
-import MenuIcon from "../icons/MenuIcons.jsx";
 
 import "../../styles/CanvasSwitch.css";
 
 const POLL_MS = 100;
 
-/** Whether the canvas on screen is in the project's Fabrication part. */
-function inFabrication() {
-  for (let m = GlobalVariables.currentMolecule; m; m = m.parent) {
-    if (m.isFabrication) return true;
-  }
-  return false;
-}
-
 /**
  * The switch itself.
- * @prop {"design"|"fabricate"|"collaborate"} selected
+ * @prop {"design"|"fabricate"|null} selected - Null where neither is open
  * @prop {(tab: string) => void} onSelect
- * @prop {boolean} canCollaborate - Whether to have that tab
- * @prop {number} waiting - How many things wait in Collaborate
- * @prop {boolean} isSaving - Whether the project is being saved to open
- *   Collaborate
  * @prop {boolean} disabled
  */
-export function CanvasTabs({
-  selected,
-  onSelect,
-  canCollaborate = true,
-  waiting = 0,
-  isSaving = false,
-  disabled,
-}) {
+export function CanvasTabs({ selected, onSelect, disabled }) {
   const tab = (id, label) => (
     <button
       type="button"
@@ -53,46 +33,16 @@ export function CanvasTabs({
     <div className="canvas-switch" role="group" aria-label="Canvas">
       {tab("design", "Design")}
       {tab("fabricate", "Fabricate")}
-      {canCollaborate &&
-        tab(
-          "collaborate",
-          <>
-            {!isSaving && <MenuIcon name="users" size={16} />}
-            <span className="canvas-switch-label">Collaborate</span>
-            {isSaving && (
-              <span
-                className="canvas-switch-spinner"
-                role="status"
-                aria-label="Saving first"
-                title="Saving your changes, then opening Collaborate"
-              />
-            )}
-            {!isSaving && waiting > 0 && (
-              <span
-                className="canvas-switch-count"
-                aria-label={`${waiting} waiting`}
-              >
-                {waiting}
-              </span>
-            )}
-          </>,
-        )}
     </div>
   );
 }
 
 /**
- * Switches the editor between the design, the canvas where its parts are
- * prepared for cutting and printing, and working on it with others, which is
- * a page of its own. That one says which canvas to open on the way back, in
- * the address's state. Without `onCollaborate`, only the canvases are there.
+ * Switches the editor between the design and its parts to cut and print.
+ * Collaborate, a page of its own, says which of them to open on the way back,
+ * in the address's state.
  */
-export default function CanvasSwitch({
-  setExpandedMenu,
-  onCollaborate,
-  waiting,
-  isSaving,
-}) {
+export default function CanvasSwitch({ setExpandedMenu }) {
   // Opening a molecule sets the active atom, which renders this again
   const { setActiveAtom } = useAppState();
   const [opening, setOpening] = useState(false);
@@ -107,7 +57,7 @@ export default function CanvasSwitch({
     };
   }, []);
 
-  const show = async (open, menu) => {
+  const show = async (open) => {
     setOpening(true);
     try {
       while (!projectHasLoaded()) {
@@ -117,19 +67,15 @@ export default function CanvasSwitch({
       const molecule = await open();
       if (molecule) {
         setActiveAtom(molecule);
-        setExpandedMenu(menu);
+        setExpandedMenu("params");
       }
     } finally {
       setOpening(false);
     }
   };
 
-  const select = (tab) => {
-    if (tab === "collaborate") return onCollaborate();
-    return tab === "fabricate"
-      ? show(openFabrication, "bom")
-      : show(openDesign, "params");
-  };
+  const select = (tab) =>
+    show(tab === "fabricate" ? openFabrication : openDesign);
 
   const asked = useRef(location.state?.canvas);
   useEffect(() => {
@@ -138,16 +84,13 @@ export default function CanvasSwitch({
     if (!canvas) return;
     // Not again when the page is reloaded
     navigate(location.pathname, { replace: true, state: null });
-    if ((canvas === "fabricate") !== inFabrication()) select(canvas);
+    if ((canvas === "fabricate") !== fabricationIsOpen()) select(canvas);
   }, []);
 
   return (
     <CanvasTabs
-      selected={inFabrication() ? "fabricate" : "design"}
+      selected={fabricationIsOpen() ? "fabricate" : "design"}
       onSelect={select}
-      canCollaborate={!!onCollaborate}
-      waiting={waiting}
-      isSaving={isSaving}
       disabled={opening}
     />
   );

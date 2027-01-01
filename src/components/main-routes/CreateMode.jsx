@@ -12,6 +12,7 @@ import NewProjectPopUp from "../secondary/NewProjectPopUp.jsx";
 
 import ParamsMenu from "../secondary/ParamsMenu.jsx";
 import EditorPanel from "../secondary/EditorPanel.jsx";
+import FabricateFlow from "../secondary/FabricateFlow.jsx";
 import EditorViewButtons from "../secondary/EditorViewButtons.jsx";
 import BomMenu from "../secondary/BomMenu.jsx";
 import GitSearchMenu from "../secondary/GitSearchMenu.jsx";
@@ -29,6 +30,7 @@ import {
   useProject,
 } from "../../contexts/index.js";
 import { panelDockHeight, TOP_BAR_HEIGHT } from "../../js/editorLayout.js";
+import { fabricationIsOpen } from "../../molecules/fabrication.js";
 import { useEditorPanel } from "../../hooks/useEditorPanel.js";
 import { useViewFilter } from "../../hooks/useViewFilter.js";
 import { useDevSettings } from "../../contexts/DevSettingsContext.jsx";
@@ -310,7 +312,7 @@ function CreateMode() {
       if (branch && branch !== repo?.default_branch) {
         return {
           opened: false,
-          message: `This project is open on its "${branch}" branch, where its changes are saved. The user can open a pull request from that branch, and merge it, in the Collaborate tab.`,
+          message: `This project is open on its "${branch}" branch, where its changes are saved. The user can open a pull request from that branch, and merge it, in Collaborate.`,
         };
       }
       if (!repo?.parent) {
@@ -473,7 +475,8 @@ function CreateMode() {
       {
         key: "L",
         action: () => {
-          arrangeOpenMolecule();
+          // Fabricate shows no atoms
+          if (!fabricationIsOpen()) arrangeOpenMolecule();
         },
       },
     ];
@@ -489,6 +492,7 @@ function CreateMode() {
     }
 
     /* FORWARDING TO GIT SEARCH OR PARAMS PANEL - ALT KEY TOGGLE */
+    if (fabricationIsOpen()) return; // the keys are for the bars there
     if (
       (e.key === "Alt" || e.key === "AltGraph") &&
       !GlobalVariables.ctrlDown
@@ -545,6 +549,8 @@ function CreateMode() {
   }, []);
 
   const { start, isActive } = useTutorial();
+  // Opening it sets the active atom, which renders this again
+  const inFabricate = fabricationIsOpen();
   const dockHeight = panelDockHeight(windowSize);
   const panel = useEditorPanel(
     windowSize,
@@ -634,6 +640,7 @@ function CreateMode() {
           {panel.tab === "params" && (
             <ParamsMenu
               embedded
+              suggestsAtoms={!inFabricate}
               comparesWithOriginal
               panelRef={panelRef}
               viewFilter={viewFilter}
@@ -703,15 +710,30 @@ function CreateMode() {
             topInset: TOP_BAR_HEIGHT,
             dockHeight,
             panelWidth: panel.pane.taken,
+            hidden: inFabricate,
             redirectType,
             saveProject,
           }}
         />
+        {inFabricate && (
+          <FabricateFlow
+            key={GlobalVariables.topLevelMolecule.uniqueID}
+            project={GlobalVariables.topLevelMolecule}
+            panelWidth={panel.pane.taken}
+            {...{
+              windowSize,
+              dockHeight,
+              setExpandedMenu,
+              setUserNotification,
+            }}
+          />
+        )}
         <div className="parent flex-parent" id="lowerHalf">
           <LowerHalf
             windowSize={windowSize}
             dockHeight={dockHeight}
             panelWidth={panel.pane.taken}
+            followsShown={inFabricate}
             projectLoadCount={projectLoadCount}
             ref={meshRef}
           />

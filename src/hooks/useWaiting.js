@@ -12,7 +12,7 @@ export const noteWaiting = (key, waiting) =>
   found.set(key, { waiting, at: Date.now() });
 
 /**
- * What waits in the open project's Collaborate tab, once known: how many
+ * What waits in Collaborate for the open project, once known: how many
  * things, and the pull requests among them. Only for the user's own project.
  * @returns {{key: string, count: number, requests: object[]}}
  */

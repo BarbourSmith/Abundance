@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useEffect, useReducer, useRef } from "react";
 import { useRendering } from "../../contexts/index.js";
 import { unitsBadge } from "../../js/unitsBadge.js";
 import MenuIcon from "../icons/MenuIcons.jsx";
@@ -27,6 +27,9 @@ export default function EditorPanel({
   useEffect(() => {
     bodyRef.current.scrollTop = 0;
   }, [activeAtom]);
+  // Fabricate's title follows the part that was clicked
+  const [, update] = useReducer((n) => n + 1, 0);
+  useEffect(() => activeAtom?.onChanged?.(update), [activeAtom]);
   const badge = unitsBadge(activeAtom);
   const tabButton = (id, label) => (
     <button
@@ -75,7 +78,7 @@ export default function EditorPanel({
               "params",
               <>
                 <span className="editor-tab-name">
-                  {activeAtom?.name || "Controls"}
+                  {activeAtom?.panelTitle || activeAtom?.name || "Controls"}
                 </span>
                 {badge && (
                   <span className="scp-badge" title={badge.title}>

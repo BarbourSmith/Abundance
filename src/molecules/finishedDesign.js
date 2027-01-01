@@ -79,10 +79,9 @@ export default class FinishedDesign extends Atom {
       const copies = listed
         .filter((part) => part.status === Status.READY)
         .flatMap((part) => {
-          const { madeBy, numberNeeded } = part.extraEntry();
-          // Copies to print would lie inside each other in the file. Cut
-          // Layout moves each one to a place of its own.
-          const count = madeBy === "Cut" ? Math.round(numberNeeded) : 1;
+          // They lie inside each other. Cut Layout moves each one to a place of
+          // its own, and Pick Parts takes one of each for a file to print.
+          const count = Math.round(part.extraEntry().numberNeeded);
           return Array(Math.max(0, count || 0)).fill(part.value);
         });
       this.design = output.value;

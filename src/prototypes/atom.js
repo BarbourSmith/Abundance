@@ -28,7 +28,7 @@ import { LineMaterial } from "three/addons/lines/LineMaterial.js";
 import { LineGeometry } from "three/examples/jsm/lines/LineGeometry.js";
 
 // Make this an enum once we're using typescript
-const AlertType = Object.freeze({
+export const AlertType = Object.freeze({
   ERROR: "error",
   WARNING: "warning",
   INFO: "info",

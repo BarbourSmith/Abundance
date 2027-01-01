@@ -20,6 +20,7 @@ const LowerHalf = forwardRef(function LowerHalf(
     dockHeight = 0,
     panelWidth = 0, // what a panel at its left side takes
     canExpand = true,
+    followsShown = false, // fits each thing that is shown, as Fabricate does
     projectLoadCount, // the view is fitted again when it changes
     comparesVersions = false, // shows versions in place of the open project
   },
@@ -99,6 +100,7 @@ const LowerHalf = forwardRef(function LowerHalf(
               <FrameProject
                 hasProject={!comparesVersions}
                 opened={projectLoadCount}
+                followsShown={followsShown}
               />
               {wireParam && !isViewingOutputMesh && !selectionModeAtom ? (
                 <WireframeMesh />

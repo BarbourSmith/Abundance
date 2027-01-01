@@ -707,7 +707,7 @@ export const TOOLS = [
     name: "open_molecule",
     permission: "view",
     description:
-      'Open a molecule in the editor, like double-clicking it. Use "" for the top level, and "Fabrication" for the Fabricate tab, where parts are prepared for cutting and printing (made the first time it\'s opened). It becomes this chat\'s open molecule, where tools put new atoms when no molecule is given; other chats keep their own.',
+      'Open a molecule in the editor, like double-clicking it. Use "" for the top level, and "Fabrication" for Fabricate, whose atoms prepare parts for cutting and printing, while the user sees bars for the parts, layouts and exports (made the first time it\'s opened). It becomes this chat\'s open molecule, where tools put new atoms when no molecule is given; other chats keep their own.',
     inputSchema: {
       type: "object",
       properties: { molecule: ATOM_REF },
@@ -1119,7 +1119,7 @@ export const TOOLS = [
     name: "open_pull_request",
     permission: "edit",
     description:
-      "Save the project, then open a pull request proposing its changes to the project it was forked from. The other project's owner sees it on GitHub. The page asks the user first; if they decline, the call fails, so don't retry unless they ask. Returns the pull request's URL, or why none was opened: the project isn't a fork, it is open on a branch (the user opens and merges a branch's pull request in the Collaborate tab), a pull request is already open (the save updated it), or the original has newer changes the user must take in first in the Collaborate tab.",
+      "Save the project, then open a pull request proposing its changes to the project it was forked from. The other project's owner sees it on GitHub. The page asks the user first; if they decline, the call fails, so don't retry unless they ask. Returns the pull request's URL, or why none was opened: the project isn't a fork, it is open on a branch (the user opens and merges a branch's pull request in Collaborate), a pull request is already open (the save updated it), or the original has newer changes the user must take in first in Collaborate.",
     inputSchema: {
       type: "object",
       properties: {

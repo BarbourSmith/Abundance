@@ -17,6 +17,7 @@ vi.mock("../src/contexts/RenderingContext.jsx", () => ({
 }));
 
 import FrameProject from "../src/components/render/FrameProject.jsx";
+import GlobalVariables from "../src/js/globalvariables.js";
 import { isInView } from "../src/js/frameView.js";
 
 const box = (min, max) => ({ faces: { vertices: [...min, ...max] } });
@@ -122,4 +123,37 @@ it("keeps to the first version shown where versions are compared", () => {
   );
   expect(sees(LAMP)).toBe(true);
   expect(show({ mesh: SCREW }, { hasProject: false })).toBe(zoom);
+});
+
+const inFabricate = (rendering, atom) => {
+  GlobalVariables.displayedAtom = atom;
+  return show(rendering, { followsShown: true });
+};
+afterEach(() => (GlobalVariables.displayedAtom = null));
+
+it("follows what is shown in Fabricate, unless someone moved the view", () => {
+  const SHEET = [box([0, 0, 0], [9000, 6000, 18])];
+  show({ mesh: SCREW, topLevelWireMesh: SCREW });
+  const onSheet = inFabricate({ mesh: SHEET }, "sheet");
+  expect(sees(SHEET)).toBe(true);
+
+  // Parts still being placed don't take the view back
+  mocks.three.controls.dispatchEvent({ type: "start" });
+  mocks.three.camera.zoom = onSheet * 10;
+  expect(inFabricate({ mesh: [...SHEET] }, "sheet")).toBe(onSheet * 10);
+  // Another card does
+  inFabricate({ mesh: LAMP }, "lamp");
+  expect(sees(LAMP)).toBe(true);
+});
+
+it("gives Design its own view back after Fabricate", () => {
+  const zoom = show({ mesh: SCREW, topLevelWireMesh: SCREW });
+  inFabricate({ mesh: LAMP }, "lamp");
+  expect(show({ mesh: SCREW }, { followsShown: false })).toBe(zoom);
+
+  mocks.three.controls.dispatchEvent({ type: "start" });
+  mocks.three.camera.zoom = zoom * 3;
+  inFabricate({ mesh: LAMP }, "lamp");
+  expect(sees(LAMP)).toBe(true);
+  expect(show({ mesh: SCREW }, { followsShown: false })).toBe(zoom * 3);
 });

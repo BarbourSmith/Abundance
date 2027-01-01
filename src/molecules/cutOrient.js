@@ -150,7 +150,9 @@ export default class CutOrient extends Atom {
     this.orientationsForHashed = util.leafCount(inputGeom);
     return GlobalVariables.cad.displayOrientation(
       inputGeom,
-      this.orientations,
+      // In Fabricate, the user may have picked a face for a part
+      this.parent?.withFaces?.(this.orientations, inputGeom) ??
+        this.orientations,
       this.getOrientationConfig(),
       this.getContext(),
     );

@@ -18,6 +18,7 @@ import {
   layout,
   orient,
   displayOrientation,
+  restingFaces,
   clearRotateCache,
 } from "./cutlayout";
 import { compareShapes, stopComparing } from "./compare";
@@ -1039,6 +1040,7 @@ const REFERENCE_POLICY: Record<string, ["reject", string] | ["skip"]> = {
   findFlatFaces: ["skip"],
   layout: ["skip"],
   orient: ["skip"],
+  restingFaces: ["skip"],
   visExport: ["skip"],
 };
 
@@ -1168,6 +1170,7 @@ if (
     partFootprints,
     orient,
     displayOrientation,
+    restingFaces,
     createAndDisplayDefaultLayout,
     intersect,
     compareShapes,

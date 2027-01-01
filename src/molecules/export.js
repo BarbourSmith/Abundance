@@ -4,6 +4,21 @@ import { saveAs } from "file-saver";
 import { Status } from "../prototypes/observableEntity.js";
 import { exportGeometryAsGLB } from "../js/exportGLB.js";
 import { exportGeometryAsPDF, PAGE_SIZES } from "../js/patternPdf.js";
+import { groupPartsBySheet } from "../worker/cutLayoutSheets";
+import { assemblyOf, flattenAssembly } from "../worker/util";
+
+/** Between downloads, as some browsers drop those that start together. */
+const DOWNLOAD_GAP_MS = 300;
+
+const notifyPreparing = () =>
+  window.dispatchEvent(
+    new CustomEvent("user-notification", {
+      detail: { message: "Preparing your export.", type: "notice" },
+    }),
+  );
+
+/** The choices of File Type. */
+export const EXPORT_TYPES = ["STEP", "STL", "GLB", "SVG", "PDF", "TXT"];
 
 /**
  * This class creates an atom which supports uploading a .svg file
@@ -142,7 +157,6 @@ export default class Export extends Atom {
     // custom param panel below.
     super.createInputParams(setInputChanged);
     let inputParams = {};
-    const exportOptions = ["STEP", "STL", "GLB", "SVG", "PDF", "TXT"];
 
     /** Runs through active atom inputs and adds IO parameters to default param*/
 
@@ -152,20 +166,22 @@ export default class Export extends Atom {
           return input.connectors.length > 0;
         };
         if (input.name == "File Type") {
-          inputParams[this.uniqueID + "file_ops"] = {
-            type: "select",
-            value: input.value,
-            options: exportOptions,
-            disabled: checkConnector(),
-            label: "File Type",
-            onChange: (value) => {
-              if (input.value !== value) {
-                this.type = value;
-                input.setValue(value);
-                setInputChanged(value);
-              }
-            },
-          };
+          inputParams[this.uniqueID + "file_ops"] = this.parent?.isFabrication
+            ? this.parent.fileTypeParam(this, setInputChanged)
+            : {
+                type: "select",
+                value: input.value,
+                options: EXPORT_TYPES,
+                disabled: checkConnector(),
+                label: "File Type",
+                onChange: (value) => {
+                  if (input.value !== value) {
+                    this.type = value;
+                    input.setValue(value);
+                    setInputChanged(value);
+                  }
+                },
+              };
         }
         /* Makes inputs for Io's other than geometry */
 
@@ -237,22 +253,23 @@ export default class Export extends Atom {
         }
       });
     }
-    inputParams["Download File"] = {
-      type: "button",
-      label: "Download File",
-      disabled: this.status !== Status.READY,
-      onClick: () => {
-        this.exportFile();
-        // Dispatch a custom event for error notification
-        const event = new CustomEvent("user-notification", {
-          detail: {
-            message: "Preparing your export." || String(err),
-            type: "notice",
-          },
-        });
-        window.dispatchEvent(event);
-      },
-    };
+    const waiting =
+      this.parent?.isFabrication &&
+      this.parent.waitingParams(this, setInputChanged);
+    if (waiting) Object.assign(inputParams, waiting);
+    if (this.beds().length > 1) {
+      Object.assign(inputParams, this.fileRows());
+    } else {
+      inputParams["Download File"] = {
+        type: "button",
+        label: "Download File",
+        disabled: this.status !== Status.READY,
+        onClick: () => {
+          this.exportFile();
+          notifyPreparing();
+        },
+      };
+    }
 
     const flowCanvas = document.getElementById("flow-canvas");
     if (
@@ -281,43 +298,88 @@ export default class Export extends Atom {
   }
 
   /**
+   * The parts on each of the printer's beds, if they were laid out to print. A
+   * slicer takes a file as one bed, so each gets a file of its own. Empty for
+   * any other file.
+   * @returns {{index: number, center: number[], parts: object[]}[]}
+   */
+  beds() {
+    const geometry = this.findIOValue("geometry");
+    if (!geometry?.geometry || !this.parent?.printsFrom?.(this)) return [];
+    return groupPartsBySheet(flattenAssembly(geometry));
+  }
+
+  /**
    * The file to download in run mode, as a row of "Make it".
    * @param {function} _setInputChanged
    * @param {function} onPreview - Shows the file in the 3D view
    */
   createDownloadRows(_setInputChanged, onPreview) {
-    const partName =
-      this.findIOValue("Part Name") || this.partName || "Unnamed part";
-    const type = String(this.findIOValue("File Type") ?? "").toLowerCase();
     return {
+      ...(this.beds().length > 1 && this.fileRows({ withAll: false })),
       [`${this.uniqueID}-export`]: {
-        type: "fileRow",
-        label: `${partName}.${type}`,
-        disabled: this.status !== Status.READY,
+        ...this.wholeFileRow(),
         eyeIcon: () => onPreview(),
+      },
+    };
+  }
+
+  /** A row for each bed's file, and one for all of them. */
+  fileRows({ withAll = true } = {}) {
+    const rows = {};
+    this.beds().forEach((bed, i) => {
+      rows[`${this.uniqueID}-export-${bed.index + 1}`] = {
+        ...this.wholeFileRow(),
+        label: this.fileName(bed.index + 1),
+        summary: undefined,
+        downloadTitle: undefined,
         onDownload: () => {
-          this.exportFile();
-          window.dispatchEvent(
-            new CustomEvent("user-notification", {
-              detail: { message: "Preparing your export.", type: "notice" },
-            }),
-          );
+          this.exportFile([i]);
+          notifyPreparing();
         },
+      };
+    });
+    if (withAll) rows[`${this.uniqueID}-export-all`] = this.wholeFileRow();
+    return rows;
+  }
+
+  /** @param {number} [bed] - Counting from 1, if there are several */
+  fileName(bed) {
+    // The Part Name input has no value if it's empty, or if it's a formula and
+    // an Input in it isn't computed. Fall back to the name typed in the panel,
+    // as the Gcode atom does.
+    const name = this.findIOValue("Part Name") || this.partName || "output";
+    const type = String(this.findIOValue("File Type") ?? "").toLowerCase();
+    return `${name}${bed ? `-sheet-${bed}` : ""}.${type}`;
+  }
+
+  /** The file's name, and how to download it. All of them, if several. */
+  wholeFileRow() {
+    const count = this.beds().length;
+    return {
+      type: "fileRow",
+      label: count > 1 ? `All ${count} sheets` : this.fileName(),
+      ...(count > 1 && {
+        summary: true,
+        downloadTitle: `Download all ${count} files`,
+      }),
+      disabled: this.status !== Status.READY,
+      onDownload: () => {
+        this.exportFile();
+        notifyPreparing();
       },
     };
   }
 
   /**
    * The function which is called when you press the download button.
+   * @param {number[]} [only] - Which of beds() to make files of. All if not
+   *   given.
    */
-  async exportFile() {
+  async exportFile(only) {
     let fileType = this.findIOValue("File Type");
     let resolution = this.findIOValue("Resolution (dpi)");
     let stlTolerance = this.findIOValue("STL Tolerance");
-    // The Part Name input has no value if it's empty, or if it's a formula and
-    // an Input in it isn't computed. Fall back to the name typed in the panel,
-    // as the Gcode atom does.
-    let partName = this.findIOValue("Part Name") || this.partName || "output";
     let geometry = this.findIOValue("geometry");
     try {
       if (geometry == null) {
@@ -326,33 +388,54 @@ export default class Export extends Atom {
         );
       }
       const units = GlobalVariables.topLevelMolecule.unitsKey;
-      const result =
-        fileType === "GLB"
-          ? await exportGeometryAsGLB(
-              geometry,
-              units,
-              this.getContext(),
-              stlTolerance,
-            )
-          : fileType === "PDF"
-            ? await exportGeometryAsPDF(geometry, units, this.getContext(), {
-                name: partName,
-                pageSize: this.findIOValue("Page Size") ?? undefined,
-              })
-            : await GlobalVariables.cad.downExport(
-                geometry,
-                fileType,
-                resolution,
+      const save = async (shape, fileName) => {
+        const name = fileName.slice(0, fileName.lastIndexOf("."));
+        const result =
+          fileType === "GLB"
+            ? await exportGeometryAsGLB(
+                shape,
                 units,
                 this.getContext(),
                 stlTolerance,
-                undefined,
-                undefined,
-                // A STEP file names its part, and slicers show that name
-                partName,
-              );
-
-      saveAs(result, partName + "." + fileType.toLowerCase());
+              )
+            : fileType === "PDF"
+              ? await exportGeometryAsPDF(shape, units, this.getContext(), {
+                  name,
+                  pageSize: this.findIOValue("Page Size") ?? undefined,
+                })
+              : await GlobalVariables.cad.downExport(
+                  shape,
+                  fileType,
+                  resolution,
+                  units,
+                  this.getContext(),
+                  stlTolerance,
+                  undefined,
+                  undefined,
+                  // A STEP file names its part, and slicers show that name
+                  name,
+                );
+        saveAs(result, fileName);
+      };
+      const beds = this.beds();
+      if (beds.length < 2) {
+        await save(geometry, this.fileName());
+        return;
+      }
+      const chosen = only ?? beds.map((_, i) => i);
+      for (const i of chosen) {
+        const { parts, center, index } = beds[i];
+        // The view has the beds side by side. Each file has its own in the
+        // middle.
+        const moved = await GlobalVariables.cad.move(
+          assemblyOf(parts),
+          ...[-center[0], -center[1], 0],
+          this.getContext(),
+        );
+        await save(moved, this.fileName(index + 1));
+        if (i !== chosen.at(-1))
+          await new Promise((done) => setTimeout(done, DOWNLOAD_GAP_MS));
+      }
     } catch (err) {
       console.error("Export error:", err);
       if (typeof this.alertingErrorHandler === "function") {

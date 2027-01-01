@@ -22,10 +22,12 @@ import CanvasSwitch from "./CanvasSwitch.jsx";
 import PullRequestNotice from "./PullRequestNotice.jsx";
 import { AgentButton } from "./AgentBridge.jsx";
 import BarMenu from "./BarMenu.jsx";
+import CollaborateMenu from "./CollaborateMenu.jsx";
 import MenuIcon from "../icons/MenuIcons.jsx";
 import BugReportDialog from "./BugReportDialog.jsx";
 import { openBugReport, OPEN_BUG_REPORT_EVENT } from "../../js/bugReport.js";
 import { namedVersionMessage } from "../../js/projectVersions.js";
+import { fabricationIsOpen } from "../../molecules/fabrication.js";
 import { arrangeOpenMolecule } from "../../js/arrangeAtoms.js";
 import { OPEN_COLLABORATE_EVENT } from "../../js/collaboration.js";
 import { FILE_VERSION } from "../../js/fileVersion.js";
@@ -49,7 +51,7 @@ export function SaveButton({ onClick }) {
 }
 
 /**
- * The editor's top bar with its menus (Project, Share, Help) and buttons (Save,
+ * The editor's top bar with its menus (Project, Collaborate, Share, Help) and buttons (Save,
  * Settings), and the dialogs they open.
  */
 function TopMenu({
@@ -323,9 +325,12 @@ function TopMenu({
     setRecomputeProgress(0);
   };
 
-  /** Compare with the original or the main branch, or see what others sent */
+  /**
+   * Compare with the original or the main branch, or see what others sent,
+   * starting with the pull request `number` if there is one
+   */
   const [savingFirst, setSavingFirst] = useState(false); // for Collaborate
-  const openCollaborate = async () => {
+  const openCollaborate = async (number) => {
     if (savingFirst) return;
     if (GlobalVariables.projectIsLoading) {
       setNotification(
@@ -346,9 +351,11 @@ function TopMenu({
     // The project stays open in the background, so coming back is instant
     setIsReturningFromMode(true);
     const { owner, repoName } = GlobalVariables.currentAWSnode;
-    navigate(
-      `/collaborate/${owner}/${repoName}${branchQuery(GlobalVariables.currentBranch)}`,
+    const query = branchQuery(
+      GlobalVariables.currentBranch,
+      number ? { request: number } : {},
     );
+    navigate(`/collaborate/${owner}/${repoName}${query}`);
   };
 
   const openCollaborateRef = useRef();
@@ -398,7 +405,12 @@ function TopMenu({
         onClick: openVersionHistory,
       },
       // The selected atoms, or all of them. Undo puts them back.
-      { label: "Arrange atoms", icon: "arrange", onClick: arrangeOpenMolecule },
+      {
+        label: "Arrange atoms",
+        icon: "arrange",
+        onClick: arrangeOpenMolecule,
+        disabled: fabricationIsOpen(),
+      },
       { label: "Recompute", icon: "refresh", onClick: recomputeProject },
       {
         // GitHub asks for confirmation there
@@ -428,12 +440,6 @@ function TopMenu({
         label: "Share link",
         icon: "link",
         onClick: () => setShareDialog(true),
-        disabled,
-      },
-      {
-        label: "Pull request",
-        icon: "pullRequest",
-        onClick: openCollaborate,
         disabled,
       },
       {
@@ -482,12 +488,7 @@ function TopMenu({
         onBranchClick={openVersionHistory}
         canvasSwitch={
           <>
-            <CanvasSwitch
-              setExpandedMenu={setExpandedMenu}
-              onCollaborate={openCollaborate}
-              waiting={waiting.count}
-              isSaving={savingFirst}
-            />
+            <CanvasSwitch setExpandedMenu={setExpandedMenu} />
             <AgentButton />
           </>
         }
@@ -496,12 +497,18 @@ function TopMenu({
           project={waiting.key}
           // Not the user's own, from another branch
           requests={waiting.requests.filter((sent) => !sent.isFromBranch)}
-          onReview={openCollaborate}
+          onReview={() => openCollaborate()}
         />
         <BarMenu id="top-menu-button" label="Project" items={projectMenu}>
           <MenuIcon name="folder" />
         </BarMenu>
         <SaveButton onClick={save} />
+        <CollaborateMenu
+          waiting={waiting}
+          isSaving={savingFirst}
+          onOpen={openCollaborate}
+          onOpenBranches={openVersionHistory}
+        />
         <BarMenu id="share-menu-button" label="Share" items={shareMenu}>
           <MenuIcon name="share" />
         </BarMenu>

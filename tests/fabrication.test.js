@@ -123,28 +123,33 @@ it("makes a chain for each material the first time it is opened", async () => {
   expect(GlobalVariables.currentMolecule).toBe(fabrication);
   expect(top.fabrication).toBe(fabrication);
   expect(typesIn(fabrication)).toEqual([
-    "CutLayout",
+    "CutLayout", // plywood
+    "CutLayout", // velvet
     "CutOrient",
-    "Export",
+    "CutOrient",
+    "Export", // the foot
+    "Export", // velvet, which a router doesn't cut
     "FinishedDesign",
     "Gcode",
-    "PickParts", // plywood
-    "PickParts", // PLA
-    "PickParts", // velvet, which the user finishes
+    "PickParts",
+    "PickParts",
+    "PickParts",
   ]);
   await vi.waitFor(() =>
     expect(find(fabrication, "CutOrient").status).toBe("ready"),
   );
-  const file = find(fabrication, "Export");
+  const [{ file }] = fabrication.looseFiles();
   expect(file.findIOValue("File Type")).toBe("STEP");
-  expect(file.partName).toBe("PLA parts");
+  expect(file.partName).toBe("foot");
+  const [, velvet] = fabrication.sheets();
+  expect(velvet.files[0].findIOValue("File Type")).toBe("PDF");
   // The layout waits for the user to press Compute Layout
   expect(find(fabrication, "CutLayout").status).toBe("waiting");
 
   expect(openDesign()).toBe(top);
   expect(fabrication.selected).toBe(false);
   expect(await openFabrication()).toBe(fabrication);
-  expect(typesIn(fabrication)).toHaveLength(8);
+  expect(typesIn(fabrication)).toHaveLength(11);
 });
 
 it("follows the tags: adds new materials and drops unused, unchanged chains", async () => {
@@ -169,21 +174,16 @@ it("follows the tags: adds new materials and drops unused, unchanged chains", as
   expect(find(fabrication, "PickParts").status).toBe("waiting");
 });
 
-it("leaves a deleted chain deleted, and says so on the list", async () => {
-  const top = await project([part("side", "Cut", "velvet")]);
+it("leaves a deleted chain deleted", async () => {
+  await project([part("side", "Cut", "velvet")]);
   const fabrication = await openFabrication();
-  find(fabrication, "PickParts").deleteNode();
+  fabrication.deleteSheet(fabrication.sheets()[0]);
   openDesign();
   await openFabrication();
   expect(typesIn(fabrication)).toEqual(["FinishedDesign"]);
-  expect(Object.values(top.createBom(() => {}))).toContainEqual({
-    type: "note",
-    value: "Not in Fabrication: velvet",
-    warning: true,
-  });
 });
 
-it("gives parts with no material a row until they get one", async () => {
+it("leaves cut parts with no material off the sheets until they get one", async () => {
   const top = await project([
     part("side", "Cut", ""),
     part("foot", "Print", ""),
@@ -192,46 +192,50 @@ it("gives parts with no material a row until they get one", async () => {
   const fabrication = await openFabrication();
   const picks = () =>
     fabrication.nodesOnTheScreen.filter((a) => a.atomType === "PickParts");
-  expect(picks().map((a) => a.name)).toEqual([
-    "Pick Cut, no material",
-    "Pick Print, no material",
-  ]);
-  // It can't be told how to cut them
   expect(typesIn(fabrication)).toEqual([
     "Export",
     "FinishedDesign",
     "PickParts",
-    "PickParts",
   ]);
-  expect(find(fabrication, "Export").partName).toBe("Print parts");
-  await vi.waitFor(() => expect(picks()[0].status).toBe("ready"));
-  expect([...picks()[0].parts().keys()]).toEqual(["side"]);
+  expect(find(fabrication, "Export").partName).toBe("foot");
 
-  // Said first on the list
-  const notes = () => Object.values(top.createBom(() => {}));
-  expect(notes()[0]).toEqual({
-    type: "note",
-    value: "No material set: side, foot",
-    warning: true,
-  });
+  // It's fine to leave it out
+  expect(JSON.stringify(top.createBom(() => {}))).not.toContain("warning");
 
   setMaterial(tag(top, "side"), "velvet");
   await vi.waitFor(() =>
-    expect(picks().map((a) => a.name)).toEqual([
-      "Pick Print, no material",
-      "Pick velvet",
-    ]),
+    expect(picks().map((a) => a.name)).toEqual(["Pick foot", "Pick velvet"]),
   );
-  expect(notes()[0].value).toBe("No material set: foot");
+});
+
+it("takes away a sheet all parts with no material were put on, unless it was changed", async () => {
+  await project([part("side", "Cut", "")]);
+  const fabrication = await openFabrication();
+  const shared = { madeBy: "Cut", material: "" };
+  await fabrication.addChain(shared);
+  expect(fabrication.sheets()).toHaveLength(1);
+  await fabrication.syncChains();
+  expect(fabrication.sheets()).toHaveLength(0);
+
+  await fabrication.addChain(shared);
+  const width = find(fabrication, "CutLayout").inputs.find(
+    (input) => input.name === "Sheet Width",
+  );
+  width.setValue(600);
+  await fabrication.syncChains();
+  expect(fabrication.sheets()).toHaveLength(1);
 });
 
 it("picks nothing until told what to, unlike a saved pick of parts with no material", async () => {
   const top = await project([part("side", "Cut", "")]);
   const fabrication = await openFabrication();
-  await fabrication.placeAtom(
-    { atomType: "PickParts", uniqueID: "new", x: 0.5, y: 0.9 },
-    false,
-  );
+  const place = (uniqueID, settings) =>
+    fabrication.placeAtom(
+      { atomType: "PickParts", uniqueID, x: 0.5, y: 0.9, ...settings },
+      false,
+    );
+  await place("new");
+  await place("old", { madeBy: "Cut", material: "" });
   expect(fabrication.atomById("new").name).toBe("Pick Parts");
   const again = await load(JSON.parse(JSON.stringify(top.serialize())));
   const names = again.fabrication.nodesOnTheScreen.map((a) => a.name);
@@ -256,8 +260,9 @@ it("is saved with the project, and loads unchanged", async () => {
   // Still known to be unchanged, so it can go with its material
   setMaterial(tag(again, "side"), "velvet");
   await vi.waitFor(() =>
-    expect(typesIn(again.fabrication)).toEqual(["FinishedDesign", "PickParts"]),
+    expect(find(again.fabrication, "PickParts").material).toBe("velvet"),
   );
+  expect(typesIn(again.fabrication)).toHaveLength(5);
 });
 
 it("offers parts that are only listed, as many as needed", async () => {
@@ -278,6 +283,28 @@ it("offers parts that are only listed, as many as needed", async () => {
   // The design is shown without them
   expect(GlobalVariables.writeToDisplay.mock.lastCall[0]).toBe(top.value);
   expect(top.partsList().map((item) => item.numberNeeded)).toEqual([1, 3]);
+});
+
+it("lays out as many printed parts as needed, but exports one", async () => {
+  const top = await project(
+    [part("side", "Cut", "plywood")],
+    [
+      part("knob", "Print", "PLA", {
+        "List Even If Unused": true,
+        "Number Needed": 3,
+      }),
+    ],
+  );
+  GlobalVariables.cad.findCopies = async (parts) => parts.map(() => 0);
+  const fabrication = await openFabrication();
+  const solids = (pick) => pick.value?.geometry?.length;
+  const [{ pick }] = fabrication.looseFiles();
+  await vi.waitFor(() => expect(solids(pick)).toBe(1));
+  await fabrication.addSheet("Print");
+  const bed = fabrication.sheets().at(-1).pick;
+  const knob = top.partsList().find((p) => p.BOMitemName === "knob");
+  fabrication.connectPart(knob, bed);
+  await vi.waitFor(() => expect(solids(bed)).toBe(3));
 });
 
 it("stays out of the way on the Design canvas", async () => {
@@ -329,7 +356,7 @@ it("keeps every row on the canvas, however many materials there are", async () =
 });
 
 it("names each file after its material", async () => {
-  await project([part("foot", "Print", "PLA")]);
+  await project([part("foot", "Cut", "PLA")]);
   const fabrication = await openFabrication();
   const name = find(fabrication, "Export")
     .serialize()
@@ -577,8 +604,6 @@ it("picks one part by name, as many copies as asked", async () => {
   param("Pick By").onChange("Name");
   expect(pick.status).toBe("waiting");
   expect(param("How Many")).toBeUndefined();
-  // Its material has no row now, so the list says so
-  expect(fabrication.missingMaterials()).toHaveLength(1);
 
   param("Part").onChange("post, MDF");
   expect(names()).toHaveLength(4);
@@ -615,6 +640,8 @@ it("picks one of each identical part to print", async () => {
   await project([part("button", "Print", "PETG")]);
   const fabrication = await openFabrication();
   const pick = find(fabrication, "PickParts");
+  // The whole material, as in projects from before
+  Object.assign(pick, { material: "PETG", added: [] });
   const leaf = (name, id) => ({
     geometry: id,
     geometryType: "replicad.Shape3D",

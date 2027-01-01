@@ -203,15 +203,6 @@ export const missingNote = (missing) =>
     missing.map((part) => part.partName()),
   );
 
-/** A note naming the parts to make that have no material, or null. */
-export const noMaterialNote = (items) =>
-  noteNaming(
-    "No material set",
-    items
-      .filter((item) => madeByOf(item) !== "Buy" && !item.material)
-      .map((item) => item.BOMitemName || "Part with no name"),
-  );
-
 /** Split a parts list into its sections: what to buy, then each material. */
 export function partSections(items) {
   const sections = [];
@@ -231,6 +222,22 @@ export function partSections(items) {
     ...section,
     title: sectionTitle(section),
   }));
+}
+
+/** The parts to cut and those to print, each by name. */
+export function partsByMadeBy(items) {
+  return ["Cut", "Print"]
+    .map((madeBy) => ({
+      madeBy,
+      items: items
+        .filter((item) => madeByOf(item) === madeBy)
+        .sort((a, b) =>
+          a.BOMitemName.localeCompare(b.BOMitemName, undefined, {
+            numeric: true,
+          }),
+        ),
+    }))
+    .filter(({ items }) => items.length);
 }
 
 /**

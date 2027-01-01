@@ -212,7 +212,7 @@ Most projects never need them, but a branch lets you try something without touch
 - **New branch** starts one from the version you're looking at, and switches to it.
 - Choosing a branch from the list **switches** to it: the list shows its versions, and **Back to Editor** opens the project on it. From then on your saves go to that branch, and the editor shows its name in the top bar until you switch back. Your project's link, its thumbnail and what others see in Run Mode stay as they are on the main branch.
 - **Compare** can show what a branch changed: choose "this branch with…" above the list.
-- **Open Pull Request** (or "Pull request into main" in the branch list) opens the **Collaborate** tab for the branch, where you can see its changes once more and merge them into the main one.
+- **Open Pull Request** (or "Pull request into main" in the branch list) opens **Collaborate** for the branch, where you can see its changes once more and merge them into the main one.
 
 
 # Working with an AI Agent
@@ -220,7 +220,7 @@ Most projects never need them, but a branch lets you try something without touch
 An AI agent running on your computer, such as Claude Code, can look at and edit the project open in Abundance. It can list atoms, read errors, render images of parts, export files, change parameters, write code atoms, and wire atoms together.
 
 1. Start the agent bridge. Claude Code starts it automatically from this repository's `.mcp.json`. See [bridge/README.md](bridge/README.md) for other setups.
-2. Open your project in Abundance's editor (Create Mode) and open **Connect an AI agent**: the sparkle button beside the Collaborate tab in the top bar. Adding `#agent` to the end of the page address opens it too.
+2. Open your project in Abundance's editor (Create Mode) and open **Connect an AI agent**: the sparkle button beside Design and Fabricate in the top bar. Adding `#agent` to the end of the page address opens it too.
 3. Paste the bridge's pairing token and turn on **Connect local AI agent**.
 
 Once connected, the agent can change the project. Each change the agent makes is one step you can undo, labeled "AI:", and saved versions stay in the project's GitHub history. Use Chrome or Firefox, since Safari blocks this connection.
@@ -380,18 +380,27 @@ This atom used to be called Add BOM Tag. Projects that have one still work, and 
 
 ### Fabrication
 
-**Fabricate**, in the switch at the top of the editor, opens a second canvas, where the parts you tagged are prepared for cutting and printing. It starts from a **Finished Design** atom, which brings in the shape connected to the project's output.
+**Fabricate**, beside **Design** on the right of the top bar, is where the parts you tagged are prepared for cutting and printing. In place of the canvas it has three columns of bars, wired together:
 
-Each material gets a ready-made row of atoms, which you can change like any others:
+- **Parts**: those to **Cut** first, and those to **Print** below them, as set by their Part atoms. Parts to buy are in **Design**'s **Parts List**. The one here downloads the whole list as a PDF.
+- **Layouts**: the sheets that parts are cut from. Each material starts with its own, labeled with it. One with parts of different materials says **Mixed materials** in yellow. Parts to cut with no material start unconnected, as they may differ in thickness: drag them to a layout, or set their material in Design.
+- **Exports**: the files. Each printed part starts with one of its own.
 
-- **Sheet materials** such as plywood or MDF: Pick Parts, Cut Orient, Cut Layout and Gcode. Select Cut Layout and press **Compute Layout** to arrange the parts on sheets.
-- **Printed parts**: Pick Parts and Export, set to STEP.
-- **Other materials**, such as fabric: only Pick Parts. Add what you need after it.
-- **Parts with no material**: a row each for those to cut and those to print. Set the material on their Part atoms to move them to the right row.
+The icons on an export download its file and, for G-code, send it to a Maslow. They need the layout to be computed first.
 
-Tag a new material in the design and its row is added. A row you haven't changed goes away when nothing uses its material. If you delete a row it isn't added again, and the parts list says which material is missing.
+Click a bar to see it in the 3D view and its settings in the panel, such as the size of a sheet, **Compute Layout**, or the type of a file. Click it again to see the whole design.
 
-Click the canvas background or the Finished Design atom to see the whole design with its parts list. Warnings are at the top of the list: materials missing here, parts with no material, and tagged parts that never reach the output.
+The bars of layouts and exports use the colors of the Design canvas: light blue while one is waiting, such as for **Compute Layout**, blue while it is computing, and red if it failed. Hover over one to read what its color means. The 3D view is empty for one that isn't ready.
+
+The **Cut** and **Print** headings stay in sight and say how many parts each has. Click one to go to it, or its arrow to fold it.
+
+To connect a part to another layout or export, drag the connector at its right end there, or click the connector and then the bar. A part can go to several, for example to print it in two materials. Every layout has all the copies the design needs. Several printed parts can share an export. To disconnect a part, click its wire to select it and press **Delete**, as in **Design**. Delete also removes a selected layout. **+ Add sheet** adds a layout with the same settings as the last one. **+ Add export** adds a file for parts to cut that don't need a layout, such as an SVG of one part: connect parts straight to it. They are still laid flat.
+
+Printed parts each get an export of their own. To lay several out together on the printer's bed, press **+ Add sheet** under **Print**, set the sheet to the size of the bed, and connect parts to it. Every copy the design needs is laid out. If they don't fit on one bed, each bed downloads as a file of its own. **+ Add export** there is for several parts in one file without a layout.
+
+Parts are laid flat by themselves before they are cut. If one lies on the wrong face, such as with its pockets down, click the part and choose another under **Face Down**. Then press **Compute Layout** again.
+
+Nothing is modeled here. To change a part, or how it is made, go back to **Design**.
 
 #### Pick Parts
 
@@ -409,7 +418,7 @@ Resizing a part also calls for a new layout, as the old one could leave parts ov
 
 ### Collaborate
 
-The **Collaborate** tab beside Design and Fabricate is for working on a project with other people. A number on it says how many things are waiting for you.
+The **Collaborate** menu, the people icon on the right of the top bar, is for working on a project with other people. A number on it says how many things are waiting for you, and the menu lists them. Its first entry opens the Collaborate page, and **Design** or **Fabricate** takes you back to the editor. **Branches and versions** opens the version history.
 
 **If your project is a copy of someone else's**, it compares the two. Your changes are listed, colored on the atoms, and shown in the model: green for what you added, red for what is gone. Point at a change to see where it is.
 
@@ -421,7 +430,7 @@ The **Collaborate** tab beside Design and Fabricate is for working on a project 
 
 **If it is your own project**, it lists the changes people sent you. Open one to see what it would change, then **Accept** or **Decline** it. Accepted changes become a new version of your project, and you can go back in Version history. If nobody has sent any, you get a link to share.
 
-Your project is saved before the tab opens. The atoms can be looked at there but not changed. Click an atom, or open a molecule, to see its shape. **Back to the comparison** returns the model to the colored one.
+Your project is saved before the page opens. The atoms can be looked at there but not changed. Click an atom, or open a molecule, to see its shape. **Back to the comparison** returns the model to the colored one.
 
 ### Inputs
 

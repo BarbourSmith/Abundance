@@ -83,6 +83,57 @@ function SheetPicture({ picture, fileName, shown, disabled, onClick }) {
 }
 
 /**
+ * The buttons that download a file and send it to the Maslow (after confirming
+ * the machine's address). config is as for FileRow, and `disabledTitle` says
+ * why they can't be used.
+ */
+export function FileActions({ config }) {
+  const [confirming, setConfirming] = useState(false);
+  const disabled = Boolean(config.disabled);
+  const fileName = config.label;
+  const why = disabled && config.disabledTitle;
+  return (
+    <>
+      {config.onDownload && (
+        <button
+          type="button"
+          className="file-row-icon"
+          disabled={disabled}
+          aria-label={config.downloadTitle || `Download ${fileName}`}
+          title={why || config.downloadTitle || `Download ${fileName}`}
+          onClick={() => config.onDownload()}
+        >
+          <DownloadIcon />
+          <span className="file-row-action">Download</span>
+        </button>
+      )}
+      {config.send && (
+        <button
+          type="button"
+          className="file-row-icon"
+          disabled={disabled}
+          aria-label={`Send ${config.send.what || fileName} to Maslow`}
+          aria-haspopup="dialog"
+          title={why || config.send.title || `Send ${fileName} to Maslow`}
+          onClick={() => setConfirming(true)}
+        >
+          <SendIcon />
+          <span className="file-row-action">Send to Maslow</span>
+        </button>
+      )}
+      {confirming && (
+        <SendToMaslowDialog
+          fileName={config.send.what || fileName}
+          count={config.send.count || 1}
+          send={config.send}
+          onClose={() => setConfirming(false)}
+        />
+      )}
+    </>
+  );
+}
+
+/**
  * One generated file in the parameters panel: its name, then icon buttons to
  * download it and to send it to the Maslow (after confirming the machine's
  * address), and optionally to preview it.
@@ -94,7 +145,6 @@ function SheetPicture({ picture, fileName, shown, disabled, onClick }) {
  * when clicked, if there's a choice}
  */
 function FileRow({ config }) {
-  const [confirming, setConfirming] = useState(false);
   const disabled = Boolean(config.disabled);
   const fileName = config.label;
 
@@ -147,41 +197,7 @@ function FileRow({ config }) {
           <EyeIcon />
         </button>
       )}
-      {config.onDownload && (
-        <button
-          type="button"
-          className="file-row-icon"
-          disabled={disabled}
-          aria-label={config.downloadTitle || `Download ${fileName}`}
-          title={config.downloadTitle || `Download ${fileName}`}
-          onClick={() => config.onDownload()}
-        >
-          <DownloadIcon />
-          <span className="file-row-action">Download</span>
-        </button>
-      )}
-      {config.send && (
-        <button
-          type="button"
-          className="file-row-icon"
-          disabled={disabled}
-          aria-label={`Send ${config.send.what || fileName} to Maslow`}
-          aria-haspopup="dialog"
-          title={config.send.title || `Send ${fileName} to Maslow`}
-          onClick={() => setConfirming(true)}
-        >
-          <SendIcon />
-          <span className="file-row-action">Send to Maslow</span>
-        </button>
-      )}
-      {confirming && (
-        <SendToMaslowDialog
-          fileName={config.send.what || fileName}
-          count={config.send.count || 1}
-          send={config.send}
-          onClose={() => setConfirming(false)}
-        />
-      )}
+      <FileActions config={config} />
     </div>
   );
 }

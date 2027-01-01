@@ -1,3 +1,4 @@
+import { computeParams } from "./cutlayout.js";
 import Atom from "../prototypes/atom.js";
 import { toolpathPicture } from "../js/toolpathPicture.js";
 import { isReferenceLeaf } from "../worker/references";
@@ -962,6 +963,20 @@ export default class Gcode extends Atom {
 
   createInputParams(setInputChanged) {
     let inputParams = super.createInputParams(setInputChanged);
+    const waiting = this.parent?.isFabrication
+      ? this.parent.waitingParams(this, setInputChanged)
+      : null;
+    if (waiting) {
+      // What it still needs comes first, as the settings can fill the panel
+      inputParams = {
+        [`${this.uniqueID}file_ops`]: this.parent.fileTypeParam(
+          this,
+          setInputChanged,
+        ),
+        ...waiting,
+        ...inputParams,
+      };
+    }
 
     //Temporarily disable the "Cut Through" input parameter
     //inputParams[this.uniqueID + "Cut Through"].disabled = true;
@@ -986,6 +1001,8 @@ export default class Gcode extends Atom {
         this.sortDirection = value;
       },
     };
+
+    if (waiting && Object.keys(waiting).length) return inputParams;
 
     const partName = this.findIOValue("Part Name") || this.partName || "output";
     // A line between the settings and the files
@@ -1021,30 +1038,7 @@ export default class Gcode extends Atom {
   createLayoutParams(setInputChanged, start = "") {
     const layout = this.layoutAtom();
     if (!layout) return {};
-    layout.setInputChanged = setInputChanged;
-    const key = `${this.uniqueID}-layout`;
-    if (layout.computing) {
-      return {
-        [key]: {
-          type: "button",
-          label: "Halt Layout",
-          title: "Stop, and use the best layout so far",
-          onClick: () => layout.haltAndDisplay(setInputChanged),
-        },
-      };
-    }
-    if (!layout.needsLayout()) return {};
-    return {
-      [`${key}-note`]: {
-        type: "note",
-        value: `${start}Arrange the parts on sheets to get the cut files. This can take a couple of minutes.`,
-      },
-      [key]: {
-        type: "button",
-        label: "Compute Layout",
-        onClick: () => layout.computeValueButton(setInputChanged),
-      },
-    };
+    return computeParams(layout, setInputChanged, start);
   }
 
   /**
@@ -1121,6 +1115,47 @@ export default class Gcode extends Atom {
     return toolpaths.userData.picture;
   }
 
+  /** The name of one sheet's file, and how to download it and send it. */
+  fileRow(file, partName) {
+    const fileName = this.gcodeFileName(file, partName);
+    return {
+      type: "fileRow",
+      label: fileName,
+      sheet: file?.sheet,
+      disabled: !(this.status === Status.READY && this.gcodeGenerated),
+      onDownload: () =>
+        this.downloadGcode(file?.gcode || this.gcodeString, fileName),
+      send: {
+        title: `Send ${fileName} to a Maslow. Nothing starts cutting until you press Play there.`,
+        getAddress: () => getMachineAddress(),
+        saveAddress: (address) => saveMachineAddress(address),
+        onSend: () => this.sendToMaslow(file || undefined),
+      },
+    };
+  }
+
+  /** As fileRow, for every sheet's file at once. */
+  wholeFileRow(partName) {
+    const files = (this.gcodeGenerated && this.gcodeFiles) || [];
+    const row = this.fileRow(files[0] ?? null, partName);
+    if (files.length < 2) return row;
+    return {
+      type: "fileRow",
+      label: `All ${files.length} sheets`,
+      summary: true,
+      disabled: row.disabled,
+      downloadTitle: `Download all ${files.length} files`,
+      onDownload: () => this.downloadAllGcode(),
+      send: {
+        ...row.send,
+        title: `Send all ${files.length} files to a Maslow. Nothing starts cutting until you press Play there.`,
+        what: `all ${files.length} files`,
+        count: files.length,
+        onSend: () => this.sendAllToMaslow(),
+      },
+    };
+  }
+
   /**
    * One row per generated file (one per Cut Layout sheet), each with a picture
    * of what it cuts, its file name and buttons to download it and send it to a Maslow on the local
@@ -1130,17 +1165,12 @@ export default class Gcode extends Atom {
    */
   createFileParams(partName) {
     const params = {};
-    const ready = this.status === Status.READY && this.gcodeGenerated;
     const files =
       this.gcodeGenerated && this.gcodeFiles?.length ? this.gcodeFiles : [null];
     for (const file of files) {
-      const fileName = this.gcodeFileName(file, partName);
       params[`${this.uniqueID}-gcode-file-${file?.sheet ?? 1}`] = {
-        type: "fileRow",
-        label: fileName,
-        sheet: file?.sheet,
+        ...this.fileRow(file, partName),
         picture: file && this.sheetPicture(file.sheet),
-        disabled: !ready,
         // With several sheets, the preview shows one; clicking a file shows it.
         ...(files.length > 1
           ? {
@@ -1149,34 +1179,10 @@ export default class Gcode extends Atom {
               selectTitle: `Preview sheet ${file.sheet}`,
             }
           : {}),
-        onDownload: () =>
-          this.downloadGcode(file?.gcode || this.gcodeString, fileName),
-        send: {
-          title: `Send ${fileName} to a Maslow. Nothing starts cutting until you press Play there.`,
-          getAddress: () => getMachineAddress(),
-          saveAddress: (address) => saveMachineAddress(address),
-          onSend: () => this.sendToMaslow(file || undefined),
-        },
       };
     }
     if (files.length > 1) {
-      // Every sheet's file at once
-      params[`${this.uniqueID}-gcode-file-all`] = {
-        type: "fileRow",
-        label: `All ${files.length} sheets`,
-        summary: true,
-        disabled: !ready,
-        downloadTitle: `Download all ${files.length} files`,
-        onDownload: () => this.downloadAllGcode(),
-        send: {
-          title: `Send all ${files.length} files to a Maslow. Nothing starts cutting until you press Play there.`,
-          what: `all ${files.length} files`,
-          count: files.length,
-          getAddress: () => getMachineAddress(),
-          saveAddress: (address) => saveMachineAddress(address),
-          onSend: () => this.sendAllToMaslow(),
-        },
-      };
+      params[`${this.uniqueID}-gcode-file-all`] = this.wholeFileRow(partName);
     }
     if (this.maslowStatus) {
       params[`${this.uniqueID}-maslow-status`] = {
