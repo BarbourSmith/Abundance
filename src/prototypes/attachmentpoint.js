@@ -4,6 +4,7 @@ import Atom from "../prototypes/atom.js";
 import { Global } from "@emotion/react";
 import { ObservableEntity, Status } from "./observableEntity.js";
 import { DeleteConnectorCommand } from "../js/undoCommands.js";
+import { evaluateTextFormula, namesInTextFormula } from "../js/textFormula.js";
 
 /**
  * Sentinel value to represent an optional geometry input that has no connection.
@@ -797,6 +798,47 @@ export default class AttachmentPoint extends ObservableEntity {
   }
 
   /**
+   * The names used by the formula in this text input, or none if it's plain
+   * text, which can contain the name of an Input too ("Battery Divider").
+   * @param {string} text
+   * @returns {string[]}
+   */
+  namesUsedInText(text) {
+    // Picked from a list
+    if (this.options?.dropdownType || this.options?.isChoice) return [];
+    return namesInTextFormula(text, (name) => {
+      const atom = this.findInputAtomByName(name);
+      // A shape isn't text, and an Input can't get its own text from itself
+      return (
+        atom &&
+        atom.parentAP !== this &&
+        atom.parentAP?.valueType !== "geometry"
+      );
+    });
+  }
+
+  /**
+   * Makes plain text that has the name of an Input in it ready once it's
+   * loaded. That text used to be read as a formula, so it can have been saved
+   * with another value: a number, or the default if it was still waiting.
+   * Other text already has the right value, and what was saved as its equation
+   * can be an old default.
+   * @param {string} text
+   */
+  restorePlainText(text) {
+    if (
+      this.connectors.length === 0 &&
+      this.extractVariablesFromEquation(text).some((name) =>
+        this.findInputAtomByName(name),
+      )
+    ) {
+      const hasText =
+        typeof this.value === "string" && this.value !== this.defaultValue;
+      this.setStatus(Status.READY, hasText ? this.value : text);
+    }
+  }
+
+  /**
    * Subscribes to all Input atoms that match variables in the given equation.
    * When any subscribed Input atom changes, the equation is re-evaluated.
    * @param {string} equation - The equation string containing variable references
@@ -806,9 +848,13 @@ export default class AttachmentPoint extends ObservableEntity {
     this.unsubscribeAllNameSubscriptions();
 
     // Extract variables from the equation
-    const variables = this.extractVariablesFromEquation(equation);
+    const isText = this.valueType === "string";
+    const variables = isText
+      ? this.namesUsedInText(equation)
+      : this.extractVariablesFromEquation(equation);
 
     if (variables.length === 0) {
+      if (isText) this.restorePlainText(equation);
       return;
     }
 
@@ -886,6 +932,7 @@ export default class AttachmentPoint extends ObservableEntity {
       // For complex expressions with multiple variables or operators,
       // substitute the variable values directly and evaluate
       let substitutedEquation = this._currentEquation;
+      const values = new Map();
       let allReady = true;
       let anyFailed = false;
       let anyOff = false;
@@ -897,6 +944,7 @@ export default class AttachmentPoint extends ObservableEntity {
           state.value !== null &&
           state.value !== undefined
         ) {
+          values.set(varName, state.value);
           const safeVar = varName.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
           substitutedEquation = substitutedEquation.replace(
             new RegExp(`\\b${safeVar}\\b`, "g"),
@@ -918,6 +966,14 @@ export default class AttachmentPoint extends ObservableEntity {
         if (anyFailed) this.setStatus(Status.UPSTREAM_ERROR);
         else if (anyOff) this.setDisabledKeepingValue();
         else this.setStatus(Status.WAITING);
+        return;
+      }
+
+      if (this.valueType === "string") {
+        this.setStatus(
+          Status.READY,
+          evaluateTextFormula(this._currentEquation, values),
+        );
         return;
       }
 

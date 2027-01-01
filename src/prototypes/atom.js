@@ -530,7 +530,8 @@ export default class Atom extends ObservableEntity {
   /**
    * Add multiple IOs to this atom. Doesn't subscribe until all IOs have been added.
    *
-   * ioList should be a list of {name: "inputName", valueType: "number"|"geometry", defaultValue: 0|undefined, type: "output"|undefined}
+   * ioList should be a list of {name: "inputName", valueType: "number"|"geometry", defaultValue: 0|undefined, type: "output"|undefined, options: {}|undefined}
+   * The option isChoice marks text that is picked from a list, so it's never read as a formula.
    */
   addAllIOs(ioList) {
     ioList.forEach((io) => {
@@ -539,6 +540,7 @@ export default class Atom extends ObservableEntity {
         io.valueType,
         io.defaultValue,
         io.type,
+        io.options,
       );
     });
     this._subscribeToInputs();

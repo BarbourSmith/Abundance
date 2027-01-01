@@ -71,7 +71,12 @@ export default class Export extends Atom {
 
     this.addAllIOs([
       { name: "geometry", valueType: "geometry" },
-      { name: "File Type", valueType: "string", defaultValue: "STEP" },
+      {
+        name: "File Type",
+        valueType: "string",
+        defaultValue: "STEP",
+        options: { isChoice: true },
+      },
       {
         name: "Resolution (dpi)",
         valueType: "number",
@@ -91,6 +96,7 @@ export default class Export extends Atom {
         name: "Page Size",
         valueType: "string",
         defaultValue: PAGE_SIZES[0],
+        options: { isChoice: true },
       },
     ]);
 
@@ -339,9 +345,9 @@ export default class Export extends Atom {
 
   /** @param {number} [bed] - Counting from 1, if there are several */
   fileName(bed) {
-    // The Part Name input's value is null when its text contains a word that
-    // matches an Input atom's name (the text is treated as an equation), so
-    // fall back to the name typed in the panel, as the Gcode atom does.
+    // The Part Name input has no value if it's empty, or if it's a formula and
+    // an Input in it isn't computed. Fall back to the name typed in the panel,
+    // as the Gcode atom does.
     const name = this.findIOValue("Part Name") || this.partName || "output";
     const type = String(this.findIOValue("File Type") ?? "").toLowerCase();
     return `${name}${bed ? `-sheet-${bed}` : ""}.${type}`;
