@@ -275,8 +275,19 @@
   padding: 0 6px;
 }
 
+/* Filled when on, and always in sight, to click it again. The clear border
+   keeps it as tall to click as when it is off. */
+.run-shown-tags .run-shown-only[aria-pressed="true"] {
+  border: solid transparent;
+  border-width: 4px 0;
+  border-radius: var(--abundance-radius-sm) / var(--abundance-radius-md);
+  background: var(--abundance-color-lightPurple) padding-box;
+  color: var(--abundance-color-background);
+}
+
 @media (hover: hover) {
-  .run-shown-row:not(:hover, :focus-within) .run-shown-only {
+  .run-shown-row:not(:hover, :focus-within)
+    .run-shown-only:not([aria-pressed="true"]) {
     opacity: 0;
   }
 }

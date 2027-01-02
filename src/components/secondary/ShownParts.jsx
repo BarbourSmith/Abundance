@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { partOfTag } from "../../utils/geometryFilterByTags.js";
 import {
+  isOnlyTags,
   isTagShown,
   onlyTags,
   SHOW_ALL,
@@ -27,20 +28,25 @@ const Eye = ({ open }) => (
   </svg>
 );
 
-/** Buttons to show only these tags, and to show or hide them. */
+/**
+ * Buttons to show only these tags, or everything again, and to show or hide
+ * them.
+ */
 function ShowButtons({ name, tags, viewFilter: { list, filter, setFilter } }) {
   const shown = tags.some((tag) => isTagShown(list, filter, tag));
   const withThem = withShown(filter, tags);
   // A part stays hidden while a tag it has is hidden, and the other way round
   const blocked =
     !shown && !tags.some((tag) => isTagShown(list, withThem, tag));
+  const alone = isOnlyTags(list, filter, tags);
   return (
     <>
       <button
         type="button"
         className="run-shown-only"
         aria-label={`Show only ${name}`}
-        onClick={() => setFilter(onlyTags(tags))}
+        aria-pressed={alone}
+        onClick={() => setFilter(alone ? SHOW_ALL : onlyTags(tags))}
       >
         Only
       </button>
