@@ -8,6 +8,7 @@ import "../src/js/globalvariables.js"; // first, as Molecule and it need each ot
 import Molecule from "../src/molecules/molecule.js";
 import {
   filterGeometry,
+  isOnlyTags,
   isTagShown,
   onlyTags,
   setViewFilter,
@@ -65,6 +66,26 @@ it("shows one part or tag alone, without the untagged shapes", () => {
   const two = withShown(onlyTags(["part:Top"]), ["jig"]);
   expect(shown(two)).toEqual(["top", "jig"]);
   expect(shown(withHidden(two, ["part:Top"]))).toEqual(["jig"]);
+});
+
+it("knows which part or tag is shown alone", () => {
+  const isOnly = (filter, ...tags) => isOnlyTags(list, filter, tags);
+  const top = onlyTags(["part:Top"]);
+  expect(isOnly(top, "part:Top")).toBe(true);
+  expect(isOnly(top, "part:Bulb")).toBe(false);
+  expect(isOnly(SHOW_ALL, "part:Top")).toBe(false);
+  // Not with another one next to it, until that is hidden again
+  const two = withShown(top, ["jig"]);
+  expect(isOnly(two, "part:Top")).toBe(false);
+  expect(isOnly(two, "part:Top", "jig")).toBe(true);
+  expect(isOnly(withHidden(two, ["jig"]), "part:Top")).toBe(true);
+  expect(isOnly(withHidden(top, ["part:Top"]), "part:Top")).toBe(false);
+  // Nor with some of it hidden, or when the others were hidden one by one
+  expect(isOnly(withHidden(onlyTags(["head"]), ["part:Top"]), "head")).toBe(
+    false,
+  );
+  const one = viewListOf(node([node("a", ["a"]), node("b", ["b"])]));
+  expect(isOnlyTags(one, hide("b"), ["a"])).toBe(false);
 });
 
 it("shows all of a tag that was partly shown", () => {

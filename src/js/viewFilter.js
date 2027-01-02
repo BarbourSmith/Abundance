@@ -109,3 +109,15 @@ export const withHidden = ({ hidden, only }, tags) => ({
 
 /** Only the shapes with one of the tags. */
 export const onlyTags = (tags) => ({ hidden: new Set(), only: new Set(tags) });
+
+/**
+ * Whether the filter shows what onlyTags(tags) does. Others may have been
+ * shown and hidden again since.
+ */
+export function isOnlyTags({ shapes }, filter, tags) {
+  if (!filter.only || !tags.every((tag) => filter.only.has(tag))) return false;
+  const alone = onlyTags(tags);
+  return shapes.every(
+    (shape) => isShown(shape, filter) === isShown(shape, alone),
+  );
+}

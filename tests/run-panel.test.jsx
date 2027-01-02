@@ -29,6 +29,7 @@ import ProjectDetails, {
   projectDates,
 } from "../src/components/secondary/ProjectDetails.jsx";
 import RunPanel from "../src/components/secondary/RunPanel.jsx";
+import ShownParts from "../src/components/secondary/ShownParts.jsx";
 
 const NO_TAGS = {
   list: { parts: [], tags: [], shapes: [] },
@@ -218,4 +219,60 @@ it("lists parts and tags, each of which can be hidden", () => {
   expect([...setFilter.mock.lastCall[0].only]).toEqual(["part:Oak"]);
   fireEvent.click(screen.getByRole("button", { name: "Show all" }));
   expect(setFilter).toHaveBeenLastCalledWith(SHOW_ALL);
+});
+
+it("shows everything again when Only is clicked a second time", () => {
+  const list = {
+    parts: ["part:Bulb", "part:Oak"],
+    tags: ["Jig"],
+    shapes: [["part:Bulb"], ["part:Oak"], ["Jig"], []],
+  };
+  let filter;
+  function Parts() {
+    const [current, setFilter] = useState(SHOW_ALL);
+    filter = current;
+    return <ShownParts viewFilter={{ list, filter, setFilter }} />;
+  }
+  render(<Parts />);
+  const button = (name) => screen.getByRole("button", { name });
+  const isOn = (name) => button(name).getAttribute("aria-pressed") === "true";
+  const shown = () =>
+    ["Bulb", "Oak", "Jig"].filter((name) => isOn(`Show ${name}`));
+  const click = (name) => fireEvent.click(button(name));
+
+  click("Show only Bulb");
+  expect(shown()).toEqual(["Bulb"]);
+  expect(isOn("Show only Bulb")).toBe(true);
+  // It stays in sight without the mouse over it, unlike the others
+  const opacity = (name) => getComputedStyle(button(name)).opacity;
+  expect(opacity("Show only Bulb")).toBe("1");
+  expect(opacity("Show only Oak")).toBe("0");
+  // And as large, so that a second click in the same place can't miss it
+  const size = (name) => {
+    const { width, height } = button(name).getBoundingClientRect();
+    return [width, height];
+  };
+  expect(size("Show only Bulb")).toEqual(size("Show only Oak"));
+  click("Show only Bulb");
+  expect(filter).toBe(SHOW_ALL);
+  expect(isOn("Show only Bulb")).toBe(false);
+
+  // Another part's button moves on to that part
+  click("Show only Bulb");
+  click("Show only Oak");
+  expect(shown()).toEqual(["Oak"]);
+  expect(isOn("Show only Bulb")).toBe(false);
+  // Also after a look at another part
+  click("Show Jig");
+  expect(shown()).toEqual(["Oak", "Jig"]);
+  expect(isOn("Show only Oak")).toBe(false);
+  click("Show Jig");
+  expect(isOn("Show only Oak")).toBe(true);
+  click("Show only Oak");
+  expect(filter).toBe(SHOW_ALL);
+
+  click("Show only all parts");
+  expect(shown()).toEqual(["Bulb", "Oak"]);
+  click("Show only all parts");
+  expect(filter).toBe(SHOW_ALL);
 });
