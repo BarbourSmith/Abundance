@@ -41,6 +41,7 @@ describe("BridgeRegistry", () => {
         label: "A",
         version: "1",
         pid: process.pid,
+        joinedAt: expect.any(Number),
       },
       {
         id: "bbbb2222",
@@ -48,6 +49,7 @@ describe("BridgeRegistry", () => {
         label: "B",
         version: "unknown",
         pid: process.pid,
+        joinedAt: expect.any(Number),
       },
     ]);
     expect(changes).toEqual([["A", "B"]]);
@@ -122,6 +124,37 @@ describe("BridgeRegistry", () => {
     a.stop();
     a.scan();
     expect(fs.existsSync(a.file)).toBe(false);
+  });
+
+  it("lists more bridges than a tab takes, by when they last joined", () => {
+    const now = Date.now();
+    for (let i = 0; i < 40; i++) {
+      const id = `peer${String(i).padStart(4, "0")}`;
+      writeEntry(`${id}.json`, {
+        id,
+        pid: process.pid,
+        ports: [6000 + i],
+        label: id,
+        // No joinedAt: a bridge from before it was recorded
+        startedAt: now - 1000 - i,
+        updatedAt: now,
+      });
+    }
+    const a = make("aaaa1111");
+    a.start({ ports: [5001], label: "A" });
+    expect(a.bridges()).toHaveLength(41);
+    expect(a.bridges()[0].id).toBe("peer0039");
+    expect(a.bridges().at(-1).id).toBe("aaaa1111");
+
+    const changes = [];
+    a.on("change", (bridges) => changes.push(bridges));
+    const old = JSON.parse(
+      fs.readFileSync(path.join(dir, "peer0039.json"), "utf8"),
+    );
+    writeEntry("peer0039.json", { ...old, joinedAt: now + 5000 });
+    a.scan();
+    expect(changes).toHaveLength(1);
+    expect(a.bridges().at(-1).id).toBe("peer0039");
   });
 
   it("refuses an ID that isn't safe as a file name", () => {

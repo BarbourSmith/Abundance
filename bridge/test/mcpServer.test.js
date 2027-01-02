@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
+import { MAX_CHATS } from "../../src/agent/protocol.js";
 import { TOOLS } from "../../src/agent/tools.js";
 import { createMcpServer, SERVER_INSTRUCTIONS } from "../mcpServer.js";
 import { MODELING_GUIDE } from "../modelingGuide.js";
@@ -191,6 +192,40 @@ describe("MCP server", () => {
       ).toBe("self");
     });
 
+    it("a chat that lost its place takes one back when it's used", async () => {
+      const a = await chat("Chat A");
+      const now = Date.now();
+      for (let i = 0; i < MAX_CHATS; i++) {
+        const id = `peer${String(i).padStart(4, "0")}`;
+        fs.writeFileSync(
+          path.join(dir, `${id}.json`),
+          JSON.stringify({
+            id,
+            pid: process.pid,
+            ports: [1],
+            label: id,
+            startedAt: now + 1,
+            updatedAt: now,
+          }),
+        );
+      }
+      await new Promise((r) => setTimeout(r, 60));
+      expect(a.hub.crowdedOut).toBe(true);
+      await a.client.callTool({ name: "get_modeling_guide", arguments: {} });
+      expect(a.hub.crowdedOut).toBe(true);
+
+      // A tab connects once the chat is listed again
+      setTimeout(
+        () => pages.push(connectFakePage(a.hub.ownPort, { token: TOKEN })),
+        200,
+      );
+      const status = text(
+        await a.client.callTool({ name: "bridge_status", arguments: {} }),
+      );
+      expect(a.hub.crowdedOut).toBe(false);
+      expect(status.sessions).toHaveLength(1);
+    });
+
     it("take_over_bridge leaves a current chat's bridge alone", async () => {
       const a = await chat("Chat A");
       const b = await chat("Chat B");
@@ -335,7 +370,9 @@ describe("MCP server", () => {
       filename: "part.gcode",
       text: "G21\n",
     }));
-    const outside = fs.mkdtempSync(path.join(os.tmpdir(), "abundance-outside-"));
+    const outside = fs.mkdtempSync(
+      path.join(os.tmpdir(), "abundance-outside-"),
+    );
     try {
       const rc = path.join(outside, "existing.txt");
       fs.writeFileSync(rc, "original\n");
@@ -365,7 +402,9 @@ describe("MCP server", () => {
       filename: "part.gcode",
       text: "G21\n",
     }));
-    const outside = fs.mkdtempSync(path.join(os.tmpdir(), "abundance-outside-"));
+    const outside = fs.mkdtempSync(
+      path.join(os.tmpdir(), "abundance-outside-"),
+    );
     try {
       const rc = path.join(outside, "existing.txt");
       fs.writeFileSync(rc, "original\n");
@@ -801,7 +840,11 @@ describe("chatLabel", () => {
   const home = "/Users/someone";
   it("names a chat by its folder, then by its app, and adds the bridge ID", () => {
     expect(
-      chatLabel({ cwd: "/Users/someone/Projects/Bookshelf", home, id: "1a2b3c4d" }),
+      chatLabel({
+        cwd: "/Users/someone/Projects/Bookshelf",
+        home,
+        id: "1a2b3c4d",
+      }),
     ).toBe("Bookshelf · 1a2b");
     expect(
       chatLabel({
