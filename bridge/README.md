@@ -21,6 +21,7 @@ chat C ── bridge C (its own port)        ◀──┘
 - Every bridge listens on a free port of its own, and lists itself in `~/.abundance-bridge/bridges/` (one small file per bridge, removed when it stops).
 - The shared port (4455, or `--port`) is the way in. Whichever bridge opens it first holds it; when that chat closes, another bridge opens it within a few seconds.
 - A tab connects through the shared port, and each bridge tells it about the others (`bridge.peers`), so the tab connects to every chat. The chip shows how many chats are connected, and which one is running a tool.
+- A tab connects to at most 32 chats. When another one starts, the tab drops the chat that joined longest ago (never one with a tool call running). A dropped chat joins again, as the newest, the next time it uses one of its Abundance tools.
 - Edits from all chats run one at a time. A call waiting behind another chat's edit says so in its progress.
 - `undo` takes back only the calling chat's own newest step. The tab has one undo history, so it refuses when the newest step is another chat's or the user's.
 - When a tool's molecule argument is left out, it uses that chat's open molecule (the one it last opened with `open_molecule` or `select_atom`), so one chat moving the editor doesn't change where another chat's atoms go. When the user opens a molecule themselves, every chat follows them.
@@ -130,6 +131,7 @@ npm run agent:library
 - **Paired, but the token field is empty**: the page keeps the token only as a key it can't read back. Paste a token to replace it. Turning the connection off forgets it.
 - **A chat can't reach the tab, and its `bridge_status` says another program holds the port**: an older bridge, from a chat that hasn't restarted since the update, holds the shared port and doesn't share it. Restart that chat, or ask the agent in the newer chat to call `take_over_bridge`; the older chat then loses its Abundance tools until it restarts. Bridges older than 0.1.3 can't hand over, and from 0.2.0 a bridge proves it has the token instead of sending it, so it can't take over from a bridge older than 0.2.0. In either case, close that chat or restart its MCP server.
 - **A tab connects to only one chat**: it reaches the others through the bridges' list, which older bridges don't send. Restart the chats so every bridge is current. The tab's port must also match the bridges' `--port` (4455 unless set).
+- **A new chat finds no tab while more than 32 are running**: bridges before 0.4.2, and pages from before that release, keep the chats they have instead of dropping the oldest. Close some chats, or restart them so their bridges are current, and reload the tab.
 - **Safari**: Safari blocks secure sites from reaching programs on this computer. Use Chrome or Firefox.
 
 ## Tests

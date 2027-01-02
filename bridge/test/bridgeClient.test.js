@@ -11,7 +11,7 @@ import {
   AgentBridgeClient,
   RESUMES_KEY,
 } from "../../src/agent/bridgeClient.js";
-import { ERROR_CODES, ToolError } from "../../src/agent/protocol.js";
+import { ERROR_CODES, MAX_CHATS, ToolError } from "../../src/agent/protocol.js";
 import { PageHub, newBridgeId } from "../pageHub.js";
 import { BridgeRegistry } from "../registry.js";
 import { freePort } from "./fakePage.js";
@@ -671,6 +671,75 @@ describe("AgentBridgeClient with several chats", () => {
     });
     client.answerConfirmation(client.getState().confirmation.id, true);
     expect(await fromB).toBe(true);
+  });
+
+  describe("with a full tab", () => {
+    const names = () => client.getState().chats.map((c) => c.label);
+    const pause = () => new Promise((r) => setTimeout(r, 5));
+    /** MAX_CHATS chats, "Chat 0" the oldest, all connected to the tab. */
+    const fill = async () => {
+      const all = [];
+      for (let i = 0; i < MAX_CHATS; i++) {
+        all.push(await makeHub(`Chat ${i}`));
+        await pause();
+      }
+      await connect(MAX_CHATS);
+      return all;
+    };
+
+    it("gives a new chat the oldest one's place, and lets that one back in", async () => {
+      const all = await fill();
+      const extra = await makeHub("New chat");
+      await waitFor(() => names().includes("New chat"));
+      await waitFor(() => all[0].sessions.size === 0);
+      expect(names()).toHaveLength(MAX_CHATS);
+      expect(names()).not.toContain("Chat 0");
+      expect(await extra.call(undefined, "get_project", {})).toBe(
+        "get_project",
+      );
+      expect(all[0].crowdedOut).toBe(true);
+
+      // It stays out, and nobody else loses a place
+      await new Promise((r) => setTimeout(r, 1500));
+      expect(names()).toHaveLength(MAX_CHATS);
+      expect(names()).not.toContain("Chat 0");
+
+      // Used again, it takes the place of the oldest one now
+      all[0].rejoin();
+      await waitFor(() => names().includes("Chat 0"));
+      await waitFor(() => all[1].sessions.size === 0);
+      expect(names()).toHaveLength(MAX_CHATS);
+      expect(names()).not.toContain("Chat 1");
+      expect(names()).toContain("New chat");
+    }, 20_000);
+
+    it("keeps a chat whose tool call is running and drops the next oldest", async () => {
+      let release = null;
+      runtimeImpl = () => new Promise((r) => (release = () => r("done")));
+      const all = await fill();
+      const running = all[0].call(undefined, "get_project", {});
+      await waitFor(() => release);
+      await makeHub("New chat");
+      await waitFor(() => names().includes("New chat"));
+      expect(names()).toContain("Chat 0");
+      expect(names()).not.toContain("Chat 1");
+      release();
+      expect(await running).toBe("done");
+    }, 20_000);
+
+    it("drops the oldest for a tab that connects when there are already too many", async () => {
+      for (let i = 0; i < MAX_CHATS + 3; i++) {
+        await makeHub(`Chat ${i}`);
+        await pause();
+      }
+      // Chat 0 holds the shared port, so the tab comes in through it
+      await connect(MAX_CHATS);
+      await waitFor(() => !names().includes("Chat 0"));
+      await waitFor(() => names().length === MAX_CHATS);
+      expect(names().sort()).toEqual(
+        Array.from({ length: MAX_CHATS }, (_, i) => `Chat ${i + 3}`).sort(),
+      );
+    }, 20_000);
   });
 
   it("follows a chat's new name", async () => {

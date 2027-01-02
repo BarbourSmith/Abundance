@@ -727,8 +727,18 @@ describe("PageHub with other chats' bridges", () => {
     await p.hello;
     await waitFor(() => peersOf(p)?.length === 2);
     expect(peersOf(p)).toEqual([
-      { id: a.id, ports: [aOwn, shared], label: "Chat A" },
-      { id: b.id, ports: [bOwn], label: "Chat B" },
+      {
+        id: a.id,
+        ports: [aOwn, shared],
+        label: "Chat A",
+        joinedAt: expect.any(Number),
+      },
+      {
+        id: b.id,
+        ports: [bOwn],
+        label: "Chat B",
+        joinedAt: expect.any(Number),
+      },
     ]);
   });
 

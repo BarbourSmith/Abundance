@@ -8,8 +8,11 @@ const SCAN_MS = 2_000;
 const REFRESH_MS = 60_000;
 /** An entry not rewritten for this long belongs to a bridge that stopped without removing it. */
 const STALE_MS = 5 * 60_000;
-/** More than this many bridges at once means something is wrong; ignore the rest. */
-const MAX_BRIDGES = 32;
+/**
+ * More than this many bridges at once means something is wrong; ignore the
+ * rest. Tabs connect to fewer: the MAX_CHATS that joined last.
+ */
+const MAX_BRIDGES = 512;
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -67,6 +70,7 @@ export class BridgeRegistry extends EventEmitter {
       label,
       version,
       startedAt: Date.now(),
+      joinedAt: Date.now(),
       updatedAt: Date.now(),
     };
     this._write();
@@ -86,6 +90,11 @@ export class BridgeRegistry extends EventEmitter {
     this.scan();
   }
 
+  /** Count as the chat that joined last, to get a place in tabs again. */
+  rejoin() {
+    this.update({ joinedAt: Date.now() });
+  }
+
   /** Remove this bridge from the folder. Safe to call more than once. */
   stop() {
     clearInterval(this._scanTimer);
@@ -99,7 +108,7 @@ export class BridgeRegistry extends EventEmitter {
     }
   }
 
-  /** The live bridges, this one included, oldest first. */
+  /** The live bridges, this one included, the one that joined longest ago first. */
   bridges() {
     return this._bridges;
   }
@@ -141,16 +150,22 @@ export class BridgeRegistry extends EventEmitter {
       if (now - entry.updatedAt > this.staleMs) continue;
       found.push(entry);
     }
-    found.sort((a, b) => a.startedAt - b.startedAt || (a.id < b.id ? -1 : 1));
-    this._bridges = found.map(({ id, ports, label, version, pid }) => ({
-      id,
-      ports,
-      label,
-      version,
-      pid,
+    found.sort((a, b) => joinedAt(a) - joinedAt(b) || (a.id < b.id ? -1 : 1));
+    this._bridges = found.map((entry) => ({
+      id: entry.id,
+      ports: entry.ports,
+      label: entry.label,
+      version: entry.version,
+      pid: entry.pid,
+      joinedAt: joinedAt(entry),
     }));
     const signature = JSON.stringify(
-      this._bridges.map(({ id, ports, label }) => [id, ports, label]),
+      this._bridges.map(({ id, ports, label, joinedAt }) => [
+        id,
+        ports,
+        label,
+        joinedAt,
+      ]),
     );
     if (signature !== this._signature) {
       this._signature = signature;
@@ -190,6 +205,11 @@ function isEntry(entry) {
     Number.isFinite(entry.startedAt) &&
     Number.isFinite(entry.updatedAt)
   );
+}
+
+/** When a bridge last joined; bridges before 0.4.2 only say when they started. */
+function joinedAt(entry) {
+  return Number.isFinite(entry.joinedAt) ? entry.joinedAt : entry.startedAt;
 }
 
 /** True if a process with this ID is running (another user's counts too). */

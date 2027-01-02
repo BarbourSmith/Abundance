@@ -53,6 +53,12 @@ export function isNonce(value) {
 /** Default localhost port the bridge listens on. */
 export const DEFAULT_BRIDGE_PORT = 4455;
 
+/**
+ * At most this many chats connect to one tab. When another joins, it takes
+ * the place of the one that joined longest ago.
+ */
+export const MAX_CHATS = 32;
+
 /** Origins that may connect to the bridge (localhost ports are matched by pattern). */
 export const PRODUCTION_ORIGINS = ["https://abundance.maslowcnc.com"];
 

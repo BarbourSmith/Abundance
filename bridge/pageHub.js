@@ -4,6 +4,7 @@ import WebSocket, { WebSocketServer } from "ws";
 import {
   CLOSE_CODES,
   ERROR_CODES,
+  MAX_CHATS,
   MUTUAL_AUTH_VERSION,
   PROTOCOL_VERSION,
   ToolError,
@@ -373,11 +374,31 @@ export class PageHub extends EventEmitter {
     await new Promise((resolve) => wss.close(() => resolve()));
   }
 
-  /** Tell tabs about every current bridge, so they connect to all of them. */
+  /**
+   * True when enough chats joined after this one to fill a tab, so tabs
+   * aren't told about this one any more.
+   */
+  get crowdedOut() {
+    const bridges = this.registry?.bridges() || [];
+    const index = bridges.findIndex((b) => b.id === this.id);
+    return index >= 0 && index < bridges.length - MAX_CHATS;
+  }
+
+  /** Join again as the newest chat, taking the oldest one's place in tabs. */
+  rejoin() {
+    this.registry?.rejoin();
+  }
+
+  /** Tell tabs about the chats that joined last, so they connect to all of them. */
   _peersNotification() {
-    const bridges = (this.registry?.bridges() || []).map(
-      ({ id, ports, label }) => ({ id, ports, label }),
-    );
+    const bridges = (this.registry?.bridges() || [])
+      .slice(-MAX_CHATS)
+      .map(({ id, ports, label, joinedAt }) => ({
+        id,
+        ports,
+        label,
+        joinedAt,
+      }));
     return makeNotification("bridge.peers", { bridges });
   }
 

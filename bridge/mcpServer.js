@@ -189,6 +189,11 @@ export function createMcpServer(
   const checks = { readGuide: false, atomTypes: false, library: false };
 
   async function callTool(name, args, request, extra) {
+    // Newer chats took this one's place in the tabs: using it takes one back
+    if (hub.sessions.size === 0 && hub.crowdedOut && !GUIDE_TOOLS.has(name)) {
+      hub.rejoin();
+      await waitForSession(hub, REJOIN_WAIT_MS);
+    }
     if (name === "bridge_status") return textResult(status());
     if (name === "take_over_bridge") {
       const holder = hub.sharedPortHolder();
@@ -361,6 +366,12 @@ export function createMcpServer(
 
   return { server, status };
 }
+
+/** Tools that only return text, so they don't need a tab. */
+const GUIDE_TOOLS = new Set(["get_modeling_guide", "get_code_atom_guide"]);
+
+/** Long enough for another bridge to notice this one and tell its tabs. */
+const REJOIN_WAIT_MS = 6_000;
 
 /** Give reconnecting pages a moment so the result can list them. */
 function waitForSession(hub, timeoutMs) {

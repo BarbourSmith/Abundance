@@ -26,6 +26,7 @@ import {
   CLOSE_CODES,
   DEFAULT_BRIDGE_PORT,
   ERROR_CODES,
+  MAX_CHATS,
   MUTUAL_AUTH_VERSION,
   isNonce,
   makeError,
@@ -65,8 +66,6 @@ const CONFIRM_TIMEOUT_MS = 4 * 60_000;
  * allows most calls 150 s without word from the page.
  */
 const WAITING_PROGRESS_MS = 20_000;
-/** At most this many chats connected to one tab (as many as bridges list). */
-const MAX_BRIDGES = 32;
 const BRIDGE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 /**
@@ -199,7 +198,7 @@ function cleanLabel(label, fallback) {
 function readPeers(params) {
   const list = Array.isArray(params?.bridges) ? params.bridges : [];
   const peers = [];
-  for (const bridge of list.slice(0, MAX_BRIDGES)) {
+  for (const bridge of list.slice(0, MAX_CHATS)) {
     if (typeof bridge?.id !== "string" || !BRIDGE_ID.test(bridge.id)) continue;
     const ports = (Array.isArray(bridge.ports) ? bridge.ports : [])
       .filter((p) => Number.isInteger(p) && p > 0 && p < 65536)
@@ -209,6 +208,8 @@ function readPeers(params) {
       id: bridge.id,
       ports,
       label: cleanLabel(bridge.label, `Chat ${bridge.id.slice(0, 4)}`),
+      // Bridges before 0.4.2 don't say when a chat joined
+      joinedAt: Number.isFinite(bridge.joinedAt) ? bridge.joinedAt : 0,
     });
   }
   return peers;
@@ -269,6 +270,8 @@ export class AgentBridgeClient {
     this.connections = new Set();
     /** The bridges on this computer, as a connected one last listed them. */
     this.peers = [];
+    /** When each chat joined, by bridge ID, from the bridges' lists. */
+    this._joinedAt = new Map();
     /** Bridges that refused this tab; not tried again until the settings change. */
     this.refused = new Set();
     this._peerTimers = new Map();
@@ -572,12 +575,38 @@ export class AgentBridgeClient {
     for (const c of this.connections) {
       if (c.bridgeId === peer.id || c.expectedId === peer.id) return;
     }
-    if (this.connections.size >= MAX_BRIDGES) return;
+    if (this.connections.size >= MAX_CHATS && !this._makeRoomFor(peer)) return;
     this._open(peer.ports[0], {
       kind: "peer",
       expectedId: peer.id,
       label: peer.label,
     });
+  }
+
+  /**
+   * Disconnect the chat that joined longest ago, if it joined before `peer`.
+   * Chats with a tool call running keep their place.
+   * @returns {boolean} whether there is room now
+   */
+  _makeRoomFor(peer) {
+    const joinedAt = (id) => this._joinedAt.get(id) ?? 0;
+    let oldest = null;
+    for (const c of this.connections) {
+      if (c.calls > 0) continue;
+      c.joinedAt = joinedAt(c.bridgeId ?? c.expectedId);
+      if (!oldest || c.joinedAt < oldest.joinedAt) oldest = c;
+    }
+    if (!oldest || oldest.joinedAt >= joinedAt(peer.id)) return false;
+    const ws = oldest.ws;
+    oldest.ws = null; // dropped on purpose: no retry
+    this.connections.delete(oldest);
+    try {
+      ws?.close(CLOSE_CODES.PAGE_DISCONNECT, "A newer chat took this place");
+    } catch {
+      // already closed
+    }
+    if (oldest.connected) this._publishChats();
+    return true;
   }
 
   /**
@@ -596,6 +625,8 @@ export class AgentBridgeClient {
       label,
       sessionId: null,
       connected: false,
+      /** Tool calls from this chat running now. */
+      calls: 0,
       /** A reason to stop without retrying: { kind, message } */
       refusal: null,
       /** Closed because this tab already has a connection to the same bridge. */
@@ -782,6 +813,11 @@ export class AgentBridgeClient {
     const peers = readPeers(params);
     this.peers = peers;
     const listed = new Set(peers.map((p) => p.id));
+    for (const { id, joinedAt } of peers) {
+      if (joinedAt > (this._joinedAt.get(id) ?? 0)) {
+        this._joinedAt.set(id, joinedAt);
+      }
+    }
     // Stop trying chats that have gone
     for (const [id, timer] of this._peerTimers) {
       if (listed.has(id)) continue;
@@ -799,7 +835,11 @@ export class AgentBridgeClient {
       }
     }
     if (renamed) this._publishChats();
-    for (const peer of peers) this._connectPeer(peer);
+    // Newest first, so a full tab ends up with the newest chats
+    const joined = (p) => this._joinedAt.get(p.id) ?? 0;
+    for (const peer of [...peers].sort((a, b) => joined(b) - joined(a))) {
+      this._connectPeer(peer);
+    }
   }
 
   /** A connection closed or never opened. */
@@ -993,6 +1033,7 @@ export class AgentBridgeClient {
       return runtime.runTool(name, args || {}, { progress, chat });
     };
 
+    conn.calls += 1;
     // Edits and view changes, from every chat, run one at a time.
     const promise =
       tool && tool.permission !== "read"
@@ -1018,6 +1059,8 @@ export class AgentBridgeClient {
         console.error(`[agent-bridge] ${name} failed`, err);
       conn.send(makeError(msg.id, code, err?.message || String(err)));
       this._setState({ activity: activity(false) });
+    } finally {
+      conn.calls -= 1;
     }
   }
 }
